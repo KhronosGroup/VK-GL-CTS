@@ -1,0 +1,6 @@
+dEQP-VKSC.image.astc_error_color.4x4_sfloat
+dEQP-VKSC.image.astc_error_color.4x4_sfloat_to_e5b9g9r9_ufloat_pack32
+dEQP-VKSC.image.astc_error_color.4x4_srgb
+dEQP-VKSC.image.astc_error_color.4x4_unorm
+dEQP-VKSC.image.astc_error_color.4x4_unorm_to_e5b9g9r9_ufloat_pack32
+dEQP-VKSC.image.astc_error_color.4x4_unorm_to_r8g8b8a8_unorm

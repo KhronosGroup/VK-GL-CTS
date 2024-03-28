@@ -32,6 +32,7 @@ namespace image
 {
 
 tcu::TestCaseGroup *createImageAstcDecodeModeTests(tcu::TestContext &testCtx);
+tcu::TestCaseGroup *createImageAstcErrorColorTests(tcu::TestContext &testCtx);
 
 } // namespace image
 } // namespace vkt

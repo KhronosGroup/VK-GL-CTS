@@ -79,6 +79,7 @@ void createChildren(tcu::TestCaseGroup *imageTests)
     imageTests->addChild(createImageNontemporalOperandTests(testCtx));
 #endif // CTS_USES_VULKANSC
     imageTests->addChild(createImageAstcDecodeModeTests(testCtx));
+    imageTests->addChild(createImageAstcErrorColorTests(testCtx));
     imageTests->addChild(createMisalignedCubeTests(testCtx));
     imageTests->addChild(createImageLoadStoreLodAMDTests(testCtx));
     imageTests->addChild(createImageSubresourceLayoutTests(testCtx));

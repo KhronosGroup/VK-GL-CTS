@@ -13,6 +13,7 @@ vksc-default/geometry.txt
 vksc-default/glsl.txt
 vksc-default/image/2d-array-compatible.txt
 vksc-default/image/astc-decode-mode.txt
+vksc-default/image/astc-error-color.txt
 vksc-default/image/atomic-operations.txt
 vksc-default/image/concurrent-copy.txt
 vksc-default/image/depth-stencil-descriptor.txt

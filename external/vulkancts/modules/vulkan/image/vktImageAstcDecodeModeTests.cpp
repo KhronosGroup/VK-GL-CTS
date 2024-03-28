@@ -39,6 +39,7 @@
 #include "tcuImageCompare.hpp"
 
 #include "deRandom.hpp"
+#include <cmath>
 #include <vector>
 #include <cstring>
 
@@ -61,6 +62,19 @@ using tcu::TestContext;
 using tcu::TestStatus;
 using tcu::UVec3;
 
+enum class TestMode
+{
+    DECODE_MODE_COMPARE,
+    ERROR_COLOR,
+};
+
+enum class ErrorColorExpectation
+{
+    NONE,
+    MAGENTA,
+    MAGENTA_OR_NANS,
+};
+
 struct TestParameters
 {
     ImageType imageType;
@@ -74,6 +88,8 @@ struct TestParameters
 
     VkFormat resultFormat;
     VkImageUsageFlags resultImageUsage;
+    TestMode testMode;
+    ErrorColorExpectation errorColorExpectation;
 };
 
 class BasicComputeTestInstance : public TestInstance
@@ -95,14 +111,13 @@ BasicComputeTestInstance::BasicComputeTestInstance(Context &context, const TestP
 
 TestStatus BasicComputeTestInstance::iterate(void)
 {
-    Allocator &allocator            = m_context.getDefaultAllocator();
-    const DeviceInterface &vk       = m_context.getDeviceInterface();
-    const VkDevice device           = m_context.getDevice();
-    const VkQueue queue             = m_context.getUniversalQueue();
-    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
-    const VkImageType imageType     = mapImageType(m_parameters.imageType);
-    const VkExtent3D extentCompressed =
-        makeExtent3D(getCompressedImageResolutionInBlocks(m_parameters.testedFormat, m_parameters.imageSize));
+    Allocator &allocator                = m_context.getDefaultAllocator();
+    const DeviceInterface &vk           = m_context.getDeviceInterface();
+    const VkDevice device               = m_context.getDevice();
+    const VkQueue queue                 = m_context.getUniversalQueue();
+    const uint32_t queueFamilyIndex     = m_context.getUniversalQueueFamilyIndex();
+    const VkImageType imageType         = mapImageType(m_parameters.imageType);
+    const VkExtent3D extentCompressed   = makeExtent3D(m_parameters.imageSize);
     const VkExtent3D extentUnCompressed = makeExtent3D(m_parameters.imageSize);
     const Unique<VkCommandPool> cmdPool(
         createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, queueFamilyIndex));
@@ -112,10 +127,9 @@ TestStatus BasicComputeTestInstance::iterate(void)
         createShaderModule(vk, device, m_context.getBinaryCollection().get("comp"), 0));
 
     const VkImageCreateInfo compressedImageInfo = {
-        VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, // VkStructureType sType;
-        nullptr,                             // const void* pNext;
-        VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT |
-            VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE_BIT,          // VkImageCreateFlags flags;
+        VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,                          // VkStructureType sType;
+        nullptr,                                                      // const void* pNext;
+        0u,                                                           // VkImageCreateFlags flags;
         imageType,                                                    // VkImageType imageType;
         m_parameters.testedFormat,                                    // VkFormat format;
         extentCompressed,                                             // VkExtent3D extent;
@@ -161,9 +175,11 @@ TestStatus BasicComputeTestInstance::iterate(void)
     VkImageViewASTCDecodeModeEXT decodeMode = {VK_STRUCTURE_TYPE_IMAGE_VIEW_ASTC_DECODE_MODE_EXT, nullptr,
                                                m_parameters.testedDecodeMode};
 
+    const bool useDecodeMode = (m_parameters.testedDecodeMode != VK_FORMAT_UNDEFINED);
+
     const VkImageViewCreateInfo imageViewParams = {
         VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, // VkStructureType sType;
-        &decodeMode,                              // const void* pNext;
+        useDecodeMode ? &decodeMode : nullptr,    // const void* pNext;
         0u,                                       // VkImageViewCreateFlags flags;
         testedImage.get(),                        // VkImage image;
         imageViewType,                            // VkImageViewType viewType;
@@ -214,10 +230,26 @@ TestStatus BasicComputeTestInstance::iterate(void)
         vector<uint8_t> generatedData;
         generatedData.resize(static_cast<size_t>(bufferSizeCompresed));
 
-        auto blocks = getCompressedImageResolutionInBlocks(m_parameters.testedFormat, m_parameters.imageSize);
-        tcu::astc::generateRandomValidBlocks(generatedData.data(), blocks.x() * blocks.y() * blocks.z(),
-                                             mapVkCompressedFormat(m_parameters.testedFormat),
-                                             tcu::TexDecompressionParams::ASTCMODE_LDR, 1);
+        const auto blocks = getCompressedImageResolutionInBlocks(m_parameters.testedFormat, m_parameters.imageSize);
+        const size_t numBlocks                          = blocks.x() * blocks.y() * blocks.z();
+        const tcu::CompressedTexFormat compressedFormat = mapVkCompressedFormat(m_parameters.testedFormat);
+
+        if (m_parameters.testMode == TestMode::DECODE_MODE_COMPARE)
+        {
+            tcu::astc::generateRandomValidBlocks(generatedData.data(), numBlocks, compressedFormat,
+                                                 tcu::TexDecompressionParams::ASTCMODE_LDR, 1);
+        }
+        else
+        {
+            // all-zero block uses reserved block mode; linear LDR may be decoded in HDR mode so check both
+            const uint8_t *block = generatedData.data();
+            const bool isSRGB    = tcu::isAstcSRGBFormat(compressedFormat);
+
+            if (tcu::astc::isValidBlock(block, compressedFormat, tcu::TexDecompressionParams::ASTCMODE_LDR) ||
+                (!isSRGB &&
+                 tcu::astc::isValidBlock(block, compressedFormat, tcu::TexDecompressionParams::ASTCMODE_HDR)))
+                TCU_THROW(InternalError, "All-zero ASTC block is not illegal according to the reference decoder");
+        }
 
         const Allocation &alloc = inBuffer.getAllocation();
         std::memcpy(alloc.getHostPtr(), generatedData.data(), generatedData.size());
@@ -359,14 +391,43 @@ TestStatus BasicComputeTestInstance::iterate(void)
     const Allocation &resultAlloc = resultBuffer.getAllocation();
     invalidateAlloc(vk, device, resultAlloc);
 
-    // verification is done in shader - here we just check if one of pixels has wrong value
-    const size_t numBytes = static_cast<size_t>(bufferSizeUncompressed);
-    uint8_t *result       = static_cast<uint8_t *>(resultAlloc.getHostPtr());
-    for (size_t i = 0; i < numBytes; i += 4)
+    if (m_parameters.testMode == TestMode::DECODE_MODE_COMPARE)
     {
-        // expected result should be around 128 (if reference is same as tested mode then we return 0.5)
-        if ((result[i] < 100) || (result[i] > 150))
-            return TestStatus::fail("Fail");
+        // verification is done in shader - here we just check if one of pixels has wrong value
+        const size_t numBytes = static_cast<size_t>(bufferSizeUncompressed);
+        const uint8_t *result = static_cast<const uint8_t *>(resultAlloc.getHostPtr());
+
+        // check if any of the pixels has value different than 0.5
+        for (size_t i = 0; i < numBytes; i += 4)
+        {
+            // expected result should be around 128 (if reference is same as tested mode then we return 0.5)
+            if ((result[i] < 100) || (result[i] > 150))
+                return TestStatus::fail("Fail");
+        }
+
+        return TestStatus::pass("Pass");
+    }
+
+    DE_ASSERT(m_parameters.resultFormat == VK_FORMAT_R32G32B32A32_SFLOAT);
+
+    const size_t numPixels  = static_cast<size_t>(bufferSizeUncompressed) / sizeof(tcu::Vec4);
+    const tcu::Vec4 *result = static_cast<const tcu::Vec4 *>(resultAlloc.getHostPtr());
+    const tcu::Vec4 magenta(1.0f, 0.0f, 1.0f, 1.0f);
+    const bool nansAllowed = (m_parameters.errorColorExpectation == ErrorColorExpectation::MAGENTA_OR_NANS);
+
+    // In every decode mode error color components are 0.0 or 1.0
+    for (size_t i = 0; i < numPixels; ++i)
+    {
+        const tcu::Vec4 &color = result[i];
+        const bool isNans =
+            std::isnan(color.x()) && std::isnan(color.y()) && std::isnan(color.z()) && std::isnan(color.w());
+
+        if (color != magenta && !(nansAllowed && isNans))
+        {
+            m_context.getTestContext().getLog() << tcu::TestLog::Message << "Pixel " << i << " has unexpected color "
+                                                << color << tcu::TestLog::EndMessage;
+            return TestStatus::fail("Invalid block was not decoded to the error color");
+        }
     }
 
     return TestStatus::pass("Pass");
@@ -395,9 +456,15 @@ void AstcDecodeModeCase::checkSupport(Context &context) const
     const VkPhysicalDevice physicalDevice = context.getPhysicalDevice();
     const InstanceInterface &vk           = context.getInstanceInterface();
 
-    context.requireDeviceFunctionality("VK_EXT_astc_decode_mode");
+    if (m_parameters.testedDecodeMode != VK_FORMAT_UNDEFINED)
+        context.requireDeviceFunctionality("VK_EXT_astc_decode_mode");
+
     if (!getPhysicalDeviceFeatures(vk, physicalDevice).textureCompressionASTC_LDR)
         TCU_THROW(NotSupportedError, "textureCompressionASTC_LDR not supported");
+
+    if ((m_parameters.testMode == TestMode::ERROR_COLOR) && m_parameters.testedIsSfloat &&
+        !context.getTextureCompressionASTCHDRFeatures().textureCompressionASTC_HDR)
+        TCU_THROW(NotSupportedError, "textureCompressionASTC_HDR not supported");
 
     VkImageFormatProperties imageFormatProperties;
     if (VK_ERROR_FORMAT_NOT_SUPPORTED ==
@@ -443,6 +510,18 @@ void AstcDecodeModeCase::initPrograms(vk::SourceCollections &programCollection) 
         << "layout (binding = 2, " << formatQualifierStr << ") writeonly uniform " << imageTypeStr << " result;\n"
         << "void main (void)\n"
         << "{\n";
+
+    if (m_parameters.testMode == TestMode::ERROR_COLOR)
+    {
+        DE_ASSERT(m_parameters.imageType == IMAGE_TYPE_2D);
+
+        src << "    const ivec2 pos = ivec2(gl_GlobalInvocationID.xy);\n"
+            << "    imageStore(result, pos, texelFetch(compressed_tested, pos, 0));\n"
+            << "}\n";
+
+        programCollection.glslSources.add("comp") << glu::ComputeSource(src.str());
+        return;
+    }
 
     if (m_parameters.imageSize.z() > 1)
         src << "    const vec3 pixels_resolution = vec3(gl_NumWorkGroups.xyz);\n"
@@ -575,16 +654,19 @@ tcu::TestCaseGroup *createImageAstcDecodeModeTests(tcu::TestContext &testCtx)
     {
         for (const DecodeModeData &mode : decodeModes)
         {
-            const TestParameters parameters = {IMAGE_TYPE_2D,
-                                               UVec3(64u, 64u, 1u),
-                                               format.format,
-                                               format.isUnorm,
-                                               format.isSfloat,
-                                               mode.mode,
-                                               VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
-                                                   VK_IMAGE_USAGE_SAMPLED_BIT,
-                                               VK_FORMAT_R8G8B8A8_UNORM,
-                                               VK_IMAGE_USAGE_STORAGE_BIT};
+            const TestParameters parameters = {
+                IMAGE_TYPE_2D,
+                UVec3(64u, 64u, 1u),
+                format.format,
+                format.isUnorm,
+                format.isSfloat,
+                mode.mode,
+                VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                VK_FORMAT_R8G8B8A8_UNORM,
+                VK_IMAGE_USAGE_STORAGE_BIT,
+                TestMode::DECODE_MODE_COMPARE,
+                ErrorColorExpectation::NONE,
+            };
 
             std::string name = format.name + "_to_" + mode.name;
             astcDecodeModeTests->addChild(new AstcDecodeModeCase(testCtx, name, parameters));
@@ -598,16 +680,19 @@ tcu::TestCaseGroup *createImageAstcDecodeModeTests(tcu::TestContext &testCtx)
             // Skip invalid combination
             if (format.isSfloat && (mode.mode == VK_FORMAT_R8G8B8A8_UNORM))
                 continue;
-            const TestParameters parameters = {IMAGE_TYPE_3D,
-                                               UVec3(64u, 64u, 3u),
-                                               format.format,
-                                               format.isUnorm,
-                                               format.isSfloat,
-                                               mode.mode,
-                                               VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
-                                                   VK_IMAGE_USAGE_SAMPLED_BIT,
-                                               VK_FORMAT_R8G8B8A8_UNORM,
-                                               VK_IMAGE_USAGE_STORAGE_BIT};
+            const TestParameters parameters = {
+                IMAGE_TYPE_3D,
+                UVec3(64u, 64u, 3u),
+                format.format,
+                format.isUnorm,
+                format.isSfloat,
+                mode.mode,
+                VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                VK_FORMAT_R8G8B8A8_UNORM,
+                VK_IMAGE_USAGE_STORAGE_BIT,
+                TestMode::DECODE_MODE_COMPARE,
+                ErrorColorExpectation::NONE,
+            };
 
             std::string name = format.name + "_to_" + mode.name;
             astcDecodeModeTests->addChild(new AstcDecodeModeCase(testCtx, name, parameters));
@@ -616,6 +701,63 @@ tcu::TestCaseGroup *createImageAstcDecodeModeTests(tcu::TestContext &testCtx)
 #endif // CTS_USES_VULKANSC
 
     return astcDecodeModeTests.release();
+}
+
+tcu::TestCaseGroup *createImageAstcErrorColorTests(tcu::TestContext &testCtx)
+{
+    struct CaseData
+    {
+        VkFormat format;
+        VkFormat decodeMode; // VK_FORMAT_UNDEFINED if the VkImageViewASTCDecodeModeEXT is not used
+        ErrorColorExpectation expectation;
+    };
+
+    // ASTC error colors table from the Khronos Data Format Specification
+    //
+    //                    sRGB      linear LDR (UNORM)   HDR (SFLOAT)
+    //   decode_float16   magenta   magenta or NaNs      magenta or NaNs
+    //   decode_unorm8    magenta   magenta              invalid
+    //   decode_rgb9e5    magenta   magenta              magenta
+    const CaseData cases[] = {
+        {VK_FORMAT_ASTC_4x4_SRGB_BLOCK, VK_FORMAT_UNDEFINED, ErrorColorExpectation::MAGENTA},
+        {VK_FORMAT_ASTC_4x4_UNORM_BLOCK, VK_FORMAT_UNDEFINED, ErrorColorExpectation::MAGENTA_OR_NANS},
+        {VK_FORMAT_ASTC_4x4_UNORM_BLOCK, VK_FORMAT_R8G8B8A8_UNORM, ErrorColorExpectation::MAGENTA},
+        {VK_FORMAT_ASTC_4x4_UNORM_BLOCK, VK_FORMAT_E5B9G9R9_UFLOAT_PACK32, ErrorColorExpectation::MAGENTA},
+        {VK_FORMAT_ASTC_4x4_SFLOAT_BLOCK, VK_FORMAT_UNDEFINED, ErrorColorExpectation::MAGENTA_OR_NANS},
+        {VK_FORMAT_ASTC_4x4_SFLOAT_BLOCK, VK_FORMAT_E5B9G9R9_UFLOAT_PACK32, ErrorColorExpectation::MAGENTA},
+    };
+
+    MovePtr<tcu::TestCaseGroup> astcErrorColorTests(new tcu::TestCaseGroup(testCtx, "astc_error_color"));
+    for (const CaseData &caseData : cases)
+    {
+        const tcu::CompressedTexFormat compressedFormat = mapVkCompressedFormat(caseData.format);
+        const bool isSfloat                             = tcu::isAstcHdrFormat(compressedFormat);
+        const bool isUnorm                              = !isSfloat && !tcu::isAstcSRGBFormat(compressedFormat);
+
+        const TestParameters parameters = {
+            IMAGE_TYPE_2D,
+            UVec3(64u, 64u, 1u),
+            caseData.format,
+            isUnorm,
+            isSfloat,
+            caseData.decodeMode,
+            VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+            VK_FORMAT_R32G32B32A32_SFLOAT,
+            VK_IMAGE_USAGE_STORAGE_BIT,
+            TestMode::ERROR_COLOR,
+            caseData.expectation,
+        };
+
+        const std::string formatName = getFormatShortString(caseData.format);
+        std::string name             = formatName.substr(5, formatName.size() - 5 - 6);
+
+        if (caseData.decodeMode != VK_FORMAT_UNDEFINED)
+            name += "_to_" + getFormatShortString(caseData.decodeMode);
+
+        astcErrorColorTests->addChild(new AstcDecodeModeCase(testCtx, name, parameters));
+    }
+
+    return astcErrorColorTests.release();
 }
 
 } // namespace image
