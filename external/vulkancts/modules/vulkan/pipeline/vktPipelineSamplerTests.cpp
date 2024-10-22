@@ -48,11 +48,15 @@
 
 #include "tcuPlatform.hpp"
 #include "tcuTextureUtil.hpp"
+#include "tcuTexVerifierUtil.hpp"
+#include "tcuRGBA.hpp"
 #include "tcuTestLog.hpp"
 #include "tcuMaybe.hpp"
 #include "tcuImageCompare.hpp"
 
 #include "deStringUtil.hpp"
+
+#include "spirv/unified1/spirv.hpp11"
 
 #include <iomanip>
 #include <sstream>
@@ -62,6 +66,7 @@
 #include <utility>
 #include <algorithm>
 #include <cstring>
+#include <limits>
 
 namespace vkt
 {
@@ -237,7 +242,7 @@ public:
                             VkFormat imageFormat, VkSamplerAddressMode addressU, VkSamplerAddressMode addressV,
                             VkSamplerAddressMode addressW, VkBorderColor borderColor,
                             rr::GenericVec4 customBorderColorValue, bool customBorderColorFormatless,
-                            bool separateStencilUsage, bool sampleStencil, bool useCompute);
+                            bool separateStencilUsage, bool sampleStencil, bool useCompute, int imageSize = 8);
     virtual ~SamplerAddressModesTest(void)
     {
     }
@@ -309,11 +314,13 @@ ImageSamplingInstanceParams SamplerTest::getImageSamplingInstanceParams(SamplerV
         (uint32_t)SamplerTest::getArraySize(imageViewType) // uint32_t arraySize;
     };
 
-    return ImageSamplingInstanceParams(
+    ImageSamplingInstanceParams params(
         m_pipelineConstructionType, renderSize, imageViewType, imageFormat, getImageSize(imageViewType, imageSize),
         getArraySize(imageViewType), componentMapping, subresourceRange, samplerParams, samplerLod, vertices,
         separateStencilUsage, vk::VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, ALLOCATION_KIND_SUBALLOCATED,
         vk::VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 0u, m_useCompute);
+
+    return params;
 }
 
 void SamplerTest::checkSupport(Context &context) const
@@ -803,8 +810,8 @@ SamplerAddressModesTest::SamplerAddressModesTest(
     tcu::TestContext &testContext, const char *name, PipelineConstructionType pipelineConstructionType,
     SamplerViewType imageViewType, VkFormat imageFormat, VkSamplerAddressMode addressU, VkSamplerAddressMode addressV,
     VkSamplerAddressMode addressW, VkBorderColor borderColor, rr::GenericVec4 customBorderColorValue,
-    bool customBorderColorFormatless, bool separateStencilUsage, bool sampleStencil, bool useCompute)
-    : SamplerTest(testContext, name, pipelineConstructionType, imageViewType, imageFormat, 8, 0.0f,
+    bool customBorderColorFormatless, bool separateStencilUsage, bool sampleStencil, bool useCompute, int imageSize)
+    : SamplerTest(testContext, name, pipelineConstructionType, imageViewType, imageFormat, imageSize, 0.0f,
                   separateStencilUsage, sampleStencil, useCompute)
     , m_addressU(addressU)
     , m_addressV(addressV)
@@ -3028,6 +3035,377 @@ tcu::TestCaseGroup *createFormatsSamplerTests(tcu::TestContext &testCtx,
     return viewTypeTests.release();
 }
 
+#ifndef CTS_USES_VULKANSC
+namespace
+{
+// Maps [0, 1] over the 16x16 render area to the 14x14 image shifted by a quarter texel
+float toBorderTexCoord(float t)
+{
+    return (t * 16.0f - 0.75f) / 14.0f;
+}
+
+// Compares each pixel with reference samples taken around its texture coordinate matching NaN and infinity
+// exactly and finite values within a tolerance relative to the largest value in the filter footprint
+class SamplerCustomBorderSpecialValueInstance : public ImageSamplingInstance
+{
+public:
+    SamplerCustomBorderSpecialValueInstance(Context &context, ImageSamplingInstanceParams params)
+        : ImageSamplingInstance(context, params)
+    {
+    }
+
+protected:
+    virtual tcu::TestStatus verifyImage(const bool useGeneralLayout);
+};
+
+tcu::TestStatus SamplerCustomBorderSpecialValueInstance::verifyImage(const bool useGeneralLayout)
+{
+
+    const tcu::Sampler sampler = mapVkSampler(m_samplerParams);
+    // Min and mag filters are both equal to the tested filter
+    const tcu::Sampler::FilterMode filter = sampler.magFilter;
+    // Only the base mip level is sampled, depth/stencil formats sample only depth
+    const tcu::ConstPixelBufferAccess level =
+        tcu::getEffectiveDepthStencilAccess(m_texture->getLevel(0, 0), sampler.depthStencilMode);
+    const tcu::IVec2 size(level.getWidth(), level.getHeight());
+    const VkPhysicalDeviceLimits &limits = m_context.getDeviceProperties().limits;
+    const float subTexelStep             = deFloatLdExp(1.0f, -static_cast<int>(limits.subTexelPrecisionBits));
+    const bool isFiltered                = (filter != tcu::Sampler::NEAREST);
+    // Texels read per axis by the filter
+    const int tapsPerAxis = (filter == tcu::Sampler::CUBIC) ? 4 : (filter == tcu::Sampler::LINEAR) ? 2 : 1;
+
+    // Unfiltered values keep the precision of the format where channels missing from it hold constants
+    const tcu::IVec4 accurateBits =
+        isFiltered ? tcu::IVec4(8) : tcu::max(tcu::getTextureFormatMantissaBitDepth(level.getFormat()), tcu::IVec4(10));
+
+    const de::UniquePtr<tcu::TextureLevel> result(readColorAttachment(
+        m_context.getDeviceInterface(), m_context.getDevice(), m_context.getUniversalQueue(),
+        m_context.getUniversalQueueFamilyIndex(), m_context.getDefaultAllocator(), **m_colorImages[0], m_colorFormat,
+        m_renderSize, useGeneralLayout ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL));
+    const tcu::ConstPixelBufferAccess resultAccess = result->getAccess();
+
+    tcu::TextureLevel errorMask(tcu::TextureFormat(tcu::TextureFormat::RGBA, tcu::TextureFormat::UNORM_INT8),
+                                resultAccess.getWidth(), resultAccess.getHeight());
+    bool allOk = true;
+
+    for (int y = 0; y < resultAccess.getHeight(); ++y)
+        for (int x = 0; x < resultAccess.getWidth(); ++x)
+        {
+            // Texture coordinate at the pixel center of the fullscreen quad
+            const tcu::Vec2 coord(
+                toBorderTexCoord((static_cast<float>(x) + 0.5f) / static_cast<float>(resultAccess.getWidth())),
+                toBorderTexCoord((static_cast<float>(y) + 0.5f) / static_cast<float>(resultAccess.getHeight())));
+            const tcu::Vec4 resultColor = resultAccess.getPixel(x, y);
+            std::vector<tcu::Vec4> references;
+            tcu::Vec4 maxMagnitude(0.0f);
+
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx)
+                {
+                    const float u = coord.x() + static_cast<float>(dx) * subTexelStep / static_cast<float>(size.x());
+                    const float v = coord.y() + static_cast<float>(dy) * subTexelStep / static_cast<float>(size.y());
+
+                    references.push_back(level.sample2D(sampler, filter, u, v, 0));
+
+                    // Largest finite texel or border value read by the filter
+                    for (int ty = 0; ty < tapsPerAxis; ++ty)
+                        for (int tx = 0; tx < tapsPerAxis; ++tx)
+                        {
+                            const float offsetX = static_cast<float>(tx) - static_cast<float>(tapsPerAxis - 1) * 0.5f;
+                            const float offsetY = static_cast<float>(ty) - static_cast<float>(tapsPerAxis - 1) * 0.5f;
+                            const tcu::Vec4 tap = level.sample2D(sampler, tcu::Sampler::NEAREST,
+                                                                 u + offsetX / static_cast<float>(size.x()),
+                                                                 v + offsetY / static_cast<float>(size.y()), 0);
+
+                            for (int c = 0; c < 4; ++c)
+                                if (std::isfinite(tap[c]))
+                                    maxMagnitude[c] = de::max(maxMagnitude[c], std::fabs(tap[c]));
+                        }
+                }
+
+            // Weight rounding error of each tap at the scale of that value
+            const tcu::Vec4 tolerance = tcu::TexVerifierUtil::computeFloatingPointError(maxMagnitude, accurateBits) *
+                                        static_cast<float>(tapsPerAxis * tapsPerAxis);
+            bool pixelOk = true;
+
+            for (int c = 0; c < 4; ++c)
+            {
+                float minReference  = std::numeric_limits<float>::infinity();
+                float maxReference  = -std::numeric_limits<float>::infinity();
+                bool matchesSpecial = false;
+
+                for (const tcu::Vec4 &reference : references)
+                {
+                    if (isFiltered && !std::isfinite(reference[c]))
+                    {
+                        // filtering may turn NaN and Inf into any non  finite value
+                        matchesSpecial = matchesSpecial || !std::isfinite(resultColor[c]);
+                    }
+                    else if (std::isnan(reference[c]))
+                    {
+                        // snan and qnan may be returned as any NaN
+                        matchesSpecial = matchesSpecial || std::isnan(resultColor[c]);
+                    }
+                    else if (std::isinf(reference[c]))
+                    {
+                        // inf and neg_inf must be returned as the same infinity
+                        matchesSpecial = matchesSpecial || (resultColor[c] == reference[c]);
+                    }
+                    else
+                    {
+                        // max, min_normal, their negations and texel values bound the result
+                        minReference = de::min(minReference, reference[c]);
+                        maxReference = de::max(maxReference, reference[c]);
+                    }
+                }
+
+                const bool inRange =
+                    resultColor[c] >= minReference - tolerance[c] && resultColor[c] <= maxReference + tolerance[c];
+
+                pixelOk = pixelOk && (matchesSpecial || inRange);
+            }
+
+            errorMask.getAccess().setPixel((pixelOk ? tcu::RGBA::green() : tcu::RGBA::red()).toVec(), x, y);
+            allOk = allOk && pixelOk;
+        }
+
+    if (allOk)
+        return tcu::TestStatus::pass("Result image matches reference");
+
+    m_context.getTestContext().getLog() << tcu::TestLog::Image("Result", "Result Image", resultAccess)
+                                        << tcu::TestLog::Image("ErrorMask", "Error Mask", errorMask.getAccess());
+
+    return tcu::TestStatus::fail("Image mismatch");
+}
+
+// Custom border colors holding special floating point values
+class SamplerCustomBorderSpecialValueTest : public SamplerAddressModesTest
+{
+public:
+    SamplerCustomBorderSpecialValueTest(tcu::TestContext &testContext, const char *name,
+                                        PipelineConstructionType pipelineConstructionType, VkFormat imageFormat,
+                                        VkFilter filter, float borderValue);
+    virtual ~SamplerCustomBorderSpecialValueTest(void)
+    {
+    }
+    virtual void checkSupport(Context &context) const;
+    virtual void initPrograms(SourceCollections &sourceCollections) const;
+    virtual TestInstance *createInstance(Context &context) const;
+    virtual tcu::UVec2 getRenderSize(SamplerViewType viewType) const;
+    virtual std::vector<Vertex4Tex4> createVertices(void) const;
+    virtual VkSamplerCreateInfo getSamplerCreateInfo(void) const;
+
+private:
+    VkFilter m_filter;
+    bool m_preserveInfNan;
+};
+
+SamplerCustomBorderSpecialValueTest::SamplerCustomBorderSpecialValueTest(
+    tcu::TestContext &testContext, const char *name, PipelineConstructionType pipelineConstructionType,
+    VkFormat imageFormat, VkFilter filter, float borderValue)
+    : SamplerAddressModesTest(testContext, name, pipelineConstructionType, VK_IMAGE_VIEW_TYPE_2D, imageFormat,
+                              VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER,
+                              VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER, VK_BORDER_COLOR_FLOAT_CUSTOM_EXT,
+                              rr::GenericVec4(tcu::Vec4(borderValue, 0.5f, 0.25f, 1.0f)), false, false, false, false,
+                              14)
+    , m_filter(filter)
+    , m_preserveInfNan(!std::isfinite(borderValue))
+{
+}
+
+void SamplerCustomBorderSpecialValueTest::checkSupport(Context &context) const
+{
+    SamplerAddressModesTest::checkSupport(context);
+
+    if (m_preserveInfNan)
+    {
+        context.requireDeviceFunctionality("VK_KHR_shader_float_controls");
+
+        if (!context.getFloatControlsProperties().shaderSignedZeroInfNanPreserveFloat32)
+            TCU_THROW(NotSupportedError, "shaderSignedZeroInfNanPreserveFloat32 not supported");
+    }
+
+    if (m_filter == VK_FILTER_CUBIC_EXT)
+    {
+        context.requireDeviceFunctionality("VK_EXT_filter_cubic");
+
+        const InstanceInterface &vki          = context.getInstanceInterface();
+        const VkPhysicalDevice physicalDevice = context.getPhysicalDevice();
+
+        if ((getPhysicalDeviceFormatProperties(vki, physicalDevice, m_imageFormat).optimalTilingFeatures &
+             VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_CUBIC_BIT_EXT) == 0)
+            TCU_THROW(NotSupportedError, "Format does not support cubic filtering");
+
+        VkPhysicalDeviceImageViewImageFormatInfoEXT imageViewFormatInfo = initVulkanStructure();
+        imageViewFormatInfo.imageViewType                               = VK_IMAGE_VIEW_TYPE_2D;
+
+        VkPhysicalDeviceImageFormatInfo2 formatInfo = initVulkanStructure(&imageViewFormatInfo);
+        formatInfo.format                           = m_imageFormat;
+        formatInfo.type                             = VK_IMAGE_TYPE_2D;
+        formatInfo.tiling                           = VK_IMAGE_TILING_OPTIMAL;
+        formatInfo.usage                            = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+
+        VkFilterCubicImageViewImageFormatPropertiesEXT cubicProperties = initVulkanStructure();
+        VkImageFormatProperties2 formatProperties                      = initVulkanStructure(&cubicProperties);
+
+        const VkResult result =
+            vki.getPhysicalDeviceImageFormatProperties2(physicalDevice, &formatInfo, &formatProperties);
+        if (result == VK_ERROR_FORMAT_NOT_SUPPORTED)
+            TCU_THROW(NotSupportedError, "Image format not supported");
+        VK_CHECK(result);
+
+        if (!cubicProperties.filterCubic)
+            TCU_THROW(NotSupportedError, "Image view does not support cubic filtering");
+    }
+}
+
+void SamplerCustomBorderSpecialValueTest::initPrograms(SourceCollections &sourceCollections) const
+{
+    std::ostringstream vertexSrc;
+    vertexSrc << "#version 440\n"
+              << "layout(location = 0) in vec4 position;\n"
+              << "layout(location = 1) in vec4 texCoords;\n"
+              << "layout(location = 0) out highp vec4 vtxTexCoords;\n"
+              << "out gl_PerVertex {\n"
+              << "    vec4 gl_Position;\n"
+              << "};\n"
+              << "void main (void)\n"
+              << "{\n"
+              << "    gl_Position = position;\n"
+              << "    vtxTexCoords = texCoords;\n"
+              << "}\n";
+
+    // Sampled values are written unscaled
+    // Infinities and NaNs are preserved with SignedZeroInfNanPreserve
+    std::ostringstream fragmentSrc;
+    fragmentSrc << "#version 440\n";
+    if (m_preserveInfNan)
+        fragmentSrc << "#extension GL_EXT_spirv_intrinsics : require\n"
+                    << "spirv_execution_mode(extensions = [\"SPV_KHR_float_controls\"], capabilities = ["
+                    << static_cast<uint32_t>(spv::Capability::SignedZeroInfNanPreserve) << "], "
+                    << static_cast<uint32_t>(spv::ExecutionMode::SignedZeroInfNanPreserve) << ", 32);\n";
+    fragmentSrc << "layout(set = 0, binding = 0) uniform highp "
+                << getGlslSamplerType(mapVkFormat(m_imageFormat), m_imageViewType, false) << " texSampler;\n"
+                << "layout(location = 0) in highp vec4 vtxTexCoords;\n"
+                << "layout(location = 0) out highp vec4 fragColor;\n"
+                << "void main (void)\n"
+                << "{\n"
+                << "    fragColor = texture(texSampler, vtxTexCoords.xy);\n"
+                << "}\n";
+
+    sourceCollections.glslSources.add("tex_vert") << glu::VertexSource(vertexSrc.str());
+    sourceCollections.glslSources.add("tex_frag") << glu::FragmentSource(fragmentSrc.str());
+}
+
+TestInstance *SamplerCustomBorderSpecialValueTest::createInstance(Context &context) const
+{
+    return new SamplerCustomBorderSpecialValueInstance(
+        context, getImageSamplingInstanceParams(m_imageViewType, m_imageFormat, m_imageSize, m_samplerLod,
+                                                m_separateStencilUsage, m_sampleStencil));
+}
+
+tcu::UVec2 SamplerCustomBorderSpecialValueTest::getRenderSize(SamplerViewType) const
+{
+    return tcu::UVec2(16u, 16u);
+}
+
+std::vector<Vertex4Tex4> SamplerCustomBorderSpecialValueTest::createVertices(void) const
+{
+    std::vector<Vertex4Tex4> vertices = createTestQuadMosaic(m_imageViewType);
+
+    for (auto &vertex : vertices)
+        for (int d = 0; d < 2; ++d)
+            vertex.texCoord[d] = toBorderTexCoord(vertex.texCoord[d]);
+
+    return vertices;
+}
+
+VkSamplerCreateInfo SamplerCustomBorderSpecialValueTest::getSamplerCreateInfo(void) const
+{
+    VkSamplerCreateInfo samplerParams = SamplerAddressModesTest::getSamplerCreateInfo();
+    samplerParams.magFilter           = m_filter;
+    samplerParams.minFilter           = m_filter;
+
+    return samplerParams;
+}
+
+struct SpecialBorderValue
+{
+    const char *name;
+    float value;
+};
+
+std::vector<SpecialBorderValue> getSpecialBorderValues(VkFormat format)
+{
+    const bool isHalf     = (mapVkFormat(format).type == tcu::TextureFormat::HALF_FLOAT);
+    const float maxValue  = isHalf ? 65504.0f : std::numeric_limits<float>::max();
+    const float minNormal = isHalf ? deFloatLdExp(1.0f, -14) : std::numeric_limits<float>::min();
+    const float infinity  = std::numeric_limits<float>::infinity();
+
+    return {
+        {"snan", std::numeric_limits<float>::signaling_NaN()},
+        {"qnan", std::numeric_limits<float>::quiet_NaN()},
+        {"inf", infinity},
+        {"neg_inf", -infinity},
+        {"max", maxValue},
+        {"neg_max", -maxValue},
+        {"min_normal", minNormal},
+        {"neg_min_normal", -minNormal},
+    };
+}
+
+tcu::TestCaseGroup *createCustomBorderSpecialValuesTests(tcu::TestContext &testCtx,
+                                                         PipelineConstructionType pipelineConstructionType)
+{
+    const VkFormat formats[] = {
+        VK_FORMAT_R16_SFLOAT, VK_FORMAT_R16G16_SFLOAT,      VK_FORMAT_R16G16B16_SFLOAT, VK_FORMAT_R16G16B16A16_SFLOAT,
+        VK_FORMAT_R32_SFLOAT, VK_FORMAT_R32G32_SFLOAT,      VK_FORMAT_R32G32B32_SFLOAT, VK_FORMAT_R32G32B32A32_SFLOAT,
+        VK_FORMAT_D32_SFLOAT, VK_FORMAT_D32_SFLOAT_S8_UINT,
+    };
+
+    const struct
+    {
+        VkFilter filter;
+        const char *name;
+    } filters[] = {
+        {VK_FILTER_NEAREST, "nearest"},
+        {VK_FILTER_LINEAR, "linear"},
+        {VK_FILTER_CUBIC_EXT, "cubic"},
+    };
+
+    de::MovePtr<tcu::TestCaseGroup> specialValuesTests(new tcu::TestCaseGroup(testCtx, "custom_border_special_values"));
+
+    for (const VkFormat format : formats)
+    {
+        de::MovePtr<tcu::TestCaseGroup> formatGroup(new tcu::TestCaseGroup(testCtx, getFormatCaseName(format).c_str()));
+
+        for (const auto &filter : filters)
+        {
+            de::MovePtr<tcu::TestCaseGroup> filterGroup(new tcu::TestCaseGroup(testCtx, filter.name));
+
+            for (const auto &specialValue : getSpecialBorderValues(format))
+            {
+                // Filtered min normal values may flush to zero and cubic overshoot may overflow max values
+                if ((filter.filter != VK_FILTER_NEAREST && std::fabs(specialValue.value) < 1.0f) ||
+                    (filter.filter == VK_FILTER_CUBIC_EXT && std::isfinite(specialValue.value)))
+                    continue;
+
+                filterGroup->addChild(new SamplerCustomBorderSpecialValueTest(
+                    testCtx, specialValue.name, pipelineConstructionType, format, filter.filter, specialValue.value));
+            }
+
+            formatGroup->addChild(filterGroup.release());
+        }
+
+        specialValuesTests->addChild(formatGroup.release());
+    }
+
+    return specialValuesTests.release();
+}
+
+} // namespace
+#endif // CTS_USES_VULKANSC
+
 tcu::TestCaseGroup *createExactSamplingTests(tcu::TestContext &testCtx,
                                              PipelineConstructionType pipelineConstructionType)
 {
@@ -3170,7 +3548,12 @@ tcu::TestCaseGroup *createSamplerTests(tcu::TestContext &testCtx, PipelineConstr
     de::MovePtr<tcu::TestCaseGroup> samplerTests(new tcu::TestCaseGroup(testCtx, "sampler"));
     {
         if (genAllTests)
+        {
             samplerTests->addChild(createFormatsSamplerTests(testCtx, pipelineConstructionType));
+#ifndef CTS_USES_VULKANSC
+            samplerTests->addChild(createCustomBorderSpecialValuesTests(testCtx, pipelineConstructionType));
+#endif // CTS_USES_VULKANSC
+        }
         samplerTests->addChild(createExactSamplingTests(testCtx, pipelineConstructionType));
     }
 

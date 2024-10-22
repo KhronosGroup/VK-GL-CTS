@@ -195,6 +195,27 @@ inline uint32_t getQueueNdx(Context &ctx, bool useCompute)
     return useCompute ? ctx.getComputeQueueFamilyIndex() : ctx.getUniversalQueueFamilyIndex();
 }
 
+// True when a custom float border color holds values other than 0 and 1
+// that the default R8G8B8A8_UNORM color attachment would clamp or round
+bool hasSpecialCustomBorderColor(const VkSamplerCreateInfo &samplerParams)
+{
+    if (samplerParams.borderColor != VK_BORDER_COLOR_FLOAT_CUSTOM_EXT)
+        return false;
+
+    const auto customBorderColorInfo = findStructure<VkSamplerCustomBorderColorCreateInfoEXT>(samplerParams.pNext);
+    if (customBorderColorInfo == nullptr)
+        return false;
+
+    for (const float value : customBorderColorInfo->customBorderColor.float32)
+    {
+        // NaN also differs from both
+        if (value != 0.0f && value != 1.0f)
+            return true;
+    }
+
+    return false;
+}
+
 } // namespace
 
 #ifndef CTS_USES_VULKANSC
@@ -456,7 +477,10 @@ ImageSamplingInstance::ImageSamplingInstance(Context &context, ImageSamplingInst
     , m_samplerLod(params.samplerLod)
     , m_renderSize(params.renderSize)
     // in order to preserve the precision for astc hdr formats we need to use float16 for color attachment
-    , m_colorFormat(isAstcHdrFormat(params.imageFormat) ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8G8B8A8_UNORM)
+    // and special custom border color values need to be written unscaled to a float32 color attachment
+    , m_colorFormat(hasSpecialCustomBorderColor(params.samplerParams) ? VK_FORMAT_R32G32B32A32_SFLOAT :
+                    isAstcHdrFormat(params.imageFormat)               ? VK_FORMAT_R16G16B16A16_SFLOAT :
+                                                                        VK_FORMAT_R8G8B8A8_UNORM)
     , m_vertices(params.vertices)
     , m_graphicsPipeline(context.getInstanceInterface(), context.getDeviceInterface(), context.getPhysicalDevice(),
                          context.getDevice(), m_context.getDeviceExtensions(), params.pipelineConstructionType,
