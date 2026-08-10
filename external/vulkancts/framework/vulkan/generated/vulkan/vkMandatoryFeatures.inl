@@ -786,6 +786,11 @@ void checkBasicMandatoryFeatures(const vkt::Context& context, std::vector<std::s
 	if (canUseFeaturesStruct(deviceExtensions, usedApiVersion, "VK_AMD_shader_early_and_late_fragment_tests"))
 		addFeatures(&physicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD);
 
+	// VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT for ext [VK_EXT_shader_early_and_late_fragment_tests]
+	vk::VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT physicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT = initVulkanStructure();
+	if (canUseFeaturesStruct(deviceExtensions, usedApiVersion, "VK_EXT_shader_early_and_late_fragment_tests"))
+		addFeatures(&physicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT);
+
 	// VkPhysicalDeviceShaderExpectAssumeFeatures, VkPhysicalDeviceShaderExpectAssumeFeaturesKHR for ext [VK_KHR_shader_expect_assume]
 	vk::VkPhysicalDeviceShaderExpectAssumeFeatures physicalDeviceShaderExpectAssumeFeatures = initVulkanStructure();
 	if (canUseFeaturesStruct(deviceExtensions, usedApiVersion, "VK_KHR_shader_expect_assume"))
@@ -2737,6 +2742,13 @@ void checkBasicMandatoryFeatures(const vkt::Context& context, std::vector<std::s
 	{
 		if ( physicalDevicePrimitiveRestartIndexFeaturesEXT.primitiveRestartIndex == VK_FALSE )
 			failMesages.push_back("primitiveRestartIndex");
+	}
+
+	// VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT
+	if ( isExtensionStructSupported(deviceExtensions, RequiredExtension("VK_EXT_shader_early_and_late_fragment_tests")) )
+	{
+		if ( physicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT.shaderEarlyAndLateFragmentTests == VK_FALSE )
+			failMesages.push_back("shaderEarlyAndLateFragmentTests");
 	}
 
 	// VkPhysicalDeviceAccelerationStructureFeaturesKHR

@@ -160,6 +160,7 @@ auto fShaderClockFeatures                               = m_context.getShaderClo
 auto fShaderDemoteToHelperInvocationFeatures            = m_context.getShaderDemoteToHelperInvocationFeatures();
 auto fShaderDrawParametersFeatures                      = m_context.getShaderDrawParametersFeatures();
 auto fShaderEarlyAndLateFragmentTestsFeaturesAMD        = m_context.getShaderEarlyAndLateFragmentTestsFeaturesAMD();
+auto fShaderEarlyAndLateFragmentTestsFeaturesEXT        = m_context.getShaderEarlyAndLateFragmentTestsFeaturesEXT();
 auto fShaderExpectAssumeFeatures                        = m_context.getShaderExpectAssumeFeatures();
 auto fShaderFloat16Int8Features                         = m_context.getShaderFloat16Int8Features();
 auto fShaderFloat8FeaturesEXT                           = m_context.getShaderFloat8FeaturesEXT();
@@ -369,6 +370,7 @@ std::vector<void *> pNextFeatures = {
 	&fShaderDemoteToHelperInvocationFeatures,
 	&fShaderDrawParametersFeatures,
 	&fShaderEarlyAndLateFragmentTestsFeaturesAMD,
+	&fShaderEarlyAndLateFragmentTestsFeaturesEXT,
 	&fShaderExpectAssumeFeatures,
 	&fShaderFloat16Int8Features,
 	&fShaderFloat8FeaturesEXT,

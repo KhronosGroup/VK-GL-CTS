@@ -264,6 +264,11 @@ void getInstanceExtensionFunctions (uint32_t apiVersion, const std::vector<std::
 	{
 		return;
 	}
+	if (extName == "VK_EXT_cooperative_matrix_maintenance1")
+	{
+		functions.push_back("vkGetPhysicalDeviceCooperativeMatrixProperties2EXT");
+		return;
+	}
 	if (extName == "VK_EXT_custom_border_color")
 	{
 		return;
@@ -692,6 +697,10 @@ void getInstanceExtensionFunctions (uint32_t apiVersion, const std::vector<std::
 		return;
 	}
 	if (extName == "VK_EXT_shader_demote_to_helper_invocation")
+	{
+		return;
+	}
+	if (extName == "VK_EXT_shader_early_and_late_fragment_tests")
 	{
 		return;
 	}
@@ -2313,6 +2322,10 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	{
 		return;
 	}
+	if (extName == "VK_EXT_cooperative_matrix_maintenance1")
+	{
+		return;
+	}
 	if (extName == "VK_EXT_custom_border_color")
 	{
 		return;
@@ -2944,6 +2957,10 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 		return;
 	}
 	if (extName == "VK_EXT_shader_demote_to_helper_invocation")
+	{
+		return;
+	}
+	if (extName == "VK_EXT_shader_early_and_late_fragment_tests")
 	{
 		return;
 	}
@@ -5128,6 +5145,7 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	"VK_SEC_pipeline_cache_incremental_mode",
 	"VK_EXT_shader_uniform_buffer_unsized_array",
 	"VK_NV_compute_occupancy_priority",
+	"VK_EXT_cooperative_matrix_maintenance1",
 	"VK_EXT_shader_subgroup_partitioned",
 	"VK_EXT_shader_ocp_microscaling_types",
 	"VK_VALVE_shader_mixed_float_dot_product",
@@ -5136,6 +5154,7 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	"VK_EXT_primitive_restart_index",
 	"VK_EXT_image_tiling_control",
 	"VK_NV_cooperative_matrix_decode_vector",
+	"VK_EXT_shader_early_and_late_fragment_tests",
 	"VK_KHR_acceleration_structure",
 	"VK_KHR_ray_tracing_pipeline",
 	"VK_KHR_ray_query",

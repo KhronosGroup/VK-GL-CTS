@@ -894,6 +894,18 @@ bool check_VK_EXT_conservative_rasterization(const tcu::UVec2& v, const ExtPropV
 	return (isSupported(vIEP, "VK_KHR_get_physical_device_properties2") || isCompatible(1, 1, v));
 }
 
+bool check_VK_EXT_cooperative_matrix_maintenance1(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
+{
+	DE_UNREF(v);
+	DE_UNREF(vIEP);
+
+	if (!isSupported(vDEP, "VK_EXT_cooperative_matrix_maintenance1"))
+		return true;
+
+	// depends attribute in xml: VK_KHR_cooperative_matrix
+	return isSupported(vDEP, "VK_KHR_cooperative_matrix");
+}
+
 bool check_VK_EXT_custom_border_color(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
 {
 	DE_UNREF(v);
@@ -1960,6 +1972,18 @@ bool check_VK_EXT_shader_demote_to_helper_invocation(const tcu::UVec2& v, const 
 	DE_UNREF(vIEP);
 
 	if (!isSupported(vDEP, "VK_EXT_shader_demote_to_helper_invocation"))
+		return true;
+
+	// depends attribute in xml: VK_KHR_get_physical_device_properties2,VK_VERSION_1_1
+	return (isSupported(vIEP, "VK_KHR_get_physical_device_properties2") || isCompatible(1, 1, v));
+}
+
+bool check_VK_EXT_shader_early_and_late_fragment_tests(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
+{
+	DE_UNREF(v);
+	DE_UNREF(vIEP);
+
+	if (!isSupported(vDEP, "VK_EXT_shader_early_and_late_fragment_tests"))
 		return true;
 
 	// depends attribute in xml: VK_KHR_get_physical_device_properties2,VK_VERSION_1_1
@@ -4885,6 +4909,7 @@ static const DependencyCheckVect deviceExtensionDependencies
 	std::make_pair("VK_EXT_color_write_enable",								&check_VK_EXT_color_write_enable),
 	std::make_pair("VK_EXT_conditional_rendering",							&check_VK_EXT_conditional_rendering),
 	std::make_pair("VK_EXT_conservative_rasterization",						&check_VK_EXT_conservative_rasterization),
+	std::make_pair("VK_EXT_cooperative_matrix_maintenance1",				&check_VK_EXT_cooperative_matrix_maintenance1),
 	std::make_pair("VK_EXT_custom_border_color",							&check_VK_EXT_custom_border_color),
 	std::make_pair("VK_EXT_custom_resolve",									&check_VK_EXT_custom_resolve),
 	std::make_pair("VK_EXT_debug_marker",									&check_VK_EXT_debug_marker),
@@ -4972,6 +4997,7 @@ static const DependencyCheckVect deviceExtensionDependencies
 	std::make_pair("VK_EXT_shader_atomic_float",							&check_VK_EXT_shader_atomic_float),
 	std::make_pair("VK_EXT_shader_atomic_float2",							&check_VK_EXT_shader_atomic_float2),
 	std::make_pair("VK_EXT_shader_demote_to_helper_invocation",				&check_VK_EXT_shader_demote_to_helper_invocation),
+	std::make_pair("VK_EXT_shader_early_and_late_fragment_tests",			&check_VK_EXT_shader_early_and_late_fragment_tests),
 	std::make_pair("VK_EXT_shader_float8",									&check_VK_EXT_shader_float8),
 	std::make_pair("VK_EXT_shader_image_atomic_int64",						&check_VK_EXT_shader_image_atomic_int64),
 	std::make_pair("VK_EXT_shader_long_vector",								&check_VK_EXT_shader_long_vector),
@@ -5272,6 +5298,7 @@ static const std::tuple<uint32_t, uint32_t, const char*>	extensionRequiredCoreVe
 	std::make_tuple(1, 0, "VK_EXT_color_write_enable"),
 	std::make_tuple(1, 0, "VK_EXT_conditional_rendering"),
 	std::make_tuple(1, 0, "VK_EXT_conservative_rasterization"),
+	std::make_tuple(1, 0, "VK_EXT_cooperative_matrix_maintenance1"),
 	std::make_tuple(1, 0, "VK_EXT_custom_border_color"),
 	std::make_tuple(1, 0, "VK_EXT_custom_resolve"),
 	std::make_tuple(1, 0, "VK_EXT_debug_marker"),
@@ -5376,6 +5403,7 @@ static const std::tuple<uint32_t, uint32_t, const char*>	extensionRequiredCoreVe
 	std::make_tuple(1, 0, "VK_EXT_shader_atomic_float"),
 	std::make_tuple(1, 0, "VK_EXT_shader_atomic_float2"),
 	std::make_tuple(1, 0, "VK_EXT_shader_demote_to_helper_invocation"),
+	std::make_tuple(1, 0, "VK_EXT_shader_early_and_late_fragment_tests"),
 	std::make_tuple(1, 0, "VK_EXT_shader_float8"),
 	std::make_tuple(1, 0, "VK_EXT_shader_image_atomic_int64"),
 	std::make_tuple(1, 2, "VK_EXT_shader_long_vector"),

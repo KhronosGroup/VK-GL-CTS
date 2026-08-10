@@ -159,6 +159,7 @@ const vk::VkPhysicalDeviceShaderClockFeaturesKHR&							Context::getShaderClockF
 const vk::VkPhysicalDeviceShaderDemoteToHelperInvocationFeatures&			Context::getShaderDemoteToHelperInvocationFeatures			(void) const { return m_device->getShaderDemoteToHelperInvocationFeatures();		}
 const vk::VkPhysicalDeviceShaderDrawParametersFeatures&						Context::getShaderDrawParametersFeatures					(void) const { return m_device->getShaderDrawParametersFeatures();					}
 const vk::VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD&		Context::getShaderEarlyAndLateFragmentTestsFeaturesAMD		(void) const { return m_device->getShaderEarlyAndLateFragmentTestsFeaturesAMD();	}
+const vk::VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT&		Context::getShaderEarlyAndLateFragmentTestsFeaturesEXT		(void) const { return m_device->getShaderEarlyAndLateFragmentTestsFeaturesEXT();	}
 const vk::VkPhysicalDeviceShaderExpectAssumeFeatures&						Context::getShaderExpectAssumeFeatures						(void) const { return m_device->getShaderExpectAssumeFeatures();					}
 const vk::VkPhysicalDeviceShaderFloat16Int8Features&						Context::getShaderFloat16Int8Features						(void) const { return m_device->getShaderFloat16Int8Features();						}
 const vk::VkPhysicalDeviceShaderFloat8FeaturesEXT&							Context::getShaderFloat8FeaturesEXT							(void) const { return m_device->getShaderFloat8FeaturesEXT();						}

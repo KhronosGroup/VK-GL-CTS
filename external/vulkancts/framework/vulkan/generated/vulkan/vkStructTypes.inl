@@ -7791,6 +7791,13 @@ struct VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD
 	VkBool32		shaderEarlyAndLateFragmentTests;
 };
 
+struct VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT
+{
+	VkStructureType	sType;
+	void*			pNext;
+	VkBool32		shaderEarlyAndLateFragmentTests;
+};
+
 struct VkPhysicalDeviceShaderExpectAssumeFeatures
 {
 	VkStructureType	sType;

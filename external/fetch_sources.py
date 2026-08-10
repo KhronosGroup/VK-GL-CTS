@@ -369,14 +369,14 @@ PACKAGES = [
         "glslang",
         removeTags = ["main-tot", "master-tot"]),
     GitRepo(
-        "https://github.com/KhronosGroup/SPIRV-Headers.git",
-        "git@github.com:KhronosGroup/SPIRV-Headers.git",
-        "4015a331f5ffd6fc5c6fa7b03e08fb4a692491d7",
+        "https://gitlab.khronos.org/spirv/SPIRV-Headers.git",
+        "git@gitlab.khronos.org:spirv/SPIRV-Headers.git",
+        "e5351ef6361b8a1f48e516eb78c102f4a9e21f16",
         "spirv-headers"),
     GitRepo(
-        "https://github.com/KhronosGroup/Vulkan-Docs.git",
-        "git@github.com:KhronosGroup/Vulkan-Docs.git",
-        "67e47d04a7df642f48abc3fd31f1475e497e13d7",
+        "https://gitlab.khronos.org/vulkan/vulkan.git",
+        "git@gitlab.khronos.org:vulkan/vulkan.git",
+        "65d738106fe8e0f5d0966c38aadf5b245a187822",
         "vulkan-docs"),
     GitRepo(
         "https://github.com/KhronosGroup/Vulkan-ValidationLayers.git",

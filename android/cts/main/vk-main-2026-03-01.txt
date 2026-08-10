@@ -9,6 +9,7 @@ vk-main-2026-03-01/device-group.txt
 vk-main-2026-03-01/dgc.txt
 vk-main-2026-03-01/draw.txt
 vk-main-2026-03-01/drm-format-modifiers.txt
+vk-main-2026-03-01/fragment-operations.txt
 vk-main-2026-03-01/fragment-shading-rate.txt
 vk-main-2026-03-01/geometry.txt
 vk-main-2026-03-01/glsl.txt
