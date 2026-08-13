@@ -210,6 +210,7 @@ enum class SubCase : uint32_t
     CAPTURE_REPLAY_CUSTOM_BORDER_COLOR, // in capture/replay tests, test VK_EXT_custom_border_color interaction
     SINGLE_BUFFER,       // use push descriptors and descriptor buffer at the same time using single buffer
     YCBCR_SAMPLER_ARRAY, // a more complex case with arrayed combined image samplers
+    FDM_SAMPLER_ARRAY,   // an array of combined image samplers mixing subsampled and regular elements
 };
 
 // Indicates residency of resource on GPU memory
@@ -384,6 +385,10 @@ struct TestParams
 
     ResourceResidency resourceResidency; // Create descriptor buffer as sparse resource
 
+    // FDM sampler array subcase
+    uint32_t fdmSubsampledCount;   // how many of the array elements use a subsampled immutable sampler
+    bool fdmSubsampledInterleaved; // are they placed adjacently or separated by a regular element
+
     bool isCompute() const
     {
         return stage == VK_SHADER_STAGE_COMPUTE_BIT;
@@ -470,6 +475,23 @@ struct TestParams
         if (variant == TestVariant::YCBCR_SAMPLER_3PLANES)
             return k3PlaneFormat;
         return VK_FORMAT_UNDEFINED;
+    }
+
+    bool isFdmSamplerArrayVariant() const
+    {
+        return subcase == SubCase::FDM_SAMPLER_ARRAY;
+    }
+
+    // Which of the array elements use a subsampled immutable sampler
+    bool isFdmSubsampledArrayIndex(uint32_t arrayIndex) const
+    {
+        DE_ASSERT(isFdmSamplerArrayVariant());
+
+        if (fdmSubsampledCount == 1u)
+            return arrayIndex == (fdmSubsampledInterleaved ? 1u : 0u);
+
+        DE_ASSERT(fdmSubsampledCount == 2u);
+        return (arrayIndex == 0u) || (arrayIndex == (fdmSubsampledInterleaved ? 2u : 1u));
     }
 
     // Update the hash field. Must be called after changing the value of any other parameters.
@@ -1596,7 +1618,7 @@ void DescriptorBufferTestCase::delayedInit()
             sb.set     = 0;
             sb.binding = 0;
             sb.type    = m_params.descriptor;
-            sb.count   = 1;
+            sb.count   = m_params.isFdmSamplerArrayVariant() ? 3u : 1u;
 
             // For inline uniforms we still use count = 1. The byte size is implicit in our tests.
 
@@ -2615,6 +2637,29 @@ void DescriptorBufferTestCase::checkSupport(Context &context) const
         context.requireDeviceFunctionality("VK_KHR_sampler_ycbcr_conversion");
     }
 
+    if (m_params.isFdmSamplerArrayVariant())
+    {
+        context.requireDeviceFunctionality("VK_EXT_fragment_density_map");
+
+        VkPhysicalDeviceFeatures2 features2                                      = initVulkanStructure();
+        VkPhysicalDeviceFragmentDensityMapFeaturesEXT fragmentDensityMapFeatures = initVulkanStructure();
+
+        features2.pNext = &fragmentDensityMapFeatures;
+        vki.getPhysicalDeviceFeatures2(physDevice, &features2);
+
+        if (!fragmentDensityMapFeatures.fragmentDensityMap)
+            TCU_THROW(NotSupportedError, "fragmentDensityMap feature is not supported");
+
+        if (m_params.fdmSubsampledCount > 1u)
+        {
+            context.requireDeviceFunctionality("VK_EXT_fragment_density_map2");
+
+            if (context.getFragmentDensityMap2PropertiesEXT().maxDescriptorSetSubsampledSamplers <
+                m_params.fdmSubsampledCount)
+                TCU_THROW(NotSupportedError, "maxDescriptorSetSubsampledSamplers is too small");
+        }
+    }
+
     if (context.getUsedApiVersion() >= VK_API_VERSION_1_3)
     {
         uint32_t inlineUniformSize = 0u;
@@ -2764,6 +2809,7 @@ protected:
     VkPhysicalDeviceMemoryProperties m_memoryProperties;
     VkPhysicalDeviceDescriptorBufferFeaturesEXT m_descriptorBufferFeatures;
     VkPhysicalDeviceDescriptorBufferPropertiesEXT m_descriptorBufferProperties;
+    VkPhysicalDeviceDescriptorBufferDensityMapPropertiesEXT m_descriptorBufferDensityMapProperties;
 
     Move<VkPipeline> m_pipeline;
     Move<VkPipelineLayout> m_pipelineLayout;
@@ -3006,6 +3052,7 @@ DescriptorBufferTestInstance::DescriptorBufferTestInstance(Context &context, con
     VkPhysicalDeviceMutableDescriptorTypeFeaturesEXT mutableDescTypeFeatures       = initVulkanStructure();
     VkPhysicalDeviceCustomBorderColorFeaturesEXT customBorderColorFeatures         = initVulkanStructure();
     VkPhysicalDeviceSamplerYcbcrConversionFeaturesKHR samplerYcbcrConvFeatures     = initVulkanStructure();
+    VkPhysicalDeviceFragmentDensityMapFeaturesEXT fragmentDensityMapFeatures       = initVulkanStructure();
     VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructureFeatures = initVulkanStructure();
     VkPhysicalDeviceRayQueryFeaturesKHR rayQueryFeatures                           = initVulkanStructure();
     VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipelineFeatures       = initVulkanStructure();
@@ -3090,6 +3137,14 @@ DescriptorBufferTestInstance::DescriptorBufferTestInstance(Context &context, con
         extensions.push_back("VK_KHR_sampler_ycbcr_conversion");
         addToChainVulkanStructure(&nextPtr, samplerYcbcrConvFeatures);
     }
+    else if (m_params.isFdmSamplerArrayVariant())
+    {
+        extensions.push_back("VK_EXT_fragment_density_map");
+        addToChainVulkanStructure(&nextPtr, fragmentDensityMapFeatures);
+
+        if (m_params.fdmSubsampledCount > 1u)
+            extensions.push_back("VK_EXT_fragment_density_map2");
+    }
 
     if (m_params.isAccelerationStructure() || m_params.isRayTracing())
     {
@@ -3160,12 +3215,22 @@ DescriptorBufferTestInstance::DescriptorBufferTestInstance(Context &context, con
     {
         DE_ASSERT(samplerYcbcrConvFeatures.samplerYcbcrConversion);
     }
+    else if (params.isFdmSamplerArrayVariant())
+    {
+        DE_ASSERT(fragmentDensityMapFeatures.fragmentDensityMap);
+    }
 
     m_descriptorBufferFeatures       = descriptorBufferFeatures;
     m_descriptorBufferFeatures.pNext = nullptr;
 
     m_descriptorBufferProperties       = context.getDescriptorBufferPropertiesEXT();
     m_descriptorBufferProperties.pNext = nullptr;
+
+    if (params.isFdmSamplerArrayVariant())
+    {
+        m_descriptorBufferDensityMapProperties       = context.getDescriptorBufferDensityMapPropertiesEXT();
+        m_descriptorBufferDensityMapProperties.pNext = nullptr;
+    }
 
     VkDeviceCreateInfo createInfo      = initVulkanStructure(&features2);
     createInfo.pEnabledFeatures        = nullptr;
@@ -4636,6 +4701,11 @@ void DescriptorBufferTestInstance::initializeBinding(const DescriptorSetLayoutHo
                 imageResource.info.pQueueFamilyIndices   = nullptr;
                 imageResource.info.initialLayout         = VK_IMAGE_LAYOUT_UNDEFINED;
 
+                if (m_params.isFdmSamplerArrayVariant() && m_params.isFdmSubsampledArrayIndex(arrayIndex))
+                {
+                    imageResource.info.flags |= VK_IMAGE_CREATE_SUBSAMPLED_BIT_EXT;
+                }
+
                 createImageForBinding(resources, binding.descriptorType);
 
                 imageResource.layout = layout;
@@ -4885,7 +4955,18 @@ void DescriptorBufferTestInstance::initializeBinding(const DescriptorSetLayoutHo
         {
             void *bindingHostPtr = nullptr;
             Allocation *pAlloc   = nullptr;
-            auto arrayOffset     = arrayIndex * getDescriptorSize(binding);
+            auto arrayStride     = getDescriptorSize(binding);
+
+            if (m_params.isFdmSamplerArrayVariant() &&
+                (binding.descriptorType == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER))
+            {
+                arrayStride =
+                    std::max(arrayStride,
+                             static_cast<VkDeviceSize>(
+                                 m_descriptorBufferDensityMapProperties.combinedImageSamplerDensityMapDescriptorSize));
+            }
+
+            auto arrayOffset = arrayIndex * arrayStride;
 
             if (dsl.stagingBufferOffset == OFFSET_UNUSED)
             {
@@ -4939,8 +5020,17 @@ void DescriptorBufferTestInstance::initializeBinding(const DescriptorSetLayoutHo
             }
             else
             {
-                auto descriptorPtr        = offsetPtr(bindingHostPtr, arrayOffset);
-                const auto descriptorSize = static_cast<size_t>(getDescriptorTypeSize(descGetInfo.type));
+                auto descriptorPtr  = offsetPtr(bindingHostPtr, arrayOffset);
+                auto descriptorSize = static_cast<size_t>(getDescriptorTypeSize(descGetInfo.type));
+
+                if (m_params.isFdmSamplerArrayVariant() &&
+                    (binding.descriptorType == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER) &&
+                    m_params.isFdmSubsampledArrayIndex(arrayIndex))
+                {
+                    descriptorSize = static_cast<size_t>(
+                        m_descriptorBufferDensityMapProperties.combinedImageSamplerDensityMapDescriptorSize);
+                }
+
                 m_deviceInterface->getDescriptorEXT(*m_device, &descGetInfo, descriptorSize, descriptorPtr);
             }
 
@@ -5378,6 +5468,11 @@ tcu::TestStatus DescriptorBufferTestInstance::iterate()
                         addToChainVulkanStructure(&nextPtr, samplerYcbcrConvInfo);
                     }
 
+                    if (m_params.isFdmSamplerArrayVariant() && m_params.isFdmSubsampledArrayIndex(arrayIndex))
+                    {
+                        createInfo.flags |= VK_SAMPLER_CREATE_SUBSAMPLED_BIT_EXT;
+                    }
+
                     if (m_params.subcase == SubCase::CAPTURE_REPLAY_CUSTOM_BORDER_COLOR)
                     {
                         createInfo.borderColor = VK_BORDER_COLOR_INT_CUSTOM_EXT;
@@ -5428,7 +5523,8 @@ tcu::TestStatus DescriptorBufferTestInstance::iterate()
     }
 
     if ((m_params.variant == TestVariant::EMBEDDED_IMMUTABLE_SAMPLERS) ||
-        (m_params.subcase == SubCase::IMMUTABLE_SAMPLERS) || m_params.isYCbCrSamplerVariant())
+        (m_params.subcase == SubCase::IMMUTABLE_SAMPLERS) || m_params.isYCbCrSamplerVariant() ||
+        m_params.isFdmSamplerArrayVariant())
     {
         // Patch immutable sampler pointers, now that all memory has been allocated and pointers won't move.
 
@@ -5654,7 +5750,23 @@ tcu::TestStatus DescriptorBufferTestInstance::iterate()
                             vk.cmdPipelineBarrier2(*cmdBuf, &depInfo);
                         }
 
-                        if (m_imageColorFormat == VK_FORMAT_R32_UINT)
+                        if (m_params.isFdmSamplerArrayVariant() && m_params.isFdmSubsampledArrayIndex(arrayIndex))
+                        {
+                            // Images created with VK_IMAGE_CREATE_SUBSAMPLED_BIT_EXT must not be the destination of copy
+                            // the image is filled with a single uniform value, so a clear achieves the same result
+                            DE_ASSERT(m_imageColorFormat == VK_FORMAT_R32_UINT);
+
+                            const uint32_t expectedData =
+                                getExpectedData(m_params.hash, setIndex, binding.binding, arrayIndex);
+                            const auto range = makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1);
+
+                            VkClearColorValue clearColor{};
+                            clearColor.uint32[0] = expectedData;
+
+                            vk.cmdClearColorImage(*cmdBuf, *dstImage.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                                  &clearColor, 1, &range);
+                        }
+                        else if (m_imageColorFormat == VK_FORMAT_R32_UINT)
                         {
                             VkBufferImageCopy region{};
                             // Use default buffer settings
@@ -8312,6 +8424,54 @@ void populateDescriptorBufferTestGroup(tcu::TestCaseGroup *topGroup, ResourceRes
         EmptySetLayoutParams params = {};
         params.emptySetOnly         = true;
         subGroup->addChild(new EmptySetLayoutTestCase(testCtx, "only_empty_set", params));
+
+        topGroup->addChild(subGroup.release());
+    }
+
+    if (resourceResidency == ResourceResidency::TRADITIONAL)
+    {
+        //
+        // Tests the interaction of VK_EXT_descriptor_buffer and VK_EXT_fragment_density_map
+        // an array of combined image samplers mixing subsampled and regular elements written into a descriptor buffer
+        //
+        MovePtr<tcu::TestCaseGroup> subGroup(new tcu::TestCaseGroup(testCtx, "fdm_sampler_array"));
+        const uint32_t subGroupHash = baseSeed ^ deStringHash(subGroup->getName());
+
+        // subsampledCount == 1 cases only require base VK_EXT_fragment_density_map
+        // subsampledCount == 2 cases additionally require VK_EXT_fragment_density_map2
+        const struct
+        {
+            const char *name;
+            uint32_t subsampledCount;
+            bool interleaved;
+        } configs[] = {
+            {"first", 1u, false},
+            {"middle", 1u, true},
+            {"grouped", 2u, false},
+            {"interleaved", 2u, true},
+        };
+
+        for (const auto &config : configs)
+            for (bool nonBufferAligned : {false, true})
+            {
+                TestParams params{};
+                params.variant                  = TestVariant::SINGLE;
+                params.subcase                  = SubCase::FDM_SAMPLER_ARRAY;
+                params.stage                    = VK_SHADER_STAGE_COMPUTE_BIT;
+                params.queue                    = VK_QUEUE_COMPUTE_BIT;
+                params.descriptor               = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+                params.bufferBindingCount       = 1;
+                params.setsPerBuffer            = 1;
+                params.resourceResidency        = resourceResidency;
+                params.fdmSubsampledCount       = config.subsampledCount;
+                params.fdmSubsampledInterleaved = config.interleaved;
+                params.nonBufferAligned         = nonBufferAligned;
+
+                const std::string name = std::string(config.name) + (nonBufferAligned ? "_offset" : "");
+                params.updateHash(subGroupHash ^ deStringHash(name.c_str()));
+
+                subGroup->addChild(new DescriptorBufferTestCase(testCtx, name, params));
+            }
 
         topGroup->addChild(subGroup.release());
     }
