@@ -19,9 +19,8 @@
  *//*!
  * \file
  * \brief Test coverage for depth optimizations like LRZ (Adreno GPUs) and
- * EZ (Broadcom GPUs). It is based on tests for LRZ and has comments
- * talking about LRZ implementation details, which are left to give
- * a context on the intent of tests.
+ * EZ (Broadcom GPUs). Tests are configured as a series of steps that are
+ * executed by genetic code in LRZTestInstance.
  *//*--------------------------------------------------------------------*/
 
 #include "vktRenderPassLowResolutionZTests.hpp"
@@ -45,6 +44,7 @@
 #include <string>
 #include <array>
 #include <cmath>
+#include <deque>
 #include <set>
 #include <map>
 #include <cstring>
@@ -70,7 +70,11 @@ enum class FS
     DISCARD,
     ATOMIC,
     IMAGE_STORE,
-    LAST // used only for fuzz tests
+    SUBPASS_INPUT_COLOR_ATTACHMENT,
+    SUBPASS_INPUT_DS_ATTACHMENT,
+    SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE,
+    TEXEL_FETCH_COLOR_ATTACHMENT,
+    TEXEL_FETCH_DS_ATTACHMENT,
 };
 
 // Helper map to easily get shader name from FS enum
@@ -86,38 +90,24 @@ const std::map<FS, std::string> fragShaderToName{
     {FS::DISCARD, "discard-frag"},
     {FS::ATOMIC, "atomic-frag"},
     {FS::IMAGE_STORE, "image-store-frag"},
+    {FS::SUBPASS_INPUT_COLOR_ATTACHMENT, "subpass-input-color-attachment-frag"},
+    {FS::SUBPASS_INPUT_DS_ATTACHMENT, "subpass-input-ds-attachment-frag"},
+    {FS::SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE, "subpass-input-ds-attachment-depth-override-frag"},
+    {FS::TEXEL_FETCH_COLOR_ATTACHMENT, "texel-fetch-color-attachment-frag"},
+    {FS::TEXEL_FETCH_DS_ATTACHMENT, "texel-fetch-ds-attachment-frag"},
 };
 
 // Helper enums to make test steps more readable
-enum class DepthTest
+enum class Enablement
 {
     DISABLE = 0,
     ENABLE
 };
 
-enum class DepthWrite
-{
-    DISABLE = 0,
-    ENABLE
-};
-
-enum class StencilTest
-{
-    DISABLE = 0,
-    ENABLE
-};
-
-enum class Blend
-{
-    DISABLE = 0,
-    ENABLE
-};
-
-enum class AlphaToCoverage
-{
-    DISABLE = 0,
-    ENABLE
-};
+using DepthTest   = Enablement;
+using DepthWrite  = Enablement;
+using StencilTest = Enablement;
+using Blend       = Enablement;
 
 enum class DrawMode
 {
@@ -126,10 +116,24 @@ enum class DrawMode
     ODD_ROWS
 };
 
+enum class ImageType
+{
+    COLOR = 0,
+    DEPTH_STENCIL
+};
+
+enum PipelineCreationFlagsBit
+{
+    NO_PIPELINE_CREATION_FLAGS = 0,
+    USE_ALPHA_TO_COVERAGE      = 1 << 0,
+    USE_ATTACHMENT_ACCESS      = 1 << 1,
+};
+
 enum class TestStepType
 {
     BEGIN_RENDER_PASS = 0,
     END_RENDER_PASS,
+    NEXT_SUBPASS,
     SUSPEND_RESUME_RENDERING,
     BIND_PIPELINE,
     DRAW,
@@ -140,8 +144,26 @@ enum class TestStepType
     END_SECONDARY,
     COPY_BUFFER,
     COPY_IMAGE,
-    BARRIER // note: barrier steps are added automatically
+    SET_LAYOUT,
+    SET_COLOR_ATTACHMENT_LOCATION, // this step is added automatically in preprocessSteps
+    SET_INPUT_ATTACHMENTS,         // this step is added automatically in preprocessSteps
+    MEMORY_BARRIER                 // this step is added automatically in preprocessSteps
 };
+
+// number of color images
+static const uint32_t COLOR_IMAGE_COUNT = 2;
+
+// number of d/s images used in tests
+static const uint32_t DEPTH_IMAGE_COUNT = 3;
+
+// number of depth image layers available in first d/s image
+static const uint32_t DEPTH_LAYER_COUNT = 3;
+
+// total number of image views used in tests
+static const uint32_t IMAGE_VIEWS_COUNT = COLOR_IMAGE_COUNT + 2 * (DEPTH_IMAGE_COUNT + DEPTH_LAYER_COUNT) + 1;
+
+// dimensions of the shared color and depth/stencil images
+static const uint32_t IMAGE_SIZE = 1024;
 
 // Define *Data structs to store data relevant for each type of test step
 
@@ -154,28 +176,32 @@ struct BindPipelineData
     VkCompareOp depthCompareOp;
 
     StencilTest stencilTest;
-    VkCompareOp stencilCompareOp;
-    VkStencilOp stencilPassOp;
-    VkStencilOp stencilFailOp;
-    VkStencilOp stencilDepthFailOp;
-    uint32_t stencilCompareMask;
-    uint32_t stencilWriteMask;
-    uint32_t stencilReference;
+    VkStencilOpState stencilState;
 
     Blend blend;
     VkColorComponentFlags colorWriteMask;
 
-    AlphaToCoverage alphaToCoverage;
+    uint32_t creationFlags;
+
+    uint32_t colorAttachmentIndex;
+    uint32_t inputColorAttachmentIndex;
+    uint32_t inputDepthAttachmentIndex;
 };
 
 struct BeginRenderPassData
 {
-    VkAttachmentLoadOp depthLoadOp;
+    VkAttachmentLoadOp loadOp;
     VkAttachmentStoreOp depthStoreOp;
     float depthClearValue;
     uint32_t stencilClearValue;
     uint32_t depthImageIndex; // if depthImageIndex is non 0 then depthImageLayer is set to 0
     uint32_t depthImageLayer; // specifies which layer of first image should be used for attachment
+};
+
+struct AttachmentData
+{
+    uint32_t colorImageIndex;
+    uint32_t depthImageIndex;
 };
 
 struct DrawData
@@ -194,14 +220,22 @@ struct ClearBlitCopyData
     uint32_t depthImageLayer;
 };
 
-struct BarrierData
+struct MemoryBarrierData
 {
     TestStepType prevStep;
     TestStepType nextStep;
 };
 
+struct SetLayoutData
+{
+    ImageType imageType;
+    VkImageLayout newLayout;
+    uint32_t depthImageIndex;
+};
+
 // Test step represent part of operations done in a test; test consist of multiple steps
-using TestStepVariant = std::variant<BeginRenderPassData, BindPipelineData, DrawData, ClearBlitCopyData, BarrierData>;
+using TestStepVariant = std::variant<BeginRenderPassData, AttachmentData, BindPipelineData, DrawData, ClearBlitCopyData,
+                                     MemoryBarrierData, SetLayoutData>;
 struct TestStep
 {
     TestStepType type;
@@ -230,35 +264,58 @@ static TestStep bindPipeline(VkCompareOp depthCompareOp, FS frag = FS::BASIC, De
                              VkStencilOp depthFailOp = VK_STENCIL_OP_ZERO, uint32_t stencilCompareMask = 0xFF,
                              uint32_t stencilWriteMask = 0xFF, uint32_t stencilReference = 0,
                              Blend blend = Blend::DISABLE, VkColorComponentFlags colorWriteMask = 0xF,
-                             AlphaToCoverage alphaToCoverage = AlphaToCoverage::DISABLE)
+                             uint32_t creationFlags = NO_PIPELINE_CREATION_FLAGS, uint32_t colorAttachmentIndex = 0,
+                             uint32_t inputColorAttachmentIndex = VK_ATTACHMENT_UNUSED,
+                             uint32_t inputDepthAttachmentIndex = VK_ATTACHMENT_UNUSED)
 {
     return {TestStepType::BIND_PIPELINE,
-            BindPipelineData{frag, depthTest, depthWrite, depthCompareOp, stencilTest, stencilCompareOp, stencilPassOp,
-                             stencilFailOp, depthFailOp, stencilCompareMask, stencilWriteMask, stencilReference, blend,
-                             colorWriteMask, alphaToCoverage}};
+            BindPipelineData{frag, depthTest, depthWrite, depthCompareOp, stencilTest,
+                             VkStencilOpState{stencilFailOp, stencilPassOp, depthFailOp, stencilCompareOp,
+                                              stencilCompareMask, stencilWriteMask, stencilReference},
+                             blend, colorWriteMask, creationFlags, colorAttachmentIndex, inputColorAttachmentIndex,
+                             inputDepthAttachmentIndex}};
 }
 
 static TestStep bindBlendPipeline(VkCompareOp depthCompareOp, DepthWrite depthWrite, Blend blend,
                                   VkColorComponentFlags colorWriteMask = 0xF,
-                                  AlphaToCoverage alphaToCoverage      = AlphaToCoverage::DISABLE)
+                                  uint32_t creationFlags               = NO_PIPELINE_CREATION_FLAGS)
 {
     return {TestStepType::BIND_PIPELINE,
             BindPipelineData{FS::BASIC, DepthTest::ENABLE, depthWrite, depthCompareOp, StencilTest::DISABLE,
-                             VK_COMPARE_OP_GREATER, VK_STENCIL_OP_ZERO, VK_STENCIL_OP_ZERO, VK_STENCIL_OP_ZERO, 0xFF,
-                             0xFF, 0, blend, colorWriteMask, alphaToCoverage}};
+                             VkStencilOpState{}, blend, colorWriteMask, creationFlags, 0, VK_ATTACHMENT_UNUSED,
+                             VK_ATTACHMENT_UNUSED}};
 }
 
-static TestStep beginRenderPass(VkAttachmentLoadOp depthLoadOp   = VK_ATTACHMENT_LOAD_OP_CLEAR,
-                                float depthClearValue            = 1.0f,
+static TestStep bindInputPipeline(VkCompareOp depthCompareOp, FS frag = FS::BASIC,
+                                  DepthTest depthTest = DepthTest::ENABLE, DepthWrite depthWrite = DepthWrite::ENABLE,
+                                  uint32_t colorAttachmentIndex      = 0,
+                                  uint32_t inputColorAttachmentIndex = VK_ATTACHMENT_UNUSED,
+                                  uint32_t inputDepthAttachmentIndex = VK_ATTACHMENT_UNUSED)
+{
+    return {TestStepType::BIND_PIPELINE,
+            BindPipelineData{frag, depthTest, depthWrite, depthCompareOp, StencilTest::DISABLE, VkStencilOpState{},
+                             Blend::DISABLE, 0xF, NO_PIPELINE_CREATION_FLAGS, colorAttachmentIndex,
+                             inputColorAttachmentIndex, inputDepthAttachmentIndex}};
+}
+
+static TestStep beginRenderPass(VkAttachmentLoadOp loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR, float depthClearValue = 1.0f,
                                 VkAttachmentStoreOp depthStoreOp = VK_ATTACHMENT_STORE_OP_STORE,
                                 uint32_t stencilClearValue = 0, uint32_t depthImageIndex = 0,
                                 uint32_t depthImageLayer = 0)
 {
+    DE_ASSERT(depthImageIndex < DEPTH_IMAGE_COUNT);
+    DE_ASSERT(depthImageLayer < DEPTH_LAYER_COUNT);
+
     if (depthImageIndex)
         depthImageLayer = 0;
 
-    return {TestStepType::BEGIN_RENDER_PASS, BeginRenderPassData{depthLoadOp, depthStoreOp, depthClearValue,
+    return {TestStepType::BEGIN_RENDER_PASS, BeginRenderPassData{loadOp, depthStoreOp, depthClearValue,
                                                                  stencilClearValue, depthImageIndex, depthImageLayer}};
+}
+
+static TestStep nextSubpass()
+{
+    return {TestStepType::NEXT_SUBPASS};
 }
 
 static TestStep endRenderPass(void)
@@ -312,6 +369,11 @@ static TestStep endSecondary(void)
     return {TestStepType::END_SECONDARY};
 }
 
+static TestStep setLayout(ImageType imageType, VkImageLayout newLayout, uint32_t depthImageIndex = 0)
+{
+    return {TestStepType::SET_LAYOUT, SetLayoutData{imageType, newLayout, depthImageIndex}};
+}
+
 } // namespace StepHelpers
 
 VkImageCreateInfo makeImageCreateInfo(VkFormat format, uint32_t size, VkImageUsageFlags usage, uint32_t arrayLayers = 1)
@@ -327,15 +389,6 @@ VkImageCreateInfo makeImageCreateInfo(VkFormat format, uint32_t size, VkImageUsa
     return imageCreateInfo;
 }
 
-// number of depth image used in tests
-const uint32_t DEPTH_IMAGE_COUNT = 3;
-
-// number of depth image layers available in first d/s image
-const uint32_t DEPTH_LAYER_COUNT = 3;
-
-// dimensions of the shared color and depth/stencil images
-const uint32_t IMAGE_SIZE = 1024;
-
 // Tests operate on large images; to avoid recreating images for each instance, share them.
 struct SharedData : public tcu::SharedResourceBase
 {
@@ -343,7 +396,7 @@ struct SharedData : public tcu::SharedResourceBase
     VkFormat depthStencilFormat      = VK_FORMAT_D24_UNORM_S8_UINT;
     const VkDeviceSize outBufferSize = 2 * sizeof(tcu::Vec4) + 2 * sizeof(uint32_t);
 
-    std::shared_ptr<ImageWithBuffer> colorBuffer;
+    std::shared_ptr<ImageWithMemory> colorImage[COLOR_IMAGE_COUNT];
     std::shared_ptr<ImageWithMemory> depthStencilBuffer[DEPTH_IMAGE_COUNT];
     std::shared_ptr<ImageWithMemory> copyImage;
     std::shared_ptr<ImageWithMemory> storeImage;
@@ -352,16 +405,18 @@ struct SharedData : public tcu::SharedResourceBase
     std::shared_ptr<BufferWithMemory> outBuffer;
 
     // we need to store all views under shared_ptr to make SharedData copyable
-    std::shared_ptr<std::array<Move<VkImageView>, DEPTH_IMAGE_COUNT + DEPTH_LAYER_COUNT + 1>> imageViewsArrayPtr;
+    std::shared_ptr<std::array<Move<VkImageView>, IMAGE_VIEWS_COUNT>> imageViewsArrayPtr;
 
-    // we don't use DEPTH_IMAGE_COUNT * DEPTH_LAYER_COUNT ds views; we only use first row and first column
+    VkImageView colorViews[COLOR_IMAGE_COUNT];
     VkImageView depthStencilViews[DEPTH_IMAGE_COUNT][DEPTH_LAYER_COUNT];
+    VkImageView depthViews[DEPTH_IMAGE_COUNT][DEPTH_LAYER_COUNT];
     VkImageView storeView;
 
     void setup(Context &context, uint32_t imageSize);
     void reset() override
     {
-        colorBuffer.reset();
+        for (uint32_t i = 0; i < COLOR_IMAGE_COUNT; ++i)
+            colorImage[i].reset();
         copyImage.reset();
         storeImage.reset();
         copyBuffer.reset();
@@ -375,7 +430,7 @@ struct SharedData : public tcu::SharedResourceBase
 void SharedData::setup(Context &context, uint32_t imageSize)
 {
     // setup shared data only once
-    if (colorBuffer)
+    if (colorImage[0])
         return;
 
     const auto &vki           = context.getInstanceInterface();
@@ -384,8 +439,17 @@ void SharedData::setup(Context &context, uint32_t imageSize)
     auto device               = context.getDevice();
     auto &allocator           = context.getDefaultAllocator();
 
-    const VkExtent3D imageExtent = {imageSize, imageSize, 1};
-    auto dsIsr = makeImageSubresourceRange(VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT, 0u, 1u, 0u, 1u);
+    auto colorIsr = makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u);
+    auto dsIsr    = makeImageSubresourceRange(VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT, 0u, 1u, 0u, 1u);
+    auto depthIsr = makeImageSubresourceRange(VK_IMAGE_ASPECT_DEPTH_BIT, 0u, 1u, 0u, 1u);
+
+    // define helper functions for cleaner code
+    auto makeIWM = [&vk, device, &allocator](const VkImageCreateInfo &ici, MemoryRequirement memReq)
+    { return std::make_shared<ImageWithMemory>(vk, device, allocator, ici, memReq); };
+    auto makeIV = [&vk, device](VkImage image, VkFormat format, const VkImageSubresourceRange &subresourceRange)
+    { return makeImageView(vk, device, image, VK_IMAGE_VIEW_TYPE_2D, format, subresourceRange); };
+    auto makeBWM = [&vk, device, &allocator](const VkBufferCreateInfo &bci)
+    { return std::make_shared<BufferWithMemory>(vk, device, allocator, bci, MemoryRequirement::HostVisible); };
 
     // check which of required DS formats is supported
     VkFormatProperties formatProperties;
@@ -397,64 +461,95 @@ void SharedData::setup(Context &context, uint32_t imageSize)
         vki.getPhysicalDeviceFormatProperties(physicalDevice, depthStencilFormat, &formatProperties);
     }
 
+    VkImageUsageFlags imageUsage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | //
+                                   VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+
     // if format supports transfer destination add it to usage as some tests need it
-    VkImageUsageFlags imageUsage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-    feature                      = VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+    feature = VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
     if (formatProperties.optimalTilingFeatures & feature)
         imageUsage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+
+#ifndef CTS_USES_VULKANSC
+    const bool isFeedbackLoopLayoutSupported =
+        context.isDeviceFunctionalitySupported("VK_EXT_attachment_feedback_loop_layout");
+
+    if (isFeedbackLoopLayoutSupported)
+        imageUsage |= VK_IMAGE_USAGE_ATTACHMENT_FEEDBACK_LOOP_BIT_EXT;
+#endif
 
     // define images for depth/stencil attachment (first one hase <DEPTH_LAYER_COUNT> layers)
     auto dsCreateInfo = makeImageCreateInfo(depthStencilFormat, imageSize, imageUsage, DEPTH_LAYER_COUNT);
     for (uint32_t i = 0; i < DEPTH_IMAGE_COUNT; ++i)
     {
-        depthStencilBuffer[i] =
-            std::make_shared<ImageWithMemory>(vk, device, allocator, dsCreateInfo, MemoryRequirement::Any);
+        depthStencilBuffer[i] = makeIWM(dsCreateInfo, MemoryRequirement::Any);
 
         // all images except the first one have one layer, to not increase complexity unnecessarily
         dsCreateInfo.arrayLayers = 1;
     }
 
     uint32_t imageViewIndex = 0;
-    imageViewsArrayPtr = std::make_shared<std::array<Move<VkImageView>, DEPTH_IMAGE_COUNT + DEPTH_LAYER_COUNT + 1>>();
+    imageViewsArrayPtr      = std::make_shared<std::array<Move<VkImageView>, IMAGE_VIEWS_COUNT>>();
 
     // define image view for layer 0 of each of depth/stencil image
     for (uint32_t i = 0; i < DEPTH_IMAGE_COUNT; i++)
     {
         auto dsImage = **depthStencilBuffer[i];
-        auto view    = makeImageView(vk, device, dsImage, VK_IMAGE_VIEW_TYPE_2D, depthStencilFormat, dsIsr);
 
+        auto view                              = makeIV(dsImage, depthStencilFormat, dsIsr);
         imageViewsArrayPtr->at(imageViewIndex) = view;
         depthStencilViews[i][0]                = *imageViewsArrayPtr->at(imageViewIndex++);
+
+        view                                   = makeIV(dsImage, depthStencilFormat, depthIsr);
+        imageViewsArrayPtr->at(imageViewIndex) = view;
+        depthViews[i][0]                       = *imageViewsArrayPtr->at(imageViewIndex++);
     }
 
     // define image view for each layer of first depth/stencil image (we omit first layer as we created view for it)
+    VkImage dsImage = **depthStencilBuffer[0];
     for (uint32_t i = 1; i < DEPTH_LAYER_COUNT; i++)
     {
-        auto dsImage         = **depthStencilBuffer[0];
-        dsIsr.baseArrayLayer = i;
-        auto view            = makeImageView(vk, device, dsImage, VK_IMAGE_VIEW_TYPE_2D, depthStencilFormat, dsIsr);
+        dsIsr.baseArrayLayer    = i;
+        depthIsr.baseArrayLayer = i;
 
+        auto view                              = makeIV(dsImage, depthStencilFormat, dsIsr);
         imageViewsArrayPtr->at(imageViewIndex) = view;
         depthStencilViews[0][i]                = *imageViewsArrayPtr->at(imageViewIndex++);
+
+        view                                   = makeIV(dsImage, depthStencilFormat, depthIsr);
+        imageViewsArrayPtr->at(imageViewIndex) = view;
+        depthViews[0][i]                       = *imageViewsArrayPtr->at(imageViewIndex++);
     }
-    dsIsr.baseArrayLayer = 0;
+    dsIsr.baseArrayLayer    = 0;
+    depthIsr.baseArrayLayer = 0;
 
     // define image for color attachment
-    imageUsage  = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
-    colorBuffer = std::make_shared<ImageWithBuffer>(vk, device, allocator, imageExtent, colorFormat, imageUsage,
-                                                    VK_IMAGE_TYPE_2D);
+    imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT |
+                 VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+#ifndef CTS_USES_VULKANSC
+    if (isFeedbackLoopLayoutSupported)
+        imageUsage |= VK_IMAGE_USAGE_ATTACHMENT_FEEDBACK_LOOP_BIT_EXT;
+#endif
+
+    auto colorCreateInfo = makeImageCreateInfo(colorFormat, imageSize, imageUsage, 1);
+    for (uint32_t i = 0; i < COLOR_IMAGE_COUNT; i++)
+    {
+        colorImage[i] = makeIWM(colorCreateInfo, MemoryRequirement::Any);
+
+        auto view                              = makeIV(**colorImage[i], colorFormat, colorIsr);
+        imageViewsArrayPtr->at(imageViewIndex) = view;
+        colorViews[i]                          = *imageViewsArrayPtr->at(imageViewIndex++);
+    }
 
     // define image for copy operations
     dsCreateInfo.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-    copyImage          = std::make_shared<ImageWithMemory>(vk, device, allocator, dsCreateInfo, MemoryRequirement::Any);
+    copyImage          = makeIWM(dsCreateInfo, MemoryRequirement::Any);
 
     // define image for store operations
     imageUsage           = VK_IMAGE_USAGE_STORAGE_BIT;
-    auto colorCreateInfo = makeImageCreateInfo(colorFormat, 4, imageUsage, 1);
-    auto colorIsr        = makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u);
-    storeImage = std::make_shared<ImageWithMemory>(vk, device, allocator, colorCreateInfo, MemoryRequirement::Any);
+    auto storeCreateInfo = makeImageCreateInfo(colorFormat, 4, imageUsage, 1);
+    storeImage           = makeIWM(storeCreateInfo, MemoryRequirement::Any);
 
-    auto view = makeImageView(vk, device, **storeImage, VK_IMAGE_VIEW_TYPE_2D, colorFormat, colorIsr);
+    auto view                              = makeIV(**storeImage, colorFormat, colorIsr);
     imageViewsArrayPtr->at(imageViewIndex) = view;
     storeView                              = *imageViewsArrayPtr->at(imageViewIndex++);
 
@@ -462,14 +557,13 @@ void SharedData::setup(Context &context, uint32_t imageSize)
     auto bufferUsage                = VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
     const uint32_t copyBufferSize   = imageSize * imageSize * 5; // enough to store data for D32_SFLOAT_S8_UINT
     const auto copyBufferCreateInfo = makeBufferCreateInfo(copyBufferSize, bufferUsage);
-    copyBuffer =
-        std::make_shared<BufferWithMemory>(vk, device, allocator, copyBufferCreateInfo, MemoryRequirement::HostVisible);
+
+    copyBuffer = makeBWM(copyBufferCreateInfo);
 
     // define buffer used for cases with atomic operations and for verification with compute shader
     bufferUsage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
     const auto outBufferCreateInfo = makeBufferCreateInfo(outBufferSize, bufferUsage);
-    outBuffer =
-        std::make_shared<BufferWithMemory>(vk, device, allocator, outBufferCreateInfo, MemoryRequirement::HostVisible);
+    outBuffer                      = makeBWM(outBufferCreateInfo);
 }
 
 class LRZTestInstance : public vkt::TestInstance
@@ -484,11 +578,72 @@ public:
 protected:
     struct FramebufferState
     {
-        tcu::Vec4 color;
+        tcu::Vec4 color[COLOR_IMAGE_COUNT];
         float depth[DEPTH_IMAGE_COUNT][DEPTH_LAYER_COUNT];
         uint32_t stencil;
     };
 
+    struct SubpassInfo
+    {
+        FS frag;
+        bool useAttachmentAccess;
+
+        SubpassInfo(FS fs) : frag(fs), useAttachmentAccess(false)
+        {
+        }
+    };
+
+    struct RenderingResources
+    {
+        Move<VkRenderPass> renderPass;
+        Move<VkFramebuffer> framebuffer;
+        uint32_t colorAttachmentCount;
+        std::vector<SubpassInfo> subpassInfoVect;
+
+        RenderingResources(uint32_t cAttachmentCount, std::vector<SubpassInfo> &subpassIVect)
+            : colorAttachmentCount(cAttachmentCount)
+            , subpassInfoVect(std::move(subpassIVect))
+        {
+        }
+        RenderingResources(RenderingResources &&rr)
+        {
+            renderPass           = rr.renderPass;
+            framebuffer          = rr.framebuffer;
+            colorAttachmentCount = rr.colorAttachmentCount;
+            subpassInfoVect      = std::move(rr.subpassInfoVect);
+        }
+    };
+
+    struct PipelineBindings
+    {
+        Move<VkDescriptorSetLayout> descriptorSetLayout;
+        std::vector<Move<VkDescriptorSet>> descriptorSetVect;
+        PipelineLayoutWrapper pipelineLayout;
+
+        PipelineBindings(void)                                = default;
+        PipelineBindings(const PipelineBindings &)            = delete;
+        PipelineBindings &operator=(const PipelineBindings &) = delete;
+    };
+
+    struct RenderPassConstructionConfiguration
+    {
+        std::reference_wrapper<const BeginRenderPassData> renderPassDataRef;
+        VkImageLayout colorLayout;
+        VkImageLayout dsLayout;
+        uint32_t renderPassIndex;
+    };
+
+    struct RenderPassExecutionConfiguration
+    {
+        std::reference_wrapper<const RenderingResources> renderingResourcesRef;
+        std::reference_wrapper<const BeginRenderPassData> renderPassDataRef;
+        VkRect2D renderArea;
+        uint32_t flags;
+        VkImageLayout colorLayout;
+        VkImageLayout dsLayout;
+    };
+
+protected:
     void preprocessSteps();
 
     tcu::Vec4 calculateExpectedColor(uint32_t y) const;
@@ -499,44 +654,56 @@ protected:
     template <typename T>
     bool doesCompareOpPass(VkCompareOp op, T ref, T val) const;
 
-    const PipelineLayoutWrapper &getGraphicsPipelineLayout(FS frag);
-    void preparePipelines(VkRenderPass renderPass);
+    void prepareRenderingResources();
+    void prepareSampler();
+    void prepareGraphicsPipelines();
+    void prepareDescriptors();
+    void prepareInitialLayoutTransitions();
+
+    std::tuple<VkPipelineStageFlags, VkAccessFlags, VkPipelineStageFlags, VkAccessFlags> getSubpassDependency(
+        const std::vector<SubpassInfo> &subpassInfoVect, uint32_t nextSubpassIndex) const;
 
     template <uint32_t Version>
-    Move<VkRenderPass> makeRenderPass(const VkAttachmentLoadOp loadOperation) const;
+    Move<VkRenderPass> makeRenderPass(const RenderPassConstructionConfiguration &rpConfig) const;
 
     void beginRendering(const DeviceInterface &vk, const VkCommandBuffer cmdBuffer,
-                        const std::vector<Move<VkRenderPass>> &renderPassVect, const VkFramebuffer framebuffer,
-                        const VkRect2D &renderArea, uint32_t flags, VkAttachmentLoadOp depthLoadOp, float depthClear,
-                        uint32_t stencilClear, uint32_t depthImage, uint32_t depthLayer) const;
+                        const RenderPassExecutionConfiguration &rpeConfig) const;
+    void nextSubpass(const DeviceInterface &vk, const VkCommandBuffer cmdBuffer, //
+                     uint32_t renderPassIndex, uint32_t nextSubpassIndex) const;
     void endRendering(const DeviceInterface &vk, const VkCommandBuffer cmdBuffer) const;
+
+private:
+    // define subresource ranges for color and depth/stencil attachments
+    const VkImageAspectFlags DS_ASPECT      = VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
+    const VkImageSubresourceRange COLOR_ISR = makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u);
+    const VkImageSubresourceRange DS_ISR    = makeImageSubresourceRange(DS_ASPECT, 0u, 1u, 0u, 1u);
 
 private:
     const TestParams &m_testParams;
     GroupParams m_groupParams;
     SharedData &m_sharedData;
 
+    std::deque<TestStep> m_processedStepDeque;
+
     std::vector<float> m_blitDepthsVect;
-    std::vector<const BindPipelineData *> m_pipelineDataVect;
     std::vector<int32_t> m_suspendResumeCountPerRenderingVect;
-    std::vector<TestStep> m_processedStepVect;
 
-    uint32_t m_highestUsedDepthImageIndex                 = 0;
-    uint32_t m_highestUsedDepthImageLayer                 = 0;
-    bool m_hasRenderPassWithLoadOpLoad                    = false;
-    std::size_t m_numberOfRequiredSecondaryCommandBuffers = 0ULL;
-    bool m_hasCustomSecondary                             = false;
-
-    const uint32_t m_imageSize     = IMAGE_SIZE;
-    const VkExtent3D m_imageExtent = {m_imageSize, m_imageSize, 1};
-
-    // define subresource ranges for color and depth/stencil attachments
-    const VkImageAspectFlags m_dsAspect      = VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
-    const VkImageSubresourceRange m_colorIsr = makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u);
-    const VkImageSubresourceRange m_dsIsr    = makeImageSubresourceRange(m_dsAspect, 0u, 1u, 0u, 1u);
-
-    std::vector<PipelineLayoutWrapper> m_graphicsPipelineLayoutVect;
+    std::vector<RenderingResources> m_renderingResourcesVect;
     std::vector<GraphicsPipelineWrapper> m_pipelineVect;
+
+    Move<VkDescriptorPool> m_descriptorPool;
+    Move<VkSampler> m_sampler;
+
+    std::map<FS, PipelineBindings> m_graphicsBindingMap;
+    PipelineBindings m_computeBinding;
+    std::vector<std::shared_ptr<ImageWithMemory>> m_blitImagesVect;
+    std::vector<VkImageMemoryBarrier> m_layoutTransitionBarriers;
+
+    std::size_t m_numberOfRequiredSecondaryCommandBuffers = 0ULL;
+
+    bool m_useDynamicRendering = false;
+    bool m_useCustomSecondary  = false;
+    bool m_useSampler          = false;
 };
 
 LRZTestInstance::LRZTestInstance(Context &context, const TestParams &testParams, const SharedGroupParams groupParams,
@@ -545,15 +712,46 @@ LRZTestInstance::LRZTestInstance(Context &context, const TestParams &testParams,
     , m_testParams(testParams)
     , m_groupParams(*groupParams)
     , m_sharedData(sharedData)
+    , m_useDynamicRendering(groupParams->renderingType == RENDERING_TYPE_DYNAMIC_RENDERING)
 {
 #ifndef CTS_USES_VULKANSC
-    // to increase coverage and reduce redundancy when shader object extension is supported
-    // use it for tests that operate on secondary command buffers
+    // to increase coverage and reduce redundancy use shader object extension only when it is supported;
+    // we try to use SO in DR tests that operate on secondary command buffers
     if (m_context.getShaderObjectFeaturesEXT().shaderObject && m_groupParams.useSecondaryCmdBuffer)
     {
-        m_groupParams.pipelineConstructionType = (m_groupParams.secondaryCmdBufferCompletelyContainsDynamicRenderpass) ?
-                                                     PIPELINE_CONSTRUCTION_TYPE_SHADER_OBJECT_UNLINKED_SPIRV :
-                                                     PIPELINE_CONSTRUCTION_TYPE_SHADER_OBJECT_LINKED_BINARY;
+        bool usesImageLoad    = false;
+        bool usesSubpassInput = false;
+
+        // do additional checks if we can use shader object extension for this test
+        for (const auto &testStep : m_testParams.stepVect)
+        {
+            if (testStep.type == TestStepType::BIND_PIPELINE)
+            {
+                const auto &bpd = std::get<BindPipelineData>(testStep.data);
+                usesImageLoad |= (bpd.frag == FS::TEXEL_FETCH_COLOR_ATTACHMENT) || //
+                                 (bpd.frag == FS::TEXEL_FETCH_DS_ATTACHMENT);
+
+                usesSubpassInput |= (bpd.frag == FS::SUBPASS_INPUT_COLOR_ATTACHMENT) || //
+                                    (bpd.frag == FS::SUBPASS_INPUT_DS_ATTACHMENT) ||    //
+                                    (bpd.frag == FS::SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE);
+            }
+        }
+
+        const auto aflDynamicStateFeatures = m_context.getAttachmentFeedbackLoopDynamicStateFeaturesEXT();
+        const bool aflDynamicState         = aflDynamicStateFeatures.attachmentFeedbackLoopDynamicState;
+
+        bool useShaderObject = true;
+
+        // we cannot use shader object extension if test uses image load or subpass input and attachment feedback loop dynamic state is not supported
+        if ((usesImageLoad || usesSubpassInput) && !aflDynamicState)
+            useShaderObject = false;
+
+        // override pipeline construction type to use shader object extension if possible
+        if (useShaderObject)
+            m_groupParams.pipelineConstructionType =
+                (m_groupParams.secondaryCmdBufferCompletelyContainsDynamicRenderpass) ?
+                    PIPELINE_CONSTRUCTION_TYPE_SHADER_OBJECT_UNLINKED_SPIRV :
+                    PIPELINE_CONSTRUCTION_TYPE_SHADER_OBJECT_LINKED_BINARY;
     }
 #endif // CTS_USES_VULKANSC
 }
@@ -567,165 +765,44 @@ tcu::TestStatus LRZTestInstance::iterate(void)
     auto queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
 
     // some test configurations require altering sequence of steps
+    // for exmple when rendering should be done in secondary command buffers
     preprocessSteps();
 
-    ImageWithBuffer &colorBuffer = *m_sharedData.colorBuffer;
-    BufferWithMemory &outBuffer  = *m_sharedData.outBuffer;
+    if (m_useSampler)
+        prepareSampler();
 
-    auto makeRenderPassFunc = &LRZTestInstance::makeRenderPass<1u>;
-    if (m_groupParams.renderingType == RENDERING_TYPE_RENDERPASS2)
-        makeRenderPassFunc = &LRZTestInstance::makeRenderPass<2u>;
-
-    // create renderPasses if test doesn't use dynamic rendering
-    std::vector<Move<VkRenderPass>> renderPassVect;
-    const bool useDynamicRendering = m_groupParams.renderingType == RENDERING_TYPE_DYNAMIC_RENDERING;
-    if (!useDynamicRendering)
-    {
-        renderPassVect.push_back(std::invoke(makeRenderPassFunc, this, VK_ATTACHMENT_LOAD_OP_CLEAR));
-        if (m_hasRenderPassWithLoadOpLoad)
-            renderPassVect.push_back(std::invoke(makeRenderPassFunc, this, VK_ATTACHMENT_LOAD_OP_LOAD));
-    }
-
-    // create descriptor pool
-    const auto descriptorPool = DescriptorPoolBuilder()
-                                    .addType(VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2)
-                                    .addType(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2)
-                                    .build(vk, device, 1u, 3u);
-
-    // FS::ATOMIC fragment shader needs access to buffer for atomic
-    const auto fsStorageBufferSetLayout =
-        DescriptorSetLayoutBuilder()
-            .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_FRAGMENT_BIT)
-            .build(vk, device);
-    const auto fsStorageBufferDescriptorSet = makeDescriptorSet(vk, device, *descriptorPool, *fsStorageBufferSetLayout);
-
-    // FS::IMAGE_STORE fragment shader needs access to storage image for imageStore operation
-    const auto fsStorageImageSetLayout =
-        DescriptorSetLayoutBuilder()
-            .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, VK_SHADER_STAGE_FRAGMENT_BIT)
-            .build(vk, device);
-    const auto fsStorageImageDescriptorSet = makeDescriptorSet(vk, device, *descriptorPool, *fsStorageImageSetLayout);
-
-    // compute shader needs access to rendered image and buffer with expected results
-    const auto computeSetLayout = DescriptorSetLayoutBuilder()
-                                      .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, VK_SHADER_STAGE_COMPUTE_BIT)
-                                      .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_COMPUTE_BIT)
-                                      .build(vk, device);
-    const auto computeDescriptorSet = makeDescriptorSet(vk, device, *descriptorPool, *computeSetLayout);
-
-    // create all needed graphics pipeline layouts with push constant for draw data;
-    // order of layouts should be the same as order of returned values in getGraphicsPipelineLayout
-    const auto nh                                  = VK_NULL_HANDLE;
-    const auto pct                                 = m_groupParams.pipelineConstructionType;
-    const auto vfShaderState                       = VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_VERTEX_BIT;
-    const VkPushConstantRange graphicsPushConstant = {vfShaderState, 0u, sizeof(DrawData)};
-    VkDescriptorSetLayout descriptorSets[]{nh, *fsStorageBufferSetLayout, *fsStorageImageSetLayout};
-    for (const auto ds : descriptorSets)
-        m_graphicsPipelineLayoutVect.emplace_back(pct, vk, device, ds, &graphicsPushConstant);
-
-    // create all neeede pipelines
-    preparePipelines(!useDynamicRendering ? *renderPassVect[0] : nh);
+    prepareRenderingResources();
+    prepareDescriptors();
+    prepareGraphicsPipelines();
 
     // define image create info for blit images
     const VkImageUsageFlags blitImageUsage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     VkImageCreateInfo imageCreateInfo      = makeImageCreateInfo(m_sharedData.depthStencilFormat, 1, blitImageUsage);
 
-    std::vector<std::shared_ptr<ImageWithMemory>> blitImagesVect;
+    m_blitImagesVect.reserve(m_blitDepthsVect.size());
     for (std::size_t d = 0; d < m_blitDepthsVect.size(); ++d)
-        blitImagesVect.push_back(
+        m_blitImagesVect.push_back(
             std::make_shared<ImageWithMemory>(vk, device, allocator, imageCreateInfo, MemoryRequirement::Any));
 
-    // creatr required number of framebufers
-    Move<VkFramebuffer> framebuffer[DEPTH_IMAGE_COUNT][DEPTH_LAYER_COUNT];
-    VkImageView iamgeViews[]{colorBuffer.getImageView(), nh};
-    for (uint32_t i = 0; !useDynamicRendering && i <= m_highestUsedDepthImageIndex; ++i)
-    {
-        iamgeViews[1]     = m_sharedData.depthStencilViews[i][0];
-        framebuffer[i][0] = makeFramebuffer(vk, device, *renderPassVect[0], 2, iamgeViews, m_imageSize, m_imageSize);
-    }
-    for (uint32_t i = 0; !useDynamicRendering && i <= m_highestUsedDepthImageLayer; ++i)
-    {
-        iamgeViews[1]     = m_sharedData.depthStencilViews[0][i];
-        framebuffer[0][i] = makeFramebuffer(vk, device, *renderPassVect[0], 2, iamgeViews, m_imageSize, m_imageSize);
-    }
+    prepareInitialLayoutTransitions();
 
-    // calculate expected result on CPU before executing GPU commands
-    tcu::Vec4 expectedEven = calculateExpectedColor(0);
-    tcu::Vec4 expectedOdd  = calculateExpectedColor(1);
-
-    const auto outBufferAlloc = outBuffer.getAllocation();
-    float *outBufferData      = static_cast<float *>(outBufferAlloc.getHostPtr());
-
-    // store expected results for even and odd rows in compute buffer
-    const VkDeviceSize vec4Size = sizeof(tcu::Vec4);
-    std::memcpy(outBufferData, expectedEven.getPtr(), vec4Size);
-    std::memcpy(outBufferData + 4, expectedOdd.getPtr(), vec4Size);
+    // calculate expected result for even and odd rows
+    BufferWithMemory &outBuffer = *m_sharedData.outBuffer;
+    const auto outBufferAlloc   = outBuffer.getAllocation();
+    tcu::Vec4 *outBufferData    = static_cast<tcu::Vec4 *>(outBufferAlloc.getHostPtr());
+    outBufferData[0]            = calculateExpectedColor(0);
+    outBufferData[1]            = calculateExpectedColor(1);
 
     // at the end of compute buffer we store a flag that indicates if test passed;
     // if compute shader writes 1 to this flag, it means that rendered image was incorrect
     static_cast<uint32_t *>(outBufferAlloc.getHostPtr())[8] = 0u;
     flushAlloc(vk, device, outBufferAlloc);
 
-    // update descriptor sets for some fragment shaders that need descriptors
-    const auto dbDescInfo = makeDescriptorBufferInfo(*outBuffer, 0, m_sharedData.outBufferSize);
-    DescriptorSetUpdateBuilder()
-        .writeSingle(*fsStorageBufferDescriptorSet, DescriptorSetUpdateBuilder::Location::binding(0u),
-                     VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, &dbDescInfo)
-        .update(vk, device);
-
-    auto diDescInfo = makeDescriptorImageInfo(VK_NULL_HANDLE, m_sharedData.storeView, VK_IMAGE_LAYOUT_GENERAL);
-    DescriptorSetUpdateBuilder()
-        .writeSingle(*fsStorageImageDescriptorSet, DescriptorSetUpdateBuilder::Location::binding(0u),
-                     VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &diDescInfo)
-        .update(vk, device);
-
-    // update descriptor set for compute shader
-    diDescInfo.imageView = iamgeViews[0];
-    DescriptorSetUpdateBuilder()
-        .writeSingle(*computeDescriptorSet, DescriptorSetUpdateBuilder::Location::binding(0u),
-                     VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &diDescInfo)
-        .writeSingle(*computeDescriptorSet, DescriptorSetUpdateBuilder::Location::binding(1u),
-                     VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, &dbDescInfo)
-        .update(vk, device);
-
     // create compute pipeline that will be used to verify rendered image
     const auto &bc = m_context.getBinaryCollection();
     ShaderWrapper cs(vk, device, bc.get("comp"));
-    auto computePipelineLayout = makePipelineLayout(vk, device, *computeSetLayout);
-    const auto computePipeline = makeComputePipeline(vk, device, *computePipelineLayout, cs.getModule());
-
-    // define required layout transition barriers
-    auto initialImageBarrier = makeImageMemoryBarrier(0, VK_ACCESS_MEMORY_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
-                                                      VK_IMAGE_LAYOUT_GENERAL, colorBuffer.getImage(), m_colorIsr);
-    std::vector layoutTransitionBarriers{initialImageBarrier};
-
-    // transition store image
-    initialImageBarrier.image = **m_sharedData.storeImage;
-    layoutTransitionBarriers.push_back(initialImageBarrier);
-
-    // transition depth images
-    initialImageBarrier.subresourceRange            = m_dsIsr;
-    initialImageBarrier.subresourceRange.layerCount = DEPTH_LAYER_COUNT;
-    for (uint32_t i = 0; i < DEPTH_IMAGE_COUNT; ++i)
-    {
-        initialImageBarrier.image = **m_sharedData.depthStencilBuffer[i];
-        layoutTransitionBarriers.push_back(initialImageBarrier);
-
-        // only first image has multiple layers
-        initialImageBarrier.subresourceRange.layerCount = 1;
-    }
-
-    // transition copy image
-    initialImageBarrier.image            = **m_sharedData.copyImage;
-    initialImageBarrier.subresourceRange = m_dsIsr;
-    layoutTransitionBarriers.push_back(initialImageBarrier);
-
-    // transition images used for blit steps
-    for (const auto &bi : blitImagesVect)
-    {
-        initialImageBarrier.image = **bi;
-        layoutTransitionBarriers.push_back(initialImageBarrier);
-    }
+    const auto computePipelineLayout = makePipelineLayout(vk, device, *m_computeBinding.descriptorSetLayout);
+    const auto computePipeline       = makeComputePipeline(vk, device, *computePipelineLayout, cs.getModule());
 
     auto cmdPool       = makeCommandPool(vk, device, queueFamilyIndex);
     auto primCmdBuffer = allocateCommandBuffer(vk, device, *cmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY);
@@ -762,7 +839,7 @@ tcu::TestStatus LRZTestInstance::iterate(void)
         {
             commandBufBeginParams.flags |= VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT;
             commonRenderingFlags = VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT;
-            if (m_hasCustomSecondary)
+            if (m_useCustomSecondary)
                 commonRenderingFlags |= VK_RENDERING_CONTENTS_INLINE_BIT_KHR;
         }
 
@@ -771,54 +848,69 @@ tcu::TestStatus LRZTestInstance::iterate(void)
     }
 #endif // CTS_USES_VULKANSC
 
-    // VUID-vkCmdPipelineBarrier-srcStageMask-03937
+    // execute all image layout transitions
     vk.cmdPipelineBarrier(cmdBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0u, 0u,
-                          nullptr, 0u, nullptr, static_cast<uint32_t>(layoutTransitionBarriers.size()),
-                          layoutTransitionBarriers.data());
+                          nullptr, 0u, nullptr, static_cast<uint32_t>(m_layoutTransitionBarriers.size()),
+                          m_layoutTransitionBarriers.data());
 
     // if needed setup all blit images with clear values
-    for (size_t i = 0; i < blitImagesVect.size(); ++i)
+    for (size_t i = 0; i < m_blitImagesVect.size(); ++i)
     {
         const auto clearDepth = makeClearDepthStencilValue(m_blitDepthsVect[i], 0);
-        vk.cmdClearDepthStencilImage(cmdBuffer, **blitImagesVect[i], VK_IMAGE_LAYOUT_GENERAL, &clearDepth, 1, &m_dsIsr);
+        vk.cmdClearDepthStencilImage(cmdBuffer, **m_blitImagesVect[i], VK_IMAGE_LAYOUT_GENERAL, &clearDepth, 1,
+                                     &DS_ISR);
     }
 
     // wait for blits to be finished before starting render pass
     const auto postBlitMemoryBarrier =
         makeMemoryBarrier(VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_MEMORY_WRITE_BIT | VK_ACCESS_MEMORY_READ_BIT);
     vk.cmdPipelineBarrier(cmdBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0u,
-                          !blitImagesVect.empty(), &postBlitMemoryBarrier, 0u, nullptr, 0u, nullptr);
+                          !m_blitImagesVect.empty(), &postBlitMemoryBarrier, 0u, nullptr, 0u, nullptr);
 
     uint32_t renderPassIndex = 0;
+    uint32_t subpassIndex    = 0;
     uint32_t pipelineIndex   = 0;
     uint32_t blitImageIndex  = 0;
     uint32_t secondaryIndex  = 0;
-    const auto renderArea    = makeRect2D(tcu::UVec2(m_imageSize));
-    const auto isl           = makeImageSubresourceLayers(m_dsIsr.aspectMask, 0u, 0, 1);
+    const auto isl           = makeImageSubresourceLayers(DS_ISR.aspectMask, 0u, 0, 1);
+
+    BeginRenderPassData emptyBrpd{};
+    RenderPassExecutionConfiguration rpeConfig{std::cref(m_renderingResourcesVect[0]), std::cref(emptyBrpd)};
+    rpeConfig.colorLayout = VK_IMAGE_LAYOUT_GENERAL;
+    rpeConfig.renderArea  = makeRect2D(tcu::UVec2(IMAGE_SIZE));
+
+    VkImageLayout dsImageLayout[DEPTH_IMAGE_COUNT];
+    for (uint32_t i = 0; i < DEPTH_IMAGE_COUNT; ++i)
+        dsImageLayout[i] = VK_IMAGE_LAYOUT_GENERAL;
 
     const BeginRenderPassData *currentRenderpassData = nullptr;
     const BindPipelineData *currentPipelineData      = nullptr;
 
-    DE_UNREF(renderPassIndex);
-
     // execute all test steps in requested order
-    for (const auto &testStep : m_processedStepVect)
+    for (const auto &testStep : m_processedStepDeque)
     {
         auto currStep = testStep.type;
         if (currStep == TestStepType::BEGIN_RENDER_PASS)
         {
             uint32_t renderingFlag = 0;
+            subpassIndex           = 0;
+
 #ifndef CTS_USES_VULKANSC
             if (m_suspendResumeCountPerRenderingVect[renderPassIndex] > 0)
                 renderingFlag = VK_RENDERING_SUSPENDING_BIT;
 #endif // CTS_USES_VULKANSC
 
-            currentRenderpassData = std::get_if<BeginRenderPassData>(&testStep.data);
-            beginRendering(vk, cmdBuffer, renderPassVect,
-                           *framebuffer[currentRenderpassData->depthImageIndex][currentRenderpassData->depthImageLayer],
-                           renderArea, commonRenderingFlags | renderingFlag, currentRenderpassData->depthLoadOp,
-                           currentRenderpassData->depthClearValue, currentRenderpassData->stencilClearValue,
-                           currentRenderpassData->depthImageIndex, currentRenderpassData->depthImageLayer);
+            currentRenderpassData           = std::get_if<BeginRenderPassData>(&testStep.data);
+            rpeConfig.renderingResourcesRef = std::cref(m_renderingResourcesVect[renderPassIndex]);
+            rpeConfig.renderPassDataRef     = std::cref(*currentRenderpassData);
+            rpeConfig.flags                 = commonRenderingFlags | renderingFlag;
+            rpeConfig.dsLayout              = dsImageLayout[currentRenderpassData->depthImageIndex];
+
+            beginRendering(vk, cmdBuffer, rpeConfig);
+        }
+        else if (currStep == TestStepType::NEXT_SUBPASS)
+        {
+            nextSubpass(vk, cmdBuffer, renderPassIndex, ++subpassIndex);
         }
         else if (currStep == TestStepType::END_RENDER_PASS)
         {
@@ -831,20 +923,52 @@ tcu::TestStatus LRZTestInstance::iterate(void)
 #ifndef CTS_USES_VULKANSC
             DE_ASSERT(currentRenderpassData);
 
-            uint32_t renderingFlag = VK_RENDERING_RESUMING_BIT;
+            rpeConfig.flags = VK_RENDERING_RESUMING_BIT;
 
             // if this render pass will be suspended once again then we need to also add suspending flag
             if (m_suspendResumeCountPerRenderingVect[renderPassIndex] > 1)
-                renderingFlag |= VK_RENDERING_SUSPENDING_BIT;
+                rpeConfig.flags |= VK_RENDERING_SUSPENDING_BIT;
             --m_suspendResumeCountPerRenderingVect[renderPassIndex];
 
             endRendering(vk, cmdBuffer);
-            beginRendering(vk, cmdBuffer, renderPassVect,
-                           *framebuffer[currentRenderpassData->depthImageIndex][currentRenderpassData->depthImageLayer],
-                           renderArea, renderingFlag, currentRenderpassData->depthLoadOp,
-                           currentRenderpassData->depthClearValue, currentRenderpassData->stencilClearValue,
-                           currentRenderpassData->depthImageIndex, currentRenderpassData->depthImageLayer);
+            beginRendering(vk, cmdBuffer, rpeConfig);
 #endif // CTS_USES_VULKANSC
+        }
+        else if (currStep == TestStepType::SET_COLOR_ATTACHMENT_LOCATION)
+        {
+#ifndef CTS_USES_VULKANSC
+            auto *ad = std::get_if<AttachmentData>(&testStep.data);
+
+            std::array<uint32_t, COLOR_IMAGE_COUNT> colorAttachmentLocations;
+            colorAttachmentLocations.fill(VK_ATTACHMENT_UNUSED);
+            colorAttachmentLocations[ad->colorImageIndex] = 0;
+
+            VkRenderingAttachmentLocationInfoKHR locationInfo = initVulkanStructure();
+            locationInfo.colorAttachmentCount      = m_renderingResourcesVect[renderPassIndex].colorAttachmentCount;
+            locationInfo.pColorAttachmentLocations = colorAttachmentLocations.data();
+
+            vk.cmdSetRenderingAttachmentLocations(cmdBuffer, &locationInfo);
+#endif
+        }
+        else if (currStep == TestStepType::SET_INPUT_ATTACHMENTS)
+        {
+#ifndef CTS_USES_VULKANSC
+            auto *ad             = std::get_if<AttachmentData>(&testStep.data);
+            auto inputColorIndex = ad->colorImageIndex;
+
+            auto colorAttachmentCount = m_renderingResourcesVect[renderPassIndex].colorAttachmentCount;
+            std::array<uint32_t, COLOR_IMAGE_COUNT> colorAttachmentInputIndices;
+            colorAttachmentInputIndices.fill(VK_ATTACHMENT_UNUSED);
+            if (inputColorIndex < COLOR_IMAGE_COUNT)
+                colorAttachmentInputIndices[inputColorIndex] = 0;
+
+            VkRenderingInputAttachmentIndexInfoKHR inputAttachmentIndexInfo = initVulkanStructure();
+            inputAttachmentIndexInfo.colorAttachmentCount                   = colorAttachmentCount;
+            inputAttachmentIndexInfo.pColorAttachmentInputIndices           = colorAttachmentInputIndices.data();
+            inputAttachmentIndexInfo.pDepthInputAttachmentIndex             = &ad->depthImageIndex;
+
+            vk.cmdSetRenderingInputAttachmentIndices(cmdBuffer, &inputAttachmentIndexInfo);
+#endif
         }
         else if (currStep == TestStepType::BIND_PIPELINE)
         {
@@ -853,21 +977,29 @@ tcu::TestStatus LRZTestInstance::iterate(void)
         }
         else if (currStep == TestStepType::DRAW)
         {
-            auto dd         = std::get<DrawData>(testStep.data);
-            dd.height       = static_cast<float>(m_imageSize);
-            const auto &gpl = getGraphicsPipelineLayout(currentPipelineData->frag);
-            vk.cmdPushConstants(cmdBuffer, *gpl, vfShaderState, 0u, sizeof(DrawData), &dd);
+            auto dd                  = std::get<DrawData>(testStep.data);
+            dd.height                = static_cast<float>(IMAGE_SIZE);
+            const auto frag          = currentPipelineData->frag;
+            const auto &gpb          = m_graphicsBindingMap.at(frag);
+            const auto vfShaderState = VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_VERTEX_BIT;
+            vk.cmdPushConstants(cmdBuffer, *gpb.pipelineLayout, vfShaderState, 0u, sizeof(DrawData), &dd);
 
-            auto bp                       = VK_PIPELINE_BIND_POINT_GRAPHICS;
-            VkDescriptorSet descriptorSet = nh;
-            if (currentPipelineData->frag == FS::ATOMIC)
-                descriptorSet = *fsStorageBufferDescriptorSet;
-            else if (currentPipelineData->frag == FS::IMAGE_STORE)
-                descriptorSet = *fsStorageImageDescriptorSet;
-            if (descriptorSet != nh)
-                vk.cmdBindDescriptorSets(cmdBuffer, bp, *gpl, 0u, 1, &descriptorSet, 0u, nullptr);
+            if (!gpb.descriptorSetVect.empty())
+            {
+                const auto bp                 = VK_PIPELINE_BIND_POINT_GRAPHICS;
+                VkDescriptorSet descriptorSet = *gpb.descriptorSetVect[0];
 
-            uint32_t ininstanceCount = (dd.mode == DrawMode::FULL_QUAD) ? 1u : (m_imageSize / 2u);
+                // if there are more than one descriptor sets, then we need to select the correct one
+                if (gpb.descriptorSetVect.size() > 1)
+                {
+                    const auto icai = currentPipelineData->inputColorAttachmentIndex;
+                    if ((frag == FS::SUBPASS_INPUT_COLOR_ATTACHMENT) && (icai < gpb.descriptorSetVect.size()))
+                        descriptorSet = *gpb.descriptorSetVect[icai];
+                }
+                vk.cmdBindDescriptorSets(cmdBuffer, bp, *gpb.pipelineLayout, 0u, 1, &descriptorSet, 0u, nullptr);
+            }
+
+            uint32_t ininstanceCount = (dd.mode == DrawMode::FULL_QUAD) ? 1u : (IMAGE_SIZE / 2u);
             vk.cmdDraw(cmdBuffer, 4u, ininstanceCount, 0u, 0u);
         }
         else if (currStep == TestStepType::BEGIN_SECONDARY)
@@ -883,18 +1015,41 @@ tcu::TestStatus LRZTestInstance::iterate(void)
             cmdBuffer = *primCmdBuffer;
             vk.cmdExecuteCommands(cmdBuffer, 1u, &*secCmdBufferVect[secondaryIndex++]);
         }
-        else if (currStep == TestStepType::BARRIER)
+        else if (currStep == TestStepType::SET_LAYOUT)
+        {
+            auto sld                     = std::get<SetLayoutData>(testStep.data);
+            bool isColorImage            = (sld.imageType == ImageType::COLOR);
+            auto image                   = **m_sharedData.colorImage[0];
+            const auto &subresourceRange = isColorImage ? COLOR_ISR : DS_ISR;
+            VkImageLayout oldLayout      = rpeConfig.colorLayout;
+
+            if (isColorImage)
+                rpeConfig.colorLayout = sld.newLayout;
+            else
+            {
+                image                              = **m_sharedData.depthStencilBuffer[sld.depthImageIndex];
+                oldLayout                          = dsImageLayout[sld.depthImageIndex];
+                dsImageLayout[sld.depthImageIndex] = sld.newLayout;
+            }
+
+            auto access  = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+            auto barrier = makeImageMemoryBarrier(access, access, oldLayout, sld.newLayout, image, subresourceRange);
+            auto stage   = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+            vk.cmdPipelineBarrier(cmdBuffer, stage, stage, 0u, 0u, nullptr, 0u, nullptr, 1u, &barrier);
+        }
+        else if (currStep == TestStepType::MEMORY_BARRIER)
         {
             // barrier step should not be called inside render pass
             DE_ASSERT(!currentRenderpassData);
 
             // by default assume barrier betwean two render passes
-            auto srcStage = VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+            auto srcStage = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT |
+                            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
             VkAccessFlags srcAccess = VK_ACCESS_MEMORY_WRITE_BIT;
-            auto dstStage           = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | srcStage;
+            auto dstStage           = srcStage;
             auto dstAccess          = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
 
-            auto &bd = std::get<BarrierData>(testStep.data);
+            auto &bd = std::get<MemoryBarrierData>(testStep.data);
             if ((bd.prevStep == TestStepType::CLEAR_IMAGE) || (bd.prevStep == TestStepType::BLIT) ||
                 (bd.prevStep == TestStepType::COPY_BUFFER) || (bd.prevStep == TestStepType::COPY_IMAGE))
             {
@@ -915,9 +1070,9 @@ tcu::TestStatus LRZTestInstance::iterate(void)
         else if (currStep == TestStepType::CLEAR_ATTACHMENT)
         {
             auto cd = std::get<ClearBlitCopyData>(testStep.data);
-            const VkClearRect clearRect{renderArea, 0u, 1u};
+            const VkClearRect clearRect{rpeConfig.renderArea, 0u, 1u};
             const auto clearValue = makeClearValueDepthStencil(cd.depth, 0);
-            const VkClearAttachment clearAttachment{m_dsIsr.aspectMask, 0u, clearValue};
+            const VkClearAttachment clearAttachment{DS_ISR.aspectMask, 0u, clearValue};
             vk.cmdClearAttachments(cmdBuffer, 1, &clearAttachment, 1, &clearRect);
         }
         else if (currStep == TestStepType::CLEAR_IMAGE)
@@ -926,9 +1081,9 @@ tcu::TestStatus LRZTestInstance::iterate(void)
             auto cd                  = std::get<ClearBlitCopyData>(testStep.data);
             const auto clearValue    = makeClearValueDepthStencil(cd.depth, 0);
             auto &depthStencilBuffer = *m_sharedData.depthStencilBuffer[cd.depthImageIndex];
-            auto dsIsr               = m_dsIsr;
+            auto dsIsr               = DS_ISR;
             dsIsr.baseArrayLayer     = cd.depthImageLayer;
-            vk.cmdClearDepthStencilImage(cmdBuffer, *depthStencilBuffer, VK_IMAGE_LAYOUT_GENERAL,
+            vk.cmdClearDepthStencilImage(cmdBuffer, *depthStencilBuffer, dsImageLayout[cd.depthImageIndex],
                                          &clearValue.depthStencil, 1, &dsIsr);
         }
         else if (currStep == TestStepType::BLIT)
@@ -937,11 +1092,11 @@ tcu::TestStatus LRZTestInstance::iterate(void)
             auto cd                  = std::get<ClearBlitCopyData>(testStep.data);
             auto &depthStencilBuffer = *m_sharedData.depthStencilBuffer[cd.depthImageIndex];
 
-            VkImageBlit blitRegion{isl, {{}, {1, 1, 1}}, isl, {{}, {(int32_t)m_imageSize, (int32_t)m_imageSize, 1}}};
+            VkImageBlit blitRegion{isl, {{}, {1, 1, 1}}, isl, {{}, {(int32_t)IMAGE_SIZE, (int32_t)IMAGE_SIZE, 1}}};
             blitRegion.dstSubresource.baseArrayLayer = cd.depthImageLayer;
 
-            vk.cmdBlitImage(cmdBuffer, **blitImagesVect[blitImageIndex++], VK_IMAGE_LAYOUT_GENERAL, *depthStencilBuffer,
-                            VK_IMAGE_LAYOUT_GENERAL, 1, &blitRegion, VK_FILTER_NEAREST);
+            vk.cmdBlitImage(cmdBuffer, **m_blitImagesVect[blitImageIndex++], VK_IMAGE_LAYOUT_GENERAL,
+                            *depthStencilBuffer, dsImageLayout[cd.depthImageIndex], 1, &blitRegion, VK_FILTER_NEAREST);
         }
         else if (currStep == TestStepType::COPY_BUFFER)
         {
@@ -953,7 +1108,7 @@ tcu::TestStatus LRZTestInstance::iterate(void)
             // wait for previous operations on copyImage to be finished
             auto imageBarrier =
                 makeImageMemoryBarrier(VK_ACCESS_MEMORY_READ_BIT, VK_ACCESS_MEMORY_WRITE_BIT, VK_IMAGE_LAYOUT_GENERAL,
-                                       VK_IMAGE_LAYOUT_GENERAL, copyImage, m_dsIsr);
+                                       VK_IMAGE_LAYOUT_GENERAL, copyImage, DS_ISR);
             vk.cmdPipelineBarrier(cmdBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0u, 0u,
                                   nullptr, 0u, nullptr, 1u, &imageBarrier);
 
@@ -961,7 +1116,7 @@ tcu::TestStatus LRZTestInstance::iterate(void)
             // and set it to specified depth value first and then copy whole image to buffer
             const auto clearValue = makeClearValueDepthStencil(cd.depth, 0);
             vk.cmdClearDepthStencilImage(cmdBuffer, copyImage, VK_IMAGE_LAYOUT_GENERAL, &clearValue.depthStencil, 1,
-                                         &m_dsIsr);
+                                         &DS_ISR);
 
             // wait for clear
             imageBarrier.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
@@ -970,7 +1125,7 @@ tcu::TestStatus LRZTestInstance::iterate(void)
                                   nullptr, 0u, nullptr, 1u, &imageBarrier);
 
             // copy image to buffer
-            auto imageCopy                        = makeBufferImageCopy(m_imageExtent, isl);
+            auto imageCopy                        = makeBufferImageCopy({IMAGE_SIZE, IMAGE_SIZE, 1}, isl);
             imageCopy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
             vk.cmdCopyImageToBuffer(cmdBuffer, copyImage, VK_IMAGE_LAYOUT_GENERAL, copyBuffer, 1, &imageCopy);
 
@@ -990,20 +1145,20 @@ tcu::TestStatus LRZTestInstance::iterate(void)
             auto depthStencilBuffer = **m_sharedData.depthStencilBuffer[cd.depthImageIndex];
             auto copyImage          = **m_sharedData.copyImage;
 
-            VkImageCopy imageCopy{isl, {}, isl, {}, m_imageExtent};
+            VkImageCopy imageCopy{isl, {}, isl, {}, {IMAGE_SIZE, IMAGE_SIZE, 1}};
             imageCopy.dstSubresource.baseArrayLayer = cd.depthImageLayer;
 
             // wait for previous operations on copyImage to be finished
             auto imageBarrier =
                 makeImageMemoryBarrier(VK_ACCESS_MEMORY_READ_BIT, VK_ACCESS_MEMORY_WRITE_BIT, VK_IMAGE_LAYOUT_GENERAL,
-                                       VK_IMAGE_LAYOUT_GENERAL, copyImage, m_dsIsr);
+                                       VK_IMAGE_LAYOUT_GENERAL, copyImage, DS_ISR);
             vk.cmdPipelineBarrier(cmdBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0u, 0U,
                                   nullptr, 0u, nullptr, 1u, &imageBarrier);
 
             // set copy image to specified depth value
             const auto clearValue = makeClearValueDepthStencil(cd.depth, 0);
             vk.cmdClearDepthStencilImage(cmdBuffer, copyImage, VK_IMAGE_LAYOUT_GENERAL, &clearValue.depthStencil, 1,
-                                         &m_dsIsr);
+                                         &DS_ISR);
 
             // make sure that data is in copyImage and also that previous operations on depthStencilBuffer are finished
             auto bufferBarrier = makeMemoryBarrier(VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT,
@@ -1027,12 +1182,13 @@ tcu::TestStatus LRZTestInstance::iterate(void)
     // dispatch verification compute shader
     auto bp = VK_PIPELINE_BIND_POINT_COMPUTE;
     vk.cmdBindPipeline(cmdBuffer, bp, *computePipeline);
-    vk.cmdBindDescriptorSets(cmdBuffer, bp, *computePipelineLayout, 0u, 1u, &*computeDescriptorSet, 0u, nullptr);
-    vk.cmdDispatch(cmdBuffer, m_imageSize, m_imageSize, 1);
+    vk.cmdBindDescriptorSets(cmdBuffer, bp, *computePipelineLayout, 0u, 1u, &*m_computeBinding.descriptorSetVect[0], 0u,
+                             nullptr);
+    vk.cmdDispatch(cmdBuffer, IMAGE_SIZE, IMAGE_SIZE, 1);
 
     // copy rendered image to host visible buffer so we can display it if the test fails
-    tcu::IVec2 imageSize(m_imageSize, m_imageSize);
-    copyImageToBuffer(vk, cmdBuffer, colorBuffer.getImage(), colorBuffer.getBuffer(), imageSize,
+    tcu::IVec2 imageSize(IMAGE_SIZE, IMAGE_SIZE);
+    copyImageToBuffer(vk, cmdBuffer, **m_sharedData.colorImage[0], **m_sharedData.copyBuffer, imageSize,
                       VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_GENERAL);
 
     endCommandBuffer(vk, cmdBuffer);
@@ -1048,9 +1204,9 @@ tcu::TestStatus LRZTestInstance::iterate(void)
         return tcu::TestStatus::pass("Pass");
 
     // log image if test failed
-    const Allocation &imageAllocation = m_sharedData.colorBuffer->getBufferAllocation();
+    const Allocation &imageAllocation = m_sharedData.copyBuffer->getAllocation();
     invalidateAlloc(vk, device, imageAllocation);
-    tcu::PixelBufferAccess resultAccess(mapVkFormat(m_sharedData.colorFormat), m_imageSize, m_imageSize, 1,
+    tcu::PixelBufferAccess resultAccess(mapVkFormat(m_sharedData.colorFormat), IMAGE_SIZE, IMAGE_SIZE, 1,
                                         imageAllocation.getHostPtr());
     m_context.getTestContext().getLog() << tcu::TestLog::Image("Result", "", resultAccess);
 
@@ -1059,11 +1215,12 @@ tcu::TestStatus LRZTestInstance::iterate(void)
 
 void LRZTestInstance::preprocessSteps()
 {
-    uint32_t customSuspendResumeCount    = 0;
+    uint32_t pipelineCount            = 0;
+    uint32_t renderPassCount          = 0;
+    uint32_t customSuspendResumeCount = 0;
+
     bool renderingFullyInSecondaries     = false;
     bool renderingPartiallyInSecondaries = false;
-
-    const bool useDynamicRendering = m_groupParams.renderingType == RENDERING_TYPE_DYNAMIC_RENDERING;
 
     if (m_groupParams.useSecondaryCmdBuffer)
     {
@@ -1083,13 +1240,7 @@ void LRZTestInstance::preprocessSteps()
         }
         if (currStep == TestStepType::BEGIN_RENDER_PASS)
         {
-            const auto &brpData = std::get<BeginRenderPassData>(testStep.data);
-
-            // memorize highest depth image and layer used in render pass steps to know how many framebuffers we need to create
-            m_highestUsedDepthImageIndex = std::max(brpData.depthImageIndex, m_highestUsedDepthImageIndex);
-            m_highestUsedDepthImageLayer = std::max(brpData.depthImageLayer, m_highestUsedDepthImageLayer);
-
-            m_hasRenderPassWithLoadOpLoad |= (brpData.depthLoadOp == VK_ATTACHMENT_LOAD_OP_LOAD);
+            ++renderPassCount;
             continue;
         }
         if (currStep == TestStepType::END_RENDER_PASS)
@@ -1103,13 +1254,13 @@ void LRZTestInstance::preprocessSteps()
         {
             // memorize rendering suspending/resuming steps only when dynamic
             // rendering and it is not partially contained in secondaries
-            customSuspendResumeCount += (useDynamicRendering && !renderingPartiallyInSecondaries);
+            customSuspendResumeCount += (m_useDynamicRendering && !renderingPartiallyInSecondaries);
             continue;
         }
         if (currStep == TestStepType::BEGIN_SECONDARY)
         {
             ++m_numberOfRequiredSecondaryCommandBuffers;
-            m_hasCustomSecondary            = true;
+            m_useCustomSecondary            = true;
             renderingFullyInSecondaries     = false;
             renderingPartiallyInSecondaries = false;
             continue;
@@ -1119,23 +1270,34 @@ void LRZTestInstance::preprocessSteps()
         if (currStep != TestStepType::BIND_PIPELINE)
             continue;
 
-        m_pipelineDataVect.push_back(&std::get<BindPipelineData>(testStep.data));
+        const auto frag = std::get<BindPipelineData>(testStep.data).frag;
+        m_graphicsBindingMap.try_emplace(frag);
+        if ((frag == FS::TEXEL_FETCH_COLOR_ATTACHMENT) || (frag == FS::TEXEL_FETCH_DS_ATTACHMENT))
+            m_useSampler = true;
+
+        ++pipelineCount;
     }
 
+    uint32_t colorAttachmentIndex      = 0;
+    uint32_t inputColorAttachmentIndex = VK_ATTACHMENT_UNUSED;
+    uint32_t inputDepthAttachmentIndex = VK_ATTACHMENT_UNUSED;
+
+    m_renderingResourcesVect.reserve(renderPassCount);
+    m_pipelineVect.reserve(pipelineCount);
+
     // when rendering is fully or partially in secondary command buffers,
-    // we need one secondary command buffer per render pass (there is as many renderpasses as
-    // there are entries in m_suspendResumeCountPerRendering vector)
+    // we need one secondary command buffer per renderpass
     if (renderingFullyInSecondaries || renderingPartiallyInSecondaries)
-        m_numberOfRequiredSecondaryCommandBuffers = m_suspendResumeCountPerRenderingVect.size();
+        m_numberOfRequiredSecondaryCommandBuffers = renderPassCount;
 
     // define variable that will store previous step
-    auto prevStep = TestStepType::BARRIER;
+    auto prevStep = TestStepType::MEMORY_BARRIER;
 
     // insert/remove some test steps depending on test configuration
     for (const auto &testStep : m_testParams.stepVect)
     {
-        auto currStep      = testStep.type;
-        auto addToStepVect = true;
+        auto currStep       = testStep.type;
+        auto addToStepDeque = true;
 
         if (currStep == TestStepType::BEGIN_RENDER_PASS)
         {
@@ -1143,54 +1305,97 @@ void LRZTestInstance::preprocessSteps()
             if ((prevStep == TestStepType::END_RENDER_PASS) || (prevStep == TestStepType::BLIT) ||
                 (prevStep == TestStepType::CLEAR_IMAGE) || (prevStep == TestStepType::COPY_BUFFER) ||
                 (prevStep == TestStepType::COPY_IMAGE))
-                m_processedStepVect.emplace_back(TestStepType::BARRIER, BarrierData{prevStep, currStep});
+                m_processedStepDeque.emplace_back(TestStepType::MEMORY_BARRIER, MemoryBarrierData{prevStep, currStep});
 
             // before starting rendering prepend step in which we start recording to secondary
             if (renderingFullyInSecondaries)
-                m_processedStepVect.emplace_back(TestStepType::BEGIN_SECONDARY);
+                m_processedStepDeque.emplace_back(TestStepType::BEGIN_SECONDARY);
 
-            m_processedStepVect.push_back(testStep);
+            m_processedStepDeque.push_back(testStep);
 
             // after rendering append step in which we start recording to secondary
             if (renderingPartiallyInSecondaries)
-                m_processedStepVect.emplace_back(TestStepType::BEGIN_SECONDARY);
+                m_processedStepDeque.emplace_back(TestStepType::BEGIN_SECONDARY);
 
-            addToStepVect = false;
+            addToStepDeque = false;
         }
         else if (currStep == TestStepType::END_RENDER_PASS)
         {
             if (renderingPartiallyInSecondaries)
-                m_processedStepVect.emplace_back(TestStepType::END_SECONDARY);
-            m_processedStepVect.push_back(testStep);
+                m_processedStepDeque.emplace_back(TestStepType::END_SECONDARY);
+            m_processedStepDeque.push_back(testStep);
             if (renderingFullyInSecondaries)
-                m_processedStepVect.emplace_back(TestStepType::END_SECONDARY);
+                m_processedStepDeque.emplace_back(TestStepType::END_SECONDARY);
 
-            addToStepVect = false;
+            addToStepDeque = false;
         }
         else if (currStep == TestStepType::SUSPEND_RESUME_RENDERING)
         {
             // include this step only for dynamic rendering but not when rendering is partialy contained in secondaries
-            addToStepVect = (useDynamicRendering && !renderingPartiallyInSecondaries);
+            addToStepDeque = (m_useDynamicRendering && !renderingPartiallyInSecondaries);
+        }
+        else if ((currStep == TestStepType::BIND_PIPELINE) && m_useDynamicRendering)
+        {
+            const auto *bpd     = std::get_if<BindPipelineData>(&testStep.data);
+            uint32_t colorIndex = bpd->colorAttachmentIndex;
+            uint32_t inputColor = bpd->inputColorAttachmentIndex;
+            uint32_t inputDepth = bpd->inputDepthAttachmentIndex;
+
+            const bool requireLocationMapping = (colorIndex != colorAttachmentIndex);
+            const bool requireInputMapping    = (inputColor != inputColorAttachmentIndex) || //
+                                             (inputDepth != inputDepthAttachmentIndex);
+
+            if (requireLocationMapping || requireInputMapping)
+            {
+                colorAttachmentIndex      = colorIndex;
+                inputColorAttachmentIndex = inputColor;
+                inputDepthAttachmentIndex = inputDepth;
+
+                // vkCmdSetRenderingInputAttachmentIndices and vkCmdSetRenderingAttachmentLocations
+                // can be called only in comand buffer in which rendering was started
+                if (renderingPartiallyInSecondaries)
+                {
+                    // if we just began secondary in previous step then we can just pop this step;
+                    // if some steps were recorded in secondary then we need to end it and start new one
+                    if (m_processedStepDeque.back().type == TestStepType::BEGIN_SECONDARY)
+                        m_processedStepDeque.pop_back();
+                    else
+                    {
+                        ++m_numberOfRequiredSecondaryCommandBuffers;
+                        m_processedStepDeque.emplace_back(TestStepType::END_SECONDARY);
+                    }
+                }
+
+                if (requireLocationMapping)
+                    m_processedStepDeque.emplace_back(TestStepType::SET_COLOR_ATTACHMENT_LOCATION,
+                                                      AttachmentData{colorIndex, VK_ATTACHMENT_UNUSED});
+                if (requireInputMapping)
+                    m_processedStepDeque.emplace_back(TestStepType::SET_INPUT_ATTACHMENTS,
+                                                      AttachmentData{inputColor, inputDepth});
+
+                if (renderingPartiallyInSecondaries)
+                    m_processedStepDeque.emplace_back(TestStepType::BEGIN_SECONDARY);
+            }
         }
         else if ((currStep == TestStepType::BLIT) || (testStep.type == TestStepType::CLEAR_IMAGE))
         {
             // insert additional barrier step if previus step was renderpass, clear or blit
             if ((prevStep == TestStepType::END_RENDER_PASS) || (prevStep == TestStepType::BLIT) ||
                 (prevStep == TestStepType::CLEAR_IMAGE))
-                m_processedStepVect.emplace_back(TestStepType::BARRIER, BarrierData{prevStep, currStep});
+                m_processedStepDeque.emplace_back(TestStepType::MEMORY_BARRIER, MemoryBarrierData{prevStep, currStep});
         }
-        else if (testStep.type == TestStepType::BARRIER)
-            DE_ASSERT(true); // barrier steps should not be added manualy
+        else if (testStep.type == TestStepType::MEMORY_BARRIER)
+            DE_ASSERT(true); // memory barrier steps should not be added manualy
 
         prevStep = testStep.type;
-        if (addToStepVect)
-            m_processedStepVect.push_back(testStep);
+        if (addToStepDeque)
+            m_processedStepDeque.push_back(testStep);
     }
 }
 
 tcu::Vec4 LRZTestInstance::calculateExpectedColor(uint32_t y) const
 {
-    FramebufferState fb{{0, 0, 0, 0}, {}, 0};
+    FramebufferState fb{{{0, 0, 0, 0}, {0, 0, 0, 0}}, {}, 0};
     bool isRowOdd                         = (y % 2);
     uint32_t depthImageIndex              = 0;
     uint32_t depthImageLayer              = 0;
@@ -1206,12 +1411,13 @@ tcu::Vec4 LRZTestInstance::calculateExpectedColor(uint32_t y) const
             depthImageIndex  = brpd.depthImageIndex;
             depthImageLayer  = brpd.depthImageLayer;
 
-            if (brpd.depthLoadOp != VK_ATTACHMENT_LOAD_OP_CLEAR)
+            if (brpd.loadOp != VK_ATTACHMENT_LOAD_OP_CLEAR)
                 continue;
 
-            fb.color   = tcu::Vec4(0, 0, 0, 1);
-            fb.stencil = brpd.stencilClearValue;
+            for (uint32_t i = 0; i < COLOR_IMAGE_COUNT; ++i)
+                fb.color[i] = tcu::Vec4(0, 0, 0, 1);
 
+            fb.stencil                                 = brpd.stencilClearValue;
             fb.depth[depthImageIndex][depthImageLayer] = brpd.depthClearValue;
         }
         else if (tType == TestStepType::BIND_PIPELINE)
@@ -1246,19 +1452,20 @@ tcu::Vec4 LRZTestInstance::calculateExpectedColor(uint32_t y) const
             fb.depth[cbd.depthImageIndex][cbd.depthImageLayer] = cbd.depth;
         }
         else if ((tType == TestStepType::END_RENDER_PASS) || (tType == TestStepType::SUSPEND_RESUME_RENDERING) ||
-                 (tType == TestStepType::BEGIN_SECONDARY) || (tType == TestStepType::END_SECONDARY))
+                 (tType == TestStepType::NEXT_SUBPASS) || (tType == TestStepType::BEGIN_SECONDARY) ||
+                 (tType == TestStepType::END_SECONDARY) || (tType == TestStepType::SET_LAYOUT))
             continue; // noop
         else
             DE_ASSERT(false); // missing implementation for other test step types
     }
 
-    return fb.color;
+    return fb.color[0];
 }
 
 void LRZTestInstance::simulateDraw(FramebufferState &fb, uint32_t depthImageIndex, uint32_t depthImageLayer,
                                    const BindPipelineData &pipeline, const DrawData &dd) const
 {
-    if (pipeline.alphaToCoverage == AlphaToCoverage::ENABLE)
+    if (pipeline.creationFlags & PipelineCreationFlagsBit::USE_ALPHA_TO_COVERAGE)
     {
         float alpha = dd.color[3];
         if (alpha < 0.001f)
@@ -1272,20 +1479,20 @@ void LRZTestInstance::simulateDraw(FramebufferState &fb, uint32_t depthImageInde
     const bool stencilTestEnable = (pipeline.stencilTest == StencilTest::ENABLE);
     if (stencilTestEnable)
     {
-        uint32_t stencilRef = pipeline.stencilReference & pipeline.stencilCompareMask;
-        uint32_t stencilVal = fb.stencil & pipeline.stencilCompareMask;
-        stencilPass         = doesCompareOpPass(pipeline.stencilCompareOp, stencilRef, stencilVal);
+        const auto &stencil = pipeline.stencilState;
+        uint32_t stencilRef = stencil.reference & stencil.compareMask;
+        uint32_t stencilVal = fb.stencil & stencil.compareMask;
+        stencilPass         = doesCompareOpPass(stencil.compareOp, stencilRef, stencilVal);
 
         if (!stencilPass)
         {
-            fb.stencil = applyStencilOp(pipeline.stencilFailOp, fb.stencil, pipeline.stencilReference,
-                                        pipeline.stencilWriteMask);
+            fb.stencil = applyStencilOp(stencil.failOp, fb.stencil, stencil.reference, stencil.writeMask);
             return;
         }
     }
 
     float drawDepth = dd.depth;
-    float &fbDepth  = fb.depth[depthImageIndex][depthImageLayer];
+    float fbDepth   = fb.depth[depthImageIndex][depthImageLayer];
     if (std::set{FS::DEPTH_GREATER_OVERRIDE, FS::DEPTH_LESS_OVERRIDE, FS::WRITE_DEPTH_OVERRIDE}.count(pipeline.frag))
         drawDepth = 1.0f - dd.depth;
 
@@ -1296,40 +1503,66 @@ void LRZTestInstance::simulateDraw(FramebufferState &fb, uint32_t depthImageInde
         if (!depthPass)
         {
             if (stencilTestEnable)
-                fb.stencil = applyStencilOp(pipeline.stencilDepthFailOp, fb.stencil, pipeline.stencilReference,
-                                            pipeline.stencilWriteMask);
+            {
+                const auto &stencil = pipeline.stencilState;
+                fb.stencil = applyStencilOp(stencil.depthFailOp, fb.stencil, stencil.reference, stencil.writeMask);
+            }
             return;
         }
     }
 
     if (stencilTestEnable)
-        fb.stencil =
-            applyStencilOp(pipeline.stencilPassOp, fb.stencil, pipeline.stencilReference, pipeline.stencilWriteMask);
+    {
+        const auto &stencil = pipeline.stencilState;
+        fb.stencil          = applyStencilOp(stencil.passOp, fb.stencil, stencil.reference, stencil.writeMask);
+    }
 
-    fbDepth = (pipeline.depthWrite == DepthWrite::ENABLE) ? drawDepth : fbDepth;
-
+    bool blendingEnabled                 = (pipeline.blend == Blend::ENABLE);
     VkColorComponentFlags colorWriteMask = pipeline.colorWriteMask;
-    if (pipeline.blend == Blend::ENABLE)
+
+    uint32_t colorImageIndex = pipeline.colorAttachmentIndex;
+    tcu::Vec4 drawColor      = dd.color;
+    float drawAlpha          = 1.0f;
+    tcu::Vec4 fbColor        = fb.color[colorImageIndex];
+    tcu::Vec4 resultColor    = fbColor;
+
+    // some shaders perform programmatic blending
+    if ((pipeline.frag == FS::SUBPASS_INPUT_COLOR_ATTACHMENT) || (pipeline.frag == FS::SUBPASS_INPUT_DS_ATTACHMENT) ||
+        (pipeline.frag == FS::SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE) ||
+        (pipeline.frag == FS::TEXEL_FETCH_COLOR_ATTACHMENT) || (pipeline.frag == FS::TEXEL_FETCH_DS_ATTACHMENT))
+        blendingEnabled = true;
+
+    // shaders that read ds attachment blend with the depth value they read
+    if (pipeline.frag == FS::SUBPASS_INPUT_COLOR_ATTACHMENT)
     {
-        float drawAlpha = dd.color[3];
-        for (uint32_t channel = 0; channel < 4; channel++)
-        {
-            if (colorWriteMask & (VK_COLOR_COMPONENT_R_BIT << channel))
-            {
-                // alpha blending: src*srcAlpha + dst*(1-srcAlpha)
-                fb.color[channel] *= (1.0f - drawAlpha);
-                fb.color[channel] += (channel < 3) ? dd.color[channel] * drawAlpha : drawAlpha;
-            }
-        }
+        if (pipeline.inputColorAttachmentIndex < COLOR_IMAGE_COUNT)
+            fbColor = fb.color[pipeline.inputColorAttachmentIndex];
     }
-    else
+    else if ((pipeline.frag == FS::SUBPASS_INPUT_DS_ATTACHMENT) ||
+             (pipeline.frag == FS::SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE) ||
+             (pipeline.frag == FS::TEXEL_FETCH_DS_ATTACHMENT))
+        fbColor = tcu::Vec4(fbDepth);
+
+    // memorize alpha and set drawColor[3] to 1 to simplify blending code
+    if (blendingEnabled)
     {
-        for (uint32_t channel = 0; channel < 4; channel++)
-        {
-            if (colorWriteMask & (VK_COLOR_COMPONENT_R_BIT << channel))
-                fb.color[channel] = dd.color[channel];
-        }
+        drawAlpha    = drawColor[3];
+        drawColor[3] = 1.0f;
     }
+
+    for (uint32_t channel = 0; channel < 4; channel++)
+    {
+        if ((colorWriteMask & (VK_COLOR_COMPONENT_R_BIT << channel)) == 0)
+            continue;
+
+        resultColor[channel] = drawColor[channel] * drawAlpha;
+
+        // alpha blending: src*srcAlpha + dst*(1-srcAlpha)
+        resultColor[channel] += blendingEnabled * fbColor[channel] * (1.0f - drawAlpha);
+    }
+
+    fb.color[colorImageIndex]                  = resultColor;
+    fb.depth[depthImageIndex][depthImageLayer] = (pipeline.depthWrite == DepthWrite::ENABLE) ? drawDepth : fbDepth;
 }
 
 uint32_t LRZTestInstance::applyStencilOp(VkStencilOp op, uint32_t val, uint32_t ref, uint32_t writeMask) const
@@ -1394,34 +1627,135 @@ bool LRZTestInstance::doesCompareOpPass(VkCompareOp op, T ref, T val) const
     return false;
 }
 
-const PipelineLayoutWrapper &LRZTestInstance::getGraphicsPipelineLayout(FS frag)
+void LRZTestInstance::prepareRenderingResources()
 {
-    // pipelines that are used for atomic and image store operations have different pipeline layout;
-    // note order of layouts coresponds to order in m_graphicsPipelineLayoutVect
-    uint32_t layoutIndex = (frag == FS::ATOMIC) + 2 * (frag == FS::IMAGE_STORE);
-    return m_graphicsPipelineLayoutVect[layoutIndex];
+    const auto &vk    = m_context.getDeviceInterface();
+    const auto device = m_context.getDevice();
+
+    auto makeRenderPassFunc = &LRZTestInstance::makeRenderPass<1u>;
+    if (m_groupParams.renderingType == RENDERING_TYPE_RENDERPASS2)
+        makeRenderPassFunc = &LRZTestInstance::makeRenderPass<2u>;
+
+    uint32_t subpassIndex       = 0;
+    uint32_t depthImageIndex    = 0;
+    uint32_t depthImageLayer    = 0;
+    uint32_t maxColorImageIndex = 0;
+
+    BeginRenderPassData emptyBrpd{};
+    std::vector<SubpassInfo> subpassVect;
+    const VkImageLayout ilg = VK_IMAGE_LAYOUT_GENERAL;
+    RenderPassConstructionConfiguration renderPassConfig{std::cref(emptyBrpd), ilg, ilg, 0};
+
+    for (const auto &testStep : m_testParams.stepVect)
+    {
+        if (testStep.type == TestStepType::SET_LAYOUT)
+        {
+            auto sld = std::get<SetLayoutData>(testStep.data);
+            if (sld.imageType == ImageType::COLOR)
+                renderPassConfig.colorLayout = sld.newLayout;
+            else
+                renderPassConfig.dsLayout = sld.newLayout;
+        }
+        else if (testStep.type == TestStepType::BEGIN_RENDER_PASS)
+        {
+            const auto *brpd                   = std::get_if<BeginRenderPassData>(&testStep.data);
+            renderPassConfig.renderPassDataRef = std::cref(*brpd);
+            maxColorImageIndex                 = 0;
+            subpassIndex                       = 0;
+            depthImageIndex                    = brpd->depthImageIndex;
+            depthImageLayer                    = brpd->depthImageLayer;
+            subpassVect.clear();
+        }
+        else if (testStep.type == TestStepType::BIND_PIPELINE)
+        {
+            auto &bpd = std::get<BindPipelineData>(testStep.data);
+            if (subpassVect.size() < subpassIndex + 1)
+                subpassVect.emplace_back(bpd.frag);
+            maxColorImageIndex                            = std::max(maxColorImageIndex, bpd.colorAttachmentIndex);
+            subpassVect[subpassIndex].useAttachmentAccess = bool((bpd.creationFlags & USE_ATTACHMENT_ACCESS));
+        }
+        else if (testStep.type == TestStepType::NEXT_SUBPASS)
+        {
+            ++subpassIndex;
+        }
+        else if (testStep.type == TestStepType::END_RENDER_PASS)
+        {
+            m_renderingResourcesVect.emplace_back(maxColorImageIndex + 1, subpassVect);
+            if (m_useDynamicRendering)
+                continue;
+
+            VkImageView depthStencilView = m_sharedData.depthStencilViews[depthImageIndex][depthImageLayer];
+            VkImageView iamgeViews[2]{m_sharedData.colorViews[0], depthStencilView};
+
+            auto &rr       = m_renderingResourcesVect.back();
+            rr.renderPass  = std::invoke(makeRenderPassFunc, this, renderPassConfig);
+            rr.framebuffer = makeFramebuffer(vk, device, *rr.renderPass, 2, iamgeViews, IMAGE_SIZE, IMAGE_SIZE);
+
+            ++renderPassConfig.renderPassIndex;
+        }
+    }
 }
 
-void LRZTestInstance::preparePipelines(VkRenderPass renderPass)
+void LRZTestInstance::prepareSampler()
 {
-    const auto &vki     = m_context.getInstanceInterface();
-    const auto &vk      = m_context.getDeviceInterface();
-    auto device         = m_context.getDevice();
-    auto physicalDevice = m_context.getPhysicalDevice();
+    const auto &vk    = m_context.getDeviceInterface();
+    const auto device = m_context.getDevice();
 
-    const std::vector scissors{makeRect2D(m_imageSize, m_imageSize)};
-    const std::vector viewports{makeViewport(m_imageSize, m_imageSize)};
+    VkSamplerCreateInfo samplerCreateInfo = initVulkanStructure();
+    samplerCreateInfo.maxAnisotropy       = 1.0f;
 
-    // configure dynamic rendering info (used only when test does dynamic rendering)
+    m_sampler = createSampler(vk, device, &samplerCreateInfo);
+}
+
+void LRZTestInstance::prepareGraphicsPipelines()
+{
+    const auto ctx = m_context.getContextCommonData();
+
+    const std::vector scissors{makeRect2D(IMAGE_SIZE, IMAGE_SIZE)};
+    const std::vector viewports{makeViewport(IMAGE_SIZE, IMAGE_SIZE)};
+
+    // create all needed graphics pipeline layouts with push constant for draw data;
+    // order of layouts should be the same as order returned by getArrayedObjectIndex for given FS
+    const auto pct                = m_groupParams.pipelineConstructionType;
+    const auto vfShaderState      = VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_VERTEX_BIT;
+    const VkPushConstantRange pcr = {vfShaderState, 0u, sizeof(DrawData)};
+
+    for (auto it = m_graphicsBindingMap.begin(); it != m_graphicsBindingMap.end(); ++it)
+    {
+        auto &binding          = it->second;
+        binding.pipelineLayout = PipelineLayoutWrapper(pct, ctx.vkd, ctx.device, *binding.descriptorSetLayout, &pcr);
+    }
+
+    // configure dynamic rendering info
     PipelineRenderingCreateInfoWrapper renderingCreateInfoWrapper;
+    RenderingAttachmentLocationInfoWrapper locationInfoWrapper;
+    RenderingInputAttachmentIndexInfoWrapper inputAttachmentIndexWrapper;
+
 #ifndef CTS_USES_VULKANSC
+    std::array<VkFormat, COLOR_IMAGE_COUNT> colorAttachmentFormats;
+    colorAttachmentFormats.fill(m_sharedData.colorFormat);
+
     VkPipelineRenderingCreateInfo renderingCreateInfo = initVulkanStructure();
-    renderingCreateInfo.colorAttachmentCount          = 1;
-    renderingCreateInfo.pColorAttachmentFormats       = &m_sharedData.colorFormat;
+    renderingCreateInfo.colorAttachmentCount          = COLOR_IMAGE_COUNT;
+    renderingCreateInfo.pColorAttachmentFormats       = colorAttachmentFormats.data();
     renderingCreateInfo.depthAttachmentFormat         = m_sharedData.depthStencilFormat;
     renderingCreateInfo.stencilAttachmentFormat       = m_sharedData.depthStencilFormat;
 
-    if (renderPass == VK_NULL_HANDLE)
+    std::array<uint32_t, COLOR_IMAGE_COUNT> colorAttachmentLocationsInfo;
+    colorAttachmentLocationsInfo.fill(VK_ATTACHMENT_UNUSED);
+
+    VkRenderingAttachmentLocationInfoKHR locationInfo = initVulkanStructure();
+    locationInfo.colorAttachmentCount                 = COLOR_IMAGE_COUNT;
+    locationInfo.pColorAttachmentLocations            = colorAttachmentLocationsInfo.data();
+
+    std::array<uint32_t, COLOR_IMAGE_COUNT> colorAttachmentInputIndices;
+    colorAttachmentInputIndices.fill(VK_ATTACHMENT_UNUSED);
+
+    VkRenderingInputAttachmentIndexInfoKHR inputAttachmentIndexInfo = initVulkanStructure();
+    inputAttachmentIndexInfo.colorAttachmentCount                   = COLOR_IMAGE_COUNT;
+    inputAttachmentIndexInfo.pColorAttachmentInputIndices           = colorAttachmentInputIndices.data();
+
+    if (m_groupParams.renderingType == RENDERING_TYPE_DYNAMIC_RENDERING)
         renderingCreateInfoWrapper.ptr = &renderingCreateInfo;
 #endif // CTS_USES_VULKANSC
 
@@ -1432,15 +1766,17 @@ void LRZTestInstance::preparePipelines(VkRenderPass renderPass)
     depthStencilState.maxDepthBounds                        = 1.0f;
 
     // configure color blend state
-    VkPipelineColorBlendAttachmentState colorBlendAttachmentState{};
-    colorBlendAttachmentState.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
-    colorBlendAttachmentState.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-    colorBlendAttachmentState.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-    colorBlendAttachmentState.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    VkPipelineColorBlendAttachmentState colorBlendDefaultState{};
+    colorBlendDefaultState.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+    colorBlendDefaultState.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    colorBlendDefaultState.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    colorBlendDefaultState.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    std::array<VkPipelineColorBlendAttachmentState, COLOR_IMAGE_COUNT> colorBlendAttachmentStateArray;
+    colorBlendAttachmentStateArray.fill(colorBlendDefaultState);
 
     VkPipelineColorBlendStateCreateInfo colorBlendState = initVulkanStructure();
-    colorBlendState.attachmentCount                     = 1;
-    colorBlendState.pAttachments                        = &colorBlendAttachmentState;
+    colorBlendState.attachmentCount                     = COLOR_IMAGE_COUNT;
+    colorBlendState.pAttachments                        = colorBlendAttachmentStateArray.data();
 
     // configure multisample state
     VkPipelineMultisampleStateCreateInfo multisampleState = initVulkanStructure();
@@ -1449,120 +1785,526 @@ void LRZTestInstance::preparePipelines(VkRenderPass renderPass)
 
     const std::nullptr_t np = nullptr;
     const auto &bc          = m_context.getBinaryCollection();
-    ShaderWrapper vs(vk, device, bc.get("vert"));
 
-    for (const auto pd : m_pipelineDataVect)
+    uint32_t renderPassIndex = 0;
+    uint32_t subpassIndex    = 0;
+
+    std::reference_wrapper<const RenderingResources> renderPassResource = std::cref(m_renderingResourcesVect[0]);
+    ShaderWrapper vs(ctx.vkd, ctx.device, bc.get("vert"));
+
+    // construct all required pipelines
+    for (const auto &testStep : m_processedStepDeque)
     {
-        const auto &dpd = *pd;
+        auto currStep = testStep.type;
+        if (currStep == TestStepType::BEGIN_RENDER_PASS)
+        {
+            renderPassResource = std::cref(m_renderingResourcesVect[renderPassIndex]);
+            subpassIndex       = 0;
+            ++renderPassIndex;
+        }
+        else if (currStep == TestStepType::NEXT_SUBPASS)
+        {
+            ++subpassIndex;
+        }
+        else if (currStep == TestStepType::SET_COLOR_ATTACHMENT_LOCATION)
+        {
+#ifndef CTS_USES_VULKANSC
+            const auto colorIndex = std::get<AttachmentData>(testStep.data).colorImageIndex;
+            colorAttachmentLocationsInfo.fill(VK_ATTACHMENT_UNUSED);
+            if (colorIndex < COLOR_IMAGE_COUNT)
+                colorAttachmentLocationsInfo[colorIndex] = 0;
 
-        // construct all required pipelines
-        ShaderWrapper fs(vk, device, bc.get(fragShaderToName.at(dpd.frag)));
+            locationInfo.colorAttachmentCount = renderPassResource.get().colorAttachmentCount;
+            locationInfoWrapper.ptr           = &locationInfo;
+#endif
+        }
+        else if (currStep == TestStepType::SET_INPUT_ATTACHMENTS)
+        {
+#ifndef CTS_USES_VULKANSC
+            const auto &ad        = std::get<AttachmentData>(testStep.data);
+            const auto inputColor = ad.colorImageIndex;
 
-        // set depth/stencil state
-        depthStencilState.depthTestEnable  = static_cast<VkBool32>(dpd.depthTest);
-        depthStencilState.depthWriteEnable = static_cast<VkBool32>(dpd.depthWrite);
-        depthStencilState.depthCompareOp   = dpd.depthCompareOp;
+            colorAttachmentInputIndices.fill(VK_ATTACHMENT_UNUSED);
+            if (inputColor < COLOR_IMAGE_COUNT)
+                colorAttachmentInputIndices[inputColor] = 0;
+            inputAttachmentIndexInfo.pDepthInputAttachmentIndex = &ad.depthImageIndex;
 
-        depthStencilState.stencilTestEnable = static_cast<VkBool32>(dpd.stencilTest);
-        depthStencilState.front.failOp      = dpd.stencilFailOp;
-        depthStencilState.front.passOp      = dpd.stencilPassOp;
-        depthStencilState.front.depthFailOp = dpd.stencilDepthFailOp;
-        depthStencilState.front.compareOp   = dpd.stencilCompareOp;
-        depthStencilState.front.compareMask = dpd.stencilCompareMask;
-        depthStencilState.front.writeMask   = dpd.stencilWriteMask;
-        depthStencilState.front.reference   = dpd.stencilReference;
-        depthStencilState.back              = depthStencilState.front;
+            inputAttachmentIndexInfo.colorAttachmentCount = renderPassResource.get().colorAttachmentCount;
+            inputAttachmentIndexWrapper.ptr               = &inputAttachmentIndexInfo;
+#endif
+        }
+        else if (currStep == TestStepType::BIND_PIPELINE)
+        {
+            const auto &bpdData = std::get<BindPipelineData>(testStep.data);
 
-        // set color blend state
-        colorBlendAttachmentState.blendEnable    = static_cast<VkBool32>(dpd.blend);
-        colorBlendAttachmentState.colorWriteMask = dpd.colorWriteMask;
+            ShaderWrapper fs(ctx.vkd, ctx.device, bc.get(fragShaderToName.at(bpdData.frag)));
 
-        // set multisample state
-        multisampleState.alphaToCoverageEnable = static_cast<VkBool32>(dpd.alphaToCoverage);
+            // set depth/stencil state
+            depthStencilState.flags            = 0u;
+            depthStencilState.depthTestEnable  = static_cast<VkBool32>(bpdData.depthTest);
+            depthStencilState.depthWriteEnable = static_cast<VkBool32>(bpdData.depthWrite);
+            depthStencilState.depthCompareOp   = bpdData.depthCompareOp;
 
-        m_pipelineVect.emplace_back(vki, vk, physicalDevice, device, m_context.getDeviceExtensions(),
-                                    m_groupParams.pipelineConstructionType);
+            depthStencilState.stencilTestEnable = static_cast<VkBool32>(bpdData.stencilTest);
+            depthStencilState.front             = bpdData.stencilState;
+            depthStencilState.back              = bpdData.stencilState;
 
-        const PipelineLayoutWrapper &graphicsPipelineLayout = getGraphicsPipelineLayout(dpd.frag);
-        (m_pipelineVect.back())
-            .setDefaultTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP)
-            .setDefaultRasterizationState()
-            .setupVertexInputState(&vertexInputState)
-            .setupPreRasterizationShaderState2(viewports, scissors, graphicsPipelineLayout, renderPass, 0u, vs, np, {},
-                                               {}, {}, np, np, np, np, np, renderingCreateInfoWrapper)
-            .setupFragmentShaderState(graphicsPipelineLayout, renderPass, 0u, fs, &depthStencilState, &multisampleState)
-            .setupFragmentOutputState(renderPass, 0u, &colorBlendState, &multisampleState)
-            .setMonolithicPipelineLayout(graphicsPipelineLayout)
-            .buildPipeline();
+            // set color blend state
+            const uint32_t colorAttachmentCount = renderPassResource.get().colorAttachmentCount;
+            for (uint32_t i = 0; i < colorAttachmentCount; ++i)
+            {
+                colorBlendAttachmentStateArray[i].blendEnable    = static_cast<VkBool32>(bpdData.blend);
+                colorBlendAttachmentStateArray[i].colorWriteMask = bpdData.colorWriteMask;
+            }
+            colorBlendState.attachmentCount = colorAttachmentCount;
+            colorBlendState.flags           = 0u;
+
+            // set multisample state
+            multisampleState.alphaToCoverageEnable =
+                static_cast<VkBool32>(bpdData.creationFlags & USE_ALPHA_TO_COVERAGE);
+
+            VkPipelineCreateFlags flags = 0u;
+
+#ifndef CTS_USES_VULKANSC
+            renderingCreateInfo.colorAttachmentCount = colorAttachmentCount;
+
+            if (bpdData.creationFlags & USE_ATTACHMENT_ACCESS)
+            {
+                if (bpdData.frag == FS::SUBPASS_INPUT_COLOR_ATTACHMENT)
+                {
+                    colorBlendState.flags =
+                        VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT;
+                }
+                else if ((bpdData.frag == FS::SUBPASS_INPUT_DS_ATTACHMENT) ||
+                         (bpdData.frag == FS::SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE))
+                {
+                    depthStencilState.flags =
+                        VK_PIPELINE_DEPTH_STENCIL_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_DEPTH_ACCESS_BIT_EXT;
+                }
+            }
+
+            if (bpdData.frag == FS::TEXEL_FETCH_COLOR_ATTACHMENT)
+                flags |= VK_PIPELINE_CREATE_COLOR_ATTACHMENT_FEEDBACK_LOOP_BIT_EXT;
+            if (bpdData.frag == FS::TEXEL_FETCH_DS_ATTACHMENT)
+                flags |= VK_PIPELINE_CREATE_DEPTH_STENCIL_ATTACHMENT_FEEDBACK_LOOP_BIT_EXT;
+#endif // CTS_USES_VULKANSC
+
+            m_pipelineVect.emplace_back(ctx.vki, ctx.vkd, ctx.physicalDevice, ctx.device,
+                                        m_context.getDeviceExtensions(), m_groupParams.pipelineConstructionType, flags);
+
+            auto renderPass                    = *renderPassResource.get().renderPass;
+            const auto &graphicsPipelineLayout = m_graphicsBindingMap[bpdData.frag].pipelineLayout;
+            (m_pipelineVect.back())
+                .setDefaultTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP)
+                .setDefaultRasterizationState()
+                .setupVertexInputState(&vertexInputState)
+                .setupPreRasterizationShaderState2(viewports, scissors, graphicsPipelineLayout, renderPass,
+                                                   subpassIndex, vs, np, {}, {}, {}, np, np, np, np, np,
+                                                   renderingCreateInfoWrapper)
+                .setupFragmentShaderState(graphicsPipelineLayout, renderPass, subpassIndex, fs, &depthStencilState,
+                                          &multisampleState, np, VK_NULL_HANDLE, {}, inputAttachmentIndexWrapper)
+                .setupFragmentOutputState(renderPass, subpassIndex, &colorBlendState, &multisampleState, VK_NULL_HANDLE,
+                                          {}, locationInfoWrapper)
+                .setMonolithicPipelineLayout(graphicsPipelineLayout)
+                .buildPipeline();
+
+            locationInfoWrapper.ptr         = nullptr;
+            inputAttachmentIndexWrapper.ptr = nullptr;
+        }
     }
 }
 
-template <uint32_t Version>
-Move<VkRenderPass> LRZTestInstance::makeRenderPass(const VkAttachmentLoadOp loadOperation) const
+void LRZTestInstance::prepareDescriptors()
 {
+    const auto &vk    = m_context.getDeviceInterface();
+    const auto device = m_context.getDevice();
+
+    // create descriptor pool
+    m_descriptorPool = DescriptorPoolBuilder()
+                           .addType(VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2)
+                           .addType(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2)
+                           .addType(VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, 2)
+                           .addType(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1)
+                           .build(vk, device, 1u, 7);
+
+    // helper lambda to create new descriptor set and add it to the vector of descriptor sets
+    auto addNewDescriptorSet =
+        [&](std::vector<Move<VkDescriptorSet>> &descriptorSetVect, VkDescriptorSetLayout descriptorSetLayout)
+    {
+        descriptorSetVect.push_back(makeDescriptorSet(vk, device, *m_descriptorPool, descriptorSetLayout));
+        return *descriptorSetVect.back();
+    };
+
+    VkImageView colorViews[] = {m_sharedData.colorViews[0], m_sharedData.colorViews[1]};
+    VkImageView storeView    = m_sharedData.storeView;
+    VkImageView depthView    = m_sharedData.depthViews[0][0];
+
+    auto dbDescInfo = makeDescriptorBufferInfo(m_sharedData.outBuffer->get(), 0, m_sharedData.outBufferSize);
+    auto diDescInfo = makeDescriptorImageInfo(VK_NULL_HANDLE, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL);
+
+    const VkImageLayout ilg      = VK_IMAGE_LAYOUT_GENERAL;
+    VkImageLayout feedbackLayout = ilg;
+#ifndef CTS_USES_VULKANSC
+    feedbackLayout = VK_IMAGE_LAYOUT_ATTACHMENT_FEEDBACK_LOOP_OPTIMAL_EXT;
+#endif
+
+    struct BindingData
+    {
+        VkDescriptorType type;
+        std::vector<VkImageView> imageViewVect;
+        VkImageLayout imageLayout;
+    };
+    const std::map<FS, BindingData> bindingDataArray{
+        {{FS::ATOMIC, //
+          {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, {}, VK_IMAGE_LAYOUT_UNDEFINED}},
+         {FS::IMAGE_STORE, //
+          {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, {storeView}, ilg}},
+         {FS::SUBPASS_INPUT_COLOR_ATTACHMENT, //
+          {VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, {colorViews[0], colorViews[1]}, ilg}},
+         {FS::SUBPASS_INPUT_DS_ATTACHMENT, //
+          {VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, {depthView}, ilg}},
+         {FS::SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE, //
+          {VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, {depthView}, ilg}},
+         {FS::TEXEL_FETCH_COLOR_ATTACHMENT, //
+          {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, {colorViews[0]}, feedbackLayout}},
+         {FS::TEXEL_FETCH_DS_ATTACHMENT, //
+          {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, {depthView}, feedbackLayout}}}};
+
+    for (auto &[frag, pipelineBinding] : m_graphicsBindingMap)
+    {
+        // check if this fragment shader needs descriptor set
+        if (!bindingDataArray.count(frag))
+            continue;
+
+        const auto &bindingData             = bindingDataArray.at(frag);
+        auto &descriptorSetVect             = pipelineBinding.descriptorSetVect;
+        pipelineBinding.descriptorSetLayout = DescriptorSetLayoutBuilder()
+                                                  .addSingleBinding(bindingData.type, VK_SHADER_STAGE_FRAGMENT_BIT)
+                                                  .build(vk, device);
+
+        if (bindingData.type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER)
+        {
+            const auto descriptorSet = addNewDescriptorSet(descriptorSetVect, *pipelineBinding.descriptorSetLayout);
+            DescriptorSetUpdateBuilder()
+                .writeSingle(descriptorSet, DescriptorSetUpdateBuilder::Location::binding(0u), bindingData.type,
+                             &dbDescInfo)
+                .update(vk, device);
+        }
+        else
+        {
+            for (const auto view : bindingData.imageViewVect)
+            {
+                const auto descriptorSet = addNewDescriptorSet(descriptorSetVect, *pipelineBinding.descriptorSetLayout);
+                bool useSampler          = (bindingData.type == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
+                diDescInfo.sampler       = useSampler ? *m_sampler : VK_NULL_HANDLE;
+                diDescInfo.imageView     = view;
+                diDescInfo.imageLayout   = bindingData.imageLayout;
+                DescriptorSetUpdateBuilder()
+                    .writeSingle(descriptorSet, DescriptorSetUpdateBuilder::Location::binding(0u), bindingData.type,
+                                 &diDescInfo)
+                    .update(vk, device);
+            }
+        }
+    }
+
+    // compute shader needs access to rendered image and buffer with expected results;
+    // use last binding from m_pipelineBindingArray for compute shader descriptor set
+    m_computeBinding.descriptorSetLayout =
+        DescriptorSetLayoutBuilder()
+            .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, VK_SHADER_STAGE_COMPUTE_BIT)
+            .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_COMPUTE_BIT)
+            .build(vk, device);
+    const auto descriptorSet =
+        addNewDescriptorSet(m_computeBinding.descriptorSetVect, *m_computeBinding.descriptorSetLayout);
+
+    // update descriptor set for compute shader
+    diDescInfo.imageView   = colorViews[0];
+    diDescInfo.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+    DescriptorSetUpdateBuilder()
+        .writeSingle(descriptorSet, DescriptorSetUpdateBuilder::Location::binding(0u), VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+                     &diDescInfo)
+        .writeSingle(descriptorSet, DescriptorSetUpdateBuilder::Location::binding(1u),
+                     VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, &dbDescInfo)
+        .update(vk, device);
+}
+
+void LRZTestInstance::prepareInitialLayoutTransitions()
+{
+    m_layoutTransitionBarriers.reserve(3 + DEPTH_IMAGE_COUNT + m_blitImagesVect.size());
+
+    // define required layout transition barriers
+    auto initialImageBarrier = makeImageMemoryBarrier(0, VK_ACCESS_MEMORY_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
+                                                      VK_IMAGE_LAYOUT_GENERAL, VK_NULL_HANDLE, COLOR_ISR);
+    for (uint32_t i = 0; i < COLOR_IMAGE_COUNT; ++i)
+    {
+        initialImageBarrier.image = **m_sharedData.colorImage[i];
+        m_layoutTransitionBarriers.push_back(initialImageBarrier);
+    }
+
+    // transition store image
+    initialImageBarrier.image = **m_sharedData.storeImage;
+    m_layoutTransitionBarriers.push_back(initialImageBarrier);
+
+    // transition depth images
+    initialImageBarrier.subresourceRange            = DS_ISR;
+    initialImageBarrier.subresourceRange.layerCount = DEPTH_LAYER_COUNT;
+    for (uint32_t i = 0; i < DEPTH_IMAGE_COUNT; ++i)
+    {
+        initialImageBarrier.image = **m_sharedData.depthStencilBuffer[i];
+        m_layoutTransitionBarriers.push_back(initialImageBarrier);
+
+        // only first image has multiple layers
+        initialImageBarrier.subresourceRange.layerCount = 1;
+    }
+
+    // transition copy image
+    initialImageBarrier.image            = **m_sharedData.copyImage;
+    initialImageBarrier.subresourceRange = DS_ISR;
+    m_layoutTransitionBarriers.push_back(initialImageBarrier);
+
+    // transition images used for blit steps
+    for (const auto &bi : m_blitImagesVect)
+    {
+        initialImageBarrier.image = **bi;
+        m_layoutTransitionBarriers.push_back(initialImageBarrier);
+    }
+}
+
+std::tuple<VkPipelineStageFlags, VkAccessFlags, VkPipelineStageFlags, VkAccessFlags> LRZTestInstance::
+    getSubpassDependency(const std::vector<SubpassInfo> &subpassInfoVect, uint32_t nextSubpassIndex) const
+{
+    VkPipelineStageFlags srcStageMask = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+                                        VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT |
+                                        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    VkAccessFlags srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | //
+                                  VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    VkPipelineStageFlags dstStageMask = srcStageMask;
+    VkAccessFlags dstAccessMask       = srcAccessMask;
+
+    const FS prevFrag = subpassInfoVect[nextSubpassIndex - 1].frag;
+    const FS nextFrag = subpassInfoVect[nextSubpassIndex].frag;
+
+    if (prevFrag == FS::BASIC)
+    {
+        if (nextFrag == FS::SUBPASS_INPUT_COLOR_ATTACHMENT)
+        {
+            dstAccessMask |= VK_ACCESS_INPUT_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
+            dstStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        }
+        else if ((nextFrag == FS::SUBPASS_INPUT_DS_ATTACHMENT) ||
+                 (nextFrag == FS::SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE))
+        {
+            dstAccessMask |= VK_ACCESS_INPUT_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+            dstStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        }
+        else if (nextFrag == FS::TEXEL_FETCH_COLOR_ATTACHMENT)
+        {
+            dstAccessMask |= VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
+            dstStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        }
+        else if (nextFrag == FS::TEXEL_FETCH_DS_ATTACHMENT)
+        {
+            dstAccessMask |= VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+            dstStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        }
+    }
+    else if (nextFrag == FS::BASIC)
+    {
+        if (prevFrag == FS::SUBPASS_INPUT_COLOR_ATTACHMENT)
+        {
+            srcAccessMask |= VK_ACCESS_INPUT_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+                             VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+            srcStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        }
+        else if ((prevFrag == FS::SUBPASS_INPUT_DS_ATTACHMENT) ||
+                 (prevFrag == FS::SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE))
+        {
+            srcAccessMask |= VK_ACCESS_INPUT_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+            srcStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        }
+    }
+    else if ((prevFrag == FS::SUBPASS_INPUT_COLOR_ATTACHMENT) && (nextFrag == FS::SUBPASS_INPUT_COLOR_ATTACHMENT))
+    {
+        srcAccessMask |= VK_ACCESS_INPUT_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+                         VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+        srcStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        dstAccessMask = VK_ACCESS_INPUT_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+                        VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+        dstStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    }
+
+    return std::make_tuple(srcStageMask, srcAccessMask, dstStageMask, dstAccessMask);
+}
+
+template <uint32_t Version>
+Move<VkRenderPass> LRZTestInstance::makeRenderPass(const RenderPassConstructionConfiguration &rpcConfig) const
+{
+#ifdef CTS_USES_VULKANSC
+    const uint32_t VK_SUBPASS_DESCRIPTION_RASTERIZATION_ORDER_ATTACHMENT_COLOR_ACCESS_BIT_EXT = 0x00000010;
+    const uint32_t VK_SUBPASS_DESCRIPTION_RASTERIZATION_ORDER_ATTACHMENT_DEPTH_ACCESS_BIT_EXT = 0x00000020;
+#endif
+
     using AttachmentDescription = std::conditional_t<Version == 2, AttachmentDescription2, AttachmentDescription1>;
     using AttachmentReference   = std::conditional_t<Version == 2, AttachmentReference2, AttachmentReference1>;
     using SubpassDescription    = std::conditional_t<Version == 2, SubpassDescription2, SubpassDescription1>;
+    using SubpassDependency     = std::conditional_t<Version == 2, SubpassDependency2, SubpassDependency1>;
     using RenderPassCreateInfo  = std::conditional_t<Version == 2, RenderPassCreateInfo2, RenderPassCreateInfo1>;
 
     const std::nullptr_t np = nullptr;
-    const auto lg           = VK_IMAGE_LAYOUT_GENERAL;
+    const auto bpg          = VK_PIPELINE_BIND_POINT_GRAPHICS;
 
-    const AttachmentDescription attachments[]{
-        {np, 0, m_sharedData.colorFormat, VK_SAMPLE_COUNT_1_BIT, loadOperation, VK_ATTACHMENT_STORE_OP_STORE,
-         VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE, lg, lg},
-        {np, 0, m_sharedData.depthStencilFormat, VK_SAMPLE_COUNT_1_BIT, loadOperation, VK_ATTACHMENT_STORE_OP_STORE,
-         loadOperation, VK_ATTACHMENT_STORE_OP_STORE, lg, lg},
-    };
+    const auto &renderingResource       = m_renderingResourcesVect[rpcConfig.renderPassIndex];
+    const uint32_t colorAttachmentCount = renderingResource.colorAttachmentCount;
+    const auto &subpassInfoVect         = renderingResource.subpassInfoVect;
+    const auto subpassCount             = static_cast<uint32_t>(subpassInfoVect.size());
 
-    AttachmentReference colorRef(np, 0u, lg, VK_IMAGE_ASPECT_COLOR_BIT);
-    AttachmentReference dsRef(np, 1, lg, m_dsIsr.aspectMask);
-    SubpassDescription subpass(np, 0, VK_PIPELINE_BIND_POINT_GRAPHICS, 0u, 0u, np, 1, &colorRef, np, &dsRef, 0u, np);
-    RenderPassCreateInfo rpci(np, 0, (uint32_t)std::size(attachments), attachments, 1u, &subpass, 0u, np, 0u, np);
+    std::vector<AttachmentDescription> attachments;
+    attachments.reserve(colorAttachmentCount + 1);
+
+    std::vector<AttachmentReference> colorRef(colorAttachmentCount,
+                                              {np, 0, rpcConfig.colorLayout, VK_IMAGE_ASPECT_COLOR_BIT});
+
+    // define color attachments
+    const auto &renderPassData = rpcConfig.renderPassDataRef.get();
+    for (uint32_t i = 0; i < colorAttachmentCount; ++i)
+    {
+        attachments.emplace_back(np, 0, m_sharedData.colorFormat, VK_SAMPLE_COUNT_1_BIT, renderPassData.loadOp,
+                                 VK_ATTACHMENT_STORE_OP_STORE, VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+                                 VK_ATTACHMENT_STORE_OP_DONT_CARE, rpcConfig.colorLayout, rpcConfig.colorLayout);
+        colorRef[i].attachment = i;
+    }
+
+    // define depth/stencil attachment
+    attachments.emplace_back(np, 0, m_sharedData.depthStencilFormat, VK_SAMPLE_COUNT_1_BIT, renderPassData.loadOp,
+                             renderPassData.depthStoreOp, renderPassData.loadOp, VK_ATTACHMENT_STORE_OP_STORE,
+                             rpcConfig.dsLayout, rpcConfig.dsLayout);
+
+    const uint32_t dsRefIndex = colorAttachmentCount;
+    const AttachmentReference dsRef(np, dsRefIndex, rpcConfig.dsLayout,
+                                    VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT);
+    const AttachmentReference depthRef(np, dsRefIndex, rpcConfig.dsLayout, VK_IMAGE_ASPECT_DEPTH_BIT);
+
+    std::vector subpasses(subpassCount,
+                          SubpassDescription(np, 0, bpg, 0u, 0u, np, 1, &colorRef[0], np, &dsRef, 0u, np));
+
+    std::vector dependencies(
+        subpassCount, SubpassDependency{np, 0, 1, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                                        VK_ACCESS_SHADER_READ_BIT, VK_DEPENDENCY_BY_REGION_BIT, 0u});
+
+    // handle special cases for subpass input attachments and texel fetches
+    uint32_t dependencyIndex = 0;
+    for (uint32_t subpassIndex = 0; subpassIndex < subpassCount; ++subpassIndex)
+    {
+        auto &subpassInfo                 = subpassInfoVect[subpassIndex];
+        auto &subpass                     = subpasses[subpassIndex];
+        auto &dependency                  = dependencies[dependencyIndex];
+        auto frag                         = subpassInfo.frag;
+        uint32_t attachmentAccessFlag     = 0;
+        VkDependencyFlags dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+        bool dependencyRequired           = subpassIndex > 0;
+
+        if (frag == FS::SUBPASS_INPUT_COLOR_ATTACHMENT)
+        {
+            subpass.inputAttachmentCount = 1;
+            subpass.pInputAttachments    = &colorRef[0];
+            attachmentAccessFlag         = VK_SUBPASS_DESCRIPTION_RASTERIZATION_ORDER_ATTACHMENT_COLOR_ACCESS_BIT_EXT;
+            dependencyRequired           = true;
+        }
+        else if (frag == FS::SUBPASS_INPUT_DS_ATTACHMENT || frag == FS::SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE)
+        {
+            subpass.inputAttachmentCount = 1;
+            subpass.pInputAttachments    = &depthRef;
+            attachmentAccessFlag         = VK_SUBPASS_DESCRIPTION_RASTERIZATION_ORDER_ATTACHMENT_DEPTH_ACCESS_BIT_EXT;
+            dependencyRequired           = true;
+        }
+        else if ((frag == FS::TEXEL_FETCH_COLOR_ATTACHMENT) || (frag == FS::TEXEL_FETCH_DS_ATTACHMENT))
+        {
+#ifndef CTS_USES_VULKANSC
+            dependencyFlags |= VK_DEPENDENCY_FEEDBACK_LOOP_BIT_EXT;
+#endif
+            dependencyRequired = true;
+        }
+
+        if (dependencyRequired)
+        {
+            // when we use VK_EXT_rasterization_order_attachment_access, dependency is not set
+            if (subpassInfo.useAttachmentAccess)
+            {
+                subpass.flags = attachmentAccessFlag;
+                continue;
+            }
+
+            dependency.dependencyFlags = dependencyFlags;
+            dependency.srcSubpass      = (subpassIndex ? subpassIndex - 1 : 0);
+            dependency.dstSubpass      = subpassIndex;
+            ++dependencyIndex;
+
+            if (subpassCount > 1)
+            {
+                const auto [srcStage, srcAccess, dstStage, dstAccess] =
+                    getSubpassDependency(subpassInfoVect, subpassIndex);
+
+                dependency.srcStageMask  = srcStage;
+                dependency.srcAccessMask = srcAccess;
+                dependency.dstStageMask  = dstStage;
+                dependency.dstAccessMask = dstAccess;
+            }
+        }
+    }
+
+    RenderPassCreateInfo rpci(np, 0u, static_cast<uint32_t>(attachments.size()), attachments.data(), subpassCount,
+                              subpasses.data(), dependencyIndex, dependencies.data(), 0u, np);
 
     return rpci.createRenderPass(m_context.getDeviceInterface(), m_context.getDevice());
 }
 
 void LRZTestInstance::beginRendering(const DeviceInterface &vk, const VkCommandBuffer cmdBuffer,
-                                     const std::vector<Move<VkRenderPass>> &renderPassVect,
-                                     const VkFramebuffer framebuffer, const VkRect2D &renderArea, uint32_t flags,
-                                     VkAttachmentLoadOp depthLoadOp, float depthClear, uint32_t stencilClear,
-                                     uint32_t depthImage, uint32_t depthLayer) const
+                                     const RenderPassExecutionConfiguration &rpeConfig) const
 {
-    DE_UNREF(flags);
-    DE_UNREF(depthImage);
-    DE_UNREF(depthLayer);
-    DE_UNREF(depthLoadOp);
-
+    const auto &renderPassData = rpeConfig.renderPassDataRef.get();
     const VkClearValue clearValues[]{
-        makeClearValueColor({0.0f, 0.0f, 0.0f, 1.0f}),        // color attachment 0
-        makeClearValueDepthStencil(depthClear, stencilClear), // D/S attachment 1
+        makeClearValueColor({0.0f, 0.0f, 0.0f, 1.0f}), // color attachment 0
+        makeClearValueDepthStencil(renderPassData.depthClearValue,
+                                   renderPassData.stencilClearValue), // D/S attachment 1
     };
 
     if (m_groupParams.renderingType == RENDERING_TYPE_DYNAMIC_RENDERING)
     {
 #ifndef CTS_USES_VULKANSC
-        // note: using same load op for color and D/S
-        VkRenderingAttachmentInfoKHR colorAttachment = initVulkanStructure();
-        colorAttachment.imageView                    = m_sharedData.colorBuffer->getImageView();
-        colorAttachment.imageLayout                  = VK_IMAGE_LAYOUT_GENERAL;
-        colorAttachment.loadOp                       = depthLoadOp;
-        colorAttachment.storeOp                      = VK_ATTACHMENT_STORE_OP_STORE;
-        colorAttachment.clearValue                   = clearValues[0];
+        auto depthImageIndex      = renderPassData.depthImageIndex;
+        auto depthImageLayer      = renderPassData.depthImageLayer;
+        auto colorAttachmentCount = rpeConfig.renderingResourcesRef.get().colorAttachmentCount;
 
-        VkRenderingAttachmentInfoKHR dsAttachment = colorAttachment;
-        dsAttachment.imageView                    = m_sharedData.depthStencilViews[depthImage][depthLayer];
-        dsAttachment.loadOp                       = depthLoadOp;
-        dsAttachment.clearValue                   = clearValues[1];
+        VkRenderingAttachmentInfoKHR depthAttachment = initVulkanStructure();
+        depthAttachment.imageView                    = m_sharedData.depthStencilViews[depthImageIndex][depthImageLayer];
+        depthAttachment.imageLayout                  = rpeConfig.dsLayout;
+        depthAttachment.loadOp                       = renderPassData.loadOp;
+        depthAttachment.storeOp                      = renderPassData.depthStoreOp;
+        depthAttachment.clearValue                   = clearValues[1];
+
+        VkRenderingAttachmentInfoKHR stencilAttachment = depthAttachment;
+        stencilAttachment.storeOp                      = VK_ATTACHMENT_STORE_OP_STORE;
+
+        // note: using same load op for color and D/S
+        std::vector<VkRenderingAttachmentInfoKHR> colorAttachments(colorAttachmentCount, depthAttachment);
+        for (uint32_t i = 0; i < colorAttachmentCount; ++i)
+        {
+            auto &colorAttachment       = colorAttachments[i];
+            colorAttachment.imageView   = m_sharedData.colorViews[i];
+            colorAttachment.imageLayout = rpeConfig.colorLayout;
+            colorAttachment.storeOp     = VK_ATTACHMENT_STORE_OP_STORE;
+            colorAttachment.clearValue  = clearValues[0];
+        }
 
         VkRenderingInfoKHR renderingInfo   = initVulkanStructure();
-        renderingInfo.flags                = flags;
-        renderingInfo.renderArea           = renderArea;
+        renderingInfo.flags                = rpeConfig.flags;
+        renderingInfo.renderArea           = rpeConfig.renderArea;
         renderingInfo.layerCount           = 1u;
-        renderingInfo.colorAttachmentCount = 1u;
-        renderingInfo.pColorAttachments    = &colorAttachment;
-        renderingInfo.pDepthAttachment     = &dsAttachment;
-        renderingInfo.pStencilAttachment   = &dsAttachment;
+        renderingInfo.colorAttachmentCount = colorAttachmentCount;
+        renderingInfo.pColorAttachments    = colorAttachments.data();
+        renderingInfo.pDepthAttachment     = &depthAttachment;
+        renderingInfo.pStencilAttachment   = &stencilAttachment;
 
         vk.cmdBeginRendering(cmdBuffer, &renderingInfo);
 #endif // CTS_USES_VULKANSC
@@ -1570,14 +2312,11 @@ void LRZTestInstance::beginRendering(const DeviceInterface &vk, const VkCommandB
     else
     {
         VkRenderPassBeginInfo rpbi = initVulkanStructure();
-        rpbi.renderPass            = *renderPassVect[0];
-        rpbi.framebuffer           = framebuffer;
-        rpbi.renderArea            = renderArea;
+        rpbi.renderPass            = *rpeConfig.renderingResourcesRef.get().renderPass;
+        rpbi.framebuffer           = *rpeConfig.renderingResourcesRef.get().framebuffer;
+        rpbi.renderArea            = rpeConfig.renderArea;
         rpbi.clearValueCount       = 2u;
         rpbi.pClearValues          = clearValues;
-
-        if (depthLoadOp == VK_ATTACHMENT_LOAD_OP_LOAD)
-            rpbi.renderPass = *renderPassVect[1];
 
         VkSubpassBeginInfo sbi = initVulkanStructure();
 
@@ -1585,6 +2324,34 @@ void LRZTestInstance::beginRendering(const DeviceInterface &vk, const VkCommandB
             vk.cmdBeginRenderPass(cmdBuffer, &rpbi, sbi.contents);
         else
             vk.cmdBeginRenderPass2(cmdBuffer, &rpbi, &sbi);
+    }
+}
+
+void LRZTestInstance::nextSubpass(const DeviceInterface &vk, const VkCommandBuffer cmdBuffer, uint32_t renderPassIndex,
+                                  uint32_t nextSubpassIndex) const
+{
+    VkSubpassBeginInfo subpassBeginInfo   = initVulkanStructure();
+    subpassBeginInfo.contents             = VK_SUBPASS_CONTENTS_INLINE;
+    const VkSubpassEndInfo subpassEndInfo = initVulkanStructure();
+
+    if (m_groupParams.renderingType == RENDERING_TYPE_RENDERPASS_LEGACY)
+        vk.cmdNextSubpass(cmdBuffer, subpassBeginInfo.contents);
+    else if (m_groupParams.renderingType == RENDERING_TYPE_RENDERPASS2)
+        vk.cmdNextSubpass2(cmdBuffer, &subpassBeginInfo, &subpassEndInfo);
+    else
+    {
+        VkDependencyFlags depFlags  = VK_DEPENDENCY_BY_REGION_BIT;
+        const auto &subpassInfoVect = m_renderingResourcesVect[renderPassIndex].subpassInfoVect;
+        const auto [srcStage, srcAccess, dstStage, dstAccess] = getSubpassDependency(subpassInfoVect, nextSubpassIndex);
+        auto memoryBarrier                                    = makeMemoryBarrier(srcAccess, dstAccess);
+
+#ifndef CTS_USES_VULKANSC
+        auto frag = subpassInfoVect[nextSubpassIndex].frag;
+        if ((frag == FS::TEXEL_FETCH_COLOR_ATTACHMENT) || (frag == FS::TEXEL_FETCH_DS_ATTACHMENT))
+            depFlags |= VK_DEPENDENCY_FEEDBACK_LOOP_BIT_EXT;
+#endif // CTS_USES_VULKANSC
+
+        vk.cmdPipelineBarrier(cmdBuffer, srcStage, dstStage, depFlags, 1u, &memoryBarrier, 0, 0, 0, 0);
     }
 }
 
@@ -1638,25 +2405,56 @@ void BaseTestCase::checkSupport(Context &context) const
 
     checkPipelineConstructionRequirements(vki, physicalDevice, m_groupParams->pipelineConstructionType);
 
-    bool usesBlit      = false;
-    bool usesClear     = false;
-    bool usesSecondary = false;
+    bool usesBlit                  = false;
+    bool usesClear                 = false;
+    bool usesSecondary             = false;
+    bool usesColorTexelFetch       = false;
+    bool usesDepthTexelFetch       = false;
+    bool usesMultipleSubpasses     = false;
+    bool usesSubpassInput          = false;
+    bool usesColorAttachmentAccess = false;
+    bool usesDepthAttachmentAccess = false;
+    bool usesFragStoresOrAtomics   = false;
 
     for (const auto &testStep : m_testParams.stepVect)
     {
         usesBlit |= (testStep.type == TestStepType::BLIT);
         usesClear |= (testStep.type == TestStepType::CLEAR_IMAGE);
         usesSecondary |= (testStep.type == TestStepType::BEGIN_SECONDARY);
+        usesMultipleSubpasses |= (testStep.type == TestStepType::NEXT_SUBPASS);
+
+        if (testStep.type == TestStepType::BIND_PIPELINE)
+        {
+            const auto &bpd = std::get<BindPipelineData>(testStep.data);
+            usesColorTexelFetch |= (bpd.frag == FS::TEXEL_FETCH_COLOR_ATTACHMENT);
+            usesDepthTexelFetch |= (bpd.frag == FS::TEXEL_FETCH_DS_ATTACHMENT);
+            usesFragStoresOrAtomics |= (bpd.frag == FS::ATOMIC) || (bpd.frag == FS::IMAGE_STORE);
+
+            usesSubpassInput |= (bpd.frag == FS::SUBPASS_INPUT_COLOR_ATTACHMENT) || //
+                                (bpd.frag == FS::SUBPASS_INPUT_DS_ATTACHMENT) ||    //
+                                (bpd.frag == FS::SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE);
+
+            if (bpd.creationFlags & USE_ATTACHMENT_ACCESS)
+            {
+                usesColorAttachmentAccess |= (bpd.frag == FS::SUBPASS_INPUT_COLOR_ATTACHMENT);
+                usesDepthAttachmentAccess |= (bpd.frag == FS::SUBPASS_INPUT_DS_ATTACHMENT) || //
+                                             (bpd.frag == FS::SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE);
+            }
+        }
     }
 
     if (usesSecondary)
         context.requireDeviceFunctionality("VK_KHR_maintenance7");
 
-    if (usesBlit || usesClear)
+    if (usesFragStoresOrAtomics)
+        context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_FRAGMENT_STORES_AND_ATOMICS);
+
+    if (usesBlit || usesClear || usesDepthTexelFetch)
     {
         VkFormatFeatureFlags formatFeatures = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT;
         formatFeatures |= (usesClear) ? VK_FORMAT_FEATURE_TRANSFER_DST_BIT : 0;
         formatFeatures |= (usesBlit) ? VK_FORMAT_FEATURE_BLIT_DST_BIT : 0;
+        formatFeatures |= (usesDepthTexelFetch) ? VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT : 0;
 
         VkFormatProperties formatProperties;
         vki.getPhysicalDeviceFormatProperties(physicalDevice, VK_FORMAT_D24_UNORM_S8_UINT, &formatProperties);
@@ -1667,6 +2465,28 @@ void BaseTestCase::checkSupport(Context &context) const
                 TCU_THROW(NotSupportedError, "Required format features not supported");
         }
     }
+
+    if ((m_groupParams->renderingType == RENDERING_TYPE_DYNAMIC_RENDERING) &&
+        (usesMultipleSubpasses || usesSubpassInput))
+        context.requireDeviceFunctionality("VK_KHR_dynamic_rendering_local_read");
+
+    if (usesColorTexelFetch || usesDepthTexelFetch)
+        context.requireDeviceFunctionality("VK_EXT_attachment_feedback_loop_layout");
+
+#ifndef CTS_USES_VULKANSC
+    if (usesColorAttachmentAccess || usesDepthAttachmentAccess)
+    {
+        context.requireDeviceFunctionality("VK_EXT_rasterization_order_attachment_access");
+        auto &roaaFeatures = context.getRasterizationOrderAttachmentAccessFeaturesEXT();
+        if (usesColorAttachmentAccess && !roaaFeatures.rasterizationOrderColorAttachmentAccess)
+            TCU_THROW(NotSupportedError, "rasterizationOrderColorAttachmentAccess feature not supported");
+        if (usesDepthAttachmentAccess && !roaaFeatures.rasterizationOrderDepthAttachmentAccess)
+            TCU_THROW(NotSupportedError, "rasterizationOrderDepthAttachmentAccess feature not supported");
+    }
+#else
+    DE_UNREF(usesColorAttachmentAccess);
+    DE_UNREF(usesDepthAttachmentAccess);
+#endif // CTS_USES_VULKANSC
 }
 
 void BaseTestCase::initPrograms(SourceCollections &programCollection) const
@@ -1818,6 +2638,64 @@ void BaseTestCase::initPrograms(SourceCollections &programCollection) const
             {
                 imageStore(outImage, ivec2(mod(gl_FragCoord.xy, 4.0)), vec4(2.0));
                 fragColor = pc.color;
+            })");
+    }
+    if (requiredFragShaders.find(FS::SUBPASS_INPUT_COLOR_ATTACHMENT) != rfsEnd)
+    {
+        pc.add("subpass-input-color-attachment-frag") << glu::FragmentSource(commonFragPreamble + R"(
+            layout (input_attachment_index = 0, binding = 0) uniform subpassInput inputColor;
+            void main(void)
+            {
+                vec4 src = pc.color;
+                vec4 dst = subpassLoad(inputColor);
+                fragColor = vec4(mix(dst.rgb, src.rgb, src.a), mix(dst.a, 1.0, src.a));
+            })");
+    }
+    if (requiredFragShaders.find(FS::SUBPASS_INPUT_DS_ATTACHMENT) != rfsEnd)
+    {
+        pc.add("subpass-input-ds-attachment-frag") << glu::FragmentSource(commonFragPreamble + R"(
+            layout (input_attachment_index = 0, binding = 0) uniform subpassInput inputDepth;
+            void main(void)
+            {
+                vec4 src = pc.color;
+                vec4 dst = vec4(subpassLoad(inputDepth).x);
+                fragColor = vec4(mix(dst.rgb, src.rgb, src.a), mix(dst.a, 1.0, src.a));
+            })");
+    }
+    if (requiredFragShaders.find(FS::SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE) != rfsEnd)
+    {
+        pc.add("subpass-input-ds-attachment-depth-override-frag") << glu::FragmentSource(commonFragPreamble + R"(
+            layout (input_attachment_index = 0, binding = 0) uniform subpassInput inputDepth;
+            void main(void)
+            {
+                vec4 src = pc.color;
+                vec4 dst = vec4(subpassLoad(inputDepth).x);
+                gl_FragDepth = min(dst.x, 0.3);
+                fragColor = vec4(mix(dst.rgb, src.rgb, src.a), mix(dst.a, 1.0, src.a));
+            })");
+    }
+    if (requiredFragShaders.find(FS::TEXEL_FETCH_COLOR_ATTACHMENT) != rfsEnd)
+    {
+        pc.add("texel-fetch-color-attachment-frag") << glu::FragmentSource(commonFragPreamble + R"(
+            layout(binding = 0) uniform sampler2D colorTex;
+            void main(void)
+            {
+                ivec2 coord = ivec2(gl_FragCoord.xy);
+                vec4 src = pc.color;
+                vec4 dst = texelFetch(colorTex, coord, 0);
+                fragColor = vec4(mix(dst.rgb, src.rgb, src.a), mix(dst.a, 1.0, src.a));
+            })");
+    }
+    if (requiredFragShaders.find(FS::TEXEL_FETCH_DS_ATTACHMENT) != rfsEnd)
+    {
+        pc.add("texel-fetch-ds-attachment-frag") << glu::FragmentSource(commonFragPreamble + R"(
+            layout(binding = 0) uniform sampler2D depthTex;
+            void main(void)
+            {
+                ivec2 coord = ivec2(gl_FragCoord.xy);
+                vec4 src = pc.color;
+                vec4 dst = vec4(texelFetch(depthTex, coord, 0).x);
+                fragColor = vec4(mix(dst.rgb, src.rgb, src.a), mix(dst.a, 1.0, src.a));
             })");
     }
 
@@ -2011,16 +2889,18 @@ BeginRenderPassData FuzzTestBuilder::fuzzRenderPassData(uint32_t depthImageIndex
 
 BindPipelineData FuzzTestBuilder::fuzzPipelineData()
 {
+    const FS fuzzFsVect[]{FS::BASIC,   FS::DEPTH_GREATER,    FS::DEPTH_LESS, FS::DEPTH_UNCHANGED,
+                          FS::DISCARD, FS::EARLY_FRAG_TESTS, FS::ATOMIC,     FS::IMAGE_STORE};
+
     BindPipelineData bpd{FS::BASIC};
+    bpd.colorAttachmentIndex      = 0;
+    bpd.inputColorAttachmentIndex = VK_ATTACHMENT_UNUSED;
+    bpd.inputDepthAttachmentIndex = VK_ATTACHMENT_UNUSED;
 
     uint32_t r = randPercentage();
     if (r < 35)
     {
-        bpd.frag = (FS)m_rng.getInt(0, (int)FS::LAST - 1);
-
-        // dont use override shaders in fuzzing tests, if override FS are selected use basic shader instead
-        if (std::set{FS::DEPTH_GREATER_OVERRIDE, FS::DEPTH_LESS_OVERRIDE, FS::WRITE_DEPTH_OVERRIDE}.count(bpd.frag))
-            bpd.frag = FS::BASIC;
+        bpd.frag = fuzzFsVect[m_rng.getInt(0, (int)std::size(fuzzFsVect) - 1)];
 
         // decrese chance for DISCARD and EARLY_FRAG_TESTS
         if ((bpd.frag == FS::DISCARD) || (bpd.frag == FS::EARLY_FRAG_TESTS))
@@ -2053,13 +2933,14 @@ BindPipelineData FuzzTestBuilder::fuzzPipelineData()
     bpd.stencilTest = StencilTest(randPercentage() < 5);
     if (bpd.stencilTest == StencilTest::ENABLE)
     {
-        bpd.stencilCompareOp   = (VkCompareOp)m_rng.getInt(0, VK_COMPARE_OP_LAST - 1);
-        bpd.stencilPassOp      = (VkStencilOp)m_rng.getInt(0, VK_STENCIL_OP_LAST - 1);
-        bpd.stencilFailOp      = (VkStencilOp)m_rng.getInt(0, VK_STENCIL_OP_LAST - 1);
-        bpd.stencilDepthFailOp = (VkStencilOp)m_rng.getInt(0, VK_STENCIL_OP_LAST - 1);
-        bpd.stencilCompareMask = (randPercentage() > 70) ? 0xFF : m_rng.getInt(0, 0xFF);
-        bpd.stencilWriteMask   = (randPercentage() > 70) ? 0xFF : m_rng.getInt(0, 0xFF);
-        bpd.stencilReference   = m_rng.getInt(0, 0xFF);
+        auto &stencil       = bpd.stencilState;
+        stencil.compareOp   = (VkCompareOp)m_rng.getInt(0, VK_COMPARE_OP_LAST - 1);
+        stencil.passOp      = (VkStencilOp)m_rng.getInt(0, VK_STENCIL_OP_LAST - 1);
+        stencil.failOp      = (VkStencilOp)m_rng.getInt(0, VK_STENCIL_OP_LAST - 1);
+        stencil.depthFailOp = (VkStencilOp)m_rng.getInt(0, VK_STENCIL_OP_LAST - 1);
+        stencil.compareMask = (randPercentage() > 70) ? 0xFF : m_rng.getInt(0, 0xFF);
+        stencil.writeMask   = (randPercentage() > 70) ? 0xFF : m_rng.getInt(0, 0xFF);
+        stencil.reference   = m_rng.getInt(0, 0xFF);
     }
 
     // blend 15%
@@ -2078,7 +2959,7 @@ BindPipelineData FuzzTestBuilder::fuzzPipelineData()
     }
 
     // alpha to coverage 5%
-    bpd.alphaToCoverage = AlphaToCoverage(randPercentage() < 5);
+    bpd.creationFlags |= ((randPercentage() < 5) ? USE_ALPHA_TO_COVERAGE : 0);
 
     return bpd;
 }
@@ -2091,7 +2972,7 @@ DrawData FuzzTestBuilder::fuzzDraw(const BindPipelineData &pipelineData)
     for (uint32_t i = 0; i < 3; ++i)
         color[i] = colorValue[m_rng.getInt(0, std::size(colorValue) - 1)];
 
-    if (pipelineData.alphaToCoverage == AlphaToCoverage::ENABLE)
+    if (pipelineData.creationFlags & USE_ALPHA_TO_COVERAGE)
         color[3] = 1.0f * (randPercentage() < 50);
     else if (pipelineData.frag != FS::DISCARD)
         color[3] = (randPercentage() < 20) ? 1.0f : colorValue[m_rng.getInt(0, 3)];
@@ -2371,7 +3252,7 @@ void LRZTestGroup::init(void)
          {beginRenderPass(VK_ATTACHMENT_LOAD_OP_CLEAR, 0.0f),
           bindPipeline(VK_COMPARE_OP_GREATER), //
           draw({1, 0, 0, 1}, 0.1f),
-          bindBlendPipeline(VK_COMPARE_OP_GREATER, DepthWrite::ENABLE, Blend::DISABLE, 15U, AlphaToCoverage::ENABLE),
+          bindBlendPipeline(VK_COMPARE_OP_GREATER, DepthWrite::ENABLE, Blend::DISABLE, 15U, USE_ALPHA_TO_COVERAGE),
           draw({0, 1, 0, 0}, 0.4f),
           bindPipeline(VK_COMPARE_OP_GREATER), //
           draw({0, 0, 1, 1}, 0.2f),            //
@@ -2541,6 +3422,82 @@ void LRZTestGroup::init(void)
           bindPipeline(VK_COMPARE_OP_GREATER),                  //
           draw({0, 0, 1, 1}, 0.2f),                             //
           endRenderPass()}},
+    };
+
+    const std::vector<TestParams> feedbackLoopVect{
+
+        {"subpass_input_color_with_blending",
+         {beginRenderPass(),
+          bindPipeline(VK_COMPARE_OP_LESS), //
+          draw({1, 0, 0, 1}, 0.5f),         //
+          nextSubpass(),                    //
+          bindInputPipeline(VK_COMPARE_OP_LESS, FS::SUBPASS_INPUT_COLOR_ATTACHMENT, DepthTest::ENABLE,
+                            DepthWrite::ENABLE, 0, 0),
+          draw({0, 1, 0, 0.5f}, 0.3f), //
+          endRenderPass()}},
+
+        {"subpass_input_ds_with_blending",
+         {beginRenderPass(),
+          bindPipeline(VK_COMPARE_OP_LESS), //
+          draw({1, 0, 0, 1}, 0.5f),         //
+          nextSubpass(),                    //
+          bindInputPipeline(VK_COMPARE_OP_LESS, FS::SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE, DepthTest::ENABLE,
+                            DepthWrite::ENABLE, 0, VK_ATTACHMENT_UNUSED, 0),
+          draw({0, 1, 0, 0.5f}, 0.3f),      //
+          nextSubpass(),                    //
+          bindPipeline(VK_COMPARE_OP_LESS), //
+          draw({0, 0, 1, 1}, 0.4f),         //
+          endRenderPass()}},
+
+        {"single_pass_input_color_with_blending",
+         {beginRenderPass(),                           //
+          bindPipeline(VK_COMPARE_OP_LESS, FS::BASIC), //
+          draw({0, 1, 0, 1}, 0.5f),                    //
+          endRenderPass(),                             //
+          beginRenderPass(VK_ATTACHMENT_LOAD_OP_LOAD), //
+          bindInputPipeline(VK_COMPARE_OP_LESS, FS::SUBPASS_INPUT_COLOR_ATTACHMENT, DepthTest::ENABLE,
+                            DepthWrite::ENABLE, 0, 0),
+          draw({1, 0, 0, 0.5f}, 0.3f), //
+          endRenderPass()}},
+
+        {"single_pass_input_ds_with_blending",
+         {beginRenderPass(),                           //
+          bindPipeline(VK_COMPARE_OP_LESS, FS::BASIC), //
+          draw({0, 1, 0, 1}, 0.5f),                    //
+          endRenderPass(),                             //
+          beginRenderPass(VK_ATTACHMENT_LOAD_OP_LOAD), //
+          bindInputPipeline(VK_COMPARE_OP_LESS, FS::SUBPASS_INPUT_DS_ATTACHMENT_DEPTH_OVERRIDE, DepthTest::ENABLE,
+                            DepthWrite::ENABLE, 0, VK_ATTACHMENT_UNUSED, 0),
+          draw({1, 0, 0, 0.5f}, 0.3f),                 //
+          endRenderPass(),                             //
+          beginRenderPass(VK_ATTACHMENT_LOAD_OP_LOAD), //
+          bindPipeline(VK_COMPARE_OP_LESS, FS::BASIC), //
+          draw({0, 0, 1, 1}, 0.4f),                    //
+          endRenderPass()}},
+
+#ifndef CTS_USES_VULKANSC
+        {"texel_fetch_color_with_blending",
+         {setLayout(ImageType::COLOR, VK_IMAGE_LAYOUT_ATTACHMENT_FEEDBACK_LOOP_OPTIMAL_EXT),
+          beginRenderPass(),                                                  //
+          bindPipeline(VK_COMPARE_OP_LESS),                                   //
+          draw({1, 0, 0, 1}, 0.5f),                                           //
+          nextSubpass(),                                                      //
+          bindPipeline(VK_COMPARE_OP_LESS, FS::TEXEL_FETCH_COLOR_ATTACHMENT), //
+          draw({0, 1, 0, 0.5f}, 0.3f),                                        //
+          endRenderPass(),                                                    //
+          setLayout(ImageType::COLOR, VK_IMAGE_LAYOUT_GENERAL)}},
+
+        {"texel_fetch_ds_with_blending",
+         {setLayout(ImageType::DEPTH_STENCIL, VK_IMAGE_LAYOUT_ATTACHMENT_FEEDBACK_LOOP_OPTIMAL_EXT),
+          beginRenderPass(),                //
+          bindPipeline(VK_COMPARE_OP_LESS), //
+          draw({1, 0, 0, 1}, 0.5f),         //
+          nextSubpass(),                    //
+          bindPipeline(VK_COMPARE_OP_LESS, FS::TEXEL_FETCH_DS_ATTACHMENT, DepthTest::ENABLE, DepthWrite::DISABLE),
+          draw({0, 1, 0, 0.5f}, 0.3f), //
+          endRenderPass(),             //
+          setLayout(ImageType::DEPTH_STENCIL, VK_IMAGE_LAYOUT_GENERAL)}},
+#endif
     };
 
     const std::vector<TestParams> suspendResumeVect{
@@ -2979,7 +3936,7 @@ void LRZTestGroup::init(void)
              endRenderPass(),
              // depth loaded is undefined (storeOp was DONT_CARE), use ALWAYS
              // so draw passes regardless. Tests driver handles edge case.
-             beginRenderPass(VK_ATTACHMENT_LOAD_OP_LOAD),
+             beginRenderPass(VK_ATTACHMENT_LOAD_OP_LOAD, 0.0f),
              bindPipeline(VK_COMPARE_OP_ALWAYS), //
              draw({0, 0, 1, 1}, 0.3f),           //
              endRenderPass(),
@@ -3088,9 +4045,9 @@ void LRZTestGroup::init(void)
              bindPipeline(VK_COMPARE_OP_LESS), //
              draw({1, 1, 0, 1}, 0.75f),        //
              endRenderPass(),
-             beginRenderPass(VK_ATTACHMENT_LOAD_OP_LOAD), //
-             bindPipeline(VK_COMPARE_OP_LESS),            //
-             draw({0, 0, 1, 1}, 0.7f),                    //
+             beginRenderPass(VK_ATTACHMENT_LOAD_OP_LOAD),
+             bindPipeline(VK_COMPARE_OP_LESS), //
+             draw({0, 0, 1, 1}, 0.7f),         //
              endRenderPass(),
          }},
 
@@ -3128,9 +4085,9 @@ void LRZTestGroup::init(void)
              suspendResumeRendering(),         //
              draw({1, 1, 0, 1}, 0.3f),         //
              endRenderPass(),
-             beginRenderPass(VK_ATTACHMENT_LOAD_OP_LOAD), //
-             bindPipeline(VK_COMPARE_OP_LESS),            //
-             draw({0, 0, 1, 1}, 0.2f),                    //
+             beginRenderPass(VK_ATTACHMENT_LOAD_OP_LOAD),
+             bindPipeline(VK_COMPARE_OP_LESS),
+             draw({0, 0, 1, 1}, 0.2f),
              endRenderPass(),
          }},
 
@@ -3215,6 +4172,88 @@ void LRZTestGroup::init(void)
          }},
     };
 
+    const std::vector<TestParams> renderpassExclusiveVect{
+
+        // this test is similar as "subpass_input_color_with_blending"
+        {"subpass_input_color_with_blending_and_attachment_access",
+         {beginRenderPass(),
+          bindPipeline(VK_COMPARE_OP_LESS), //
+          draw({1, 0, 0, 1}, 0.5f),         //
+          nextSubpass(),                    //
+          bindPipeline(VK_COMPARE_OP_LESS, FS::SUBPASS_INPUT_COLOR_ATTACHMENT, DepthTest::ENABLE, DepthWrite::ENABLE,
+                       StencilTest::DISABLE, VK_COMPARE_OP_GREATER, VK_STENCIL_OP_ZERO, VK_STENCIL_OP_ZERO,
+                       VK_STENCIL_OP_ZERO, 0xFF, 0xFF, 0, Blend::DISABLE, 0xF, USE_ATTACHMENT_ACCESS),
+          draw({0, 1, 0, 0.5f}, 0.3f), //
+          endRenderPass()}},
+
+        {"subpass_input_ds_with_blending_and_attachment_access",
+         {beginRenderPass(),
+          bindPipeline(VK_COMPARE_OP_LESS), //
+          draw({1, 0, 0, 1}, 0.5f),         //
+          nextSubpass(),                    //
+          bindPipeline(VK_COMPARE_OP_LESS, FS::SUBPASS_INPUT_DS_ATTACHMENT, DepthTest::ENABLE, DepthWrite::ENABLE,
+                       StencilTest::DISABLE, VK_COMPARE_OP_GREATER, VK_STENCIL_OP_ZERO, VK_STENCIL_OP_ZERO,
+                       VK_STENCIL_OP_ZERO, 0xFF, 0xFF, 0, Blend::DISABLE, 0xF, USE_ATTACHMENT_ACCESS),
+          draw({0, 1, 0, 0.5f}, 0.3f),      //
+          nextSubpass(),                    //
+          bindPipeline(VK_COMPARE_OP_LESS), //
+          draw({0, 0, 1, 1}, 0.4f),         //
+
+          endRenderPass()}},
+
+        {"single_pass_input_color_with_blending_and_attachment_access",
+         {beginRenderPass(),
+          bindPipeline(VK_COMPARE_OP_LESS),                                     //
+          draw({0, 0, 0, 1}, 0.7f),                                             //
+          endRenderPass(),                                                      //
+          beginRenderPass(VK_ATTACHMENT_LOAD_OP_LOAD),                          //
+          bindPipeline(VK_COMPARE_OP_LESS, FS::SUBPASS_INPUT_COLOR_ATTACHMENT), //
+          draw({0, 1, 0, 1}, 0.5f),                                             //
+          draw({0, 0, 1, 1}, 0.4f),                                             //
+          bindPipeline(VK_COMPARE_OP_LESS, FS::SUBPASS_INPUT_COLOR_ATTACHMENT, DepthTest::ENABLE, DepthWrite::ENABLE,
+                       StencilTest::DISABLE, VK_COMPARE_OP_GREATER, VK_STENCIL_OP_ZERO, VK_STENCIL_OP_ZERO,
+                       VK_STENCIL_OP_ZERO, 0xFF, 0xFF, 0, Blend::DISABLE, 0xF, USE_ATTACHMENT_ACCESS),
+          draw({1, 0, 0, 0.5f}, 0.3f), //
+          endRenderPass()}},
+
+        {"single_pass_input_ds_with_blending_and_attachment_access",
+         {beginRenderPass(),
+          bindPipeline(VK_COMPARE_OP_LESS),                                  //
+          draw({0, 0, 0, 1}, 0.7f),                                          //
+          endRenderPass(),                                                   //
+          beginRenderPass(VK_ATTACHMENT_LOAD_OP_LOAD),                       //
+          bindPipeline(VK_COMPARE_OP_LESS, FS::SUBPASS_INPUT_DS_ATTACHMENT), //
+          draw({0, 1, 0, 1}, 0.5f),                                          //
+          draw({0, 0, 1, 1}, 0.4f),                                          //
+          bindPipeline(VK_COMPARE_OP_LESS, FS::SUBPASS_INPUT_DS_ATTACHMENT, DepthTest::ENABLE, DepthWrite::ENABLE,
+                       StencilTest::DISABLE, VK_COMPARE_OP_GREATER, VK_STENCIL_OP_ZERO, VK_STENCIL_OP_ZERO,
+                       VK_STENCIL_OP_ZERO, 0xFF, 0xFF, 0, Blend::DISABLE, 0xF, USE_ATTACHMENT_ACCESS),
+          draw({1, 0, 0, 0.5f}, 0.3f), //
+          endRenderPass()}},
+    };
+
+    const std::vector<TestParams> dynamicRenderingExclusiveVect{
+        {"switch_input_color_attachments",
+         {beginRenderPass(),                // use first renderpass to set colors to both color atachments
+          bindPipeline(VK_COMPARE_OP_LESS), //
+          draw({1, 0, 0, 0.3f}, 0.7f),      //
+          nextSubpass(),                    //
+          bindPipeline(VK_COMPARE_OP_LESS, FS::BASIC, DepthTest::ENABLE, DepthWrite::ENABLE, StencilTest::DISABLE,
+                       VK_COMPARE_OP_GREATER, VK_STENCIL_OP_ZERO, VK_STENCIL_OP_ZERO, VK_STENCIL_OP_ZERO, 0xFF, 0xFF, 0,
+                       Blend::DISABLE, 0xF, 0, 1),     // clear second color attachment
+          draw({0, 0, 1, 0.4f}, 0.6f),                 //
+          endRenderPass(),                             //
+          beginRenderPass(VK_ATTACHMENT_LOAD_OP_LOAD), // do input attachment switching in second renderpass
+          bindInputPipeline(VK_COMPARE_OP_LESS, FS::SUBPASS_INPUT_COLOR_ATTACHMENT, DepthTest::ENABLE,
+                            DepthWrite::ENABLE, 0, 1),
+          draw({1, 0, 0, 0.7f}, 0.3f), //
+          nextSubpass(),               //
+          bindInputPipeline(VK_COMPARE_OP_LESS, FS::SUBPASS_INPUT_COLOR_ATTACHMENT, DepthTest::ENABLE,
+                            DepthWrite::ENABLE, 1, 0),
+          draw({0, 0, 1, 0.6f}, 0.2f), //
+          endRenderPass()}},
+    };
+
     auto createCaseGroup = [&](const char *groupName, const std::vector<TestParams> &testParamsVect)
     {
         de::MovePtr<tcu::TestCaseGroup> testGroup(new tcu::TestCaseGroup(m_testCtx, groupName));
@@ -3230,6 +4269,7 @@ void LRZTestGroup::init(void)
     createCaseGroup("stencil", stencilVect);
     createCaseGroup("fragment_shader", fragmentShaderVect);
     createCaseGroup("cross_renderpass", crossRenderpassVect);
+    createCaseGroup("feedback_loop", feedbackLoopVect);
 
     if (m_groupParams->useSecondaryCmdBuffer && !m_groupParams->secondaryCmdBufferCompletelyContainsDynamicRenderpass)
         createCaseGroup("secondary", secondaryVect);
@@ -3239,7 +4279,11 @@ void LRZTestGroup::init(void)
     {
         createCaseGroup("suspend_resume", suspendResumeVect);
         createCaseGroup("cross_renderpass_suspend_resume", crossRenderpassSuspendResumeVect);
+        createCaseGroup("dynamic_rendering_exclusive", dynamicRenderingExclusiveVect);
     }
+
+    if (m_groupParams->renderingType != RENDERING_TYPE_DYNAMIC_RENDERING)
+        createCaseGroup("renderpass_exclusive", renderpassExclusiveVect);
 
     // note different fuzz tests are created for each flag combination in groupParams
     addChild(createFuzzGroup(16, 0xba5eba11));
