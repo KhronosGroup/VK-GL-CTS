@@ -71,6 +71,8 @@ std::string getFormatBriefName(VkFormat format)
         return "s8";
     case VK_FORMAT_D32_SFLOAT_S8_UINT:
         return "d32s8";
+    case VK_FORMAT_D24_UNORM_S8_UINT:
+        return "d24s8";
     default:
         break;
     }
@@ -182,6 +184,7 @@ struct TestParams
     bool depthStencilUsed;
     VkFormat depthStencilFormat;
     const SharedGroupParams groupParams;
+    bool clearBothAspects = false;
 };
 
 class UnusedClearAttachmentTestInstance : public vkt::TestInstance
@@ -612,8 +615,9 @@ UnusedClearAttachmentTestInstance::UnusedClearAttachmentTestInstance(Context &co
 
         if (hasDepthStencil(m_testParams.depthStencilType))
         {
-            const VkImageAspectFlags clearAspectMask  = getClearAspectMask(m_testParams.depthStencilType);
             const VkImageAspectFlags formatAspectMask = getFormatAspectMask(m_testParams.depthStencilFormat);
+            const VkImageAspectFlags clearAspectMask =
+                m_testParams.clearBothAspects ? formatAspectMask : getClearAspectMask(m_testParams.depthStencilType);
 
             // Create, allocate and bind image memory.
             m_depthImage = createImage(vk, vkDevice, &depthImageParams);
@@ -965,10 +969,13 @@ void UnusedClearAttachmentTestInstance::createCommandBufferDynamicRendering(cons
 
     if (m_testParams.depthStencilUsed)
     {
+        const VkImageAspectFlags aspectMask     = m_testParams.clearBothAspects ?
+                                                      getFormatAspectMask(m_testParams.depthStencilFormat) :
+                                                      getClearAspectMask(m_testParams.depthStencilType);
         const VkClearAttachment clearAttachment = {
-            getClearAspectMask(m_testParams.depthStencilType), // VkImageAspectFlags aspectMask;
-            0u,                                                // uint32_t colorAttachment;
-            m_clearColorDepth                                  // VkClearValue clearValue;
+            aspectMask,       // VkImageAspectFlags aspectMask;
+            0u,               // uint32_t colorAttachment;
+            m_clearColorDepth // VkClearValue clearValue;
         };
         clearAttachments.push_back(clearAttachment);
     }
@@ -1168,14 +1175,18 @@ tcu::TestStatus UnusedClearAttachmentTestInstance::iterate(void)
         const bool depthOnly   = isDepthOnly(m_testParams.depthStencilType);
         const bool stencilOnly = isStencilOnly(m_testParams.depthStencilType);
 
-        if (!stencilOnly)
+        const bool checkDepth   = !stencilOnly || m_testParams.clearBothAspects;
+        const bool checkStencil = !depthOnly || m_testParams.clearBothAspects;
+
+        if (checkDepth)
         {
             de::MovePtr<tcu::TextureLevel> depthPixels =
                 pipeline::readDepthAttachment(vk, vkDevice, queue, queueFamilyIndex, allocator, *m_depthImage,
                                               m_testParams.depthStencilFormat, m_renderSize);
             const tcu::ConstPixelBufferAccess &depthAccess = depthPixels->getAccess();
-            const float refDepth = (m_testParams.depthStencilUsed ? m_clearColorDepth.depthStencil.depth :
-                                                                    m_initialColorDepth.depthStencil.depth);
+            const float refDepth =
+                ((m_testParams.depthStencilUsed && !stencilOnly) ? m_clearColorDepth.depthStencil.depth :
+                                                                   m_initialColorDepth.depthStencil.depth);
 
 #ifdef CTS_USES_VULKANSC
             if (m_context.getTestContext().getCommandLine().isSubProcess())
@@ -1197,18 +1208,19 @@ tcu::TestStatus UnusedClearAttachmentTestInstance::iterate(void)
             }
         }
 
-        if (!depthOnly)
+        if (checkStencil)
         {
             // Note read*Attachment leaves the attachment in the VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL layout, so the current layout
             // depends on if we have previously read the depth aspect or not.
             const VkImageLayout currentLayout =
-                (stencilOnly ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+                (checkDepth ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
             de::MovePtr<tcu::TextureLevel> stencilPixels =
                 pipeline::readStencilAttachment(vk, vkDevice, queue, queueFamilyIndex, allocator, *m_depthImage,
                                                 m_testParams.depthStencilFormat, m_renderSize, currentLayout);
             const tcu::ConstPixelBufferAccess &stencilAccess = stencilPixels->getAccess();
-            const uint32_t refStencil = (m_testParams.depthStencilUsed ? m_clearColorDepth.depthStencil.stencil :
-                                                                         m_initialColorDepth.depthStencil.stencil);
+            const uint32_t refStencil =
+                ((m_testParams.depthStencilUsed && !depthOnly) ? m_clearColorDepth.depthStencil.stencil :
+                                                                 m_initialColorDepth.depthStencil.stencil);
 
 #ifdef CTS_USES_VULKANSC
             if (m_context.getTestContext().getCommandLine().isSubProcess())
@@ -1334,6 +1346,19 @@ tcu::TestCaseGroup *createRenderPassUnusedClearAttachmentTests(tcu::TestContext 
 
                 if (!hasDepthStencil(dsType))
                     break;
+            }
+        }
+
+        if (groupParams->renderingType == RENDERING_TYPE_DYNAMIC_RENDERING &&
+            (isDepthOnly(dsType) || isStencilOnly(dsType)))
+        {
+            for (const VkFormat dsFormat : {VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT})
+            {
+                TestParams params(0, dsType, true, dsFormat, groupParams);
+                params.clearBothAspects = true;
+
+                const std::string name = depthStencilTypeName(dsType, dsFormat) + "_used_clear_both_aspects";
+                testGroup->addChild(new UnusedClearAttachmentTest(testCtx, name, params));
             }
         }
     }
