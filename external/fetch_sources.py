@@ -371,12 +371,12 @@ PACKAGES = [
     GitRepo(
         "https://gitlab.khronos.org/spirv/SPIRV-Headers.git",
         "git@gitlab.khronos.org:spirv/SPIRV-Headers.git",
-        "e5351ef6361b8a1f48e516eb78c102f4a9e21f16",
+        "c937fdeedb57f635fa69ac6a6d20035c6a3b3613",
         "spirv-headers"),
     GitRepo(
         "https://gitlab.khronos.org/vulkan/vulkan.git",
         "git@gitlab.khronos.org:vulkan/vulkan.git",
-        "65d738106fe8e0f5d0966c38aadf5b245a187822",
+        "c040a24447e156e15fcccf62e975d9c620d178c1",
         "vulkan-docs"),
     GitRepo(
         "https://github.com/KhronosGroup/Vulkan-ValidationLayers.git",
