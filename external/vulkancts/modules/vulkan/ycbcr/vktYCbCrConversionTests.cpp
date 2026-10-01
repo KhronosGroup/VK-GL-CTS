@@ -1513,6 +1513,13 @@ struct YCbCrConversionTestBuilder
     const vk::VkSamplerYcbcrRange defaultColorRange           = vk::VK_SAMPLER_YCBCR_RANGE_ITU_FULL;
     const vk::VkComponentMapping swappedChromaSwizzle = {vk::VK_COMPONENT_SWIZZLE_B, vk::VK_COMPONENT_SWIZZLE_IDENTITY,
                                                          vk::VK_COMPONENT_SWIZZLE_R, vk::VK_COMPONENT_SWIZZLE_IDENTITY};
+    struct SwizzleNamePair
+    {
+        const char *const name;
+        const bool swapChroma;
+    };
+    // Used by the color conversion tests to combine every color model with both an identity and a chroma-swapped swizzle
+    const std::vector<SwizzleNamePair> chromaSwizzles = {{"", false}, {"_swapped_chroma", true}};
     const std::vector<glu::ShaderType> shaderTypes    = {glu::SHADERTYPE_VERTEX, glu::SHADERTYPE_FRAGMENT,
                                                          glu::SHADERTYPE_COMPUTE};
     struct ImageTilingStruct
@@ -1580,33 +1587,41 @@ struct YCbCrConversionTestBuilder
                                 string samplerBindingName((samplerBindings[bindingNdx].value != 0) ?
                                                               string("_") + samplerBindings[bindingNdx].name :
                                                               string());
-                                const TestConfig config(shaderType, format, tiling, textureFilter,
-                                                        vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                                                        vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, textureFilter,
-                                                        chromaLocation, chromaLocation, false, false, colorRange,
-                                                        colorModel, getIdentitySwizzle(), srcSize, dstSize,
-                                                        samplerBinding);
 
-                                addFunctionCaseWithPrograms(
-                                    colorModelGroup.get(),
-                                    std::string(textureFilterName) + "_" + tilingName + samplerBindingName,
-                                    checkSupport, createTestShaders, textureConversionTest, config);
+                                for (size_t swizzleNdx = 0; swizzleNdx < chromaSwizzles.size(); swizzleNdx++)
+                                {
+                                    const char *const swizzleName(chromaSwizzles[swizzleNdx].name);
+                                    const vk::VkComponentMapping swizzle(chromaSwizzles[swizzleNdx].swapChroma ?
+                                                                             swappedChromaSwizzle :
+                                                                             getIdentitySwizzle());
+                                    const TestConfig config(shaderType, format, tiling, textureFilter,
+                                                            vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                            vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, textureFilter,
+                                                            chromaLocation, chromaLocation, false, false, colorRange,
+                                                            colorModel, swizzle, srcSize, dstSize, samplerBinding);
+
+                                    addFunctionCaseWithPrograms(colorModelGroup.get(),
+                                                                std::string(textureFilterName) + "_" + tilingName +
+                                                                    samplerBindingName + swizzleName,
+                                                                checkSupport, createTestShaders, textureConversionTest,
+                                                                config);
 
 #ifndef CTS_USES_VULKANSC
-                                const TestConfig descriptorHeapConfig(
-                                    glu::SHADERTYPE_FRAGMENT, format, tiling, textureFilter,
-                                    vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                                    vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, textureFilter, chromaLocation,
-                                    chromaLocation, false, false, colorRange, colorModel, config.componentMapping,
-                                    srcSize, dstSize, samplerBinding, ExecutorDescriptorMode::DESCRIPTOR_HEAP,
-                                    getDescriptorHeapMappingSource());
+                                    const TestConfig descriptorHeapConfig(
+                                        glu::SHADERTYPE_FRAGMENT, format, tiling, textureFilter,
+                                        vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                        vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, textureFilter, chromaLocation,
+                                        chromaLocation, false, false, colorRange, colorModel, config.componentMapping,
+                                        srcSize, dstSize, samplerBinding, ExecutorDescriptorMode::DESCRIPTOR_HEAP,
+                                        getDescriptorHeapMappingSource());
 
-                                addFunctionCaseWithPrograms(colorModelGroup.get(),
-                                                            std::string(textureFilterName) + "_" + tilingName +
-                                                                samplerBindingName + "_descriptor_heap",
-                                                            checkSupport, createTestShaders, textureConversionTest,
-                                                            descriptorHeapConfig);
+                                    addFunctionCaseWithPrograms(
+                                        colorModelGroup.get(),
+                                        std::string(textureFilterName) + "_" + tilingName + samplerBindingName +
+                                            swizzleName + "_descriptor_heap",
+                                        checkSupport, createTestShaders, textureConversionTest, descriptorHeapConfig);
 #endif
+                                }
                             }
                         }
                     }
@@ -1650,17 +1665,26 @@ struct YCbCrConversionTestBuilder
                                     string samplerBindingName((samplerBindings[bindingNdx].value != 0) ?
                                                                   string("_") + samplerBindings[bindingNdx].name :
                                                                   string());
-                                    const TestConfig config(shaderType, format, tiling, textureFilter,
-                                                            vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                                                            vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, textureFilter,
-                                                            chromaLocation, chromaLocation, false, false, colorRange,
-                                                            colorModel, getIdentitySwizzle(), srcSize, dstSize,
-                                                            samplerBinding);
 
-                                    addFunctionCaseWithPrograms(
-                                        colorRangeGroup.get(),
-                                        std::string(textureFilterName) + "_" + tilingName + samplerBindingName,
-                                        checkSupport, createTestShaders, textureConversionTest, config);
+                                    for (size_t swizzleNdx = 0; swizzleNdx < chromaSwizzles.size(); swizzleNdx++)
+                                    {
+                                        const char *const swizzleName(chromaSwizzles[swizzleNdx].name);
+                                        const vk::VkComponentMapping swizzle(chromaSwizzles[swizzleNdx].swapChroma ?
+                                                                                 swappedChromaSwizzle :
+                                                                                 getIdentitySwizzle());
+                                        const TestConfig config(shaderType, format, tiling, textureFilter,
+                                                                vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                                vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                                textureFilter, chromaLocation, chromaLocation, false,
+                                                                false, colorRange, colorModel, swizzle, srcSize,
+                                                                dstSize, samplerBinding);
+
+                                        addFunctionCaseWithPrograms(colorRangeGroup.get(),
+                                                                    std::string(textureFilterName) + "_" + tilingName +
+                                                                        samplerBindingName + swizzleName,
+                                                                    checkSupport, createTestShaders,
+                                                                    textureConversionTest, config);
+                                    }
                                 }
                             }
                         }
@@ -1724,18 +1748,26 @@ struct YCbCrConversionTestBuilder
                                     string samplerBindingName((samplerBindings[bindingNdx].value != 0) ?
                                                                   string("_") + samplerBindings[bindingNdx].name :
                                                                   string());
-                                    const TestConfig config(shaderType, format, tiling, vk::VK_FILTER_NEAREST,
-                                                            vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                                                            vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                                                            vk::VK_FILTER_NEAREST, xChromaOffset, yChromaOffset, false,
-                                                            false, colorRange, colorModel, getIdentitySwizzle(),
-                                                            srcSize, dstSize, samplerBinding);
 
-                                    addFunctionCaseWithPrograms(conversionGroup.get(),
-                                                                string(colorModelName) + "_" + tilingName + "_" +
-                                                                    xChromaOffsetName + samplerBindingName,
-                                                                checkSupport, createTestShaders, textureConversionTest,
-                                                                config);
+                                    for (size_t swizzleNdx = 0; swizzleNdx < chromaSwizzles.size(); swizzleNdx++)
+                                    {
+                                        const char *const swizzleName(chromaSwizzles[swizzleNdx].name);
+                                        const vk::VkComponentMapping swizzle(chromaSwizzles[swizzleNdx].swapChroma ?
+                                                                                 swappedChromaSwizzle :
+                                                                                 getIdentitySwizzle());
+                                        const TestConfig config(shaderType, format, tiling, vk::VK_FILTER_NEAREST,
+                                                                vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                                vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                                vk::VK_FILTER_NEAREST, xChromaOffset, yChromaOffset,
+                                                                false, false, colorRange, colorModel, swizzle, srcSize,
+                                                                dstSize, samplerBinding);
+
+                                        addFunctionCaseWithPrograms(
+                                            conversionGroup.get(),
+                                            string(colorModelName) + "_" + tilingName + "_" + xChromaOffsetName +
+                                                samplerBindingName + swizzleName,
+                                            checkSupport, createTestShaders, textureConversionTest, config);
+                                    }
                                 }
                             }
                         }
@@ -1770,35 +1802,45 @@ struct YCbCrConversionTestBuilder
                                         string samplerBindingName((samplerBindings[bindingNdx].value != 0) ?
                                                                       string("_") + samplerBindings[bindingNdx].name :
                                                                       string());
-                                        const TestConfig config(shaderType, format, tiling, vk::VK_FILTER_NEAREST,
-                                                                vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                                                                vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                                                                vk::VK_FILTER_NEAREST, xChromaOffset, yChromaOffset,
-                                                                false, false, colorRange, colorModel,
-                                                                getIdentitySwizzle(), srcSize, dstSize, samplerBinding);
 
-                                        addFunctionCaseWithPrograms(
-                                            conversionGroup.get(),
-                                            string(colorModelName) + "_" + colorRangeName + "_" + tilingName + "_" +
-                                                xChromaOffsetName + samplerBindingName,
-                                            checkSupport, createTestShaders, textureConversionTest, config);
+                                        for (size_t swizzleNdx = 0; swizzleNdx < chromaSwizzles.size(); swizzleNdx++)
+                                        {
+                                            const char *const swizzleName(chromaSwizzles[swizzleNdx].name);
+                                            const vk::VkComponentMapping swizzle(chromaSwizzles[swizzleNdx].swapChroma ?
+                                                                                     swappedChromaSwizzle :
+                                                                                     getIdentitySwizzle());
+                                            const TestConfig config(shaderType, format, tiling, vk::VK_FILTER_NEAREST,
+                                                                    vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                                    vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                                    vk::VK_FILTER_NEAREST, xChromaOffset, yChromaOffset,
+                                                                    false, false, colorRange, colorModel, swizzle,
+                                                                    srcSize, dstSize, samplerBinding);
+
+                                            addFunctionCaseWithPrograms(
+                                                conversionGroup.get(),
+                                                string(colorModelName) + "_" + colorRangeName + "_" + tilingName + "_" +
+                                                    xChromaOffsetName + samplerBindingName + swizzleName,
+                                                checkSupport, createTestShaders, textureConversionTest, config);
 
 #ifndef CTS_USES_VULKANSC
-                                        const TestConfig descriptorHeapConfig(
-                                            glu::SHADERTYPE_FRAGMENT, format, tiling, vk::VK_FILTER_NEAREST,
-                                            vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                                            vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, vk::VK_FILTER_NEAREST,
-                                            xChromaOffset, yChromaOffset, false, false, colorRange, colorModel,
-                                            config.componentMapping, srcSize, dstSize, samplerBinding,
-                                            ExecutorDescriptorMode::DESCRIPTOR_HEAP, getDescriptorHeapMappingSource());
+                                            const TestConfig descriptorHeapConfig(
+                                                glu::SHADERTYPE_FRAGMENT, format, tiling, vk::VK_FILTER_NEAREST,
+                                                vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, vk::VK_FILTER_NEAREST,
+                                                xChromaOffset, yChromaOffset, false, false, colorRange, colorModel,
+                                                config.componentMapping, srcSize, dstSize, samplerBinding,
+                                                ExecutorDescriptorMode::DESCRIPTOR_HEAP,
+                                                getDescriptorHeapMappingSource());
 
-                                        addFunctionCaseWithPrograms(conversionGroup.get(),
-                                                                    string(colorModelName) + "_" + colorRangeName +
-                                                                        "_" + tilingName + "_" + xChromaOffsetName +
-                                                                        samplerBindingName + "_descriptor_heap",
-                                                                    checkSupport, createTestShaders,
-                                                                    textureConversionTest, descriptorHeapConfig);
+                                            addFunctionCaseWithPrograms(conversionGroup.get(),
+                                                                        string(colorModelName) + "_" + colorRangeName +
+                                                                            "_" + tilingName + "_" + xChromaOffsetName +
+                                                                            samplerBindingName + swizzleName +
+                                                                            "_descriptor_heap",
+                                                                        checkSupport, createTestShaders,
+                                                                        textureConversionTest, descriptorHeapConfig);
 #endif
+                                        }
                                     }
                                 }
                             }
@@ -2044,34 +2086,43 @@ struct YCbCrConversionTestBuilder
                                     string samplerBindingName((samplerBindings[bindingNdx].value != 0) ?
                                                                   string("_") + samplerBindings[bindingNdx].name :
                                                                   string());
-                                    const TestConfig config(shaderType, format, tiling, vk::VK_FILTER_NEAREST,
-                                                            vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                                                            vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                                                            vk::VK_FILTER_NEAREST, chromaOffset, chromaOffset, false,
-                                                            false, colorRange, colorModel, getIdentitySwizzle(),
-                                                            srcSize, dstSize, samplerBinding);
 
-                                    addFunctionCaseWithPrograms(conversionGroup.get(),
-                                                                std::string(colorModelName) + "_" + tilingName + "_" +
-                                                                    chromaOffsetName + samplerBindingName,
-                                                                checkSupport, createTestShaders, textureConversionTest,
-                                                                config);
+                                    for (size_t swizzleNdx = 0; swizzleNdx < chromaSwizzles.size(); swizzleNdx++)
+                                    {
+                                        const char *const swizzleName(chromaSwizzles[swizzleNdx].name);
+                                        const vk::VkComponentMapping swizzle(chromaSwizzles[swizzleNdx].swapChroma ?
+                                                                                 swappedChromaSwizzle :
+                                                                                 getIdentitySwizzle());
+                                        const TestConfig config(shaderType, format, tiling, vk::VK_FILTER_NEAREST,
+                                                                vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                                vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                                vk::VK_FILTER_NEAREST, chromaOffset, chromaOffset,
+                                                                false, false, colorRange, colorModel, swizzle, srcSize,
+                                                                dstSize, samplerBinding);
+
+                                        addFunctionCaseWithPrograms(
+                                            conversionGroup.get(),
+                                            std::string(colorModelName) + "_" + tilingName + "_" + chromaOffsetName +
+                                                samplerBindingName + swizzleName,
+                                            checkSupport, createTestShaders, textureConversionTest, config);
 
 #ifndef CTS_USES_VULKANSC
-                                    const TestConfig descriptorHeapConfig(
-                                        glu::SHADERTYPE_FRAGMENT, format, tiling, vk::VK_FILTER_NEAREST,
-                                        vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                                        vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, vk::VK_FILTER_NEAREST, chromaOffset,
-                                        chromaOffset, false, false, colorRange, colorModel, config.componentMapping,
-                                        srcSize, dstSize, samplerBinding, ExecutorDescriptorMode::DESCRIPTOR_HEAP,
-                                        getDescriptorHeapMappingSource());
+                                        const TestConfig descriptorHeapConfig(
+                                            glu::SHADERTYPE_FRAGMENT, format, tiling, vk::VK_FILTER_NEAREST,
+                                            vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                            vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, vk::VK_FILTER_NEAREST,
+                                            chromaOffset, chromaOffset, false, false, colorRange, colorModel,
+                                            config.componentMapping, srcSize, dstSize, samplerBinding,
+                                            ExecutorDescriptorMode::DESCRIPTOR_HEAP, getDescriptorHeapMappingSource());
 
-                                    addFunctionCaseWithPrograms(
-                                        conversionGroup.get(),
-                                        std::string(colorModelName) + "_" + tilingName + "_" + chromaOffsetName +
-                                            samplerBindingName + "_descriptor_heap",
-                                        checkSupport, createTestShaders, textureConversionTest, descriptorHeapConfig);
+                                        addFunctionCaseWithPrograms(conversionGroup.get(),
+                                                                    std::string(colorModelName) + "_" + tilingName +
+                                                                        "_" + chromaOffsetName + samplerBindingName +
+                                                                        swizzleName + "_descriptor_heap",
+                                                                    checkSupport, createTestShaders,
+                                                                    textureConversionTest, descriptorHeapConfig);
 #endif
+                                    }
                                 }
                             }
                         }
@@ -2103,18 +2154,26 @@ struct YCbCrConversionTestBuilder
                                         string samplerBindingName((samplerBindings[bindingNdx].value != 0) ?
                                                                       string("_") + samplerBindings[bindingNdx].name :
                                                                       string());
-                                        const TestConfig config(shaderType, format, tiling, vk::VK_FILTER_NEAREST,
-                                                                vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                                                                vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                                                                vk::VK_FILTER_NEAREST, chromaOffset, chromaOffset,
-                                                                false, false, colorRange, colorModel,
-                                                                getIdentitySwizzle(), srcSize, dstSize, samplerBinding);
 
-                                        addFunctionCaseWithPrograms(
-                                            conversionGroup.get(),
-                                            string(colorModelName) + "_" + colorRangeName + "_" + tilingName + "_" +
-                                                chromaOffsetName + samplerBindingName,
-                                            checkSupport, createTestShaders, textureConversionTest, config);
+                                        for (size_t swizzleNdx = 0; swizzleNdx < chromaSwizzles.size(); swizzleNdx++)
+                                        {
+                                            const char *const swizzleName(chromaSwizzles[swizzleNdx].name);
+                                            const vk::VkComponentMapping swizzle(chromaSwizzles[swizzleNdx].swapChroma ?
+                                                                                     swappedChromaSwizzle :
+                                                                                     getIdentitySwizzle());
+                                            const TestConfig config(shaderType, format, tiling, vk::VK_FILTER_NEAREST,
+                                                                    vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                                    vk::VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                                                    vk::VK_FILTER_NEAREST, chromaOffset, chromaOffset,
+                                                                    false, false, colorRange, colorModel, swizzle,
+                                                                    srcSize, dstSize, samplerBinding);
+
+                                            addFunctionCaseWithPrograms(
+                                                conversionGroup.get(),
+                                                string(colorModelName) + "_" + colorRangeName + "_" + tilingName + "_" +
+                                                    chromaOffsetName + samplerBindingName + swizzleName,
+                                                checkSupport, createTestShaders, textureConversionTest, config);
+                                        }
                                     }
                                 }
                             }
