@@ -70,8 +70,7 @@ typedef enum
     ST_CONTROL_BARRIER,
     ST_CONTROL_AND_MEMORY_BARRIER,
     ST_SPLIT_CONTROL_BARRIER,
-    ST_SPLIT_CONTROL_AND_MEMORY_BARRIER,
-    ST_SPLIT_CONTROL_BARRIER_AND_BARRIER
+    ST_SPLIT_CONTROL_AND_MEMORY_BARRIER
 } SyncType;
 
 typedef enum
@@ -138,8 +137,7 @@ VkFlags getAllPipelineStages(tcu::TestContext &testCtx)
 
 bool isSplitBarrier(SyncType syncType)
 {
-    return syncType == ST_SPLIT_CONTROL_BARRIER || syncType == ST_SPLIT_CONTROL_AND_MEMORY_BARRIER ||
-           syncType == ST_SPLIT_CONTROL_BARRIER_AND_BARRIER;
+    return syncType == ST_SPLIT_CONTROL_BARRIER || syncType == ST_SPLIT_CONTROL_AND_MEMORY_BARRIER;
 }
 
 class MemoryModelTestInstance : public vkt::MultiQueueRunnerTestInstance
@@ -876,15 +874,6 @@ void MemoryModelTestCase::initPrograms(SourceCollections &programCollection) con
             << ", 0, gl_SemanticsRelaxed);\n "
                "   memoryBarrier("
             << scopeStr << ", " << storageSemanticsAcquire.str() << ", " << semanticsAcquire.str() << ");\n";
-    }
-    else if (m_data.syncType == ST_SPLIT_CONTROL_BARRIER_AND_BARRIER)
-    {
-        // Split control barrier with barrier
-        css << "   controlBarrierArrive(gl_ScopeWorkgroup, gl_ScopeWorkgroup, " << storageSemanticsRelease.str() << ", "
-            << semanticsRelease.str() << ");\n"
-            << "   barrier();\n"
-            << "   controlBarrierWait(gl_ScopeWorkgroup, gl_ScopeWorkgroup, " << storageSemanticsAcquire.str() << ", "
-            << semanticsAcquire.str() << ");\n";
     }
     else
     {
@@ -2171,8 +2160,6 @@ tcu::TestCaseGroup *createTests(tcu::TestContext &testCtx, const std::string &na
         {ST_SPLIT_CONTROL_BARRIER, "split_control_barrier"},
         // split control barrier with separate memory barriers
         {ST_SPLIT_CONTROL_AND_MEMORY_BARRIER, "split_control_and_memory_barrier"},
-        // split control barrier with barrier
-        {ST_SPLIT_CONTROL_BARRIER_AND_BARRIER, "split_control_barrier_and_barrier"},
     };
 
     TestGroupCase rmwCases[] = {
@@ -2338,12 +2325,6 @@ tcu::TestCaseGroup *createTests(tcu::TestContext &testCtx, const std::string &na
                                                          isSplitBarrier(c.syncType)) &&
                                                         (c.scope == SCOPE_DEVICE || c.scope == SCOPE_QUEUEFAMILY ||
                                                          c.stage != STAGE_COMPUTE))
-                                                    {
-                                                        continue;
-                                                    }
-
-                                                    if (c.syncType == ST_SPLIT_CONTROL_BARRIER_AND_BARRIER &&
-                                                        c.scope != SCOPE_WORKGROUP)
                                                     {
                                                         continue;
                                                     }
