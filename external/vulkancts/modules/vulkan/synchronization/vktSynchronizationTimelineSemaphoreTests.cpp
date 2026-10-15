@@ -1488,6 +1488,41 @@ public:
             makeSharedPtr(m_iterations.back()->opSupport->build(m_opContext, *m_resources.back()).release());
     }
 
+    // Acquires the resource read by operation iterIdx from the queue family of operation iterIdx - 1, with the
+    // layouts of the release recorded after that operation. Nothing to do within one queue family: the release
+    // barrier made the transition and the semaphore wait orders it.
+    void recordAcquireBarrier(SynchronizationWrapperBase &synchronizationWrapper, VkCommandBuffer cmdBuffer,
+                              uint32_t iterIdx)
+    {
+        const uint32_t srcQueueFamilyIdx = m_iterations[iterIdx - 1]->queueFamilyIdx;
+        const uint32_t dstQueueFamilyIdx = m_iterations[iterIdx]->queueFamilyIdx;
+
+        if (srcQueueFamilyIdx == dstQueueFamilyIdx)
+            return;
+
+        const SyncInfo writeSync = m_iterations[iterIdx - 1]->op->getOutSyncInfo();
+        const SyncInfo readSync  = m_iterations[iterIdx]->op->getInSyncInfo();
+        const Resource &resource = *m_resources[iterIdx - 1];
+
+        if (resource.getType() == RESOURCE_TYPE_IMAGE)
+        {
+            const VkImageMemoryBarrier2KHR imageMemoryBarrier2 = makeImageMemoryBarrier2(
+                VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_ACCESS_2_NONE, readSync.stageMask, readSync.accessMask,
+                writeSync.imageLayout, readSync.imageLayout, resource.getImage().handle,
+                resource.getImage().subresourceRange, srcQueueFamilyIdx, dstQueueFamilyIdx);
+            VkDependencyInfoKHR dependencyInfo = makeCommonDependencyInfo(nullptr, nullptr, &imageMemoryBarrier2);
+            synchronizationWrapper.cmdPipelineBarrier(cmdBuffer, &dependencyInfo);
+        }
+        else
+        {
+            const VkBufferMemoryBarrier2KHR bufferMemoryBarrier2 = makeBufferMemoryBarrier2(
+                VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_ACCESS_2_NONE, readSync.stageMask, readSync.accessMask,
+                resource.getBuffer().handle, 0, VK_WHOLE_SIZE, srcQueueFamilyIdx, dstQueueFamilyIdx);
+            VkDependencyInfoKHR dependencyInfo = makeCommonDependencyInfo(nullptr, &bufferMemoryBarrier2);
+            synchronizationWrapper.cmdPipelineBarrier(cmdBuffer, &dependencyInfo);
+        }
+    }
+
     ~WaitBeforeSignalTestInstance()
     {
     }
@@ -1550,33 +1585,7 @@ public:
 
             beginCommandBuffer(vk, cmdBuffer);
             if (iterIdx > 0)
-            {
-                const SyncInfo readSync      = m_iterations[iterIdx]->op->getInSyncInfo();
-                const Resource &readResource = *m_resources[iterIdx - 1];
-
-                if (readResource.getType() == RESOURCE_TYPE_IMAGE)
-                {
-                    DE_ASSERT(readSync.imageLayout != VK_IMAGE_LAYOUT_UNDEFINED);
-
-                    const VkImageMemoryBarrier2KHR imageMemoryBarrier2 = makeImageMemoryBarrier2(
-                        VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,        // VkPipelineStageFlags2KHR            srcStageMask
-                        VK_ACCESS_2_NONE,                         // VkAccessFlags2KHR                srcAccessMask
-                        readSync.stageMask,                       // VkPipelineStageFlags2KHR            dstStageMask
-                        readSync.accessMask,                      // VkAccessFlags2KHR                dstAccessMask
-                        VK_IMAGE_LAYOUT_UNDEFINED,                // VkImageLayout                    oldLayout
-                        readSync.imageLayout,                     // VkImageLayout                    newLayout
-                        readResource.getImage().handle,           // VkImage                            image
-                        readResource.getImage().subresourceRange, // VkImageSubresourceRange            subresourceRange
-                        m_iterations[iterIdx]
-                            ->queueFamilyIdx, // uint32_t                            srcQueueFamilyIndex
-                        m_iterations[iterIdx + 1]
-                            ->queueFamilyIdx // uint32_t                            destQueueFamilyIndex
-                    );
-                    VkDependencyInfoKHR dependencyInfo =
-                        makeCommonDependencyInfo(nullptr, nullptr, &imageMemoryBarrier2);
-                    synchronizationWrapper->cmdPipelineBarrier(cmdBuffer, &dependencyInfo);
-                }
-            }
+                recordAcquireBarrier(*synchronizationWrapper, cmdBuffer, iterIdx);
             m_iterations[iterIdx]->op->recordCommands(cmdBuffer);
 
             {
@@ -1651,6 +1660,7 @@ public:
 
             VkCommandBuffer cmdBuffer = commandBufferSubmitInfos[iterIdx].commandBuffer;
             beginCommandBuffer(vk, cmdBuffer);
+            recordAcquireBarrier(*synchronizationWrapper, cmdBuffer, iterIdx);
             m_iterations[iterIdx]->op->recordCommands(cmdBuffer);
             endCommandBuffer(vk, cmdBuffer);
 
