@@ -143,6 +143,10 @@ auto getRequiredInstanceExtensions(vk::wsi::Type wsiType)
     if (isDisplaySurface(wsiType))
         requiredExtensions.push_back("VK_KHR_display");
 
+    // VUID-vkCreateInstance-ppEnabledExtensionNames-01388
+    if (wsiType == vk::wsi::TYPE_DIRECT_DRM)
+        requiredExtensions.push_back("VK_EXT_direct_mode_display");
+
     return requiredExtensions;
 }
 
@@ -235,7 +239,7 @@ struct DeviceHelper
 
 vk::VkSwapchainCreateInfoKHR getBasicSwapchainParameters(const vk::InstanceInterface &vki,
                                                          vk::VkPhysicalDevice physicalDevice, vk::VkSurfaceKHR surface,
-                                                         const TestParams &params)
+                                                         const TestParams &params, const tcu::UVec2 &desiredSize)
 {
     vk::VkPhysicalDeviceSurfaceInfo2KHR surfaceInfo = vk::initVulkanStructure();
     surfaceInfo.surface                             = surface;
@@ -271,6 +275,14 @@ vk::VkSwapchainCreateInfoKHR getBasicSwapchainParameters(const vk::InstanceInter
             vk::VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR :
             capabilities.currentTransform;
 
+    // Headless surfaces, for example, report the special value: the swapchain decides the size
+    const vk::VkExtent2D extent =
+        capabilities.currentExtent.width != 0xFFFFFFFFu ?
+            capabilities.currentExtent :
+            vk::makeExtent2D(
+                de::clamp(desiredSize.x(), capabilities.minImageExtent.width, capabilities.maxImageExtent.width),
+                de::clamp(desiredSize.y(), capabilities.minImageExtent.height, capabilities.maxImageExtent.height));
+
     const VkSwapchainCreateFlagsKHR createFlags   = VK_SWAPCHAIN_CREATE_MULTISAMPLED_RENDER_TO_SINGLE_SAMPLED_BIT_EXT;
     const vk::VkSwapchainCreateInfoKHR parameters = {vk::VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
                                                      nullptr,
@@ -279,7 +291,7 @@ vk::VkSwapchainCreateInfoKHR getBasicSwapchainParameters(const vk::InstanceInter
                                                      capabilities.minImageCount,
                                                      formats[formatNdx].format,
                                                      formats[formatNdx].colorSpace,
-                                                     capabilities.currentExtent,
+                                                     extent,
                                                      1u,
                                                      vk::VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | commonImageUsageFlags,
                                                      vk::VK_SHARING_MODE_EXCLUSIVE,
@@ -704,7 +716,8 @@ TestData::TestData(Context &contextIn, const TestParams &params)
     , vkd(devHelper.vkd)
     , device(*devHelper.device)
     , allocator(vkd, device, getPhysicalDeviceMemoryProperties(instHelper.vki, devHelper.physicalDevice))
-    , swapchainInfo(getBasicSwapchainParameters(instHelper.vki, devHelper.physicalDevice, *surface, params))
+    , swapchainInfo(
+          getBasicSwapchainParameters(instHelper.vki, devHelper.physicalDevice, *surface, params, desiredSize))
     , swapchain(createSwapchainKHR(vkd, device, &swapchainInfo))
     , swapchainImages(vk::wsi::getSwapchainImages(vkd, device, *swapchain))
     , cmdPool(createCommandPool(vkd, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
@@ -886,6 +899,7 @@ void initializeRenderingAttachmentInfos(const TestParams &params, TestData &td,
         colorAttachmentInfo = emptyRenderingAttachmentInfo;
     }
 
+    // The attachments are single-sampled, so they need a resolve mode (VUID-VkRenderingAttachmentInfo-None-12256)
     // Output attachments
     {
         VkRenderingAttachmentInfo renderingAttachmentInfo = {
@@ -893,7 +907,7 @@ void initializeRenderingAttachmentInfos(const TestParams &params, TestData &td,
             nullptr,                                     // const void*                pNext
             td.getSwapchainImageView(),                  // VkImageView                imageView
             VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,    // VkImageLayout            imageLayout
-            VK_RESOLVE_MODE_NONE,                        // VkResolveModeFlagBits    resolveMode
+            VK_RESOLVE_MODE_AVERAGE_BIT,                 // VkResolveModeFlagBits    resolveMode
             VK_NULL_HANDLE,                              // VkImageView                resolveImageView
             VK_IMAGE_LAYOUT_UNDEFINED,                   // VkImageLayout            resolveImageLayout
             (attachmentUseMask & (1 << 0)) != 0 ? VK_ATTACHMENT_LOAD_OP_LOAD :
@@ -913,7 +927,7 @@ void initializeRenderingAttachmentInfos(const TestParams &params, TestData &td,
             nullptr,                                     // const void*                pNext
             td.floatColor.view.get(),                    // VkImageView                imageView
             VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,    // VkImageLayout            imageLayout
-            VK_RESOLVE_MODE_NONE,                        // VkResolveModeFlagBits    resolveMode
+            VK_RESOLVE_MODE_AVERAGE_BIT,                 // VkResolveModeFlagBits    resolveMode
             VK_NULL_HANDLE,                              // VkImageView                resolveImageView
             VK_IMAGE_LAYOUT_UNDEFINED,                   // VkImageLayout            resolveImageLayout
             (attachmentUseMask & (1 << 1)) != 0 ? VK_ATTACHMENT_LOAD_OP_LOAD :
@@ -933,7 +947,7 @@ void initializeRenderingAttachmentInfos(const TestParams &params, TestData &td,
             nullptr,                                     // const void*                pNext
             td.intColor.view.get(),                      // VkImageView                imageView
             VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,    // VkImageLayout            imageLayout
-            VK_RESOLVE_MODE_NONE,                        // VkResolveModeFlagBits    resolveMode
+            VK_RESOLVE_MODE_SAMPLE_ZERO_BIT,             // VkResolveModeFlagBits    resolveMode
             VK_NULL_HANDLE,                              // VkImageView                resolveImageView
             VK_IMAGE_LAYOUT_UNDEFINED,                   // VkImageLayout            resolveImageLayout
             (attachmentUseMask & (1 << 2)) != 0 ? VK_ATTACHMENT_LOAD_OP_LOAD :
