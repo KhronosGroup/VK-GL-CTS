@@ -204,30 +204,18 @@ class SingletonDevice
             &queuePriority, // pQueuePriorities
         }};
 
-        const auto &vki                              = m_instance.getDriver();
         const auto physicalDevice                    = m_instance.getPhysicalDevice();
         std::vector<const char *> creationExtensions = m_context.getDeviceCreationExtensions();
 
-        VkPhysicalDeviceFeatures2 features2                                                = initVulkanStructure();
-        VkPhysicalDeviceDescriptorBufferFeaturesEXT descriptorBufferFeatures               = initVulkanStructure();
-        VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT graphicsPipelineLibraryFeatures = initVulkanStructure();
-        VkPhysicalDeviceDynamicRenderingFeaturesKHR dynamicRenderingFeatures               = initVulkanStructure();
-        VkPhysicalDeviceShaderObjectFeaturesEXT shaderObjectFeatures = initVulkanStructure(&dynamicRenderingFeatures);
-
-        const auto addFeatures = makeStructChainAdder(&features2);
-
-        if (m_context.isDeviceFunctionalitySupported("VK_EXT_descriptor_buffer"))
-            addFeatures(&descriptorBufferFeatures);
-
-        if (m_context.isDeviceFunctionalitySupported("VK_EXT_graphics_pipeline_library"))
-            addFeatures(&graphicsPipelineLibraryFeatures);
-
-        if (m_context.isDeviceFunctionalitySupported("VK_EXT_shader_object"))
-            addFeatures(&shaderObjectFeatures);
-
-        vki.getPhysicalDeviceFeatures2(physicalDevice, &features2);
-        descriptorBufferFeatures.descriptorBuffer = VK_FALSE;
-        features2.features.robustBufferAccess     = VK_FALSE; // Disable robustness features.
+        // The features of the default device, which match the extensions the pipeline wrappers use, without
+        // descriptorBuffer, which must not be enabled with VK_AMD_shader_fragment_mask (VUID-VkDeviceCreateInfo-None-08095)
+        std::vector<std::string> featureExtensions = m_context.getDeviceExtensions();
+        featureExtensions.erase(
+            std::remove(featureExtensions.begin(), featureExtensions.end(), "VK_EXT_descriptor_buffer"),
+            featureExtensions.end());
+        const DeviceFeatures deviceFeatures(m_instance.getDriver(), m_context.getUsedApiVersion(), physicalDevice,
+                                            m_context.getInstanceExtensions(), featureExtensions);
+        auto features2 = deviceFeatures.getCoreFeatures2();
         creationExtensions.push_back("VK_AMD_shader_fragment_mask");
 
         VkDeviceCreateInfo createInfo      = initVulkanStructure(&features2);
