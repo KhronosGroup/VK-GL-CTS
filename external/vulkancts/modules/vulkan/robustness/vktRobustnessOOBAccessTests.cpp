@@ -1037,6 +1037,12 @@ TestCaseGroup *createOOBAccessTests(TestContext &testCtx)
 
                     for (const auto &format : {VK_FORMAT_R32_UINT, VK_FORMAT_R64_UINT})
                     {
+                        // GLSL has no 64-bit texture buffer type for the 64-bit Sampled Type that
+                        // VUID-vkCmdDispatch-SampledType-04472 requires
+                        if (formatIsR64(format) &&
+                            texBuffTypeIdx == static_cast<uint32_t>(TexelBufferType::TEXEL_BUFFER_UNIFORM))
+                            continue;
+
                         for (const auto &size : {256u, 1024u, 4096u}) // In bytes
                         {
                             for (uint32_t robLevelIdx = static_cast<uint32_t>(RobustnessLevel::ROBUST_BUFFER_ACCESS);

@@ -3686,9 +3686,6 @@ dEQP-VK.api.buffer_view.access.uniform_storage_texel_buffer.bind_as_uniform.r4g4
 dEQP-VK.api.buffer_view.access.uniform_storage_texel_buffer.bind_as_uniform.r4g4b4a4_unorm_pack16
 dEQP-VK.api.buffer_view.access.uniform_storage_texel_buffer.bind_as_uniform.r5g5b5a1_unorm_pack16
 dEQP-VK.api.buffer_view.access.uniform_storage_texel_buffer.bind_as_uniform.r5g6b5_unorm_pack16
-dEQP-VK.api.buffer_view.access.uniform_storage_texel_buffer.bind_as_uniform.r64_sfloat
-dEQP-VK.api.buffer_view.access.uniform_storage_texel_buffer.bind_as_uniform.r64_sint
-dEQP-VK.api.buffer_view.access.uniform_storage_texel_buffer.bind_as_uniform.r64_uint
 dEQP-VK.api.buffer_view.access.uniform_storage_texel_buffer.bind_as_uniform.r8_sint
 dEQP-VK.api.buffer_view.access.uniform_storage_texel_buffer.bind_as_uniform.r8_snorm
 dEQP-VK.api.buffer_view.access.uniform_storage_texel_buffer.bind_as_uniform.r8_sscaled
@@ -3793,9 +3790,6 @@ dEQP-VK.api.buffer_view.access.uniform_texel_buffer.r4g4_unorm_pack8
 dEQP-VK.api.buffer_view.access.uniform_texel_buffer.r4g4b4a4_unorm_pack16
 dEQP-VK.api.buffer_view.access.uniform_texel_buffer.r5g5b5a1_unorm_pack16
 dEQP-VK.api.buffer_view.access.uniform_texel_buffer.r5g6b5_unorm_pack16
-dEQP-VK.api.buffer_view.access.uniform_texel_buffer.r64_sfloat
-dEQP-VK.api.buffer_view.access.uniform_texel_buffer.r64_sint
-dEQP-VK.api.buffer_view.access.uniform_texel_buffer.r64_uint
 dEQP-VK.api.buffer_view.access.uniform_texel_buffer.r8_sint
 dEQP-VK.api.buffer_view.access.uniform_texel_buffer.r8_snorm
 dEQP-VK.api.buffer_view.access.uniform_texel_buffer.r8_sscaled

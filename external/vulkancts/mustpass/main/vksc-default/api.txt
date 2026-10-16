@@ -1184,9 +1184,6 @@ dEQP-VKSC.api.buffer_view.access.uniform_texel_buffer.r4g4_unorm_pack8
 dEQP-VKSC.api.buffer_view.access.uniform_texel_buffer.r4g4b4a4_unorm_pack16
 dEQP-VKSC.api.buffer_view.access.uniform_texel_buffer.r5g5b5a1_unorm_pack16
 dEQP-VKSC.api.buffer_view.access.uniform_texel_buffer.r5g6b5_unorm_pack16
-dEQP-VKSC.api.buffer_view.access.uniform_texel_buffer.r64_sfloat
-dEQP-VKSC.api.buffer_view.access.uniform_texel_buffer.r64_sint
-dEQP-VKSC.api.buffer_view.access.uniform_texel_buffer.r64_uint
 dEQP-VKSC.api.buffer_view.access.uniform_texel_buffer.r8_sint
 dEQP-VKSC.api.buffer_view.access.uniform_texel_buffer.r8_snorm
 dEQP-VKSC.api.buffer_view.access.uniform_texel_buffer.r8_sscaled

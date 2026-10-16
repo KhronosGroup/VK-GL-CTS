@@ -1537,6 +1537,12 @@ tcu::TestCaseGroup *createBufferViewAccessTests(tcu::TestContext &testCtx)
                     !isSupportedImageLoadStore(mapVkFormat(testFormat)))
                     continue;
 
+                // A 64-bit component view needs a 64-bit Sampled Type (VUID-vkCmdDispatch-SampledType-04472):
+                // GLSL has no 64-bit texture buffer type, and no 64-bit float Sampled Type exists
+                if (createUsage[usageNdx] == VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT &&
+                    getFormatComponentWidth(testFormat, 0) == 64)
+                    continue;
+
                 const BufferViewCaseParams info = {
                     512,                           // uint32_t                    bufferSize
                     128,                           // uint32_t                    bufferViewSize
@@ -1585,6 +1591,11 @@ tcu::TestCaseGroup *createBufferViewAccessTests(tcu::TestContext &testCtx)
 
                 if (bindUsage[usageNdx] == VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT &&
                     !isSupportedImageLoadStore(mapVkFormat(testFormat)))
+                    continue;
+
+                // See uniform_texel_buffer above
+                if (bindUsage[usageNdx] == VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT &&
+                    getFormatComponentWidth(testFormat, 0) == 64)
                     continue;
 
                 const BufferViewCaseParams info = {
