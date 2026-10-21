@@ -26,9 +26,7 @@
 #include "vktFragmentShaderInterlockBasic.hpp"
 #include "vktTestGroupUtil.hpp"
 
-namespace vkt
-{
-namespace FragmentShaderInterlock
+namespace vkt::FragmentShaderInterlock
 {
 
 namespace
@@ -41,17 +39,11 @@ static void createChildren(tcu::TestCaseGroup *group)
     group->addChild(createBasicTests(testCtx));
 }
 
-static void cleanupGroup(tcu::TestCaseGroup *group)
-{
-    DE_UNREF(group);
-}
-
 } // namespace
 
 tcu::TestCaseGroup *createTests(tcu::TestContext &testCtx, const std::string &name)
 {
-    return createTestGroup(testCtx, name.c_str(), createChildren, cleanupGroup);
+    return createTestGroup(testCtx, name.c_str(), createChildren);
 }
 
-} // namespace FragmentShaderInterlock
-} // namespace vkt
+} // namespace vkt::FragmentShaderInterlock

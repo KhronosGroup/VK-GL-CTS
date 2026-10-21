@@ -28,7 +28,6 @@
 #include "vkImageWithMemory.hpp"
 #include "vkImageUtil.hpp"
 #include "vkQueryUtil.hpp"
-#include "vkDeviceUtil.hpp"
 #include "vkBuilderUtil.hpp"
 #include "vkCmdUtil.hpp"
 #include "vkTypeUtil.hpp"
@@ -36,18 +35,14 @@
 #include "vkBarrierUtil.hpp"
 #include "vktRobustnessUtil.hpp"
 
-#include "vktTestGroupUtil.hpp"
+#include "tcuTestHierarchyUtil.hpp"
 #include "vktTestCase.hpp"
 
 #include "deDefs.h"
-#include "deMath.h"
-#include "deRandom.h"
 #include "deSharedPtr.hpp"
-#include "deString.h"
 
 #include "tcuVectorType.hpp"
 #include "tcuTestCase.hpp"
-#include "tcuTestLog.hpp"
 #include "tcuImageCompare.hpp"
 #include "tcuFloat.hpp"
 
@@ -57,9 +52,7 @@
 #include <limits>
 #include <cstring>
 
-namespace vkt
-{
-namespace robustness
+namespace vkt::robustness
 {
 namespace
 {
@@ -68,155 +61,147 @@ using namespace std;
 using de::SharedPtr;
 using BufferWithMemoryPtr = de::MovePtr<BufferWithMemory>;
 
-enum RobustnessFeatureBits
+enum RobustnessTypesBits
 {
-    RF_IMG_ROBUSTNESS      = (1),
-    RF_ROBUSTNESS2         = (1 << 1),
-    RF_PIPELINE_ROBUSTNESS = (1 << 2),
+    RT_IMG_ROBUSTNESS      = (1),
+    RT_ROBUSTNESS2         = (1 << 1),
+    RT_PIPELINE_ROBUSTNESS = (1 << 2),
 };
 
-using RobustnessFeatures = uint32_t;
+using RobustnessTypes = uint32_t;
 
-// Class to wrap a singleton device with the indicated robustness features.
-template <RobustnessFeatures FEATURES>
-class SingletonDevice
+RobustnessTypes convertFlagsToRobustnessTypes(const bool testRobustness2, const bool testPipelineRobustness)
 {
-    SingletonDevice(Context &context) : m_context(context), m_instance(context), m_logicalDevice()
+    return (testRobustness2 ? RT_ROBUSTNESS2 : RT_IMG_ROBUSTNESS) |
+           (testPipelineRobustness ? RT_PIPELINE_ROBUSTNESS : 0);
+}
+
+struct SharedRobustnessDevice : tcu::SharedResourceBase
+{
+    const RobustnessTypes usedRobustnessTypes;
+    InstanceWrapper instance;
+    DeviceWrapper device;
+
+    SharedRobustnessDevice(RobustnessTypes robustnessTypes) : usedRobustnessTypes(robustnessTypes)
     {
-        // Note we are already checking the needed features are available in checkSupport().
-        VkPhysicalDeviceExtendedDynamicStateFeaturesEXT edsFeatures                      = initVulkanStructure();
-        VkPhysicalDeviceScalarBlockLayoutFeatures scalarBlockLayoutFeatures              = initVulkanStructure();
-        VkPhysicalDeviceShaderImageAtomicInt64FeaturesEXT shaderImageAtomicInt64Features = initVulkanStructure();
-        VkPhysicalDeviceBufferDeviceAddressFeatures bufferDeviceAddressFeatures          = initVulkanStructure();
-        VkPhysicalDeviceRobustness2FeaturesEXT robustness2Features                       = initVulkanStructure();
-        VkPhysicalDeviceImageRobustnessFeaturesEXT imageRobustnessFeatures               = initVulkanStructure();
+    }
+
+    void setup(Context &context);
+    void reset() override
+    {
+        // device must be destroyed before the instance
+        device   = {};
+        instance = {};
+    }
+};
+
+void SharedRobustnessDevice::setup(Context &context)
+{
+    // setup shared data only once
+    if (*device)
+        return;
+
+    instance = InstanceWrapper(context);
+
+    // Note we are already checking the needed features are available in checkSupport().
+    VkPhysicalDeviceExtendedDynamicStateFeaturesEXT edsFeatures                      = initVulkanStructure();
+    VkPhysicalDeviceScalarBlockLayoutFeatures scalarBlockLayoutFeatures              = initVulkanStructure();
+    VkPhysicalDeviceShaderImageAtomicInt64FeaturesEXT shaderImageAtomicInt64Features = initVulkanStructure();
+    VkPhysicalDeviceBufferDeviceAddressFeatures bufferDeviceAddressFeatures          = initVulkanStructure();
+    VkPhysicalDeviceRobustness2FeaturesEXT robustness2Features                       = initVulkanStructure();
+    VkPhysicalDeviceImageRobustnessFeaturesEXT imageRobustnessFeatures               = initVulkanStructure();
 #ifndef CTS_USES_VULKANSC
-        VkPhysicalDeviceVulkan14Features vulkan14Features                              = initVulkanStructure();
-        VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipelineFeatures       = initVulkanStructure();
-        VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructureFeatures = initVulkanStructure();
-        VkPhysicalDevicePipelineRobustnessFeaturesEXT pipelineRobustnessFeatures       = initVulkanStructure();
-        VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT gplFeatures                 = initVulkanStructure();
-        VkPhysicalDeviceShader64BitIndexingFeaturesEXT shader64BitIndexingFeatures     = initVulkanStructure();
-        VkPhysicalDeviceShaderLongVectorFeaturesEXT shaderLongVectorFeatures           = initVulkanStructure();
-        VkPhysicalDeviceShaderFloat16Int8Features shaderFloat16Int8Features            = initVulkanStructure();
-        VkPhysicalDevice16BitStorageFeatures sixteenBitStorageFeatures                 = initVulkanStructure();
+    VkPhysicalDeviceVulkan14Features vulkan14Features                              = initVulkanStructure();
+    VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipelineFeatures       = initVulkanStructure();
+    VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructureFeatures = initVulkanStructure();
+    VkPhysicalDevicePipelineRobustnessFeaturesEXT pipelineRobustnessFeatures       = initVulkanStructure();
+    VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT gplFeatures                 = initVulkanStructure();
+    VkPhysicalDeviceShader64BitIndexingFeaturesEXT shader64BitIndexingFeatures     = initVulkanStructure();
+    VkPhysicalDeviceShaderLongVectorFeaturesEXT shaderLongVectorFeatures           = initVulkanStructure();
+    VkPhysicalDeviceShaderFloat16Int8Features shaderFloat16Int8Features            = initVulkanStructure();
+    VkPhysicalDevice16BitStorageFeatures sixteenBitStorageFeatures                 = initVulkanStructure();
 #endif // CTS_USES_VULKANSC
-        VkPhysicalDeviceFeatures2 features2 = initVulkanStructure();
+    VkPhysicalDeviceFeatures2 features2 = initVulkanStructure();
 
-        const auto addFeatures = makeStructChainAdder(&features2);
+    const auto addFeatures = makeStructChainAdder(&features2);
 
-        // Enable these ones if supported, as they're needed in some tests.
-        if (context.isDeviceFunctionalitySupported("VK_EXT_extended_dynamic_state"))
-            addFeatures(&edsFeatures);
+    // Enable these ones if supported, as they're needed in some tests.
+    if (context.isDeviceFunctionalitySupported("VK_EXT_extended_dynamic_state"))
+        addFeatures(&edsFeatures);
 
-        if (context.isDeviceFunctionalitySupported("VK_EXT_scalar_block_layout"))
-            addFeatures(&scalarBlockLayoutFeatures);
+    if (context.isDeviceFunctionalitySupported("VK_EXT_scalar_block_layout"))
+        addFeatures(&scalarBlockLayoutFeatures);
 
-        if (context.isDeviceFunctionalitySupported("VK_EXT_shader_image_atomic_int64"))
-            addFeatures(&shaderImageAtomicInt64Features);
+    if (context.isDeviceFunctionalitySupported("VK_EXT_shader_image_atomic_int64"))
+        addFeatures(&shaderImageAtomicInt64Features);
 
 #ifndef CTS_USES_VULKANSC
-        if (context.isDeviceFunctionalitySupported("VK_KHR_ray_tracing_pipeline"))
-        {
-            addFeatures(&accelerationStructureFeatures);
-            addFeatures(&rayTracingPipelineFeatures);
-        }
+    if (context.isDeviceFunctionalitySupported("VK_KHR_ray_tracing_pipeline"))
+    {
+        addFeatures(&accelerationStructureFeatures);
+        addFeatures(&rayTracingPipelineFeatures);
+    }
 
-        if (context.isDeviceFunctionalitySupported("VK_EXT_graphics_pipeline_library"))
-            addFeatures(&gplFeatures);
+    if (context.isDeviceFunctionalitySupported("VK_EXT_graphics_pipeline_library"))
+        addFeatures(&gplFeatures);
 
-        if (context.isDeviceFunctionalitySupported("VK_EXT_shader_64bit_indexing"))
-            addFeatures(&shader64BitIndexingFeatures);
+    if (context.isDeviceFunctionalitySupported("VK_EXT_shader_64bit_indexing"))
+        addFeatures(&shader64BitIndexingFeatures);
 #endif // CTS_USES_VULKANSC
 
-        if (context.isDeviceFunctionalitySupported("VK_KHR_buffer_device_address"))
-            addFeatures(&bufferDeviceAddressFeatures);
+    if (context.isDeviceFunctionalitySupported("VK_KHR_buffer_device_address"))
+        addFeatures(&bufferDeviceAddressFeatures);
 
 #ifndef CTS_USES_VULKANSC
-        // Optional features for long-vector tests.
-        if (context.isDeviceFunctionalitySupported("VK_EXT_shader_long_vector"))
-            addFeatures(&shaderLongVectorFeatures);
+    // Optional features for long-vector tests.
+    if (context.isDeviceFunctionalitySupported("VK_EXT_shader_long_vector"))
+        addFeatures(&shaderLongVectorFeatures);
 
-        if (context.isDeviceFunctionalitySupported("VK_KHR_shader_float16_int8"))
-            addFeatures(&shaderFloat16Int8Features);
+    if (context.isDeviceFunctionalitySupported("VK_KHR_shader_float16_int8"))
+        addFeatures(&shaderFloat16Int8Features);
 
-        if (context.isDeviceFunctionalitySupported("VK_KHR_16bit_storage"))
-            addFeatures(&sixteenBitStorageFeatures);
+    if (context.isDeviceFunctionalitySupported("VK_KHR_16bit_storage"))
+        addFeatures(&sixteenBitStorageFeatures);
 #endif // CTS_USES_VULKANSC
 
-        if (FEATURES & RF_IMG_ROBUSTNESS)
-        {
-            DE_ASSERT(context.isDeviceFunctionalitySupported("VK_EXT_image_robustness"));
+    if (usedRobustnessTypes & RT_IMG_ROBUSTNESS)
+    {
+        DE_ASSERT(context.isDeviceFunctionalitySupported("VK_EXT_image_robustness"));
 
-            if (!(FEATURES & RF_PIPELINE_ROBUSTNESS))
-                addFeatures(&imageRobustnessFeatures);
-        }
+        if (!(usedRobustnessTypes & RT_PIPELINE_ROBUSTNESS))
+            addFeatures(&imageRobustnessFeatures);
+    }
 
-        if (FEATURES & RF_ROBUSTNESS2)
-        {
-            DE_ASSERT(context.isDeviceFunctionalitySupported("VK_KHR_robustness2") ||
-                      context.isDeviceFunctionalitySupported("VK_EXT_robustness2"));
+    if (usedRobustnessTypes & RT_ROBUSTNESS2)
+    {
+        DE_ASSERT(context.isDeviceFunctionalitySupported("VK_KHR_robustness2") ||
+                  context.isDeviceFunctionalitySupported("VK_EXT_robustness2"));
 
-            if (!(FEATURES & RF_PIPELINE_ROBUSTNESS))
-                addFeatures(&robustness2Features);
-        }
+        if (!(usedRobustnessTypes & RT_PIPELINE_ROBUSTNESS))
+            addFeatures(&robustness2Features);
+    }
 
 #ifndef CTS_USES_VULKANSC
+    if (context.getUsedApiVersion() >= VK_API_VERSION_1_4)
+        addFeatures(&vulkan14Features);
+
+    if (usedRobustnessTypes & RT_PIPELINE_ROBUSTNESS)
+    {
         if (context.getUsedApiVersion() >= VK_API_VERSION_1_4)
-            addFeatures(&vulkan14Features);
-
-        if (FEATURES & RF_PIPELINE_ROBUSTNESS)
-        {
-            if (context.getUsedApiVersion() >= VK_API_VERSION_1_4)
-                vulkan14Features.pipelineRobustness = VK_TRUE;
-            else
-                addFeatures(&pipelineRobustnessFeatures);
-        }
+            vulkan14Features.pipelineRobustness = VK_TRUE;
+        else
+            addFeatures(&pipelineRobustnessFeatures);
+    }
 #endif
 
-        m_instance.getDriver().getPhysicalDeviceFeatures2(m_instance.getPhysicalDevice(), &features2);
+    instance.getDriver().getPhysicalDeviceFeatures2(instance.getPhysicalDevice(), &features2);
 
 #ifndef CTS_USES_VULKANSC
-        if (FEATURES & RF_PIPELINE_ROBUSTNESS)
-            features2.features.robustBufferAccess = VK_FALSE;
+    if (usedRobustnessTypes & RT_PIPELINE_ROBUSTNESS)
+        features2.features.robustBufferAccess = VK_FALSE;
 #endif
-        m_logicalDevice = createRobustBufferAccessDevice(context, m_instance, &features2);
-    }
-
-public:
-    ~SingletonDevice()
-    {
-    }
-
-    static const DeviceWrapper &getDevice(Context &context)
-    {
-        if (!m_singletonDevice)
-            m_singletonDevice = SharedPtr<SingletonDevice>(new SingletonDevice(context));
-        DE_ASSERT(m_singletonDevice);
-        return m_singletonDevice->m_logicalDevice;
-    }
-
-    static void destroy()
-    {
-        m_singletonDevice.clear();
-    }
-
-private:
-    const Context &m_context;
-    InstanceWrapper m_instance;
-    DeviceWrapper m_logicalDevice;
-
-    static SharedPtr<SingletonDevice<FEATURES>> m_singletonDevice;
-};
-
-template <RobustnessFeatures FEATURES>
-SharedPtr<SingletonDevice<FEATURES>> SingletonDevice<FEATURES>::m_singletonDevice;
-
-using ImageRobustnessSingleton = SingletonDevice<RF_IMG_ROBUSTNESS>;
-using Robustness2Singleton     = SingletonDevice<RF_ROBUSTNESS2>;
-
-using PipelineRobustnessImageRobustnessSingleton = SingletonDevice<RF_IMG_ROBUSTNESS | RF_PIPELINE_ROBUSTNESS>;
-using PipelineRobustnessRobustness2Singleton     = SingletonDevice<RF_ROBUSTNESS2 | RF_PIPELINE_ROBUSTNESS>;
+    device = createRobustBufferAccessDevice(context, instance, &features2);
+}
 
 // Render target / compute grid dimensions
 static const uint32_t DIM = 8;
@@ -374,21 +359,6 @@ static bool formatIsR64(const VkFormat &f)
     }
 }
 
-// Returns the appropriate singleton device for the given case.
-const DeviceWrapper &getLogicalDevice(Context &ctx, const bool testRobustness2, const bool testPipelineRobustness)
-{
-    if (testPipelineRobustness)
-    {
-        if (testRobustness2)
-            return PipelineRobustnessRobustness2Singleton::getDevice(ctx);
-        return PipelineRobustnessImageRobustnessSingleton::getDevice(ctx);
-    }
-
-    if (testRobustness2)
-        return Robustness2Singleton::getDevice(ctx);
-    return ImageRobustnessSingleton::getDevice(ctx);
-}
-
 class Layout
 {
 public:
@@ -399,17 +369,20 @@ public:
 class RobustnessExtsTestInstance : public TestInstance
 {
 public:
-    RobustnessExtsTestInstance(Context &context, const CaseDef &data);
+    RobustnessExtsTestInstance(Context &context, const CaseDef &data, SharedRobustnessDevice &sharedDevice);
     ~RobustnessExtsTestInstance(void);
     tcu::TestStatus iterate(void);
 
 private:
     CaseDef m_data;
+    SharedRobustnessDevice &m_sharedDevice;
 };
 
-RobustnessExtsTestInstance::RobustnessExtsTestInstance(Context &context, const CaseDef &data)
+RobustnessExtsTestInstance::RobustnessExtsTestInstance(Context &context, const CaseDef &data,
+                                                       SharedRobustnessDevice &sharedDevice)
     : vkt::TestInstance(context)
     , m_data(data)
+    , m_sharedDevice(sharedDevice)
 {
 }
 
@@ -2295,12 +2268,17 @@ VkImageType imageViewTypeToImageType(VkImageViewType type)
 
 TestInstance *RobustnessExtsTestCase::createInstance(Context &context) const
 {
-    return new RobustnessExtsTestInstance(context, m_data);
+    auto &sharedData = tcu::retrieveSharedResource<SharedRobustnessDevice>(this);
+    DE_ASSERT(sharedData.usedRobustnessTypes ==
+              convertFlagsToRobustnessTypes(m_data.testRobustness2, m_data.needsPipelineRobustness()));
+    sharedData.setup(context);
+
+    return new RobustnessExtsTestInstance(context, m_data, sharedData);
 }
 
 tcu::TestStatus RobustnessExtsTestInstance::iterate(void)
 {
-    const DeviceWrapper &device = getLogicalDevice(m_context, m_data.testRobustness2, m_data.needsPipelineRobustness());
+    const DeviceWrapper &device               = m_sharedDevice.device;
     const vk::InstanceInterface &vki          = device.getInstanceDriver();
     const vk::VkPhysicalDevice physicalDevice = device.getPhysicalDevice();
     const vk::DeviceInterface &vk             = device.getDriver();
@@ -3813,9 +3791,11 @@ struct OutOfBoundsStrideParams
 class OutOfBoundsStrideInstance : public vkt::TestInstance
 {
 public:
-    OutOfBoundsStrideInstance(Context &context, const OutOfBoundsStrideParams &params)
+    OutOfBoundsStrideInstance(Context &context, const OutOfBoundsStrideParams &params,
+                              SharedRobustnessDevice &sharedDevice)
         : vkt::TestInstance(context)
         , m_params(params)
+        , m_sharedDevice(sharedDevice)
     {
     }
     virtual ~OutOfBoundsStrideInstance(void)
@@ -3826,6 +3806,7 @@ public:
 
 protected:
     const OutOfBoundsStrideParams m_params;
+    SharedRobustnessDevice &m_sharedDevice;
 };
 
 class OutOfBoundsStrideCase : public vkt::TestCase
@@ -3839,7 +3820,11 @@ public:
     void initPrograms(vk::SourceCollections &programCollection) const override;
     TestInstance *createInstance(Context &context) const override
     {
-        return new OutOfBoundsStrideInstance(context, m_params);
+        auto &sharedData = tcu::retrieveSharedResource<SharedRobustnessDevice>(this);
+        DE_ASSERT(sharedData.usedRobustnessTypes == convertFlagsToRobustnessTypes(true, m_params.pipelineRobustness));
+        sharedData.setup(context);
+
+        return new OutOfBoundsStrideInstance(context, m_params, sharedData);
     }
     void checkSupport(Context &context) const override;
 
@@ -3924,7 +3909,7 @@ void OutOfBoundsStrideCase::initPrograms(vk::SourceCollections &programCollectio
 
 tcu::TestStatus OutOfBoundsStrideInstance::iterate(void)
 {
-    const auto &device       = getLogicalDevice(m_context, true, m_params.pipelineRobustness);
+    const auto &device       = m_sharedDevice.device;
     const auto &vkd          = device.getDriver();
     vk::Allocator &allocator = device.getAllocator();
     const auto qfIndex       = m_context.getUniversalQueueFamilyIndex();
@@ -4124,11 +4109,32 @@ std::string getQueueSufix(uint32_t queue)
     return "";
 }
 
-} // namespace
-
-static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipelineRobustness, bool uses64BitIndexing)
+class RobustnessTestGroup : public tcu::TestCaseGroup
 {
-    tcu::TestContext &testCtx = group->getTestContext();
+public:
+    RobustnessTestGroup(tcu::TestContext &testCtx, const char *name, bool robustness2, bool pipelineRobustness)
+        : tcu::TestCaseGroup(testCtx, name)
+        , m_robustness2(robustness2)
+        , m_pipelineRobustness(pipelineRobustness)
+    {
+    }
+
+    void init(void) override;
+
+protected:
+    void createTests(tcu::TestCaseGroup *group, bool uses64BitIndexing = false);
+#ifndef CTS_USES_VULKANSC
+    void createLongVectorTests(tcu::TestCaseGroup *group);
+#endif
+
+private:
+    const bool m_robustness2;
+    const bool m_pipelineRobustness;
+};
+
+void RobustnessTestGroup::createTests(tcu::TestCaseGroup *group, bool uses64BitIndexing)
+{
+    tcu::TestContext &testCtx = getTestContext();
 
     typedef struct
     {
@@ -4261,7 +4267,7 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
                 de::MovePtr<tcu::TestCaseGroup> fmtGroup(new tcu::TestCaseGroup(testCtx, fmtCases[fmtNdx].name));
 
                 // Avoid too much duplication by excluding certain test cases
-                if ((pipelineRobustness || uses64BitIndexing) &&
+                if ((m_pipelineRobustness || uses64BitIndexing) &&
                     !(fmtCases[fmtNdx].count == VK_FORMAT_R32_UINT ||
                       fmtCases[fmtNdx].count == VK_FORMAT_R32G32B32A32_SFLOAT ||
                       fmtCases[fmtNdx].count == VK_FORMAT_R64_SINT))
@@ -4277,7 +4283,7 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
                         new tcu::TestCaseGroup(testCtx, unrollCases[unrollNdx].name));
 
                     // Avoid too much duplication by excluding certain test cases
-                    if (unrollNdx > 0 && (pipelineRobustness || uses64BitIndexing))
+                    if (unrollNdx > 0 && (m_pipelineRobustness || uses64BitIndexing))
                         continue;
 
                     for (int volNdx = 0; volNdx < DE_LENGTH_OF_ARRAY(volCases); volNdx++)
@@ -4286,8 +4292,8 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
                             new tcu::TestCaseGroup(testCtx, volCases[volNdx].name));
 
                         int numDescCases =
-                            robustness2 ? DE_LENGTH_OF_ARRAY(fullDescCases) : DE_LENGTH_OF_ARRAY(imgDescCases);
-                        TestGroupCase *descCases = robustness2 ? fullDescCases : imgDescCases;
+                            m_robustness2 ? DE_LENGTH_OF_ARRAY(fullDescCases) : DE_LENGTH_OF_ARRAY(imgDescCases);
+                        TestGroupCase *descCases = m_robustness2 ? fullDescCases : imgDescCases;
 
                         for (int descNdx = 0; descNdx < numDescCases; descNdx++)
                         {
@@ -4295,7 +4301,7 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
                                 new tcu::TestCaseGroup(testCtx, descCases[descNdx].name));
 
                             // Avoid too much duplication by excluding certain test cases
-                            if (pipelineRobustness &&
+                            if (m_pipelineRobustness &&
                                 !(descCases[descNdx].count == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER ||
                                   descCases[descNdx].count == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER ||
                                   descCases[descNdx].count == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER ||
@@ -4326,7 +4332,7 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
                                     descCases[descNdx].count != VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC)
                                     continue;
 
-                                if ((pipelineRobustness || uses64BitIndexing) && readOnlyCases[roNdx].count != 0)
+                                if ((m_pipelineRobustness || uses64BitIndexing) && readOnlyCases[roNdx].count != 0)
                                 {
                                     continue;
                                 }
@@ -4350,11 +4356,11 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
 
                                     const bool isR64 = formatIsR64((VkFormat)fmtCases[fmtNdx].count);
                                     int numLenCases =
-                                        robustness2 ?
+                                        m_robustness2 ?
                                             DE_LENGTH_OF_ARRAY((isR64 ? fullLenCases64Bit : fullLenCases32Bit)) :
                                             DE_LENGTH_OF_ARRAY(imgLenCases);
                                     TestGroupCase *lenCases =
-                                        robustness2 ? (isR64 ? fullLenCases64Bit : fullLenCases32Bit) : imgLenCases;
+                                        m_robustness2 ? (isR64 ? fullLenCases64Bit : fullLenCases32Bit) : imgLenCases;
 
                                     for (int lenNdx = 0; lenNdx < numLenCases; lenNdx++)
                                     {
@@ -4380,7 +4386,7 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
                                         }
 
                                         // Avoid too much duplication by excluding certain test cases
-                                        if ((pipelineRobustness || uses64BitIndexing) && robustness2 &&
+                                        if ((m_pipelineRobustness || uses64BitIndexing) && m_robustness2 &&
                                             (lenCases[lenNdx].count == 0 ||
                                              ((lenCases[lenNdx].count & (lenCases[lenNdx].count - 1)) != 0)))
                                         {
@@ -4399,7 +4405,8 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
                                                 new tcu::TestCaseGroup(testCtx, sampCases[sampNdx].name));
 
                                             // Avoid too much duplication by excluding certain test cases
-                                            if (pipelineRobustness && sampCases[sampNdx].count != VK_SAMPLE_COUNT_1_BIT)
+                                            if (m_pipelineRobustness &&
+                                                sampCases[sampNdx].count != VK_SAMPLE_COUNT_1_BIT)
                                                 continue;
 
                                             // Buffers don't support different sample counts at all
@@ -4429,7 +4436,7 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
                                                 }
 
                                                 // Avoid too much duplication by excluding certain test cases
-                                                if (pipelineRobustness &&
+                                                if (m_pipelineRobustness &&
                                                     !(viewCases[viewNdx].count == VK_IMAGE_VIEW_TYPE_1D ||
                                                       viewCases[viewNdx].count == VK_IMAGE_VIEW_TYPE_2D ||
                                                       viewCases[viewNdx].count == VK_IMAGE_VIEW_TYPE_2D_ARRAY))
@@ -4452,11 +4459,11 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
                                                         allPipelineStages |=
                                                             VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR;
 
-                                                        if (pipelineRobustness)
+                                                        if (m_pipelineRobustness)
                                                             continue;
                                                     }
 #endif // CTS_USES_VULKANSC
-                                                    if ((lenCases[lenNdx].count == ~0U) && pipelineRobustness)
+                                                    if ((lenCases[lenNdx].count == ~0U) && m_pipelineRobustness)
                                                         continue;
 
                                                     if (descCases[descNdx].count == VERTEX_ATTRIBUTE_FETCH &&
@@ -4470,7 +4477,7 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
 
 #ifndef CTS_USES_VULKANSC
                                                     std::vector<PipelineRobustnessCase> pipelineRobustnessCases;
-                                                    if (!pipelineRobustness)
+                                                    if (!m_pipelineRobustness)
                                                         pipelineRobustnessCases.push_back(
                                                             PipelineRobustnessCase::DISABLED);
                                                     else
@@ -4488,7 +4495,7 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
                                                     }
 #else
                                                     const std::vector<PipelineRobustnessCase> pipelineRobustnessCases(
-                                                        1u, (pipelineRobustness ?
+                                                        1u, (m_pipelineRobustness ?
                                                                  PipelineRobustnessCase::ENABLED_MONOLITHIC :
                                                                  PipelineRobustnessCase::DISABLED));
 #endif // CTS_USES_VULKANSC
@@ -4523,7 +4530,7 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
                                                                 (bool)fmtQualCases[fmtQualNdx]
                                                                     .count,                     // bool formatQualifier
                                                                 (bool)pushCases[pushNdx].count, // bool pushDescriptor;
-                                                                (bool)robustness2,              // bool testRobustness2;
+                                                                (bool)m_robustness2,            // bool testRobustness2;
                                                                 pipelineRobustnessCase, // PipelineRobustnessCase pipelineRobustnessCase;
                                                                 {imageDim[0], imageDim[1],
                                                                  imageDim[2]}, // uint32_t imageDim[3];
@@ -4580,13 +4587,13 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
         group->addChild(pushGroup.release());
     }
 
-    if (robustness2 && !uses64BitIndexing)
+    if (m_robustness2 && !uses64BitIndexing)
     {
         de::MovePtr<tcu::TestCaseGroup> miscGroup(new tcu::TestCaseGroup(testCtx, "misc"));
 
         for (const auto dynamicStride : {false, true})
         {
-            const OutOfBoundsStrideParams params(pipelineRobustness, dynamicStride);
+            const OutOfBoundsStrideParams params(m_pipelineRobustness, dynamicStride);
             const std::string nameSuffix(dynamicStride ? "_dynamic_stride" : "");
             const std::string testName("out_of_bounds_stride" + nameSuffix);
 
@@ -4600,9 +4607,9 @@ static void createTests(tcu::TestCaseGroup *group, bool robustness2, bool pipeli
 #ifndef CTS_USES_VULKANSC
 // GL_EXT_long_vector load+store cases. Atomics covered separately.
 // Output VkFormat is fixed to R32_UINT so iterate()'s default readback works.
-static void createLongVectorTests(tcu::TestCaseGroup *group, bool pipelineRobustness)
+void RobustnessTestGroup::createLongVectorTests(tcu::TestCaseGroup *group)
 {
-    tcu::TestContext &testCtx = group->getTestContext();
+    tcu::TestContext &testCtx = getTestContext();
 
     struct ScalarCase
     {
@@ -4711,7 +4718,7 @@ static void createLongVectorTests(tcu::TestCaseGroup *group, bool pipelineRobust
                                 if (descCase.isUBO && !roCase.readOnly)
                                     continue;
 
-                                if (pipelineRobustness && stageCase.stage != STAGE_COMPUTE)
+                                if (m_pipelineRobustness && stageCase.stage != STAGE_COMPUTE)
                                     continue;
 
                                 // Need room for at least one in-bounds element (else range == 0).
@@ -4736,7 +4743,7 @@ static void createLongVectorTests(tcu::TestCaseGroup *group, bool pipelineRobust
                                 c.formatQualifier        = false;
                                 c.pushDescriptor         = false;
                                 c.testRobustness2        = true;
-                                c.pipelineRobustnessCase = pipelineRobustness ?
+                                c.pipelineRobustnessCase = m_pipelineRobustness ?
                                                                PipelineRobustnessCase::ENABLED_MONOLITHIC :
                                                                PipelineRobustnessCase::DISABLED;
                                 c.imageDim[0]            = 1;
@@ -4771,77 +4778,50 @@ static void createLongVectorTests(tcu::TestCaseGroup *group, bool pipelineRobust
 }
 #endif // CTS_USES_VULKANSC
 
-static void createRobustness2Tests(tcu::TestCaseGroup *group)
+void RobustnessTestGroup::init(void)
 {
-    createTests(group, /*robustness2=*/true, /*pipelineRobustness=*/false, /*uses64BitIndexing=*/false);
+    const auto rt = convertFlagsToRobustnessTypes(m_robustness2, m_pipelineRobustness);
+    setSharedResource(std::make_unique<SharedRobustnessDevice>(rt));
+
+    createTests(this);
 
 #ifndef CTS_USES_VULKANSC
-    tcu::TestContext &testCtx                    = group->getTestContext();
-    tcu::TestCaseGroup *shader64BitIndexingGroup = new tcu::TestCaseGroup(testCtx, "64b_indexing");
-    createTests(shader64BitIndexingGroup, /*robustness2=*/true, /*pipelineRobustness=*/false,
-                /*uses64BitIndexing=*/true);
-    group->addChild(shader64BitIndexingGroup);
+    if (m_robustness2)
+    {
+        tcu::TestCaseGroup *longVectorGroup = new tcu::TestCaseGroup(m_testCtx, "long_vector");
+        createLongVectorTests(longVectorGroup);
+        addChild(longVectorGroup);
 
-    tcu::TestCaseGroup *longVectorGroup = new tcu::TestCaseGroup(testCtx, "long_vector");
-    createLongVectorTests(longVectorGroup, /*pipelineRobustness=*/false);
-    group->addChild(longVectorGroup);
-#endif
+        if (!m_pipelineRobustness)
+        {
+            tcu::TestCaseGroup *shader64BitIndexingGroup = new tcu::TestCaseGroup(m_testCtx, "64b_indexing");
+            createTests(shader64BitIndexingGroup, true);
+            addChild(shader64BitIndexingGroup);
+        }
+    }
+#endif // CTS_USES_VULKANSC
 }
 
-static void createImageRobustnessTests(tcu::TestCaseGroup *group)
-{
-    createTests(group, /*robustness2=*/false, /*pipelineRobustness=*/false, /*uses64BitIndexing=*/false);
-}
-
-#ifndef CTS_USES_VULKANSC
-static void createPipelineRobustnessTests(tcu::TestCaseGroup *group)
-{
-    tcu::TestContext &testCtx = group->getTestContext();
-
-    tcu::TestCaseGroup *robustness2Group = new tcu::TestCaseGroup(testCtx, "robustness2");
-
-    createTests(robustness2Group, /*robustness2=*/true, /*pipelineRobustness=*/true, /*uses64BitIndexing=*/false);
-
-    tcu::TestCaseGroup *robustness2LongVectorGroup = new tcu::TestCaseGroup(testCtx, "long_vector");
-    createLongVectorTests(robustness2LongVectorGroup, /*pipelineRobustness=*/true);
-    robustness2Group->addChild(robustness2LongVectorGroup);
-
-    group->addChild(robustness2Group);
-
-    tcu::TestCaseGroup *imageRobustness2Group = new tcu::TestCaseGroup(testCtx, "image_robustness");
-
-    createTests(imageRobustness2Group, /*robustness2=*/false, /*pipelineRobustness=*/true, /*uses64BitIndexing=*/false);
-
-    group->addChild(imageRobustness2Group);
-}
-#endif
-
-static void cleanupGroup(tcu::TestCaseGroup *group)
-{
-    DE_UNREF(group);
-    // Destroy singleton objects.
-    ImageRobustnessSingleton::destroy();
-    Robustness2Singleton::destroy();
-    PipelineRobustnessImageRobustnessSingleton::destroy();
-    PipelineRobustnessRobustness2Singleton::destroy();
-}
+} // namespace
 
 tcu::TestCaseGroup *createRobustness2Tests(tcu::TestContext &testCtx)
 {
-    return createTestGroup(testCtx, "robustness2", createRobustness2Tests, cleanupGroup);
+    return new RobustnessTestGroup(testCtx, "robustness2", true, false);
 }
 
 tcu::TestCaseGroup *createImageRobustnessTests(tcu::TestContext &testCtx)
 {
-    return createTestGroup(testCtx, "image_robustness", createImageRobustnessTests, cleanupGroup);
+    return new RobustnessTestGroup(testCtx, "image_robustness", false, false);
 }
 
 #ifndef CTS_USES_VULKANSC
 tcu::TestCaseGroup *createPipelineRobustnessTests(tcu::TestContext &testCtx)
 {
-    return createTestGroup(testCtx, "pipeline_robustness", createPipelineRobustnessTests, cleanupGroup);
+    de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, "pipeline_robustness"));
+    group->addChild(new RobustnessTestGroup(testCtx, "robustness2", true, true));
+    group->addChild(new RobustnessTestGroup(testCtx, "image_robustness", false, true));
+    return group.release();
 }
 #endif
 
-} // namespace robustness
-} // namespace vkt
+} // namespace vkt::robustness

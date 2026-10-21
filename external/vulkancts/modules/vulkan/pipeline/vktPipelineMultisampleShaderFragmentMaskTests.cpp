@@ -27,14 +27,11 @@
 #include "vktPipelineMultisampleShaderFragmentMaskTests.hpp"
 #include "vktPipelineMakeUtil.hpp"
 #include "vktTestCase.hpp"
-#include "vktTestCaseUtil.hpp"
-#include "vktTestGroupUtil.hpp"
 #include "vktCustomInstancesDevices.hpp"
-#include "tcuCommandLine.hpp"
+#include "tcuTestHierarchyUtil.hpp"
 
 #include "vkCmdUtil.hpp"
 #include "vkObjUtil.hpp"
-#include "vkPlatform.hpp"
 #include "vkMemUtil.hpp"
 #include "vkQueryUtil.hpp"
 #include "vkTypeUtil.hpp"
@@ -48,19 +45,14 @@
 #include "deRandom.hpp"
 
 #include "tcuVector.hpp"
-#include "tcuTestLog.hpp"
 #include "tcuImageCompare.hpp"
-#include "tcuTestLog.hpp"
 #include "tcuTextureUtil.hpp"
 
 #include <string>
 #include <vector>
-#include <set>
 #include <cstring>
 
-namespace vkt
-{
-namespace pipeline
+namespace vkt::pipeline
 {
 namespace
 {
@@ -191,23 +183,32 @@ enum SampleSource
     SAMPLE_SOURCE_SUBPASS_INPUT, //!< texel fetch from an input attachment
 };
 
-// Class to wrap a singleton device for use in fragment mask tests,
-// which require the VK_AMD_shader_fragment extension.
-class SingletonDevice
+// Device for use in fragment mask tests, which require the VK_AMD_shader_fragment extension.
+// Shared by all test cases of the group; owned by ShaderFragmentMaskTestGroup.
+struct SharedFragmentMaskDevice : tcu::SharedResourceBase
 {
-    SingletonDevice(Context &context) : m_context(context), m_instance(context), m_logicalDevice()
+    InstanceWrapper instance;
+    DeviceWrapper device;
+
+    void setup(Context &context)
     {
+        // setup shared data only once
+        if (*device)
+            return;
+
+        instance = InstanceWrapper(context);
+
         const float queuePriority              = 1.0;
         const VkDeviceQueueCreateInfo queues[] = {{
             VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, nullptr, (VkDeviceQueueCreateFlags)0,
-            m_context.getUniversalQueueFamilyIndex(),
+            context.getUniversalQueueFamilyIndex(),
             1u,             // queueCount
             &queuePriority, // pQueuePriorities
         }};
 
-        const auto &vki                              = m_instance.getDriver();
-        const auto physicalDevice                    = m_instance.getPhysicalDevice();
-        std::vector<const char *> creationExtensions = m_context.getDeviceCreationExtensions();
+        const auto &vki                              = instance.getDriver();
+        const auto physicalDevice                    = instance.getPhysicalDevice();
+        std::vector<const char *> creationExtensions = context.getDeviceCreationExtensions();
 
         VkPhysicalDeviceFeatures2 features2                                                = initVulkanStructure();
         VkPhysicalDeviceDescriptorBufferFeaturesEXT descriptorBufferFeatures               = initVulkanStructure();
@@ -217,13 +218,13 @@ class SingletonDevice
 
         const auto addFeatures = makeStructChainAdder(&features2);
 
-        if (m_context.isDeviceFunctionalitySupported("VK_EXT_descriptor_buffer"))
+        if (context.isDeviceFunctionalitySupported("VK_EXT_descriptor_buffer"))
             addFeatures(&descriptorBufferFeatures);
 
-        if (m_context.isDeviceFunctionalitySupported("VK_EXT_graphics_pipeline_library"))
+        if (context.isDeviceFunctionalitySupported("VK_EXT_graphics_pipeline_library"))
             addFeatures(&graphicsPipelineLibraryFeatures);
 
-        if (m_context.isDeviceFunctionalitySupported("VK_EXT_shader_object"))
+        if (context.isDeviceFunctionalitySupported("VK_EXT_shader_object"))
             addFeatures(&shaderObjectFeatures);
 
         vki.getPhysicalDeviceFeatures2(physicalDevice, &features2);
@@ -241,73 +242,21 @@ class SingletonDevice
         createInfo.ppEnabledExtensionNames = de::dataOrNull(creationExtensions);
         createInfo.pEnabledFeatures        = nullptr;
 
-        m_logicalDevice = m_instance.createCustomDevice(physicalDevice, &createInfo);
+        device = instance.createCustomDevice(physicalDevice, &createInfo);
     }
 
-public:
-    ~SingletonDevice()
+    VkQueue getUniversalQueue(Context &context) const
     {
+        return getDeviceQueue(device.getDriver(), *device, context.getUniversalQueueFamilyIndex(), 0);
     }
 
-    static VkPhysicalDevice getPhysicalDevice(Context &context)
+    void reset() override
     {
-        if (!m_singletonDevice)
-            m_singletonDevice = SharedPtr<SingletonDevice>(new SingletonDevice(context));
-        DE_ASSERT(m_singletonDevice);
-        return m_singletonDevice->m_logicalDevice.getPhysicalDevice();
+        // device must be destroyed before the instance
+        device   = {};
+        instance = {};
     }
-
-    static VkDevice getDevice(Context &context)
-    {
-        if (!m_singletonDevice)
-            m_singletonDevice = SharedPtr<SingletonDevice>(new SingletonDevice(context));
-        DE_ASSERT(m_singletonDevice);
-        return *m_singletonDevice->m_logicalDevice;
-    }
-
-    static VkQueue getUniversalQueue(Context &context)
-    {
-        return getDeviceQueue(getDeviceInterface(context), getDevice(context), context.getUniversalQueueFamilyIndex(),
-                              0);
-    }
-
-    static const InstanceInterface &getInstanceInterface(Context &context)
-    {
-        if (!m_singletonDevice)
-            m_singletonDevice = SharedPtr<SingletonDevice>(new SingletonDevice(context));
-        DE_ASSERT(m_singletonDevice);
-        return m_singletonDevice->m_logicalDevice.getInstanceDriver();
-    }
-
-    static const DeviceInterface &getDeviceInterface(Context &context)
-    {
-        if (!m_singletonDevice)
-            m_singletonDevice = SharedPtr<SingletonDevice>(new SingletonDevice(context));
-        DE_ASSERT(m_singletonDevice);
-        return m_singletonDevice->m_logicalDevice.getDriver();
-    }
-
-    static vk::Allocator *getAllocator(Context &context)
-    {
-        if (!m_singletonDevice)
-            m_singletonDevice = SharedPtr<SingletonDevice>(new SingletonDevice(context));
-        DE_ASSERT(m_singletonDevice);
-        return &m_singletonDevice->m_logicalDevice.getAllocator();
-    }
-
-    static void destroy()
-    {
-        m_singletonDevice.clear();
-    }
-
-private:
-    const Context &m_context;
-    const InstanceWrapper m_instance;
-    DeviceWrapper m_logicalDevice;
-    static SharedPtr<SingletonDevice> m_singletonDevice;
 };
-
-SharedPtr<SingletonDevice> SingletonDevice::m_singletonDevice;
 
 //! The parameters that define a test case
 struct TestParams
@@ -323,45 +272,6 @@ struct TestParams
     {
     }
 };
-
-void checkRequirements(Context &context, TestParams params)
-{
-    const auto &vki           = context.getInstanceInterface();
-    const auto physicalDevice = context.getPhysicalDevice();
-
-    context.requireInstanceFunctionality("VK_KHR_get_physical_device_properties2");
-
-    const auto &supportedExtensions = enumerateCachedDeviceExtensionProperties(vki, physicalDevice);
-    if (!isExtensionStructSupported(supportedExtensions, RequiredExtension("VK_AMD_shader_fragment_mask")))
-        TCU_THROW(NotSupportedError, "VK_AMD_shader_fragment_mask not supported");
-
-    const auto &limits = context.getDeviceProperties().limits;
-
-    if ((limits.framebufferColorSampleCounts & params.numColorSamples) == 0u)
-        TCU_THROW(NotSupportedError, "framebufferColorSampleCounts: sample count not supported");
-
-    if ((isIntFormat(params.colorFormat) || isUintFormat(params.colorFormat)))
-    {
-        if ((limits.sampledImageIntegerSampleCounts & params.numColorSamples) == 0u)
-            TCU_THROW(NotSupportedError, "sampledImageIntegerSampleCounts: sample count not supported");
-    }
-    else
-    {
-        if ((limits.sampledImageColorSampleCounts & params.numColorSamples) == 0u)
-            TCU_THROW(NotSupportedError, "sampledImageColorSampleCounts: sample count not supported");
-    }
-
-    // In the subpass input case we have to store fetch results into a buffer for subsequent verification in a compute shader.
-    const bool requireFragmentStores = (params.sampleSource == SAMPLE_SOURCE_SUBPASS_INPUT);
-
-    if (requireFragmentStores)
-    {
-        if (!context.getDeviceFeatures().fragmentStoresAndAtomics)
-            TCU_THROW(NotSupportedError, "fragmentStoresAndAtomics: feature not supported");
-    }
-
-    checkPipelineConstructionRequirements(vki, physicalDevice, params.pipelineConstructionType);
-}
 
 //! Common data used by the test
 struct WorkingData
@@ -382,7 +292,843 @@ struct WorkingData
     }
 };
 
-void initPrograms(SourceCollections &programCollection, const TestParams params)
+std::vector<VkClearValue> genClearValues(const VkFormat format, const uint32_t count)
+{
+    std::vector<VkClearValue> clearValues;
+    de::Random rng(332);
+
+    switch (format)
+    {
+    case VK_FORMAT_R8G8B8A8_UNORM:
+        for (uint32_t i = 0u; i < count; ++i)
+            clearValues.push_back(makeClearValueColorF32(rng.getFloat(), rng.getFloat(), rng.getFloat(), 1.0f));
+        break;
+
+    case VK_FORMAT_R32_UINT:
+    case VK_FORMAT_R32_SINT:
+        for (uint32_t i = 0u; i < count; ++i)
+            clearValues.push_back(makeClearValueColorU32(rng.getUint32(), 0u, 0u, 0u));
+        break;
+
+    default:
+        DE_FATAL("Clear color not defined for this format");
+        break;
+    }
+
+    return clearValues;
+}
+
+class FragmentMaskTestInstance : public TestInstance
+{
+public:
+    FragmentMaskTestInstance(Context &context, const TestParams &params, SharedFragmentMaskDevice &sharedData)
+        : TestInstance(context)
+        , m_params(params)
+        , m_sharedData(sharedData)
+    {
+    }
+
+    tcu::TestStatus iterate(void) override;
+
+protected:
+    //! Get a single-sampled image access from a multisampled color buffer with samples packed per pixel
+    tcu::ConstPixelBufferAccess getSingleSampledAccess(const void *const imageData, const uint32_t sampleNdx,
+                                                       const uint32_t layerNdx);
+
+    //! Sample from an image in a compute shader, storing the result in a color buffer
+    void dispatchSampleImage(const std::string &shaderName);
+
+    //! Only draw a multisampled image
+    void draw();
+
+    //! For subpass load case draw and fetch must happen within the same render pass.
+    void drawAndSampleInputAttachment();
+
+private:
+    const TestParams m_params;
+    SharedFragmentMaskDevice &m_sharedData;
+    WorkingData m_wd;
+};
+
+tcu::TestStatus FragmentMaskTestInstance::iterate(void)
+{
+    const DeviceInterface &vk = m_sharedData.device.getDriver();
+    const VkDevice device     = *m_sharedData.device;
+    vk::Allocator *allocator  = &m_sharedData.device.getAllocator();
+
+    // Initialize resources
+    {
+        const VkImageUsageFlags msImageUsage =
+            VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
+            (m_params.sampleSource == SAMPLE_SOURCE_SUBPASS_INPUT ? VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT :
+                                                                    (VkImageUsageFlagBits)0);
+        m_wd.colorImage      = makeImage(vk, device, m_params.colorFormat, m_params.renderSize, m_params.numLayers,
+                                         m_params.numColorSamples, msImageUsage);
+        m_wd.colorImageAlloc = bindImage(vk, device, *allocator, *m_wd.colorImage, MemoryRequirement::Any);
+        m_wd.colorImageView  = makeImageView(
+            vk, device, *m_wd.colorImage,
+            (m_params.numLayers == 1u ? VK_IMAGE_VIEW_TYPE_2D : VK_IMAGE_VIEW_TYPE_2D_ARRAY), m_params.colorFormat,
+            makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, m_params.numLayers));
+
+        m_wd.defaultSampler = makeSampler(vk, device);
+
+        // Color buffer is meant to hold data for all layers and all samples of the image.
+        // Data is tightly packed layer by layer, for each pixel all samples are laid out together starting with sample 0.
+        // E.g.: pixel(0,0)sample(0)sample(1), pixel(1,0)sample(0)sample(1), ...
+        m_wd.colorBufferSize = static_cast<VkDeviceSize>(
+            tcu::getPixelSize(mapVkFormat(m_params.colorFormat)) * m_params.renderSize.x() * m_params.renderSize.y() *
+            m_params.numLayers * static_cast<uint32_t>(m_params.numColorSamples));
+        m_wd.colorBuffer      = makeBuffer(vk, device, m_wd.colorBufferSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+        m_wd.colorBufferAlloc = bindBuffer(vk, device, *allocator, *m_wd.colorBuffer, MemoryRequirement::HostVisible);
+
+        std::memset(m_wd.colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(m_wd.colorBufferSize));
+        flushMappedMemoryRange(vk, device, m_wd.colorBufferAlloc->getMemory(), m_wd.colorBufferAlloc->getOffset(),
+                               VK_WHOLE_SIZE);
+
+        const std::vector<PositionColor> vertices = genShapes(m_params.colorFormat);
+        const VkDeviceSize vertexBufferSize       = static_cast<VkDeviceSize>(sizeof(vertices[0]) * vertices.size());
+
+        m_wd.numVertices       = static_cast<uint32_t>(vertices.size());
+        m_wd.vertexBuffer      = makeBuffer(vk, device, vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+        m_wd.vertexBufferAlloc = bindBuffer(vk, device, *allocator, *m_wd.vertexBuffer, MemoryRequirement::HostVisible);
+
+        std::memcpy(m_wd.vertexBufferAlloc->getHostPtr(), dataOrNullPtr(vertices),
+                    static_cast<std::size_t>(vertexBufferSize));
+        flushMappedMemoryRange(vk, device, m_wd.vertexBufferAlloc->getMemory(), m_wd.vertexBufferAlloc->getOffset(),
+                               VK_WHOLE_SIZE);
+    }
+
+    if (m_params.sampleSource == SAMPLE_SOURCE_SUBPASS_INPUT)
+    {
+        // Create a multisample image and sample from it
+        drawAndSampleInputAttachment();
+    }
+    else
+    {
+        // Draw the image, then sample from it in a CS
+        draw();
+        dispatchSampleImage("comp_fmask_fetch");
+    }
+
+    // Copy the result
+    std::vector<uint8_t> fmaskFetchColorBuffer(static_cast<uint32_t>(m_wd.colorBufferSize));
+    std::memcpy(&fmaskFetchColorBuffer[0], m_wd.colorBufferAlloc->getHostPtr(),
+                static_cast<std::size_t>(m_wd.colorBufferSize));
+
+    // Clear the color buffer, just to be sure we're getting the new data
+    std::memset(m_wd.colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(m_wd.colorBufferSize));
+    flushMappedMemoryRange(vk, device, m_wd.colorBufferAlloc->getMemory(), m_wd.colorBufferAlloc->getOffset(),
+                           VK_WHOLE_SIZE);
+
+    // Sample image using the standard texel fetch
+    dispatchSampleImage("comp_fetch");
+
+    // Verify the images
+    {
+        const void *const fmaskResult    = dataOrNullPtr(fmaskFetchColorBuffer);
+        const void *const expectedResult = m_wd.colorBufferAlloc->getHostPtr();
+
+        DE_ASSERT(!isFloatFormat(m_params.colorFormat)); // we're using int compare
+
+        // Mismatch, do image compare to pinpoint the failure
+        for (uint32_t layerNdx = 0u; layerNdx < m_params.numLayers; ++layerNdx)
+            for (uint32_t sampleNdx = 0u; sampleNdx < static_cast<uint32_t>(m_params.numColorSamples); ++sampleNdx)
+            {
+                const std::string imageName = "layer_" + de::toString(layerNdx) + "_sample_" + de::toString(sampleNdx);
+                const std::string imageDesc = "Layer " + de::toString(layerNdx) + " Sample " + de::toString(sampleNdx);
+                const tcu::ConstPixelBufferAccess expected =
+                    getSingleSampledAccess(expectedResult, sampleNdx, layerNdx);
+                const tcu::ConstPixelBufferAccess actual = getSingleSampledAccess(fmaskResult, sampleNdx, layerNdx);
+                const UVec4 threshold(0); // should match exactly
+
+                const bool ok =
+                    tcu::intThresholdCompare(m_context.getTestContext().getLog(), imageName.c_str(), imageDesc.c_str(),
+                                             expected, actual, threshold, tcu::COMPARE_LOG_RESULT);
+
+                if (!ok)
+                    return tcu::TestStatus::fail("Some texels were incorrect");
+            }
+    }
+
+    return tcu::TestStatus::pass("Pass");
+}
+
+tcu::ConstPixelBufferAccess FragmentMaskTestInstance::getSingleSampledAccess(const void *const imageData,
+
+                                                                             const uint32_t sampleNdx,
+                                                                             const uint32_t layerNdx)
+{
+    const uint32_t numSamples = static_cast<uint32_t>(m_params.numColorSamples);
+    const uint32_t pixelSize  = tcu::getPixelSize(mapVkFormat(m_params.colorFormat));
+    const uint32_t rowSize    = pixelSize * m_params.renderSize.x();
+    const uint32_t layerSize  = rowSize * m_params.renderSize.y();
+    const uint8_t *src =
+        static_cast<const uint8_t *>(imageData) + (layerNdx * numSamples * layerSize) + (sampleNdx * pixelSize);
+    const tcu::IVec3 size(m_params.renderSize.x(), m_params.renderSize.y(), 1);
+    const tcu::IVec3 pitch(numSamples * pixelSize, numSamples * rowSize, numSamples * layerSize);
+    return tcu::ConstPixelBufferAccess(mapVkFormat(m_params.colorFormat), size, pitch, src);
+}
+
+void FragmentMaskTestInstance::dispatchSampleImage(const std::string &shaderName)
+{
+    const DeviceInterface &vk = m_sharedData.device.getDriver();
+    const VkDevice device     = *m_sharedData.device;
+
+    // Create descriptor set
+
+    const Unique<VkDescriptorSetLayout> descriptorSetLayout(
+        DescriptorSetLayoutBuilder()
+            .addSingleSamplerBinding(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_COMPUTE_BIT,
+                                     &m_wd.defaultSampler.get())
+            .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_COMPUTE_BIT)
+            .build(vk, device));
+
+    const Unique<VkDescriptorPool> descriptorPool(
+        DescriptorPoolBuilder()
+            .addType(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER)
+            .addType(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER)
+            .build(vk, device, VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT, 1u));
+
+    const Unique<VkDescriptorSet> descriptorSet(makeDescriptorSet(vk, device, *descriptorPool, *descriptorSetLayout));
+
+    {
+        const VkDescriptorImageInfo colorImageInfo =
+            makeDescriptorImageInfo(VK_NULL_HANDLE, *m_wd.colorImageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        const VkDescriptorBufferInfo resultBufferInfo =
+            makeDescriptorBufferInfo(*m_wd.colorBuffer, 0ull, m_wd.colorBufferSize);
+
+        DescriptorSetUpdateBuilder builder;
+
+        builder.writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(0u),
+                            VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &colorImageInfo);
+        builder.writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(1u),
+                            VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, &resultBufferInfo);
+
+        builder.update(vk, device);
+    }
+
+    // Pipeline
+
+    const Unique<VkShaderModule> shaderModule(
+        createShaderModule(vk, device, m_context.getBinaryCollection().get(shaderName)));
+    const Unique<VkPipelineLayout> pipelineLayout(makePipelineLayout(vk, device, *descriptorSetLayout));
+    const Unique<VkPipeline> pipeline(makeComputePipeline(vk, device, *pipelineLayout, *shaderModule));
+
+    const Unique<VkCommandPool> cmdPool(createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
+                                                          m_context.getUniversalQueueFamilyIndex()));
+    const Unique<VkCommandBuffer> cmdBuffer(makeCommandBuffer(vk, device, *cmdPool));
+
+    beginCommandBuffer(vk, *cmdBuffer);
+
+    vk.cmdBindPipeline(*cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, *pipeline);
+    vk.cmdBindDescriptorSets(*cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, *pipelineLayout, 0u, 1u, &descriptorSet.get(),
+                             0u, nullptr);
+
+    vk.cmdDispatch(*cmdBuffer, m_params.renderSize.x(), m_params.renderSize.y(), m_params.numLayers);
+
+    {
+        const VkBufferMemoryBarrier barrier = {
+            VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER, // VkStructureType    sType;
+            nullptr,                                 // const void*        pNext;
+            VK_ACCESS_SHADER_WRITE_BIT,              // VkAccessFlags      srcAccessMask;
+            VK_ACCESS_HOST_READ_BIT,                 // VkAccessFlags      dstAccessMask;
+            VK_QUEUE_FAMILY_IGNORED,                 // uint32_t           srcQueueFamilyIndex;
+            VK_QUEUE_FAMILY_IGNORED,                 // uint32_t           dstQueueFamilyIndex;
+            *m_wd.colorBuffer,                       // VkBuffer           buffer;
+            0ull,                                    // VkDeviceSize       offset;
+            VK_WHOLE_SIZE,                           // VkDeviceSize       size;
+        };
+
+        vk.cmdPipelineBarrier(*cmdBuffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
+                              (VkDependencyFlags)0, 0, nullptr, 1u, &barrier, 0u, nullptr);
+    }
+
+    VK_CHECK(vk.endCommandBuffer(*cmdBuffer));
+    submitCommandsAndWait(vk, device, m_sharedData.getUniversalQueue(m_context), *cmdBuffer);
+
+    invalidateMappedMemoryRange(vk, device, m_wd.colorBufferAlloc->getMemory(), m_wd.colorBufferAlloc->getOffset(),
+                                VK_WHOLE_SIZE);
+}
+
+void FragmentMaskTestInstance::drawAndSampleInputAttachment()
+{
+    DE_ASSERT(m_params.numLayers == 1u); // subpass load with single-layer image
+
+    const InstanceInterface &vki          = m_sharedData.device.getInstanceDriver();
+    const DeviceInterface &vk             = m_sharedData.device.getDriver();
+    const VkPhysicalDevice physicalDevice = m_sharedData.device.getPhysicalDevice();
+    const VkDevice device                 = *m_sharedData.device;
+
+    RenderPassWrapper renderPass;
+
+    // Create descriptor set
+    const Unique<VkDescriptorSetLayout> descriptorSetLayout(
+        DescriptorSetLayoutBuilder()
+            .addSingleSamplerBinding(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT,
+                                     &m_wd.defaultSampler.get())
+            .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_FRAGMENT_BIT)
+            .addSingleBinding(VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, VK_SHADER_STAGE_FRAGMENT_BIT)
+            .build(vk, device));
+
+    const Unique<VkDescriptorPool> descriptorPool(
+        DescriptorPoolBuilder()
+            .addType(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER)
+            .addType(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER)
+            .addType(VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT)
+            .build(vk, device, VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT, 1u));
+
+    const Unique<VkDescriptorSet> descriptorSet(makeDescriptorSet(vk, device, *descriptorPool, *descriptorSetLayout));
+
+    {
+        const VkDescriptorImageInfo colorImageInfo =
+            makeDescriptorImageInfo(VK_NULL_HANDLE, *m_wd.colorImageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        const VkDescriptorBufferInfo bufferInfo = makeDescriptorBufferInfo(*m_wd.colorBuffer, 0u, m_wd.colorBufferSize);
+
+        DescriptorSetUpdateBuilder builder;
+
+        builder.writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(0u),
+                            VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &colorImageInfo);
+        builder.writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(1u),
+                            VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, &bufferInfo);
+
+        if (m_params.sampleSource == SAMPLE_SOURCE_SUBPASS_INPUT)
+            builder.writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(2u),
+                                VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, &colorImageInfo);
+
+        builder.update(vk, device);
+    }
+
+    // Create a render pass and a framebuffer
+    {
+        std::vector<VkSubpassDescription> subpasses;
+        std::vector<VkSubpassDependency> subpassDependencies;
+        std::vector<VkImage> images;
+        std::vector<VkImageView> attachments;
+        std::vector<VkAttachmentDescription> attachmentDescriptions;
+        std::vector<VkAttachmentReference> attachmentReferences;
+
+        // Reserve capacity to avoid invalidating pointers to elements
+        attachmentReferences.reserve(2); // color image + input attachment
+
+        // Create a MS draw subpass
+        {
+            images.push_back(*m_wd.colorImage);
+            attachments.push_back(*m_wd.colorImageView);
+
+            attachmentDescriptions.push_back(
+                makeAttachmentDescription((VkAttachmentDescriptionFlags)0,  // VkAttachmentDescriptionFlags flags;
+                                          m_params.colorFormat,             // VkFormat format;
+                                          m_params.numColorSamples,         // VkSampleCountFlagBits samples;
+                                          VK_ATTACHMENT_LOAD_OP_CLEAR,      // VkAttachmentLoadOp loadOp;
+                                          VK_ATTACHMENT_STORE_OP_STORE,     // VkAttachmentStoreOp storeOp;
+                                          VK_ATTACHMENT_LOAD_OP_DONT_CARE,  // VkAttachmentLoadOp stencilLoadOp;
+                                          VK_ATTACHMENT_STORE_OP_DONT_CARE, // VkAttachmentStoreOp stencilStoreOp;
+                                          VK_IMAGE_LAYOUT_UNDEFINED,        // VkImageLayout initialLayout;
+                                          VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL // VkImageLayout finalLayout;
+                                          ));
+
+            attachmentReferences.push_back(makeAttachmentReference(static_cast<uint32_t>(attachmentReferences.size()),
+                                                                   VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL));
+            const VkAttachmentReference *colorRef = &attachmentReferences.back();
+
+            const VkSubpassDescription subpassDescription = {
+                (VkSubpassDescriptionFlags)0,    // VkSubpassDescriptionFlags       flags;
+                VK_PIPELINE_BIND_POINT_GRAPHICS, // VkPipelineBindPoint             pipelineBindPoint;
+                0u,                              // uint32_t                        inputAttachmentCount;
+                nullptr,                         // const VkAttachmentReference*    pInputAttachments;
+                1u,                              // uint32_t                        colorAttachmentCount;
+                colorRef,                        // const VkAttachmentReference*    pColorAttachments;
+                nullptr,                         // const VkAttachmentReference*    pResolveAttachments;
+                nullptr,                         // const VkAttachmentReference*    pDepthStencilAttachment;
+                0u,                              // uint32_t                        preserveAttachmentCount;
+                nullptr,                         // const uint32_t*                 pPreserveAttachments;
+            };
+
+            subpasses.push_back(subpassDescription);
+        }
+
+        // Create a sampling subpass
+        {
+            attachmentReferences.push_back(makeAttachmentReference(0u, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL));
+            const VkAttachmentReference *inputRef = &attachmentReferences.back();
+
+            // No color attachment, side effects only
+            VkSubpassDescription subpassDescription = {
+                (VkSubpassDescriptionFlags)0,    // VkSubpassDescriptionFlags       flags;
+                VK_PIPELINE_BIND_POINT_GRAPHICS, // VkPipelineBindPoint             pipelineBindPoint;
+                1u,                              // uint32_t                        inputAttachmentCount;
+                inputRef,                        // const VkAttachmentReference*    pInputAttachments;
+                0u,                              // uint32_t                        colorAttachmentCount;
+                nullptr,                         // const VkAttachmentReference*    pColorAttachments;
+                nullptr,                         // const VkAttachmentReference*    pResolveAttachments;
+                nullptr,                         // const VkAttachmentReference*    pDepthStencilAttachment;
+                0u,                              // uint32_t                        preserveAttachmentCount;
+                nullptr,                         // const uint32_t*                 pPreserveAttachments;
+            };
+
+            subpasses.push_back(subpassDescription);
+        }
+
+        // Serialize the subpasses
+        {
+            const VkAccessFlags dstAccessMask =
+                VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_INPUT_ATTACHMENT_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+            const VkSubpassDependency dependency = {
+                0u, // uint32_t                srcSubpass;
+                1u, // uint32_t                dstSubpass;
+                VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                    VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, // VkPipelineStageFlags    srcStageMask;
+                VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                    VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, // VkPipelineStageFlags    dstStageMask;
+                VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,              // VkAccessFlags           srcAccessMask;
+                dstAccessMask,                                     // VkAccessFlags           dstAccessMask;
+                VK_DEPENDENCY_BY_REGION_BIT,                       // VkDependencyFlags       dependencyFlags;
+            };
+            subpassDependencies.push_back(dependency);
+        }
+
+        VkRenderPassCreateInfo renderPassInfo = {
+            VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,            // VkStructureType sType;
+            nullptr,                                              // const void* pNext;
+            (VkRenderPassCreateFlags)0,                           // VkRenderPassCreateFlags flags;
+            static_cast<uint32_t>(attachmentDescriptions.size()), // uint32_t attachmentCount;
+            dataOrNullPtr(attachmentDescriptions),                // const VkAttachmentDescription* pAttachments;
+            static_cast<uint32_t>(subpasses.size()),              // uint32_t subpassCount;
+            dataOrNullPtr(subpasses),                             // const VkSubpassDescription* pSubpasses;
+            static_cast<uint32_t>(subpassDependencies.size()),    // uint32_t dependencyCount;
+            dataOrNullPtr(subpassDependencies),                   // const VkSubpassDependency* pDependencies;
+        };
+
+        renderPass = RenderPassWrapper(m_params.pipelineConstructionType, vk, device, &renderPassInfo);
+        renderPass.createFramebuffer(vk, device, static_cast<uint32_t>(attachments.size()), dataOrNullPtr(images),
+                                     dataOrNullPtr(attachments), m_params.renderSize.x(), m_params.renderSize.y());
+    }
+
+    const std::vector<VkViewport> viewports{makeViewport(m_params.renderSize)};
+    const std::vector<VkRect2D> scissors{makeRect2D(m_params.renderSize)};
+
+    VkPipelineMultisampleStateCreateInfo multisampleStateInfo{
+        VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO, // VkStructureType sType;
+        nullptr,                                                  // const void* pNext;
+        (VkPipelineMultisampleStateCreateFlags)0,                 // VkPipelineMultisampleStateCreateFlags flags;
+        m_params.numColorSamples,                                 // VkSampleCountFlagBits rasterizationSamples;
+        VK_FALSE,                                                 // VkBool32 sampleShadingEnable;
+        1.0f,                                                     // float minSampleShading;
+        nullptr,                                                  // const VkSampleMask* pSampleMask;
+        VK_FALSE,                                                 // VkBool32 alphaToCoverageEnable;
+        VK_FALSE                                                  // VkBool32 alphaToOneEnable;
+    };
+
+    const VkPipelineColorBlendAttachmentState defaultBlendAttachmentState{
+        VK_FALSE,             // VkBool32 blendEnable;
+        VK_BLEND_FACTOR_ONE,  // VkBlendFactor srcColorBlendFactor;
+        VK_BLEND_FACTOR_ZERO, // VkBlendFactor dstColorBlendFactor;
+        VK_BLEND_OP_ADD,      // VkBlendOp colorBlendOp;
+        VK_BLEND_FACTOR_ONE,  // VkBlendFactor srcAlphaBlendFactor;
+        VK_BLEND_FACTOR_ZERO, // VkBlendFactor dstAlphaBlendFactor;
+        VK_BLEND_OP_ADD,      // VkBlendOp alphaBlendOp;
+        0xf,                  // VkColorComponentFlags colorWriteMask;
+    };
+
+    VkPipelineColorBlendStateCreateInfo colorBlendStateInfo{
+        VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, // VkStructureType sType;
+        nullptr,                                                  // const void* pNext;
+        (VkPipelineColorBlendStateCreateFlags)0,                  // VkPipelineColorBlendStateCreateFlags flags;
+        VK_FALSE,                                                 // VkBool32 logicOpEnable;
+        VK_LOGIC_OP_COPY,                                         // VkLogicOp logicOp;
+        1u,                                                       // uint32_t attachmentCount;
+        &defaultBlendAttachmentState, // const VkPipelineColorBlendAttachmentState* pAttachments;
+        {0.0f, 0.0f, 0.0f, 0.0f},     // float blendConstants[4];
+    };
+
+    const ShaderWrapper vertexModuleDraw(ShaderWrapper(vk, device, m_context.getBinaryCollection().get("vert")));
+    const ShaderWrapper fragmentModuleDraw(ShaderWrapper(vk, device, m_context.getBinaryCollection().get("frag")));
+
+    // Create pipelines for MS draw
+    const PipelineLayoutWrapper pipelineLayout(m_params.pipelineConstructionType, vk, device, *descriptorSetLayout);
+    GraphicsPipelineWrapper pipelineDraw(vki, vk, physicalDevice, device, m_context.getDeviceExtensions(),
+                                         m_params.pipelineConstructionType);
+    {
+        // Vertex attributes: position and color
+        VkVertexInputBindingDescription vertexInputBindingDescriptions =
+            makeVertexInputBindingDescription(0u, sizeof(PositionColor), VK_VERTEX_INPUT_RATE_VERTEX);
+        std::vector<VkVertexInputAttributeDescription> vertexInputAttributeDescriptions{
+            makeVertexInputAttributeDescription(0u, 0u, VK_FORMAT_R32G32B32A32_SFLOAT, 0u),
+            makeVertexInputAttributeDescription(1u, 0u, getVertexInputColorFormat(m_params.colorFormat), sizeof(Vec4))};
+
+        const VkPipelineVertexInputStateCreateInfo vertexInputStateInfo{
+            VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO, // VkStructureType sType;
+            nullptr,                                                   // const void* pNext;
+            (VkPipelineVertexInputStateCreateFlags)0,                  // VkPipelineVertexInputStateCreateFlags flags;
+            1u,                                                        // uint32_t vertexBindingDescriptionCount;
+            &vertexInputBindingDescriptions, // const VkVertexInputBindingDescription* pVertexBindingDescriptions;
+            static_cast<uint32_t>(vertexInputAttributeDescriptions.size()), // uint32_t vertexAttributeDescriptionCount;
+            vertexInputAttributeDescriptions
+                .data(), // const VkVertexInputAttributeDescription* pVertexAttributeDescriptions;
+        };
+
+        pipelineDraw.setDefaultRasterizationState()
+            .setDefaultDepthStencilState()
+            .setupVertexInputState(&vertexInputStateInfo)
+            .setupPreRasterizationShaderState(viewports, scissors, pipelineLayout, *renderPass, 0u, vertexModuleDraw)
+            .setupFragmentShaderState(pipelineLayout, *renderPass, 0u, fragmentModuleDraw, nullptr,
+                                      &multisampleStateInfo)
+            .setupFragmentOutputState(*renderPass, 0u, &colorBlendStateInfo, &multisampleStateInfo)
+            .setMonolithicPipelineLayout(pipelineLayout)
+            .buildPipeline();
+    }
+
+    // Sampling pass is single-sampled, output to storage buffer
+    const ShaderWrapper vertexModuleSample(
+        ShaderWrapper(vk, device, m_context.getBinaryCollection().get("vert_full"), 0u));
+    const ShaderWrapper fragmentModuleSample(
+        ShaderWrapper(vk, device, m_context.getBinaryCollection().get("frag_fmask_fetch"), 0u));
+
+    // Sampling pipeline
+    GraphicsPipelineWrapper pipelineSample(vki, vk, physicalDevice, device, m_context.getDeviceExtensions(),
+                                           m_params.pipelineConstructionType);
+    {
+        VkPipelineVertexInputStateCreateInfo vertexInputStateInfo;
+        std::memset(&vertexInputStateInfo, 0, sizeof(vertexInputStateInfo));
+        vertexInputStateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+
+        multisampleStateInfo.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+        colorBlendStateInfo.attachmentCount       = 0u;
+
+        pipelineSample.setDefaultRasterizationState()
+            .setDefaultDepthStencilState()
+            .setupVertexInputState(&vertexInputStateInfo)
+            .setupPreRasterizationShaderState(viewports, scissors, pipelineLayout, *renderPass, 1u, vertexModuleSample)
+            .setupFragmentShaderState(pipelineLayout, *renderPass, 1u, fragmentModuleSample, nullptr,
+                                      &multisampleStateInfo)
+            .setupFragmentOutputState(*renderPass, 1u, &colorBlendStateInfo, &multisampleStateInfo)
+            .setMonolithicPipelineLayout(pipelineLayout)
+            .buildPipeline();
+    }
+
+    const Unique<VkCommandPool> cmdPool(createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
+                                                          m_context.getUniversalQueueFamilyIndex()));
+    const Unique<VkCommandBuffer> cmdBuffer(makeCommandBuffer(vk, device, *cmdPool));
+
+    beginCommandBuffer(vk, *cmdBuffer);
+
+    {
+        // Generate clear values
+        std::vector<VkClearValue> clearValues = genClearValues(m_params.colorFormat, m_params.numLayers);
+
+        const VkRect2D renderArea = {{0u, 0u}, {m_params.renderSize.x(), m_params.renderSize.y()}};
+        renderPass.begin(vk, *cmdBuffer, renderArea, static_cast<uint32_t>(clearValues.size()),
+                         dataOrNullPtr(clearValues));
+    }
+
+    vk.cmdBindDescriptorSets(*cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *pipelineLayout, 0u, 1u, &descriptorSet.get(),
+                             0u, nullptr);
+
+    {
+        const VkDeviceSize vertexBufferOffset = 0ull;
+        vk.cmdBindVertexBuffers(*cmdBuffer, 0u, 1u, &m_wd.vertexBuffer.get(), &vertexBufferOffset);
+    }
+
+    pipelineDraw.bind(*cmdBuffer);
+    vk.cmdDraw(*cmdBuffer, m_wd.numVertices, 1u, 0u, 0u);
+
+    renderPass.nextSubpass(vk, *cmdBuffer, VK_SUBPASS_CONTENTS_INLINE);
+
+    pipelineSample.bind(*cmdBuffer);
+    vk.cmdDraw(*cmdBuffer, 3u, 1u, 0u, 0u); // fill the framebuffer, geometry defined in the VS
+
+    renderPass.end(vk, *cmdBuffer);
+
+    // Buffer write barrier
+    {
+        const VkBufferMemoryBarrier barrier = {
+            VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER, // VkStructureType    sType;
+            nullptr,                                 // const void*        pNext;
+            VK_ACCESS_SHADER_WRITE_BIT,              // VkAccessFlags      srcAccessMask;
+            VK_ACCESS_HOST_READ_BIT,                 // VkAccessFlags      dstAccessMask;
+            VK_QUEUE_FAMILY_IGNORED,                 // uint32_t           srcQueueFamilyIndex;
+            VK_QUEUE_FAMILY_IGNORED,                 // uint32_t           dstQueueFamilyIndex;
+            *m_wd.colorBuffer,                       // VkBuffer           buffer;
+            0ull,                                    // VkDeviceSize       offset;
+            VK_WHOLE_SIZE,                           // VkDeviceSize       size;
+        };
+
+        vk.cmdPipelineBarrier(*cmdBuffer, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
+                              (VkDependencyFlags)0, 0u, nullptr, 1u, &barrier, 0u, nullptr);
+    }
+
+    VK_CHECK(vk.endCommandBuffer(*cmdBuffer));
+    submitCommandsAndWait(vk, device, m_sharedData.getUniversalQueue(m_context), *cmdBuffer);
+
+    invalidateMappedMemoryRange(vk, device, m_wd.colorBufferAlloc->getMemory(), m_wd.colorBufferAlloc->getOffset(),
+                                VK_WHOLE_SIZE);
+}
+
+void FragmentMaskTestInstance::draw()
+{
+    const InstanceInterface &vki          = m_sharedData.device.getInstanceDriver();
+    const DeviceInterface &vk             = m_sharedData.device.getDriver();
+    const VkPhysicalDevice physicalDevice = m_sharedData.device.getPhysicalDevice();
+    const VkDevice device                 = *m_sharedData.device;
+
+    std::vector<ImageViewSp> imageViews;
+    RenderPassWrapper renderPass;
+
+    // Create color attachments
+    for (uint32_t layerNdx = 0u; layerNdx < m_params.numLayers; ++layerNdx)
+    {
+        imageViews.push_back(ImageViewSp(new Unique<VkImageView>(
+            makeImageView(vk, device, *m_wd.colorImage, VK_IMAGE_VIEW_TYPE_2D, m_params.colorFormat,
+                          makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, layerNdx, 1u)))));
+    }
+
+    // Create a render pass and a framebuffer
+    {
+        std::vector<VkSubpassDescription> subpasses;
+        std::vector<VkImage> images;
+        std::vector<VkImageView> attachments;
+        std::vector<VkAttachmentDescription> attachmentDescriptions;
+        std::vector<VkAttachmentReference> attachmentReferences;
+
+        // Reserve capacity to avoid invalidating pointers to elements
+        attachmentReferences.reserve(m_params.numLayers);
+
+        // Create MS draw subpasses
+        for (uint32_t layerNdx = 0u; layerNdx < m_params.numLayers; ++layerNdx)
+        {
+            images.push_back(*m_wd.colorImage);
+            attachments.push_back(**imageViews[layerNdx]);
+
+            attachmentDescriptions.push_back(
+                makeAttachmentDescription((VkAttachmentDescriptionFlags)0,  // VkAttachmentDescriptionFlags flags;
+                                          m_params.colorFormat,             // VkFormat format;
+                                          m_params.numColorSamples,         // VkSampleCountFlagBits samples;
+                                          VK_ATTACHMENT_LOAD_OP_CLEAR,      // VkAttachmentLoadOp loadOp;
+                                          VK_ATTACHMENT_STORE_OP_STORE,     // VkAttachmentStoreOp storeOp;
+                                          VK_ATTACHMENT_LOAD_OP_DONT_CARE,  // VkAttachmentLoadOp stencilLoadOp;
+                                          VK_ATTACHMENT_STORE_OP_DONT_CARE, // VkAttachmentStoreOp stencilStoreOp;
+                                          VK_IMAGE_LAYOUT_UNDEFINED,        // VkImageLayout initialLayout;
+                                          VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL // VkImageLayout finalLayout;
+                                          ));
+
+            attachmentReferences.push_back(makeAttachmentReference(static_cast<uint32_t>(attachmentReferences.size()),
+                                                                   VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL));
+            const VkAttachmentReference *colorRef = &attachmentReferences.back();
+
+            const VkSubpassDescription subpassDescription = {
+                (VkSubpassDescriptionFlags)0,    // VkSubpassDescriptionFlags       flags;
+                VK_PIPELINE_BIND_POINT_GRAPHICS, // VkPipelineBindPoint             pipelineBindPoint;
+                0u,                              // uint32_t                        inputAttachmentCount;
+                nullptr,                         // const VkAttachmentReference*    pInputAttachments;
+                1u,                              // uint32_t                        colorAttachmentCount;
+                colorRef,                        // const VkAttachmentReference*    pColorAttachments;
+                nullptr,                         // const VkAttachmentReference*    pResolveAttachments;
+                nullptr,                         // const VkAttachmentReference*    pDepthStencilAttachment;
+                0u,                              // uint32_t                        preserveAttachmentCount;
+                nullptr,                         // const uint32_t*                 pPreserveAttachments;
+            };
+
+            subpasses.push_back(subpassDescription);
+        }
+
+        // All MS image drawing subpasses are independent
+        VkRenderPassCreateInfo renderPassInfo = {
+            VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,            // VkStructureType sType;
+            nullptr,                                              // const void* pNext;
+            (VkRenderPassCreateFlags)0,                           // VkRenderPassCreateFlags flags;
+            static_cast<uint32_t>(attachmentDescriptions.size()), // uint32_t attachmentCount;
+            dataOrNullPtr(attachmentDescriptions),                // const VkAttachmentDescription* pAttachments;
+            static_cast<uint32_t>(subpasses.size()),              // uint32_t subpassCount;
+            dataOrNullPtr(subpasses),                             // const VkSubpassDescription* pSubpasses;
+            0u,                                                   // uint32_t dependencyCount;
+            nullptr,                                              // const VkSubpassDependency* pDependencies;
+        };
+
+        renderPass = RenderPassWrapper(m_params.pipelineConstructionType, vk, device, &renderPassInfo);
+        renderPass.createFramebuffer(vk, device, static_cast<uint32_t>(attachments.size()), dataOrNullPtr(images),
+                                     dataOrNullPtr(attachments), m_params.renderSize.x(), m_params.renderSize.y());
+    }
+
+    const PipelineLayoutWrapper pipelineLayout(m_params.pipelineConstructionType, vk, device);
+    const ShaderWrapper vertexModuleDraw(ShaderWrapper(vk, device, m_context.getBinaryCollection().get("vert"), 0u));
+    const ShaderWrapper fragmentModuleDraw(ShaderWrapper(vk, device, m_context.getBinaryCollection().get("frag"), 0u));
+
+    // Vertex attributes: position and color
+    VkVertexInputBindingDescription vertexInputBindingDescriptions =
+        makeVertexInputBindingDescription(0u, sizeof(PositionColor), VK_VERTEX_INPUT_RATE_VERTEX);
+    std::vector<VkVertexInputAttributeDescription> vertexInputAttributeDescriptions{
+        makeVertexInputAttributeDescription(0u, 0u, VK_FORMAT_R32G32B32A32_SFLOAT, 0u),
+        makeVertexInputAttributeDescription(1u, 0u, getVertexInputColorFormat(m_params.colorFormat), sizeof(Vec4))};
+
+    const VkPipelineVertexInputStateCreateInfo vertexInputStateInfo{
+        VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO, // VkStructureType sType;
+        nullptr,                                                   // const void* pNext;
+        (VkPipelineVertexInputStateCreateFlags)0,                  // VkPipelineVertexInputStateCreateFlags flags;
+        1u,                                                        // uint32_t vertexBindingDescriptionCount;
+        &vertexInputBindingDescriptions, // const VkVertexInputBindingDescription* pVertexBindingDescriptions;
+        static_cast<uint32_t>(vertexInputAttributeDescriptions.size()), // uint32_t vertexAttributeDescriptionCount;
+        vertexInputAttributeDescriptions
+            .data(), // const VkVertexInputAttributeDescription* pVertexAttributeDescriptions;
+    };
+
+    const std::vector<VkViewport> viewports{makeViewport(m_params.renderSize)};
+    const std::vector<VkRect2D> scissors{makeRect2D(m_params.renderSize)};
+
+    const VkPipelineMultisampleStateCreateInfo multisampleStateInfo{
+        VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO, // VkStructureType sType;
+        nullptr,                                                  // const void* pNext;
+        (VkPipelineMultisampleStateCreateFlags)0,                 // VkPipelineMultisampleStateCreateFlags flags;
+        m_params.numColorSamples,                                 // VkSampleCountFlagBits rasterizationSamples;
+        VK_FALSE,                                                 // VkBool32 sampleShadingEnable;
+        1.0f,                                                     // float minSampleShading;
+        nullptr,                                                  // const VkSampleMask* pSampleMask;
+        VK_FALSE,                                                 // VkBool32 alphaToCoverageEnable;
+        VK_FALSE                                                  // VkBool32 alphaToOneEnable;
+    };
+
+    const VkPipelineColorBlendAttachmentState defaultBlendAttachmentState{
+        VK_FALSE,             // VkBool32 blendEnable;
+        VK_BLEND_FACTOR_ONE,  // VkBlendFactor srcColorBlendFactor;
+        VK_BLEND_FACTOR_ZERO, // VkBlendFactor dstColorBlendFactor;
+        VK_BLEND_OP_ADD,      // VkBlendOp colorBlendOp;
+        VK_BLEND_FACTOR_ONE,  // VkBlendFactor srcAlphaBlendFactor;
+        VK_BLEND_FACTOR_ZERO, // VkBlendFactor dstAlphaBlendFactor;
+        VK_BLEND_OP_ADD,      // VkBlendOp alphaBlendOp;
+        0xf,                  // VkColorComponentFlags colorWriteMask;
+    };
+
+    VkPipelineColorBlendStateCreateInfo colorBlendStateInfo{
+        VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, // VkStructureType sType;
+        nullptr,                                                  // const void* pNext;
+        (VkPipelineColorBlendStateCreateFlags)0,                  // VkPipelineColorBlendStateCreateFlags flags;
+        VK_FALSE,                                                 // VkBool32 logicOpEnable;
+        VK_LOGIC_OP_COPY,                                         // VkLogicOp logicOp;
+        1u,                                                       // uint32_t attachmentCount;
+        &defaultBlendAttachmentState, // const VkPipelineColorBlendAttachmentState* pAttachments;
+        {0.0f, 0.0f, 0.0f, 0.0f},     // float blendConstants[4];
+    };
+
+    // Create pipelines for MS draw
+    std::vector<GraphicsPipelineWrapper> pipelines;
+    pipelines.reserve(m_params.numLayers);
+    for (uint32_t layerNdx = 0u; layerNdx < m_params.numLayers; ++layerNdx)
+    {
+        pipelines.emplace_back(vki, vk, physicalDevice, device, m_context.getDeviceExtensions(),
+                               m_params.pipelineConstructionType);
+        pipelines.back()
+            .setDefaultRasterizationState()
+            .setDefaultColorBlendState()
+            .setDefaultDepthStencilState()
+            .setupVertexInputState(&vertexInputStateInfo)
+            .setupPreRasterizationShaderState(viewports, scissors, pipelineLayout, *renderPass, layerNdx,
+                                              vertexModuleDraw)
+            .setupFragmentShaderState(pipelineLayout, *renderPass, layerNdx, fragmentModuleDraw, nullptr,
+                                      &multisampleStateInfo)
+            .setupFragmentOutputState(*renderPass, layerNdx, &colorBlendStateInfo, &multisampleStateInfo)
+            .setMonolithicPipelineLayout(pipelineLayout)
+            .buildPipeline();
+    }
+
+    const Unique<VkCommandPool> cmdPool(createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
+                                                          m_context.getUniversalQueueFamilyIndex()));
+    const Unique<VkCommandBuffer> cmdBuffer(makeCommandBuffer(vk, device, *cmdPool));
+
+    beginCommandBuffer(vk, *cmdBuffer);
+
+    {
+        // Generate clear values
+        std::vector<VkClearValue> clearValues = genClearValues(m_params.colorFormat, m_params.numLayers);
+
+        const VkRect2D renderArea = {{0u, 0u}, {m_params.renderSize.x(), m_params.renderSize.y()}};
+
+        renderPass.begin(vk, *cmdBuffer, renderArea, static_cast<uint32_t>(clearValues.size()),
+                         dataOrNullPtr(clearValues));
+    }
+
+    {
+        const VkDeviceSize vertexBufferOffset = 0ull;
+        vk.cmdBindVertexBuffers(*cmdBuffer, 0u, 1u, &m_wd.vertexBuffer.get(), &vertexBufferOffset);
+    }
+
+    for (uint32_t layerNdx = 0u; layerNdx < m_params.numLayers; ++layerNdx)
+    {
+        if (layerNdx != 0u)
+            renderPass.nextSubpass(vk, *cmdBuffer, VK_SUBPASS_CONTENTS_INLINE);
+
+        pipelines[layerNdx].bind(*cmdBuffer);
+        vk.cmdDraw(*cmdBuffer, m_wd.numVertices, 1u, 0u,
+                   layerNdx); // pass instance index to slightly change geometry per layer
+    }
+
+    renderPass.end(vk, *cmdBuffer);
+
+    VK_CHECK(vk.endCommandBuffer(*cmdBuffer));
+    submitCommandsAndWait(vk, device, m_sharedData.getUniversalQueue(m_context), *cmdBuffer);
+}
+
+class FragmentMaskTestCase : public TestCase
+{
+public:
+    FragmentMaskTestCase(tcu::TestContext &testCtx, const std::string &name, const TestParams &params)
+        : TestCase(testCtx, name)
+        , m_params(params)
+    {
+    }
+
+    void checkSupport(Context &context) const override;
+    void initPrograms(SourceCollections &programCollection) const override;
+
+    TestInstance *createInstance(Context &context) const override
+    {
+        auto &sharedData = tcu::retrieveSharedResource<SharedFragmentMaskDevice>(this);
+        sharedData.setup(context);
+        return new FragmentMaskTestInstance(context, m_params, sharedData);
+    }
+
+private:
+    const TestParams m_params;
+};
+
+void FragmentMaskTestCase::checkSupport(Context &context) const
+{
+    const auto &vki           = context.getInstanceInterface();
+    const auto physicalDevice = context.getPhysicalDevice();
+
+    context.requireInstanceFunctionality("VK_KHR_get_physical_device_properties2");
+
+    const auto &supportedExtensions = enumerateCachedDeviceExtensionProperties(vki, physicalDevice);
+    if (!isExtensionStructSupported(supportedExtensions, RequiredExtension("VK_AMD_shader_fragment_mask")))
+        TCU_THROW(NotSupportedError, "VK_AMD_shader_fragment_mask not supported");
+
+    const auto &limits = context.getDeviceProperties().limits;
+
+    if ((limits.framebufferColorSampleCounts & m_params.numColorSamples) == 0u)
+        TCU_THROW(NotSupportedError, "framebufferColorSampleCounts: sample count not supported");
+
+    if ((isIntFormat(m_params.colorFormat) || isUintFormat(m_params.colorFormat)))
+    {
+        if ((limits.sampledImageIntegerSampleCounts & m_params.numColorSamples) == 0u)
+            TCU_THROW(NotSupportedError, "sampledImageIntegerSampleCounts: sample count not supported");
+    }
+    else
+    {
+        if ((limits.sampledImageColorSampleCounts & m_params.numColorSamples) == 0u)
+            TCU_THROW(NotSupportedError, "sampledImageColorSampleCounts: sample count not supported");
+    }
+
+    // In the subpass input case we have to store fetch results into a buffer for subsequent verification in a compute shader.
+    const bool requireFragmentStores = (m_params.sampleSource == SAMPLE_SOURCE_SUBPASS_INPUT);
+
+    if (requireFragmentStores)
+    {
+        if (!context.getDeviceFeatures().fragmentStoresAndAtomics)
+            TCU_THROW(NotSupportedError, "fragmentStoresAndAtomics: feature not supported");
+    }
+
+    checkPipelineConstructionRequirements(vki, physicalDevice, m_params.pipelineConstructionType);
+}
+
+void FragmentMaskTestCase::initPrograms(SourceCollections &programCollection) const
 {
     std::string colorType;            //!< color pixel type used by image functions
     std::string colorBufferType;      //!< packed pixel type as stored in a ssbo
@@ -390,7 +1136,7 @@ void initPrograms(SourceCollections &programCollection, const TestParams params)
     std::string colorFragInQualifier; //!< fragment shader color input qualifier
     std::string samplerPrefix;        //!< u, i, or empty
 
-    switch (params.colorFormat)
+    switch (m_params.colorFormat)
     {
     case VK_FORMAT_R8G8B8A8_UNORM:
         colorType       = "vec4";
@@ -494,14 +1240,14 @@ void initPrograms(SourceCollections &programCollection, const TestParams params)
     }
 
     // Fragment shader - FMASK fetch from an input attachment
-    if (params.sampleSource == SAMPLE_SOURCE_SUBPASS_INPUT)
+    if (m_params.sampleSource == SAMPLE_SOURCE_SUBPASS_INPUT)
     {
         std::ostringstream src;
         src << glu::getGLSLVersionDeclaration(glu::GLSL_VERSION_450) << "\n"
             << "#extension GL_AMD_shader_fragment_mask : enable\n"
             << "\n"
             << "layout(set = 0, binding = 0) uniform " << samplerPrefix << "sampler2DMS"
-            << (params.numLayers > 1 ? "Array" : "") << " u_image;\n"
+            << (m_params.numLayers > 1 ? "Array" : "") << " u_image;\n"
             << "layout(set = 0, binding = 1, std430) writeonly buffer ColorOutput {\n"
             << "    " << colorBufferType << " color[];\n"
             << "} sb_out;\n"
@@ -511,8 +1257,8 @@ void initPrograms(SourceCollections &programCollection, const TestParams params)
             << "void main(void)\n"
             << "{\n"
             << "    ivec2 p            = ivec2(gl_FragCoord.xy);\n"
-            << "    int   width        = " << params.renderSize.x() << ";\n"
-            << "    int   numSamples   = " << static_cast<uint32_t>(params.numColorSamples) << ";\n"
+            << "    int   width        = " << m_params.renderSize.x() << ";\n"
+            << "    int   numSamples   = " << static_cast<uint32_t>(m_params.numColorSamples) << ";\n"
             << "    int   colorOutNdx  = numSamples * (p.x + width * p.y);\n"
             << "\n"
             << "    uint mask = fragmentMaskFetchAMD(input_attach);\n"
@@ -540,7 +1286,7 @@ void initPrograms(SourceCollections &programCollection, const TestParams params)
             false,
             true,
         },
-        {"comp_fmask_fetch", true, (params.sampleSource != SAMPLE_SOURCE_SUBPASS_INPUT)},
+        {"comp_fmask_fetch", true, (m_params.sampleSource != SAMPLE_SOURCE_SUBPASS_INPUT)},
     };
 
     for (const ComputeShaderParams *pShaderParams = computeShaders; pShaderParams != DE_ARRAY_END(computeShaders);
@@ -548,16 +1294,16 @@ void initPrograms(SourceCollections &programCollection, const TestParams params)
         if (pShaderParams->enabled)
         {
             const std::string samplingPos =
-                (params.numLayers == 1 ? "ivec2(gl_WorkGroupID.xy)" : "ivec3(gl_WorkGroupID)");
+                (m_params.numLayers == 1 ? "ivec2(gl_WorkGroupID.xy)" : "ivec3(gl_WorkGroupID)");
             std::ostringstream src;
             src << glu::getGLSLVersionDeclaration(glu::GLSL_VERSION_450) << "\n"
                 << (pShaderParams->isFmaskFetch ? "#extension GL_AMD_shader_fragment_mask : enable\n" : "")
-                << "#define NUM_SAMPLES " << static_cast<uint32_t>(params.numColorSamples) << "\n"
+                << "#define NUM_SAMPLES " << static_cast<uint32_t>(m_params.numColorSamples) << "\n"
                 << "\n"
                 << "layout(local_size_x = NUM_SAMPLES) in;\n" // one work group per pixel, each sample gets a local invocation
                 << "\n"
                 << "layout(set = 0, binding = 0) uniform " << samplerPrefix << "sampler2DMS"
-                << (params.numLayers > 1 ? "Array" : "") << " u_image;\n"
+                << (m_params.numLayers > 1 ? "Array" : "") << " u_image;\n"
                 << "layout(set = 0, binding = 1, std430) writeonly buffer ColorOutput {\n"
                 << "    " << colorBufferType << " color[];\n"
                 << "} sb_out;\n"
@@ -590,768 +1336,34 @@ void initPrograms(SourceCollections &programCollection, const TestParams params)
         }
 }
 
-std::vector<VkClearValue> genClearValues(const VkFormat format, const uint32_t count)
+// Access raw texel values in a compressed MSAA surface
+class ShaderFragmentMaskTestGroup : public tcu::TestCaseGroup
 {
-    std::vector<VkClearValue> clearValues;
-    de::Random rng(332);
-
-    switch (format)
+public:
+    ShaderFragmentMaskTestGroup(tcu::TestContext &testCtx, PipelineConstructionType pipelineConstructionType)
+        : tcu::TestCaseGroup(testCtx, "shader_fragment_mask")
+        , m_pipelineConstructionType(pipelineConstructionType)
     {
-    case VK_FORMAT_R8G8B8A8_UNORM:
-        for (uint32_t i = 0u; i < count; ++i)
-            clearValues.push_back(makeClearValueColorF32(rng.getFloat(), rng.getFloat(), rng.getFloat(), 1.0f));
-        break;
-
-    case VK_FORMAT_R32_UINT:
-    case VK_FORMAT_R32_SINT:
-        for (uint32_t i = 0u; i < count; ++i)
-            clearValues.push_back(makeClearValueColorU32(rng.getUint32(), 0u, 0u, 0u));
-        break;
-
-    default:
-        DE_FATAL("Clear color not defined for this format");
-        break;
     }
 
-    return clearValues;
-}
+    void init(void) override;
 
-//! For subpass load case draw and fetch must happen within the same render pass.
-void drawAndSampleInputAttachment(Context &context, const TestParams &params, WorkingData &wd)
+private:
+    const PipelineConstructionType m_pipelineConstructionType;
+};
+
+void ShaderFragmentMaskTestGroup::init(void)
 {
-    DE_ASSERT(params.numLayers == 1u); // subpass load with single-layer image
+    setSharedResource(std::make_unique<SharedFragmentMaskDevice>());
 
-    const InstanceInterface &vki          = SingletonDevice::getInstanceInterface(context);
-    const DeviceInterface &vk             = SingletonDevice::getDeviceInterface(context);
-    const VkPhysicalDevice physicalDevice = SingletonDevice::getPhysicalDevice(context);
-    const VkDevice device                 = SingletonDevice::getDevice(context);
-
-    RenderPassWrapper renderPass;
-
-    // Create descriptor set
-    const Unique<VkDescriptorSetLayout> descriptorSetLayout(
-        DescriptorSetLayoutBuilder()
-            .addSingleSamplerBinding(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT,
-                                     &wd.defaultSampler.get())
-            .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_FRAGMENT_BIT)
-            .addSingleBinding(VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, VK_SHADER_STAGE_FRAGMENT_BIT)
-            .build(vk, device));
-
-    const Unique<VkDescriptorPool> descriptorPool(
-        DescriptorPoolBuilder()
-            .addType(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER)
-            .addType(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER)
-            .addType(VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT)
-            .build(vk, device, VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT, 1u));
-
-    const Unique<VkDescriptorSet> descriptorSet(makeDescriptorSet(vk, device, *descriptorPool, *descriptorSetLayout));
-
-    {
-        const VkDescriptorImageInfo colorImageInfo =
-            makeDescriptorImageInfo(VK_NULL_HANDLE, *wd.colorImageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-        const VkDescriptorBufferInfo bufferInfo = makeDescriptorBufferInfo(*wd.colorBuffer, 0u, wd.colorBufferSize);
-
-        DescriptorSetUpdateBuilder builder;
-
-        builder.writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(0u),
-                            VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &colorImageInfo);
-        builder.writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(1u),
-                            VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, &bufferInfo);
-
-        if (params.sampleSource == SAMPLE_SOURCE_SUBPASS_INPUT)
-            builder.writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(2u),
-                                VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, &colorImageInfo);
-
-        builder.update(vk, device);
-    }
-
-    // Create a render pass and a framebuffer
-    {
-        std::vector<VkSubpassDescription> subpasses;
-        std::vector<VkSubpassDependency> subpassDependencies;
-        std::vector<VkImage> images;
-        std::vector<VkImageView> attachments;
-        std::vector<VkAttachmentDescription> attachmentDescriptions;
-        std::vector<VkAttachmentReference> attachmentReferences;
-
-        // Reserve capacity to avoid invalidating pointers to elements
-        attachmentReferences.reserve(2); // color image + input attachment
-
-        // Create a MS draw subpass
-        {
-            images.push_back(*wd.colorImage);
-            attachments.push_back(*wd.colorImageView);
-
-            attachmentDescriptions.push_back(
-                makeAttachmentDescription((VkAttachmentDescriptionFlags)0,  // VkAttachmentDescriptionFlags flags;
-                                          params.colorFormat,               // VkFormat format;
-                                          params.numColorSamples,           // VkSampleCountFlagBits samples;
-                                          VK_ATTACHMENT_LOAD_OP_CLEAR,      // VkAttachmentLoadOp loadOp;
-                                          VK_ATTACHMENT_STORE_OP_STORE,     // VkAttachmentStoreOp storeOp;
-                                          VK_ATTACHMENT_LOAD_OP_DONT_CARE,  // VkAttachmentLoadOp stencilLoadOp;
-                                          VK_ATTACHMENT_STORE_OP_DONT_CARE, // VkAttachmentStoreOp stencilStoreOp;
-                                          VK_IMAGE_LAYOUT_UNDEFINED,        // VkImageLayout initialLayout;
-                                          VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL // VkImageLayout finalLayout;
-                                          ));
-
-            attachmentReferences.push_back(makeAttachmentReference(static_cast<uint32_t>(attachmentReferences.size()),
-                                                                   VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL));
-            const VkAttachmentReference *colorRef = &attachmentReferences.back();
-
-            const VkSubpassDescription subpassDescription = {
-                (VkSubpassDescriptionFlags)0,    // VkSubpassDescriptionFlags       flags;
-                VK_PIPELINE_BIND_POINT_GRAPHICS, // VkPipelineBindPoint             pipelineBindPoint;
-                0u,                              // uint32_t                        inputAttachmentCount;
-                nullptr,                         // const VkAttachmentReference*    pInputAttachments;
-                1u,                              // uint32_t                        colorAttachmentCount;
-                colorRef,                        // const VkAttachmentReference*    pColorAttachments;
-                nullptr,                         // const VkAttachmentReference*    pResolveAttachments;
-                nullptr,                         // const VkAttachmentReference*    pDepthStencilAttachment;
-                0u,                              // uint32_t                        preserveAttachmentCount;
-                nullptr,                         // const uint32_t*                 pPreserveAttachments;
-            };
-
-            subpasses.push_back(subpassDescription);
-        }
-
-        // Create a sampling subpass
-        {
-            attachmentReferences.push_back(makeAttachmentReference(0u, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL));
-            const VkAttachmentReference *inputRef = &attachmentReferences.back();
-
-            // No color attachment, side effects only
-            VkSubpassDescription subpassDescription = {
-                (VkSubpassDescriptionFlags)0,    // VkSubpassDescriptionFlags       flags;
-                VK_PIPELINE_BIND_POINT_GRAPHICS, // VkPipelineBindPoint             pipelineBindPoint;
-                1u,                              // uint32_t                        inputAttachmentCount;
-                inputRef,                        // const VkAttachmentReference*    pInputAttachments;
-                0u,                              // uint32_t                        colorAttachmentCount;
-                nullptr,                         // const VkAttachmentReference*    pColorAttachments;
-                nullptr,                         // const VkAttachmentReference*    pResolveAttachments;
-                nullptr,                         // const VkAttachmentReference*    pDepthStencilAttachment;
-                0u,                              // uint32_t                        preserveAttachmentCount;
-                nullptr,                         // const uint32_t*                 pPreserveAttachments;
-            };
-
-            subpasses.push_back(subpassDescription);
-        }
-
-        // Serialize the subpasses
-        {
-            const VkAccessFlags dstAccessMask =
-                VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_INPUT_ATTACHMENT_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
-            const VkSubpassDependency dependency = {
-                0u, // uint32_t                srcSubpass;
-                1u, // uint32_t                dstSubpass;
-                VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
-                    VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, // VkPipelineStageFlags    srcStageMask;
-                VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
-                    VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, // VkPipelineStageFlags    dstStageMask;
-                VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,              // VkAccessFlags           srcAccessMask;
-                dstAccessMask,                                     // VkAccessFlags           dstAccessMask;
-                VK_DEPENDENCY_BY_REGION_BIT,                       // VkDependencyFlags       dependencyFlags;
-            };
-            subpassDependencies.push_back(dependency);
-        }
-
-        VkRenderPassCreateInfo renderPassInfo = {
-            VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,            // VkStructureType sType;
-            nullptr,                                              // const void* pNext;
-            (VkRenderPassCreateFlags)0,                           // VkRenderPassCreateFlags flags;
-            static_cast<uint32_t>(attachmentDescriptions.size()), // uint32_t attachmentCount;
-            dataOrNullPtr(attachmentDescriptions),                // const VkAttachmentDescription* pAttachments;
-            static_cast<uint32_t>(subpasses.size()),              // uint32_t subpassCount;
-            dataOrNullPtr(subpasses),                             // const VkSubpassDescription* pSubpasses;
-            static_cast<uint32_t>(subpassDependencies.size()),    // uint32_t dependencyCount;
-            dataOrNullPtr(subpassDependencies),                   // const VkSubpassDependency* pDependencies;
-        };
-
-        renderPass = RenderPassWrapper(params.pipelineConstructionType, vk, device, &renderPassInfo);
-        renderPass.createFramebuffer(vk, device, static_cast<uint32_t>(attachments.size()), dataOrNullPtr(images),
-                                     dataOrNullPtr(attachments), params.renderSize.x(), params.renderSize.y());
-    }
-
-    const std::vector<VkViewport> viewports{makeViewport(params.renderSize)};
-    const std::vector<VkRect2D> scissors{makeRect2D(params.renderSize)};
-
-    VkPipelineMultisampleStateCreateInfo multisampleStateInfo{
-        VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO, // VkStructureType sType;
-        nullptr,                                                  // const void* pNext;
-        (VkPipelineMultisampleStateCreateFlags)0,                 // VkPipelineMultisampleStateCreateFlags flags;
-        params.numColorSamples,                                   // VkSampleCountFlagBits rasterizationSamples;
-        VK_FALSE,                                                 // VkBool32 sampleShadingEnable;
-        1.0f,                                                     // float minSampleShading;
-        nullptr,                                                  // const VkSampleMask* pSampleMask;
-        VK_FALSE,                                                 // VkBool32 alphaToCoverageEnable;
-        VK_FALSE                                                  // VkBool32 alphaToOneEnable;
-    };
-
-    const VkPipelineColorBlendAttachmentState defaultBlendAttachmentState{
-        VK_FALSE,             // VkBool32 blendEnable;
-        VK_BLEND_FACTOR_ONE,  // VkBlendFactor srcColorBlendFactor;
-        VK_BLEND_FACTOR_ZERO, // VkBlendFactor dstColorBlendFactor;
-        VK_BLEND_OP_ADD,      // VkBlendOp colorBlendOp;
-        VK_BLEND_FACTOR_ONE,  // VkBlendFactor srcAlphaBlendFactor;
-        VK_BLEND_FACTOR_ZERO, // VkBlendFactor dstAlphaBlendFactor;
-        VK_BLEND_OP_ADD,      // VkBlendOp alphaBlendOp;
-        0xf,                  // VkColorComponentFlags colorWriteMask;
-    };
-
-    VkPipelineColorBlendStateCreateInfo colorBlendStateInfo{
-        VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, // VkStructureType sType;
-        nullptr,                                                  // const void* pNext;
-        (VkPipelineColorBlendStateCreateFlags)0,                  // VkPipelineColorBlendStateCreateFlags flags;
-        VK_FALSE,                                                 // VkBool32 logicOpEnable;
-        VK_LOGIC_OP_COPY,                                         // VkLogicOp logicOp;
-        1u,                                                       // uint32_t attachmentCount;
-        &defaultBlendAttachmentState, // const VkPipelineColorBlendAttachmentState* pAttachments;
-        {0.0f, 0.0f, 0.0f, 0.0f},     // float blendConstants[4];
-    };
-
-    const ShaderWrapper vertexModuleDraw(ShaderWrapper(vk, device, context.getBinaryCollection().get("vert"), 0u));
-    const ShaderWrapper fragmentModuleDraw(ShaderWrapper(vk, device, context.getBinaryCollection().get("frag"), 0u));
-
-    // Create pipelines for MS draw
-    const PipelineLayoutWrapper pipelineLayout(params.pipelineConstructionType, vk, device, *descriptorSetLayout);
-    GraphicsPipelineWrapper pipelineDraw(vki, vk, physicalDevice, device, context.getDeviceExtensions(),
-                                         params.pipelineConstructionType);
-    {
-        // Vertex attributes: position and color
-        VkVertexInputBindingDescription vertexInputBindingDescriptions =
-            makeVertexInputBindingDescription(0u, sizeof(PositionColor), VK_VERTEX_INPUT_RATE_VERTEX);
-        std::vector<VkVertexInputAttributeDescription> vertexInputAttributeDescriptions{
-            makeVertexInputAttributeDescription(0u, 0u, VK_FORMAT_R32G32B32A32_SFLOAT, 0u),
-            makeVertexInputAttributeDescription(1u, 0u, getVertexInputColorFormat(params.colorFormat), sizeof(Vec4))};
-
-        const VkPipelineVertexInputStateCreateInfo vertexInputStateInfo{
-            VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO, // VkStructureType sType;
-            nullptr,                                                   // const void* pNext;
-            (VkPipelineVertexInputStateCreateFlags)0,                  // VkPipelineVertexInputStateCreateFlags flags;
-            1u,                                                        // uint32_t vertexBindingDescriptionCount;
-            &vertexInputBindingDescriptions, // const VkVertexInputBindingDescription* pVertexBindingDescriptions;
-            static_cast<uint32_t>(vertexInputAttributeDescriptions.size()), // uint32_t vertexAttributeDescriptionCount;
-            vertexInputAttributeDescriptions
-                .data(), // const VkVertexInputAttributeDescription* pVertexAttributeDescriptions;
-        };
-
-        pipelineDraw.setDefaultRasterizationState()
-            .setDefaultDepthStencilState()
-            .setupVertexInputState(&vertexInputStateInfo)
-            .setupPreRasterizationShaderState(viewports, scissors, pipelineLayout, *renderPass, 0u, vertexModuleDraw)
-            .setupFragmentShaderState(pipelineLayout, *renderPass, 0u, fragmentModuleDraw, nullptr,
-                                      &multisampleStateInfo)
-            .setupFragmentOutputState(*renderPass, 0u, &colorBlendStateInfo, &multisampleStateInfo)
-            .setMonolithicPipelineLayout(pipelineLayout)
-            .buildPipeline();
-    }
-
-    // Sampling pass is single-sampled, output to storage buffer
-    const ShaderWrapper vertexModuleSample(
-        ShaderWrapper(vk, device, context.getBinaryCollection().get("vert_full"), 0u));
-    const ShaderWrapper fragmentModuleSample(
-        ShaderWrapper(vk, device, context.getBinaryCollection().get("frag_fmask_fetch"), 0u));
-
-    // Sampling pipeline
-    GraphicsPipelineWrapper pipelineSample(vki, vk, physicalDevice, device, context.getDeviceExtensions(),
-                                           params.pipelineConstructionType);
-    {
-        VkPipelineVertexInputStateCreateInfo vertexInputStateInfo;
-        std::memset(&vertexInputStateInfo, 0, sizeof(vertexInputStateInfo));
-        vertexInputStateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-
-        multisampleStateInfo.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
-        colorBlendStateInfo.attachmentCount       = 0u;
-
-        pipelineSample.setDefaultRasterizationState()
-            .setDefaultDepthStencilState()
-            .setupVertexInputState(&vertexInputStateInfo)
-            .setupPreRasterizationShaderState(viewports, scissors, pipelineLayout, *renderPass, 1u, vertexModuleSample)
-            .setupFragmentShaderState(pipelineLayout, *renderPass, 1u, fragmentModuleSample, nullptr,
-                                      &multisampleStateInfo)
-            .setupFragmentOutputState(*renderPass, 1u, &colorBlendStateInfo, &multisampleStateInfo)
-            .setMonolithicPipelineLayout(pipelineLayout)
-            .buildPipeline();
-    }
-
-    const Unique<VkCommandPool> cmdPool(createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
-                                                          context.getUniversalQueueFamilyIndex()));
-    const Unique<VkCommandBuffer> cmdBuffer(makeCommandBuffer(vk, device, *cmdPool));
-
-    beginCommandBuffer(vk, *cmdBuffer);
-
-    {
-        // Generate clear values
-        std::vector<VkClearValue> clearValues = genClearValues(params.colorFormat, params.numLayers);
-
-        const VkRect2D renderArea = {{0u, 0u}, {params.renderSize.x(), params.renderSize.y()}};
-        renderPass.begin(vk, *cmdBuffer, renderArea, static_cast<uint32_t>(clearValues.size()),
-                         dataOrNullPtr(clearValues));
-    }
-
-    vk.cmdBindDescriptorSets(*cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *pipelineLayout, 0u, 1u, &descriptorSet.get(),
-                             0u, nullptr);
-
-    {
-        const VkDeviceSize vertexBufferOffset = 0ull;
-        vk.cmdBindVertexBuffers(*cmdBuffer, 0u, 1u, &wd.vertexBuffer.get(), &vertexBufferOffset);
-    }
-
-    pipelineDraw.bind(*cmdBuffer);
-    vk.cmdDraw(*cmdBuffer, wd.numVertices, 1u, 0u, 0u);
-
-    renderPass.nextSubpass(vk, *cmdBuffer, VK_SUBPASS_CONTENTS_INLINE);
-
-    pipelineSample.bind(*cmdBuffer);
-    vk.cmdDraw(*cmdBuffer, 3u, 1u, 0u, 0u); // fill the framebuffer, geometry defined in the VS
-
-    renderPass.end(vk, *cmdBuffer);
-
-    // Buffer write barrier
-    {
-        const VkBufferMemoryBarrier barrier = {
-            VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER, // VkStructureType    sType;
-            nullptr,                                 // const void*        pNext;
-            VK_ACCESS_SHADER_WRITE_BIT,              // VkAccessFlags      srcAccessMask;
-            VK_ACCESS_HOST_READ_BIT,                 // VkAccessFlags      dstAccessMask;
-            VK_QUEUE_FAMILY_IGNORED,                 // uint32_t           srcQueueFamilyIndex;
-            VK_QUEUE_FAMILY_IGNORED,                 // uint32_t           dstQueueFamilyIndex;
-            *wd.colorBuffer,                         // VkBuffer           buffer;
-            0ull,                                    // VkDeviceSize       offset;
-            VK_WHOLE_SIZE,                           // VkDeviceSize       size;
-        };
-
-        vk.cmdPipelineBarrier(*cmdBuffer, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
-                              (VkDependencyFlags)0, 0u, nullptr, 1u, &barrier, 0u, nullptr);
-    }
-
-    VK_CHECK(vk.endCommandBuffer(*cmdBuffer));
-    submitCommandsAndWait(vk, device, SingletonDevice::getUniversalQueue(context), *cmdBuffer);
-
-    invalidateMappedMemoryRange(vk, device, wd.colorBufferAlloc->getMemory(), wd.colorBufferAlloc->getOffset(),
-                                VK_WHOLE_SIZE);
-}
-
-//! Only draw a multisampled image
-void draw(Context &context, const TestParams &params, WorkingData &wd)
-{
-    const InstanceInterface &vki          = SingletonDevice::getInstanceInterface(context);
-    const DeviceInterface &vk             = SingletonDevice::getDeviceInterface(context);
-    const VkPhysicalDevice physicalDevice = SingletonDevice::getPhysicalDevice(context);
-    const VkDevice device                 = SingletonDevice::getDevice(context);
-
-    std::vector<ImageViewSp> imageViews;
-    RenderPassWrapper renderPass;
-
-    // Create color attachments
-    for (uint32_t layerNdx = 0u; layerNdx < params.numLayers; ++layerNdx)
-    {
-        imageViews.push_back(ImageViewSp(new Unique<VkImageView>(
-            makeImageView(vk, device, *wd.colorImage, VK_IMAGE_VIEW_TYPE_2D, params.colorFormat,
-                          makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, layerNdx, 1u)))));
-    }
-
-    // Create a render pass and a framebuffer
-    {
-        std::vector<VkSubpassDescription> subpasses;
-        std::vector<VkImage> images;
-        std::vector<VkImageView> attachments;
-        std::vector<VkAttachmentDescription> attachmentDescriptions;
-        std::vector<VkAttachmentReference> attachmentReferences;
-
-        // Reserve capacity to avoid invalidating pointers to elements
-        attachmentReferences.reserve(params.numLayers);
-
-        // Create MS draw subpasses
-        for (uint32_t layerNdx = 0u; layerNdx < params.numLayers; ++layerNdx)
-        {
-            images.push_back(*wd.colorImage);
-            attachments.push_back(**imageViews[layerNdx]);
-
-            attachmentDescriptions.push_back(
-                makeAttachmentDescription((VkAttachmentDescriptionFlags)0,  // VkAttachmentDescriptionFlags flags;
-                                          params.colorFormat,               // VkFormat format;
-                                          params.numColorSamples,           // VkSampleCountFlagBits samples;
-                                          VK_ATTACHMENT_LOAD_OP_CLEAR,      // VkAttachmentLoadOp loadOp;
-                                          VK_ATTACHMENT_STORE_OP_STORE,     // VkAttachmentStoreOp storeOp;
-                                          VK_ATTACHMENT_LOAD_OP_DONT_CARE,  // VkAttachmentLoadOp stencilLoadOp;
-                                          VK_ATTACHMENT_STORE_OP_DONT_CARE, // VkAttachmentStoreOp stencilStoreOp;
-                                          VK_IMAGE_LAYOUT_UNDEFINED,        // VkImageLayout initialLayout;
-                                          VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL // VkImageLayout finalLayout;
-                                          ));
-
-            attachmentReferences.push_back(makeAttachmentReference(static_cast<uint32_t>(attachmentReferences.size()),
-                                                                   VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL));
-            const VkAttachmentReference *colorRef = &attachmentReferences.back();
-
-            const VkSubpassDescription subpassDescription = {
-                (VkSubpassDescriptionFlags)0,    // VkSubpassDescriptionFlags       flags;
-                VK_PIPELINE_BIND_POINT_GRAPHICS, // VkPipelineBindPoint             pipelineBindPoint;
-                0u,                              // uint32_t                        inputAttachmentCount;
-                nullptr,                         // const VkAttachmentReference*    pInputAttachments;
-                1u,                              // uint32_t                        colorAttachmentCount;
-                colorRef,                        // const VkAttachmentReference*    pColorAttachments;
-                nullptr,                         // const VkAttachmentReference*    pResolveAttachments;
-                nullptr,                         // const VkAttachmentReference*    pDepthStencilAttachment;
-                0u,                              // uint32_t                        preserveAttachmentCount;
-                nullptr,                         // const uint32_t*                 pPreserveAttachments;
-            };
-
-            subpasses.push_back(subpassDescription);
-        }
-
-        // All MS image drawing subpasses are independent
-        VkRenderPassCreateInfo renderPassInfo = {
-            VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,            // VkStructureType sType;
-            nullptr,                                              // const void* pNext;
-            (VkRenderPassCreateFlags)0,                           // VkRenderPassCreateFlags flags;
-            static_cast<uint32_t>(attachmentDescriptions.size()), // uint32_t attachmentCount;
-            dataOrNullPtr(attachmentDescriptions),                // const VkAttachmentDescription* pAttachments;
-            static_cast<uint32_t>(subpasses.size()),              // uint32_t subpassCount;
-            dataOrNullPtr(subpasses),                             // const VkSubpassDescription* pSubpasses;
-            0u,                                                   // uint32_t dependencyCount;
-            nullptr,                                              // const VkSubpassDependency* pDependencies;
-        };
-
-        renderPass = RenderPassWrapper(params.pipelineConstructionType, vk, device, &renderPassInfo);
-        renderPass.createFramebuffer(vk, device, static_cast<uint32_t>(attachments.size()), dataOrNullPtr(images),
-                                     dataOrNullPtr(attachments), params.renderSize.x(), params.renderSize.y());
-    }
-
-    const PipelineLayoutWrapper pipelineLayout(params.pipelineConstructionType, vk, device);
-    const ShaderWrapper vertexModuleDraw(ShaderWrapper(vk, device, context.getBinaryCollection().get("vert"), 0u));
-    const ShaderWrapper fragmentModuleDraw(ShaderWrapper(vk, device, context.getBinaryCollection().get("frag"), 0u));
-
-    // Vertex attributes: position and color
-    VkVertexInputBindingDescription vertexInputBindingDescriptions =
-        makeVertexInputBindingDescription(0u, sizeof(PositionColor), VK_VERTEX_INPUT_RATE_VERTEX);
-    std::vector<VkVertexInputAttributeDescription> vertexInputAttributeDescriptions{
-        makeVertexInputAttributeDescription(0u, 0u, VK_FORMAT_R32G32B32A32_SFLOAT, 0u),
-        makeVertexInputAttributeDescription(1u, 0u, getVertexInputColorFormat(params.colorFormat), sizeof(Vec4))};
-
-    const VkPipelineVertexInputStateCreateInfo vertexInputStateInfo{
-        VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO, // VkStructureType sType;
-        nullptr,                                                   // const void* pNext;
-        (VkPipelineVertexInputStateCreateFlags)0,                  // VkPipelineVertexInputStateCreateFlags flags;
-        1u,                                                        // uint32_t vertexBindingDescriptionCount;
-        &vertexInputBindingDescriptions, // const VkVertexInputBindingDescription* pVertexBindingDescriptions;
-        static_cast<uint32_t>(vertexInputAttributeDescriptions.size()), // uint32_t vertexAttributeDescriptionCount;
-        vertexInputAttributeDescriptions
-            .data(), // const VkVertexInputAttributeDescription* pVertexAttributeDescriptions;
-    };
-
-    const std::vector<VkViewport> viewports{makeViewport(params.renderSize)};
-    const std::vector<VkRect2D> scissors{makeRect2D(params.renderSize)};
-
-    const VkPipelineMultisampleStateCreateInfo multisampleStateInfo{
-        VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO, // VkStructureType sType;
-        nullptr,                                                  // const void* pNext;
-        (VkPipelineMultisampleStateCreateFlags)0,                 // VkPipelineMultisampleStateCreateFlags flags;
-        params.numColorSamples,                                   // VkSampleCountFlagBits rasterizationSamples;
-        VK_FALSE,                                                 // VkBool32 sampleShadingEnable;
-        1.0f,                                                     // float minSampleShading;
-        nullptr,                                                  // const VkSampleMask* pSampleMask;
-        VK_FALSE,                                                 // VkBool32 alphaToCoverageEnable;
-        VK_FALSE                                                  // VkBool32 alphaToOneEnable;
-    };
-
-    const VkPipelineColorBlendAttachmentState defaultBlendAttachmentState{
-        VK_FALSE,             // VkBool32 blendEnable;
-        VK_BLEND_FACTOR_ONE,  // VkBlendFactor srcColorBlendFactor;
-        VK_BLEND_FACTOR_ZERO, // VkBlendFactor dstColorBlendFactor;
-        VK_BLEND_OP_ADD,      // VkBlendOp colorBlendOp;
-        VK_BLEND_FACTOR_ONE,  // VkBlendFactor srcAlphaBlendFactor;
-        VK_BLEND_FACTOR_ZERO, // VkBlendFactor dstAlphaBlendFactor;
-        VK_BLEND_OP_ADD,      // VkBlendOp alphaBlendOp;
-        0xf,                  // VkColorComponentFlags colorWriteMask;
-    };
-
-    VkPipelineColorBlendStateCreateInfo colorBlendStateInfo{
-        VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, // VkStructureType sType;
-        nullptr,                                                  // const void* pNext;
-        (VkPipelineColorBlendStateCreateFlags)0,                  // VkPipelineColorBlendStateCreateFlags flags;
-        VK_FALSE,                                                 // VkBool32 logicOpEnable;
-        VK_LOGIC_OP_COPY,                                         // VkLogicOp logicOp;
-        1u,                                                       // uint32_t attachmentCount;
-        &defaultBlendAttachmentState, // const VkPipelineColorBlendAttachmentState* pAttachments;
-        {0.0f, 0.0f, 0.0f, 0.0f},     // float blendConstants[4];
-    };
-
-    // Create pipelines for MS draw
-    std::vector<GraphicsPipelineWrapper> pipelines;
-    pipelines.reserve(params.numLayers);
-    for (uint32_t layerNdx = 0u; layerNdx < params.numLayers; ++layerNdx)
-    {
-        pipelines.emplace_back(vki, vk, physicalDevice, device, context.getDeviceExtensions(),
-                               params.pipelineConstructionType);
-        pipelines.back()
-            .setDefaultRasterizationState()
-            .setDefaultColorBlendState()
-            .setDefaultDepthStencilState()
-            .setupVertexInputState(&vertexInputStateInfo)
-            .setupPreRasterizationShaderState(viewports, scissors, pipelineLayout, *renderPass, layerNdx,
-                                              vertexModuleDraw)
-            .setupFragmentShaderState(pipelineLayout, *renderPass, layerNdx, fragmentModuleDraw, nullptr,
-                                      &multisampleStateInfo)
-            .setupFragmentOutputState(*renderPass, layerNdx, &colorBlendStateInfo, &multisampleStateInfo)
-            .setMonolithicPipelineLayout(pipelineLayout)
-            .buildPipeline();
-    }
-
-    const Unique<VkCommandPool> cmdPool(createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
-                                                          context.getUniversalQueueFamilyIndex()));
-    const Unique<VkCommandBuffer> cmdBuffer(makeCommandBuffer(vk, device, *cmdPool));
-
-    beginCommandBuffer(vk, *cmdBuffer);
-
-    {
-        // Generate clear values
-        std::vector<VkClearValue> clearValues = genClearValues(params.colorFormat, params.numLayers);
-
-        const VkRect2D renderArea = {{0u, 0u}, {params.renderSize.x(), params.renderSize.y()}};
-
-        renderPass.begin(vk, *cmdBuffer, renderArea, static_cast<uint32_t>(clearValues.size()),
-                         dataOrNullPtr(clearValues));
-    }
-
-    {
-        const VkDeviceSize vertexBufferOffset = 0ull;
-        vk.cmdBindVertexBuffers(*cmdBuffer, 0u, 1u, &wd.vertexBuffer.get(), &vertexBufferOffset);
-    }
-
-    for (uint32_t layerNdx = 0u; layerNdx < params.numLayers; ++layerNdx)
-    {
-        if (layerNdx != 0u)
-            renderPass.nextSubpass(vk, *cmdBuffer, VK_SUBPASS_CONTENTS_INLINE);
-
-        pipelines[layerNdx].bind(*cmdBuffer);
-        vk.cmdDraw(*cmdBuffer, wd.numVertices, 1u, 0u,
-                   layerNdx); // pass instance index to slightly change geometry per layer
-    }
-
-    renderPass.end(vk, *cmdBuffer);
-
-    VK_CHECK(vk.endCommandBuffer(*cmdBuffer));
-    submitCommandsAndWait(vk, device, SingletonDevice::getUniversalQueue(context), *cmdBuffer);
-}
-
-//! Sample from an image in a compute shader, storing the result in a color buffer
-void dispatchSampleImage(Context &context, const TestParams &params, WorkingData &wd, const std::string &shaderName)
-{
-    const DeviceInterface &vk = SingletonDevice::getDeviceInterface(context);
-    const VkDevice device     = SingletonDevice::getDevice(context);
-
-    // Create descriptor set
-
-    const Unique<VkDescriptorSetLayout> descriptorSetLayout(
-        DescriptorSetLayoutBuilder()
-            .addSingleSamplerBinding(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_COMPUTE_BIT,
-                                     &wd.defaultSampler.get())
-            .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_COMPUTE_BIT)
-            .build(vk, device));
-
-    const Unique<VkDescriptorPool> descriptorPool(
-        DescriptorPoolBuilder()
-            .addType(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER)
-            .addType(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER)
-            .build(vk, device, VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT, 1u));
-
-    const Unique<VkDescriptorSet> descriptorSet(makeDescriptorSet(vk, device, *descriptorPool, *descriptorSetLayout));
-
-    {
-        const VkDescriptorImageInfo colorImageInfo =
-            makeDescriptorImageInfo(VK_NULL_HANDLE, *wd.colorImageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-        const VkDescriptorBufferInfo resultBufferInfo =
-            makeDescriptorBufferInfo(*wd.colorBuffer, 0ull, wd.colorBufferSize);
-
-        DescriptorSetUpdateBuilder builder;
-
-        builder.writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(0u),
-                            VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &colorImageInfo);
-        builder.writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(1u),
-                            VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, &resultBufferInfo);
-
-        builder.update(vk, device);
-    }
-
-    // Pipeline
-
-    const Unique<VkShaderModule> shaderModule(
-        createShaderModule(vk, device, context.getBinaryCollection().get(shaderName), 0u));
-    const Unique<VkPipelineLayout> pipelineLayout(makePipelineLayout(vk, device, *descriptorSetLayout));
-    const Unique<VkPipeline> pipeline(makeComputePipeline(vk, device, *pipelineLayout, *shaderModule));
-
-    const Unique<VkCommandPool> cmdPool(createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
-                                                          context.getUniversalQueueFamilyIndex()));
-    const Unique<VkCommandBuffer> cmdBuffer(makeCommandBuffer(vk, device, *cmdPool));
-
-    beginCommandBuffer(vk, *cmdBuffer);
-
-    vk.cmdBindPipeline(*cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, *pipeline);
-    vk.cmdBindDescriptorSets(*cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, *pipelineLayout, 0u, 1u, &descriptorSet.get(),
-                             0u, nullptr);
-
-    vk.cmdDispatch(*cmdBuffer, params.renderSize.x(), params.renderSize.y(), params.numLayers);
-
-    {
-        const VkBufferMemoryBarrier barrier = {
-            VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER, // VkStructureType    sType;
-            nullptr,                                 // const void*        pNext;
-            VK_ACCESS_SHADER_WRITE_BIT,              // VkAccessFlags      srcAccessMask;
-            VK_ACCESS_HOST_READ_BIT,                 // VkAccessFlags      dstAccessMask;
-            VK_QUEUE_FAMILY_IGNORED,                 // uint32_t           srcQueueFamilyIndex;
-            VK_QUEUE_FAMILY_IGNORED,                 // uint32_t           dstQueueFamilyIndex;
-            *wd.colorBuffer,                         // VkBuffer           buffer;
-            0ull,                                    // VkDeviceSize       offset;
-            VK_WHOLE_SIZE,                           // VkDeviceSize       size;
-        };
-
-        vk.cmdPipelineBarrier(*cmdBuffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
-                              (VkDependencyFlags)0, 0, nullptr, 1u, &barrier, 0u, nullptr);
-    }
-
-    VK_CHECK(vk.endCommandBuffer(*cmdBuffer));
-    submitCommandsAndWait(vk, device, SingletonDevice::getUniversalQueue(context), *cmdBuffer);
-
-    invalidateMappedMemoryRange(vk, device, wd.colorBufferAlloc->getMemory(), wd.colorBufferAlloc->getOffset(),
-                                VK_WHOLE_SIZE);
-}
-
-//! Get a single-sampled image access from a multisampled color buffer with samples packed per pixel
-tcu::ConstPixelBufferAccess getSingleSampledAccess(const void *const imageData, const TestParams &params,
-                                                   const uint32_t sampleNdx, const uint32_t layerNdx)
-{
-    const uint32_t numSamples = static_cast<uint32_t>(params.numColorSamples);
-    const uint32_t pixelSize  = tcu::getPixelSize(mapVkFormat(params.colorFormat));
-    const uint32_t rowSize    = pixelSize * params.renderSize.x();
-    const uint32_t layerSize  = rowSize * params.renderSize.y();
-    const uint8_t *src =
-        static_cast<const uint8_t *>(imageData) + (layerNdx * numSamples * layerSize) + (sampleNdx * pixelSize);
-    const tcu::IVec3 size(params.renderSize.x(), params.renderSize.y(), 1);
-    const tcu::IVec3 pitch(numSamples * pixelSize, numSamples * rowSize, numSamples * layerSize);
-    return tcu::ConstPixelBufferAccess(mapVkFormat(params.colorFormat), size, pitch, src);
-}
-
-tcu::TestStatus test(Context &context, const TestParams params)
-{
-    WorkingData wd;
-    const DeviceInterface &vk = SingletonDevice::getDeviceInterface(context);
-    const VkDevice device     = SingletonDevice::getDevice(context);
-    vk::Allocator *allocator  = SingletonDevice::getAllocator(context);
-
-    // Initialize resources
-    {
-        const VkImageUsageFlags msImageUsage =
-            VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
-            (params.sampleSource == SAMPLE_SOURCE_SUBPASS_INPUT ? VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT :
-                                                                  (VkImageUsageFlagBits)0);
-        wd.colorImage      = makeImage(vk, device, params.colorFormat, params.renderSize, params.numLayers,
-                                       params.numColorSamples, msImageUsage);
-        wd.colorImageAlloc = bindImage(vk, device, *allocator, *wd.colorImage, MemoryRequirement::Any);
-        wd.colorImageView  = makeImageView(
-            vk, device, *wd.colorImage, (params.numLayers == 1u ? VK_IMAGE_VIEW_TYPE_2D : VK_IMAGE_VIEW_TYPE_2D_ARRAY),
-            params.colorFormat, makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, params.numLayers));
-
-        wd.defaultSampler = makeSampler(vk, device);
-
-        // Color buffer is meant to hold data for all layers and all samples of the image.
-        // Data is tightly packed layer by layer, for each pixel all samples are laid out together starting with sample 0.
-        // E.g.: pixel(0,0)sample(0)sample(1), pixel(1,0)sample(0)sample(1), ...
-        wd.colorBufferSize = static_cast<VkDeviceSize>(
-            tcu::getPixelSize(mapVkFormat(params.colorFormat)) * params.renderSize.x() * params.renderSize.y() *
-            params.numLayers * static_cast<uint32_t>(params.numColorSamples));
-        wd.colorBuffer      = makeBuffer(vk, device, wd.colorBufferSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
-        wd.colorBufferAlloc = bindBuffer(vk, device, *allocator, *wd.colorBuffer, MemoryRequirement::HostVisible);
-
-        std::memset(wd.colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(wd.colorBufferSize));
-        flushMappedMemoryRange(vk, device, wd.colorBufferAlloc->getMemory(), wd.colorBufferAlloc->getOffset(),
-                               VK_WHOLE_SIZE);
-
-        const std::vector<PositionColor> vertices = genShapes(params.colorFormat);
-        const VkDeviceSize vertexBufferSize       = static_cast<VkDeviceSize>(sizeof(vertices[0]) * vertices.size());
-
-        wd.numVertices       = static_cast<uint32_t>(vertices.size());
-        wd.vertexBuffer      = makeBuffer(vk, device, vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
-        wd.vertexBufferAlloc = bindBuffer(vk, device, *allocator, *wd.vertexBuffer, MemoryRequirement::HostVisible);
-
-        std::memcpy(wd.vertexBufferAlloc->getHostPtr(), dataOrNullPtr(vertices),
-                    static_cast<std::size_t>(vertexBufferSize));
-        flushMappedMemoryRange(vk, device, wd.vertexBufferAlloc->getMemory(), wd.vertexBufferAlloc->getOffset(),
-                               VK_WHOLE_SIZE);
-    }
-
-    if (params.sampleSource == SAMPLE_SOURCE_SUBPASS_INPUT)
-    {
-        // Create a multisample image and sample from it
-        drawAndSampleInputAttachment(context, params, wd);
-    }
-    else
-    {
-        // Draw the image, then sample from it in a CS
-        draw(context, params, wd);
-        dispatchSampleImage(context, params, wd, "comp_fmask_fetch");
-    }
-
-    // Copy the result
-    std::vector<uint8_t> fmaskFetchColorBuffer(static_cast<uint32_t>(wd.colorBufferSize));
-    std::memcpy(&fmaskFetchColorBuffer[0], wd.colorBufferAlloc->getHostPtr(),
-                static_cast<std::size_t>(wd.colorBufferSize));
-
-    // Clear the color buffer, just to be sure we're getting the new data
-    std::memset(wd.colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(wd.colorBufferSize));
-    flushMappedMemoryRange(vk, device, wd.colorBufferAlloc->getMemory(), wd.colorBufferAlloc->getOffset(),
-                           VK_WHOLE_SIZE);
-
-    // Sample image using the standard texel fetch
-    dispatchSampleImage(context, params, wd, "comp_fetch");
-
-    // Verify the images
-    {
-        const void *const fmaskResult    = dataOrNullPtr(fmaskFetchColorBuffer);
-        const void *const expectedResult = wd.colorBufferAlloc->getHostPtr();
-
-        DE_ASSERT(!isFloatFormat(params.colorFormat)); // we're using int compare
-
-        // Mismatch, do image compare to pinpoint the failure
-        for (uint32_t layerNdx = 0u; layerNdx < params.numLayers; ++layerNdx)
-            for (uint32_t sampleNdx = 0u; sampleNdx < static_cast<uint32_t>(params.numColorSamples); ++sampleNdx)
-            {
-                const std::string imageName = "layer_" + de::toString(layerNdx) + "_sample_" + de::toString(sampleNdx);
-                const std::string imageDesc = "Layer " + de::toString(layerNdx) + " Sample " + de::toString(sampleNdx);
-                const tcu::ConstPixelBufferAccess expected =
-                    getSingleSampledAccess(expectedResult, params, sampleNdx, layerNdx);
-                const tcu::ConstPixelBufferAccess actual =
-                    getSingleSampledAccess(fmaskResult, params, sampleNdx, layerNdx);
-                const UVec4 threshold(0); // should match exactly
-
-                const bool ok =
-                    tcu::intThresholdCompare(context.getTestContext().getLog(), imageName.c_str(), imageDesc.c_str(),
-                                             expected, actual, threshold, tcu::COMPARE_LOG_RESULT);
-
-                if (!ok)
-                    return tcu::TestStatus::fail("Some texels were incorrect");
-            }
-    }
-
-    return tcu::TestStatus::pass("Pass");
-}
-
-std::string getFormatShortString(const VkFormat format)
-{
-    std::string s(de::toLower(getFormatName(format)));
-    return s.substr(10);
-}
-
-void createShaderFragmentMaskTestsInGroup(tcu::TestCaseGroup *rootGroup,
-                                          PipelineConstructionType pipelineConstructionType)
-{
     // Per spec, the following formats must support color attachment and sampled image
-    const VkFormat colorFormats[] = {
+    const VkFormat colorFormats[]{
         VK_FORMAT_R8G8B8A8_UNORM,
         VK_FORMAT_R32_UINT,
         VK_FORMAT_R32_SINT,
     };
 
-    const VkSampleCountFlagBits sampleCounts[] = {
+    const VkSampleCountFlagBits sampleCounts[]{
         VK_SAMPLE_COUNT_2_BIT,
         VK_SAMPLE_COUNT_4_BIT,
         VK_SAMPLE_COUNT_8_BIT,
@@ -1371,37 +1383,34 @@ void createShaderFragmentMaskTestsInGroup(tcu::TestCaseGroup *rootGroup,
 
     // Test 1: Compare fragments fetched via FMASK and an ordinary texel fetch
     {
-        for (const VkSampleCountFlagBits *pSampleCount = sampleCounts; pSampleCount != DE_ARRAY_END(sampleCounts);
-             ++pSampleCount)
+        for (const auto sampleCount : sampleCounts)
         {
-            MovePtr<tcu::TestCaseGroup> sampleCountGroup(new tcu::TestCaseGroup(
-                rootGroup->getTestContext(), ("samples_" + de::toString(*pSampleCount)).c_str()));
-            for (const SourceCase *pSourceCase = sourceCases; pSourceCase != DE_ARRAY_END(sourceCases); ++pSourceCase)
+            MovePtr<tcu::TestCaseGroup> sampleCountGroup(
+                new tcu::TestCaseGroup(getTestContext(), ("samples_" + de::toString(sampleCount)).c_str()));
+            for (const auto &sourceCase : sourceCases)
             {
                 // Input attachments cannot be used with dynamic rendering.
-                if (pSourceCase->sampleSource == SAMPLE_SOURCE_SUBPASS_INPUT &&
-                    isConstructionTypeShaderObject(pipelineConstructionType))
+                if (sourceCase.sampleSource == SAMPLE_SOURCE_SUBPASS_INPUT &&
+                    isConstructionTypeShaderObject(m_pipelineConstructionType))
                     continue;
 
-                MovePtr<tcu::TestCaseGroup> sourceGroup(
-                    new tcu::TestCaseGroup(rootGroup->getTestContext(), pSourceCase->name));
-                for (const VkFormat *pColorFormat = colorFormats; pColorFormat != DE_ARRAY_END(colorFormats);
-                     ++pColorFormat)
+                MovePtr<tcu::TestCaseGroup> sourceGroup(new tcu::TestCaseGroup(getTestContext(), sourceCase.name));
+                for (const auto colorFormat : colorFormats)
                 {
                     TestParams params;
-                    params.pipelineConstructionType = pipelineConstructionType;
+                    params.pipelineConstructionType = m_pipelineConstructionType;
                     params.renderSize               = UVec2(32, 32);
-                    params.colorFormat              = *pColorFormat;
-                    params.numColorSamples          = *pSampleCount;
-                    params.numLayers                = pSourceCase->numLayers;
-                    params.sampleSource             = pSourceCase->sampleSource;
+                    params.colorFormat              = colorFormat;
+                    params.numColorSamples          = sampleCount;
+                    params.numLayers                = sourceCase.numLayers;
+                    params.sampleSource             = sourceCase.sampleSource;
 
-                    addFunctionCaseWithPrograms(sourceGroup.get(), getFormatShortString(*pColorFormat),
-                                                checkRequirements, initPrograms, test, params);
+                    std::string testName(de::toLower(getFormatName(colorFormat)).substr(10));
+                    sourceGroup->addChild(new FragmentMaskTestCase(getTestContext(), testName, params));
                 }
                 sampleCountGroup->addChild(sourceGroup.release());
             }
-            rootGroup->addChild(sampleCountGroup.release());
+            addChild(sampleCountGroup.release());
         }
     }
 }
@@ -1411,13 +1420,7 @@ void createShaderFragmentMaskTestsInGroup(tcu::TestCaseGroup *rootGroup,
 tcu::TestCaseGroup *createMultisampleShaderFragmentMaskTests(tcu::TestContext &testCtx,
                                                              PipelineConstructionType pipelineConstructionType)
 {
-    const auto cleanGroup = [](tcu::TestCaseGroup *, PipelineConstructionType) { SingletonDevice::destroy(); };
-    const char *groupName = "shader_fragment_mask";
-
-    // Access raw texel values in a compressed MSAA surface
-    return createTestGroup(testCtx, groupName, createShaderFragmentMaskTestsInGroup, pipelineConstructionType,
-                           cleanGroup);
+    return new ShaderFragmentMaskTestGroup(testCtx, pipelineConstructionType);
 }
 
-} // namespace pipeline
-} // namespace vkt
+} // namespace vkt::pipeline

@@ -36,7 +36,6 @@ namespace DynamicState
 
 tcu::TestCaseGroup *createDynamicStateComputeTests(tcu::TestContext &testCtx,
                                                    vk::PipelineConstructionType pipelineConstructionType);
-void cleanupDevice();
 
 } // namespace DynamicState
 } // namespace vkt

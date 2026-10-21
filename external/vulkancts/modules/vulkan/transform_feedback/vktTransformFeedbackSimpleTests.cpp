@@ -23,7 +23,6 @@
 
 #include "vktTransformFeedbackSimpleTests.hpp"
 #include "vktTestCase.hpp"
-#include "vktCustomInstancesDevices.hpp"
 #include "shader_object/vktShaderObjectCreateUtil.hpp"
 
 #include "vkCmdUtil.hpp"
@@ -32,10 +31,10 @@
 #include "vkQueryUtil.hpp"
 #include "vkRefUtil.hpp"
 #include "vkTypeUtil.hpp"
-#include "vkDeviceUtil.hpp"
 
 #include "deUniquePtr.hpp"
 #include "deRandom.hpp"
+#include "deSTLUtil.hpp"
 
 #include "tcuTextureUtil.hpp"
 #include "tcuVectorUtil.hpp"
@@ -58,6 +57,7 @@ namespace vkt::TransformFeedback
 namespace
 {
 using namespace vk;
+using namespace std::string_literals;
 using de::MovePtr;
 using de::SharedPtr;
 using de::UniquePtr;
@@ -203,196 +203,6 @@ struct TestParameters
         return (pointSize > 0u);
     }
 };
-
-// Device helper: this is needed in some tests when we create custom devices.
-class DeviceHelper
-{
-public:
-    virtual ~DeviceHelper()
-    {
-    }
-    virtual const DeviceInterface &getDeviceInterface(void) const = 0;
-    virtual VkDevice getDevice(void) const                        = 0;
-    virtual uint32_t getQueueFamilyIndex(void) const              = 0;
-    virtual VkQueue getQueue(void) const                          = 0;
-    virtual Allocator &getAllocator(void) const                   = 0;
-};
-
-// This one just reuses the default device from the context.
-class ContextDeviceHelper : public DeviceHelper
-{
-public:
-    ContextDeviceHelper(Context &context)
-        : m_deviceInterface(context.getDeviceInterface())
-        , m_device(context.getDevice())
-        , m_queueFamilyIndex(context.getUniversalQueueFamilyIndex())
-        , m_queue(context.getUniversalQueue())
-        , m_allocator(context.getDefaultAllocator())
-    {
-    }
-
-    virtual ~ContextDeviceHelper()
-    {
-    }
-
-    const DeviceInterface &getDeviceInterface(void) const override
-    {
-        return m_deviceInterface;
-    }
-    VkDevice getDevice(void) const override
-    {
-        return m_device;
-    }
-    uint32_t getQueueFamilyIndex(void) const override
-    {
-        return m_queueFamilyIndex;
-    }
-    VkQueue getQueue(void) const override
-    {
-        return m_queue;
-    }
-    Allocator &getAllocator(void) const override
-    {
-        return m_allocator;
-    }
-
-protected:
-    const DeviceInterface &m_deviceInterface;
-    const VkDevice m_device;
-    const uint32_t m_queueFamilyIndex;
-    const VkQueue m_queue;
-    Allocator &m_allocator;
-};
-
-class NoShaderTessellationAndGeometryPointSizeDeviceHelper : public DeviceHelper
-{
-public:
-    // Forbid copy and assignment.
-    NoShaderTessellationAndGeometryPointSizeDeviceHelper(const DeviceHelper &)                 = delete;
-    NoShaderTessellationAndGeometryPointSizeDeviceHelper &operator=(const DeviceHelper &other) = delete;
-
-    NoShaderTessellationAndGeometryPointSizeDeviceHelper(Context &context)
-    {
-        const auto instance       = InstanceWrapper(context);
-        const auto &vki           = instance.getDriver();
-        const auto physicalDevice = instance.getPhysicalDevice();
-
-        m_queueFamilyIndex = context.getUniversalQueueFamilyIndex();
-
-        // Get device features (these have to be checked in checkSupport).
-        VkPhysicalDeviceFeatures2 features2                            = initVulkanStructure();
-        VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT gplFeatures = initVulkanStructure();
-        VkPhysicalDeviceTransformFeedbackFeaturesEXT xfbFeatures       = initVulkanStructure();
-        VkPhysicalDeviceMultiviewFeatures multiviewFeatures            = initVulkanStructure();
-        VkPhysicalDeviceHostQueryResetFeatures hostQueryResetFeat      = initVulkanStructure();
-
-        const auto addFeatures = makeStructChainAdder(&features2);
-        addFeatures(&xfbFeatures);
-        if (context.isDeviceFunctionalitySupported("VK_EXT_graphics_pipeline_library"))
-            addFeatures(&gplFeatures);
-        if (context.isDeviceFunctionalitySupported("VK_KHR_multiview"))
-            addFeatures(&multiviewFeatures);
-        if (context.isDeviceFunctionalitySupported("VK_EXT_host_query_reset"))
-            addFeatures(&hostQueryResetFeat);
-
-        vki.getPhysicalDeviceFeatures2(physicalDevice, &features2);
-
-        features2.features.robustBufferAccess = VK_FALSE; // Disable robustness.
-        features2.features.shaderTessellationAndGeometryPointSize =
-            VK_FALSE; // Disable shaderTessellationAndGeometryPointSize.
-
-        const auto queuePriority = 1.0f;
-        const VkDeviceQueueCreateInfo queueInfo{
-            VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, // VkStructureType sType;
-            nullptr,                                    // const void* pNext;
-            0u,                                         // VkDeviceQueueCreateFlags flags;
-            m_queueFamilyIndex,                         // uint32_t queueFamilyIndex;
-            1u,                                         // uint32_t queueCount;
-            &queuePriority,                             // const float* pQueuePriorities;
-        };
-
-        const auto creationExtensions = context.getDeviceCreationExtensions();
-
-        const VkDeviceCreateInfo createInfo{
-            VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, // VkStructureType sType;
-            &features2,                           // const void* pNext;
-            0u,                                   // VkDeviceCreateFlags flags;
-            1u,                                   // uint32_t queueCreateInfoCount;
-            &queueInfo,                           // const VkDeviceQueueCreateInfo* pQueueCreateInfos;
-            0u,                                   // uint32_t enabledLayerCount;
-            nullptr,                              // const char* const* ppEnabledLayerNames;
-            de::sizeU32(creationExtensions),      // uint32_t enabledExtensionCount;
-            de::dataOrNull(creationExtensions),   // const char* const* ppEnabledExtensionNames;
-            nullptr,                              // const VkPhysicalDeviceFeatures* pEnabledFeatures;
-        };
-
-        // Create custom device and related objects
-        m_device        = instance.createCustomDevice(physicalDevice, &createInfo);
-        const auto &vkd = m_device.getDriver();
-        m_queue         = getDeviceQueue(vkd, *m_device, m_queueFamilyIndex, 0u);
-    }
-
-    virtual ~NoShaderTessellationAndGeometryPointSizeDeviceHelper()
-    {
-    }
-
-    const vk::DeviceInterface &getDeviceInterface(void) const override
-    {
-        return m_device.getDriver();
-    }
-    vk::VkDevice getDevice(void) const override
-    {
-        return m_device;
-    }
-    uint32_t getQueueFamilyIndex(void) const override
-    {
-        return m_queueFamilyIndex;
-    }
-    vk::VkQueue getQueue(void) const override
-    {
-        return m_queue;
-    }
-    vk::Allocator &getAllocator(void) const override
-    {
-        return m_device.getAllocator();
-    }
-
-protected:
-    DeviceWrapper m_device;
-    uint32_t m_queueFamilyIndex;
-    vk::VkQueue m_queue;
-};
-
-std::unique_ptr<DeviceHelper> g_noShaderTessellationAndGeometryPointSizeHelper;
-std::unique_ptr<DeviceHelper> g_contextDeviceHelper;
-
-DeviceHelper &getDeviceHelper(Context &context, const TestParameters &parameters)
-{
-    const bool isPoints         = parameters.isPoints();
-    const bool pointSizeWanted  = parameters.pointSizeWanted();
-    const bool usingTessGeom    = parameters.usingTessGeom();
-    const bool featureAvailable = context.getDeviceFeatures().shaderTessellationAndGeometryPointSize;
-
-    if (isPoints && !pointSizeWanted && usingTessGeom && featureAvailable)
-    {
-        // We can run these tests, but we must use a custom device with no shaderTessellationAndGeometryPointSize.
-        if (!g_noShaderTessellationAndGeometryPointSizeHelper)
-            g_noShaderTessellationAndGeometryPointSizeHelper.reset(
-                new NoShaderTessellationAndGeometryPointSizeDeviceHelper(context));
-        return *g_noShaderTessellationAndGeometryPointSizeHelper;
-    }
-
-    // The default device works otherwise.
-    if (!g_contextDeviceHelper)
-        g_contextDeviceHelper.reset(new ContextDeviceHelper(context));
-    return *g_contextDeviceHelper;
-}
-
-void cleanupDevices()
-{
-    g_noShaderTessellationAndGeometryPointSizeHelper.reset(nullptr);
-    g_contextDeviceHelper.reset(nullptr);
-}
 
 struct TopologyInfo
 {
@@ -859,8 +669,7 @@ protected:
                                   VkDeviceAddress counterBufferDeviceAddress, VkDeviceSize counterBufferOffset,
                                   VkDeviceSize counterBufferSize, uint32_t counterOffset, uint32_t vertexStride) const;
 
-    void verifyTransformFeedbackBuffer(const DeviceHelper &deviceHelper, const MovePtr<Allocation> &bufAlloc,
-                                       const uint32_t bufBytes);
+    void verifyTransformFeedbackBuffer(const MovePtr<Allocation> &bufAlloc, const uint32_t bufBytes);
 
     const VkExtent2D m_imageExtent2D;
     const TestParameters m_parameters;
@@ -1117,12 +926,11 @@ void TransformFeedbackTestInstance::cmdDrawIndirectByteCount(
 #endif
 }
 
-void TransformFeedbackTestInstance::verifyTransformFeedbackBuffer(const DeviceHelper &deviceHelper,
-                                                                  const MovePtr<Allocation> &bufAlloc,
+void TransformFeedbackTestInstance::verifyTransformFeedbackBuffer(const MovePtr<Allocation> &bufAlloc,
                                                                   const uint32_t bufBytes)
 {
-    const DeviceInterface &vk = deviceHelper.getDeviceInterface();
-    const VkDevice device     = deviceHelper.getDevice();
+    const DeviceInterface &vk = m_context.getDeviceInterface();
+    const VkDevice device     = m_context.getDevice();
     const uint32_t numPoints  = static_cast<uint32_t>(bufBytes / sizeof(uint32_t));
     const uint32_t *tfData    = getInvalidatedHostPtr<uint32_t>(vk, device, *bufAlloc);
 
@@ -1149,14 +957,13 @@ TransformFeedbackBasicTestInstance::TransformFeedbackBasicTestInstance(Context &
 
 tcu::TestStatus TransformFeedbackBasicTestInstance::iterate(void)
 {
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
     const auto &vki                 = m_context.getInstanceInterface();
     const auto physicalDevice       = m_context.getPhysicalDevice();
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const ShaderWrapper vertexModule(vk, device, m_context.getBinaryCollection().get("vert"), 0u);
     const ShaderWrapper nullModule;
@@ -1225,7 +1032,7 @@ tcu::TestStatus TransformFeedbackBasicTestInstance::iterate(void)
     endCommandBuffer(vk, *cmdBuffer);
     submitCommandsAndWait(vk, device, queue, *cmdBuffer);
 
-    verifyTransformFeedbackBuffer(deviceHelper, tfBufAllocation, m_parameters.bufferSize);
+    verifyTransformFeedbackBuffer(tfBufAllocation, m_parameters.bufferSize);
 
     return tcu::TestStatus::pass("Pass");
 }
@@ -1247,14 +1054,13 @@ TransformFeedbackBasicTrianglesTestInstance::TransformFeedbackBasicTrianglesTest
 
 tcu::TestStatus TransformFeedbackBasicTrianglesTestInstance::iterate(void)
 {
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
     const auto &vki                 = m_context.getInstanceInterface();
     const auto physicalDevice       = m_context.getPhysicalDevice();
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const ShaderWrapper vertexModule(vk, device, m_context.getBinaryCollection().get("vert"), 0u);
     const ShaderWrapper nullModule;
@@ -1317,14 +1123,13 @@ TransformFeedbackResumeTestInstance::TransformFeedbackResumeTestInstance(Context
 
 tcu::TestStatus TransformFeedbackResumeTestInstance::iterate(void)
 {
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
     const auto &vki                 = m_context.getInstanceInterface();
     const auto physicalDevice       = m_context.getPhysicalDevice();
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const ShaderWrapper vertexModule(vk, device, m_context.getBinaryCollection().get("vert"), 0u);
     const ShaderWrapper kNullModule;
@@ -1456,7 +1261,7 @@ tcu::TestStatus TransformFeedbackResumeTestInstance::iterate(void)
     endCommandBuffer(vk, *cmdBuffer);
     submitCommandsAndWait(vk, device, queue, *cmdBuffer);
 
-    verifyTransformFeedbackBuffer(deviceHelper, tfBufAllocation, m_parameters.bufferSize);
+    verifyTransformFeedbackBuffer(tfBufAllocation, m_parameters.bufferSize);
 
     return tcu::TestStatus::pass("Pass");
 }
@@ -1485,8 +1290,7 @@ protected:
 protected:
     const TopologyParametersMap &getTopologyParametersMap(void);
     tcu::TestStatus iterate(void);
-    void verifyTransformFeedbackBuffer(const DeviceHelper &deviceHelper, const MovePtr<Allocation> &bufAlloc,
-                                       const uint32_t bufBytes);
+    void verifyTransformFeedbackBuffer(const MovePtr<Allocation> &bufAlloc, const uint32_t bufBytes);
 
 private:
     TopologyParameters m_tParameters;
@@ -1583,14 +1387,13 @@ tcu::TestStatus TransformFeedbackWindingOrderTestInstance::iterate(void)
 {
     DE_ASSERT(m_parameters.partCount >= 6);
 
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
     const auto &vki                 = m_context.getInstanceInterface();
     const auto physicalDevice       = m_context.getPhysicalDevice();
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const ShaderWrapper vertexModule(vk, device, m_context.getBinaryCollection().get("vert"), 0u);
     ShaderWrapper tescModule;
@@ -1654,7 +1457,7 @@ tcu::TestStatus TransformFeedbackWindingOrderTestInstance::iterate(void)
     endCommandBuffer(vk, *cmdBuffer);
     submitCommandsAndWait(vk, device, queue, *cmdBuffer);
 
-    verifyTransformFeedbackBuffer(deviceHelper, tfBufAllocation, static_cast<uint32_t>(bufferSize));
+    verifyTransformFeedbackBuffer(tfBufAllocation, static_cast<uint32_t>(bufferSize));
 
     return tcu::TestStatus::pass("Pass");
 }
@@ -1748,12 +1551,11 @@ void checkErrorVec(tcu::TestLog &log, const std::vector<std::string> &errors)
     }
 }
 
-void TransformFeedbackWindingOrderTestInstance::verifyTransformFeedbackBuffer(const DeviceHelper &deviceHelper,
-                                                                              const MovePtr<Allocation> &bufAlloc,
+void TransformFeedbackWindingOrderTestInstance::verifyTransformFeedbackBuffer(const MovePtr<Allocation> &bufAlloc,
                                                                               const uint32_t bufBytes)
 {
-    const DeviceInterface &vk         = deviceHelper.getDeviceInterface();
-    const VkDevice device             = deviceHelper.getDevice();
+    const DeviceInterface &vk         = m_context.getDeviceInterface();
+    const VkDevice device             = m_context.getDevice();
     const uint32_t numPoints          = static_cast<uint32_t>(bufBytes / sizeof(uint32_t));
     const uint32_t vertexPerPrimitive = m_tParameters.vertexPerPrimitive;
     const uint32_t numPrimitives      = numPoints / vertexPerPrimitive;
@@ -1781,9 +1583,8 @@ public:
 
 protected:
     tcu::TestStatus iterate(void);
-    void verifyTransformFeedbackBuffer(const DeviceHelper &deviceHelper, const MovePtr<Allocation> &bufAlloc,
-                                       const VkDeviceSize offset, const uint32_t bufBytes,
-                                       const uint32_t onePeriodicity);
+    void verifyTransformFeedbackBuffer(const MovePtr<Allocation> &bufAlloc, const VkDeviceSize offset,
+                                       const uint32_t bufBytes, const uint32_t onePeriodicity);
 };
 
 TransformFeedbackBuiltinTestInstance::TransformFeedbackBuiltinTestInstance(Context &context,
@@ -1792,14 +1593,13 @@ TransformFeedbackBuiltinTestInstance::TransformFeedbackBuiltinTestInstance(Conte
 {
 }
 
-void TransformFeedbackBuiltinTestInstance::verifyTransformFeedbackBuffer(const DeviceHelper &deviceHelper,
-                                                                         const MovePtr<Allocation> &bufAlloc,
+void TransformFeedbackBuiltinTestInstance::verifyTransformFeedbackBuffer(const MovePtr<Allocation> &bufAlloc,
                                                                          const VkDeviceSize offset,
                                                                          const uint32_t bufBytes,
                                                                          const uint32_t onePeriodicity)
 {
-    const DeviceInterface &vk  = deviceHelper.getDeviceInterface();
-    const VkDevice device      = deviceHelper.getDevice();
+    const DeviceInterface &vk  = m_context.getDeviceInterface();
+    const VkDevice device      = m_context.getDevice();
     const uint32_t numPoints   = bufBytes / static_cast<uint32_t>(sizeof(float));
     const uint8_t *tfDataBytes = getInvalidatedHostPtr<uint8_t>(vk, device, *bufAlloc);
     const float *tfData        = (float *)&tfDataBytes[offset];
@@ -1821,14 +1621,13 @@ void TransformFeedbackBuiltinTestInstance::verifyTransformFeedbackBuffer(const D
 
 tcu::TestStatus TransformFeedbackBuiltinTestInstance::iterate(void)
 {
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
     const auto &vki                 = m_context.getInstanceInterface();
     const auto physicalDevice       = m_context.getPhysicalDevice();
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const ShaderWrapper vertexModule(vk, device, m_context.getBinaryCollection().get("vert"), 0u);
     const ShaderWrapper kNullModule;
@@ -1910,7 +1709,7 @@ tcu::TestStatus TransformFeedbackBuiltinTestInstance::iterate(void)
     endCommandBuffer(vk, *cmdBuffer);
     submitCommandsAndWait(vk, device, queue, *cmdBuffer);
 
-    verifyTransformFeedbackBuffer(deviceHelper, tfBufAllocation, tfBufBindingOffsets[m_parameters.partCount - 1],
+    verifyTransformFeedbackBuffer(tfBufAllocation, tfBufBindingOffsets[m_parameters.partCount - 1],
                                   numPoints * perVertexDataSize, onePeriodicity);
 
     return tcu::TestStatus::pass("Pass");
@@ -1925,8 +1724,8 @@ protected:
     uint32_t getFloatsPerVertex(void) const;
     uint32_t getActualBufferSize(void) const;
     tcu::TestStatus iterate(void);
-    void verifyTransformFeedbackBuffer(const DeviceHelper &deviceHelper, const MovePtr<Allocation> &bufAlloc,
-                                       const VkDeviceSize offset, const uint32_t bufBytes);
+    void verifyTransformFeedbackBuffer(const MovePtr<Allocation> &bufAlloc, const VkDeviceSize offset,
+                                       const uint32_t bufBytes);
 };
 
 TransformFeedbackDepthClipControlTestInstance::TransformFeedbackDepthClipControlTestInstance(
@@ -1964,13 +1763,12 @@ uint32_t TransformFeedbackDepthClipControlTestInstance::getActualBufferSize(void
     return actualBufferSize;
 }
 
-void TransformFeedbackDepthClipControlTestInstance::verifyTransformFeedbackBuffer(const DeviceHelper &deviceHelper,
-                                                                                  const MovePtr<Allocation> &bufAlloc,
+void TransformFeedbackDepthClipControlTestInstance::verifyTransformFeedbackBuffer(const MovePtr<Allocation> &bufAlloc,
                                                                                   const VkDeviceSize offset,
                                                                                   const uint32_t bufBytes)
 {
-    const DeviceInterface &vk  = deviceHelper.getDeviceInterface();
-    const VkDevice device      = deviceHelper.getDevice();
+    const DeviceInterface &vk  = m_context.getDeviceInterface();
+    const VkDevice device      = m_context.getDevice();
     const uint32_t flPerVertex = getFloatsPerVertex();
     const uint32_t numVertices = bufBytes / static_cast<uint32_t>(sizeof(float) * flPerVertex);
     const uint8_t *tfDataBytes = getInvalidatedHostPtr<uint8_t>(vk, device, *bufAlloc);
@@ -2003,14 +1801,13 @@ void TransformFeedbackDepthClipControlTestInstance::verifyTransformFeedbackBuffe
 
 tcu::TestStatus TransformFeedbackDepthClipControlTestInstance::iterate(void)
 {
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
     const auto &vki                 = m_context.getInstanceInterface();
     const auto physicalDevice       = m_context.getPhysicalDevice();
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const ShaderWrapper kNullModule;
     const ShaderWrapper vertexModule(vk, device, m_context.getBinaryCollection().get("vert"), 0u);
@@ -2083,8 +1880,7 @@ tcu::TestStatus TransformFeedbackDepthClipControlTestInstance::iterate(void)
     endCommandBuffer(vk, *cmdBuffer);
     submitCommandsAndWait(vk, device, queue, *cmdBuffer);
 
-    verifyTransformFeedbackBuffer(deviceHelper, tfBufAllocation, tfBufBindingOffsets[m_parameters.partCount - 1],
-                                  bufferSizeParam);
+    verifyTransformFeedbackBuffer(tfBufAllocation, tfBufBindingOffsets[m_parameters.partCount - 1], bufferSizeParam);
 
     return tcu::TestStatus::pass("Pass");
 }
@@ -2096,8 +1892,7 @@ public:
 
 protected:
     std::vector<VkDeviceSize> generateSizesList(const size_t bufBytes, const size_t chunkCount);
-    void verifyTransformFeedbackBuffer(const DeviceHelper &deviceHelper, const MovePtr<Allocation> &bufAlloc,
-                                       const uint32_t bufBytes);
+    void verifyTransformFeedbackBuffer(const MovePtr<Allocation> &bufAlloc, const uint32_t bufBytes);
     tcu::TestStatus iterate(void);
 };
 
@@ -2122,12 +1917,11 @@ std::vector<VkDeviceSize> TransformFeedbackMultistreamTestInstance::generateSize
     return result;
 }
 
-void TransformFeedbackMultistreamTestInstance::verifyTransformFeedbackBuffer(const DeviceHelper &deviceHelper,
-                                                                             const MovePtr<Allocation> &bufAlloc,
+void TransformFeedbackMultistreamTestInstance::verifyTransformFeedbackBuffer(const MovePtr<Allocation> &bufAlloc,
                                                                              const uint32_t bufBytes)
 {
-    const DeviceInterface &vk = deviceHelper.getDeviceInterface();
-    const VkDevice device     = deviceHelper.getDevice();
+    const DeviceInterface &vk = m_context.getDeviceInterface();
+    const VkDevice device     = m_context.getDevice();
     const uint32_t numPoints  = static_cast<uint32_t>(bufBytes / sizeof(uint32_t));
     const float *tfData       = getInvalidatedHostPtr<float>(vk, device, *bufAlloc);
 
@@ -2139,14 +1933,13 @@ void TransformFeedbackMultistreamTestInstance::verifyTransformFeedbackBuffer(con
 
 tcu::TestStatus TransformFeedbackMultistreamTestInstance::iterate(void)
 {
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
     const auto &vki                 = m_context.getInstanceInterface();
     const auto physicalDevice       = m_context.getPhysicalDevice();
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const Unique<VkRenderPass> renderPass(makeRenderPass(vk, device, VK_FORMAT_UNDEFINED));
 
@@ -2203,7 +1996,7 @@ tcu::TestStatus TransformFeedbackMultistreamTestInstance::iterate(void)
     endCommandBuffer(vk, *cmdBuffer);
     submitCommandsAndWait(vk, device, queue, *cmdBuffer);
 
-    verifyTransformFeedbackBuffer(deviceHelper, tfBufAllocation, m_parameters.bufferSize);
+    verifyTransformFeedbackBuffer(tfBufAllocation, m_parameters.bufferSize);
 
     return tcu::TestStatus::pass("Pass");
 }
@@ -2215,15 +2008,14 @@ public:
 
 protected:
     tcu::TestStatus iterate(void) override;
-    void verifyTransformFeedbackBuffer(const DeviceHelper &deviceHelper, const MovePtr<Allocation> &bufAlloc,
-                                       uint32_t bufBytes);
+    void verifyTransformFeedbackBuffer(const MovePtr<Allocation> &bufAlloc, uint32_t bufBytes);
 };
 
 void TransformFeedbackMultistreamSameLocationTestInstance::verifyTransformFeedbackBuffer(
-    const DeviceHelper &deviceHelper, const MovePtr<Allocation> &bufAlloc, const uint32_t bufBytes)
+    const MovePtr<Allocation> &bufAlloc, const uint32_t bufBytes)
 {
-    const DeviceInterface &vk = deviceHelper.getDeviceInterface();
-    const VkDevice device     = deviceHelper.getDevice();
+    const DeviceInterface &vk = m_context.getDeviceInterface();
+    const VkDevice device     = m_context.getDevice();
     const auto numPoints      = static_cast<uint32_t>(bufBytes / sizeof(uint32_t));
     const auto *tuData        = getInvalidatedHostPtr<uint32_t>(vk, device, *bufAlloc);
 
@@ -2243,14 +2035,13 @@ TransformFeedbackMultistreamSameLocationTestInstance::TransformFeedbackMultistre
 
 tcu::TestStatus TransformFeedbackMultistreamSameLocationTestInstance::iterate(void)
 {
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
     const auto &vki                 = m_context.getInstanceInterface();
     const auto physicalDevice       = m_context.getPhysicalDevice();
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const Unique<VkRenderPass> renderPass(makeRenderPass(vk, device, VK_FORMAT_UNDEFINED));
 
@@ -2306,7 +2097,7 @@ tcu::TestStatus TransformFeedbackMultistreamSameLocationTestInstance::iterate(vo
     endCommandBuffer(vk, *cmdBuffer);
     submitCommandsAndWait(vk, device, queue, *cmdBuffer);
 
-    verifyTransformFeedbackBuffer(deviceHelper, tfBufAllocation, m_parameters.bufferSize);
+    verifyTransformFeedbackBuffer(tfBufAllocation, m_parameters.bufferSize);
 
     return tcu::TestStatus::pass("Pass");
 }
@@ -2397,14 +2188,13 @@ bool TransformFeedbackStreamsTestInstance::verifyImage(const VkFormat imageForma
 
 tcu::TestStatus TransformFeedbackStreamsTestInstance::iterate(void)
 {
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
     const auto &vki                 = m_context.getInstanceInterface();
     const auto physicalDevice       = m_context.getPhysicalDevice();
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const Unique<VkRenderPass> renderPass(makeRenderPass(vk, device, VK_FORMAT_R8G8B8A8_UNORM));
 
@@ -2550,14 +2340,13 @@ bool TransformFeedbackIndirectDrawTestInstance::verifyImage(const VkFormat image
 
 tcu::TestStatus TransformFeedbackIndirectDrawTestInstance::iterate(void)
 {
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
     const auto &vki                 = m_context.getInstanceInterface();
     const auto physicalDevice       = m_context.getPhysicalDevice();
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
     const uint32_t layerCount       = (m_multiview ? 2u : 1u);
     const auto colorViewType        = (layerCount > 1u ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D);
 
@@ -2743,14 +2532,13 @@ std::vector<VkDeviceSize> TransformFeedbackBackwardDependencyTestInstance::gener
 
 tcu::TestStatus TransformFeedbackBackwardDependencyTestInstance::iterate(void)
 {
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
     const auto &vki                 = m_context.getInstanceInterface();
     const auto physicalDevice       = m_context.getPhysicalDevice();
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const std::vector<VkDeviceSize> chunkSizesList = generateSizesList(m_parameters.bufferSize, m_parameters.partCount);
     const std::vector<VkDeviceSize> chunkOffsetsList = generateOffsetsList(chunkSizesList);
@@ -2969,7 +2757,7 @@ tcu::TestStatus TransformFeedbackBackwardDependencyTestInstance::iterate(void)
         }
     }
 
-    verifyTransformFeedbackBuffer(deviceHelper, tfBufAllocation, m_parameters.bufferSize);
+    verifyTransformFeedbackBuffer(tfBufAllocation, m_parameters.bufferSize);
 
     // Verify color buffer, to check vkCmdDrawIndirectByteCountEXT worked.
     const auto tcuFormat = mapVkFormat(colorFormat);
@@ -3006,14 +2794,13 @@ TransformFeedbackQueryTestInstance::TransformFeedbackQueryTestInstance(Context &
 
 tcu::TestStatus TransformFeedbackQueryTestInstance::iterate(void)
 {
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
     const auto &vki                 = m_context.getInstanceInterface();
     const auto physicalDevice       = m_context.getPhysicalDevice();
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const uint64_t overflowVertices    = 3u;
     const uint32_t bytesPerVertex      = static_cast<uint32_t>(4 * sizeof(float));
@@ -3262,8 +3049,8 @@ public:
 
 protected:
     std::vector<VkDeviceSize> generateSizesList(const size_t bufBytes, const size_t chunkCount);
-    void verifyTransformFeedbackBuffer(const DeviceHelper &deviceHelper, const MovePtr<Allocation> &bufAlloc,
-                                       const uint32_t bufBytes, const uint32_t bufOffset, const float expected);
+    void verifyTransformFeedbackBuffer(const MovePtr<Allocation> &bufAlloc, const uint32_t bufBytes,
+                                       const uint32_t bufOffset, const float expected);
     tcu::TestStatus iterate(void);
 };
 
@@ -3288,14 +3075,13 @@ std::vector<VkDeviceSize> TransformFeedbackMultiQueryTestInstance::generateSizes
     return result;
 }
 
-void TransformFeedbackMultiQueryTestInstance::verifyTransformFeedbackBuffer(const DeviceHelper &deviceHelper,
-                                                                            const MovePtr<Allocation> &bufAlloc,
+void TransformFeedbackMultiQueryTestInstance::verifyTransformFeedbackBuffer(const MovePtr<Allocation> &bufAlloc,
                                                                             const uint32_t bufBytes,
                                                                             const uint32_t bufOffset,
                                                                             const float expected)
 {
-    const DeviceInterface &vk = deviceHelper.getDeviceInterface();
-    const VkDevice device     = deviceHelper.getDevice();
+    const DeviceInterface &vk = m_context.getDeviceInterface();
+    const VkDevice device     = m_context.getDevice();
     const uint32_t numPoints  = bufBytes / static_cast<uint32_t>(sizeof(float));
     const uint8_t *tfDataRaw  = getInvalidatedHostPtr<uint8_t>(vk, device, *bufAlloc);
     const float *tfData       = reinterpret_cast<const float *>(&tfDataRaw[bufOffset]);
@@ -3308,15 +3094,14 @@ void TransformFeedbackMultiQueryTestInstance::verifyTransformFeedbackBuffer(cons
 
 tcu::TestStatus TransformFeedbackMultiQueryTestInstance::iterate(void)
 {
-    const auto &deviceHelper                       = getDeviceHelper(m_context, m_parameters);
     const auto &vki                                = m_context.getInstanceInterface();
     const auto physicalDevice                      = m_context.getPhysicalDevice();
-    const DeviceInterface &vk                      = deviceHelper.getDeviceInterface();
-    const VkDevice device                          = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex                = deviceHelper.getQueueFamilyIndex();
+    const DeviceInterface &vk                      = m_context.getDeviceInterface();
+    const VkDevice device                          = m_context.getDevice();
+    const uint32_t queueFamilyIndex                = m_context.getUniversalQueueFamilyIndex();
     const std::vector<uint32_t> queueFamilyIndices = {queueFamilyIndex};
-    const VkQueue queue                            = deviceHelper.getQueue();
-    Allocator &allocator                           = deviceHelper.getAllocator();
+    const VkQueue queue                            = m_context.getUniversalQueue();
+    Allocator &allocator                           = m_context.getDefaultAllocator();
 
     const Unique<VkRenderPass> renderPass(makeRenderPass(vk, device, VK_FORMAT_UNDEFINED));
 
@@ -3446,7 +3231,7 @@ tcu::TestStatus TransformFeedbackMultiQueryTestInstance::iterate(void)
         }
 
         if (counterNdx == 0 && !m_parameters.omitShaderWrite)
-            verifyTransformFeedbackBuffer(deviceHelper, tfBufAllocation, bytesPerVertex * expected.written,
+            verifyTransformFeedbackBuffer(tfBufAllocation, bytesPerVertex * expected.written,
                                           static_cast<uint32_t>(tfBufBindingOffsets[counterNdx]),
                                           tfBufExpectedValues[counterNdx]);
     }
@@ -3461,12 +3246,12 @@ public:
 
 protected:
     std::vector<VkDeviceSize> generateSizesList(const size_t bufBytes, const size_t chunkCount);
-    void verifyTransformFeedbackBufferLines(const DeviceHelper &deviceHelper, const MovePtr<Allocation> &bufAlloc,
-                                            const uint32_t bufBytes, const std::vector<uint32_t> &primitives,
-                                            const uint32_t invocationCount, const uint32_t partCount);
-    void verifyTransformFeedbackBufferTriangles(const DeviceHelper &deviceHelper, const MovePtr<Allocation> &bufAlloc,
-                                                const uint32_t bufBytes, const std::vector<uint32_t> &primitives,
-                                                const uint32_t invocationCount, const uint32_t partCount);
+    void verifyTransformFeedbackBufferLines(const MovePtr<Allocation> &bufAlloc, const uint32_t bufBytes,
+                                            const std::vector<uint32_t> &primitives, const uint32_t invocationCount,
+                                            const uint32_t partCount);
+    void verifyTransformFeedbackBufferTriangles(const MovePtr<Allocation> &bufAlloc, const uint32_t bufBytes,
+                                                const std::vector<uint32_t> &primitives, const uint32_t invocationCount,
+                                                const uint32_t partCount);
     tcu::TestStatus iterate(void);
 };
 
@@ -3492,11 +3277,11 @@ std::vector<VkDeviceSize> TransformFeedbackLinesOrTrianglesTestInstance::generat
 }
 
 void TransformFeedbackLinesOrTrianglesTestInstance::verifyTransformFeedbackBufferLines(
-    const DeviceHelper &deviceHelper, const MovePtr<Allocation> &bufAlloc, const uint32_t bufBytes,
-    const std::vector<uint32_t> &primitives, const uint32_t invocationCount, const uint32_t partCount)
+    const MovePtr<Allocation> &bufAlloc, const uint32_t bufBytes, const std::vector<uint32_t> &primitives,
+    const uint32_t invocationCount, const uint32_t partCount)
 {
-    const DeviceInterface &vk  = deviceHelper.getDeviceInterface();
-    const VkDevice device      = deviceHelper.getDevice();
+    const DeviceInterface &vk  = m_context.getDeviceInterface();
+    const VkDevice device      = m_context.getDevice();
     const tcu::Vec4 *tfData    = getInvalidatedHostPtr<tcu::Vec4>(vk, device, *bufAlloc);
     const uint32_t stripeCount = static_cast<uint32_t>(primitives.size());
     const uint32_t vertexCount = 2 * destripedLineCount(primitives) * invocationCount * partCount;
@@ -3536,11 +3321,11 @@ void TransformFeedbackLinesOrTrianglesTestInstance::verifyTransformFeedbackBuffe
 }
 
 void TransformFeedbackLinesOrTrianglesTestInstance::verifyTransformFeedbackBufferTriangles(
-    const DeviceHelper &deviceHelper, const MovePtr<Allocation> &bufAlloc, const uint32_t bufBytes,
-    const std::vector<uint32_t> &primitives, const uint32_t invocationCount, const uint32_t partCount)
+    const MovePtr<Allocation> &bufAlloc, const uint32_t bufBytes, const std::vector<uint32_t> &primitives,
+    const uint32_t invocationCount, const uint32_t partCount)
 {
-    const DeviceInterface &vk  = deviceHelper.getDeviceInterface();
-    const VkDevice device      = deviceHelper.getDevice();
+    const DeviceInterface &vk  = m_context.getDeviceInterface();
+    const VkDevice device      = m_context.getDevice();
     const tcu::Vec4 *tfData    = getInvalidatedHostPtr<tcu::Vec4>(vk, device, *bufAlloc);
     const uint32_t stripeCount = static_cast<uint32_t>(primitives.size());
     const uint32_t vertexCount = 3 * destripedLineCount(primitives) * invocationCount * partCount;
@@ -3591,14 +3376,13 @@ void TransformFeedbackLinesOrTrianglesTestInstance::verifyTransformFeedbackBuffe
 
 tcu::TestStatus TransformFeedbackLinesOrTrianglesTestInstance::iterate(void)
 {
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
     const auto &vki                 = m_context.getInstanceInterface();
     const auto physicalDevice       = m_context.getPhysicalDevice();
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const Unique<VkRenderPass> renderPass(makeRenderPass(vk, device, VK_FORMAT_UNDEFINED));
 
@@ -3658,12 +3442,12 @@ tcu::TestStatus TransformFeedbackLinesOrTrianglesTestInstance::iterate(void)
     switch (m_parameters.primTopology)
     {
     case VK_PRIMITIVE_TOPOLOGY_LINE_STRIP:
-        verifyTransformFeedbackBufferLines(deviceHelper, tfBufAllocation, tfBufferSize, LINES_LIST, INVOCATION_COUNT,
+        verifyTransformFeedbackBufferLines(tfBufAllocation, tfBufferSize, LINES_LIST, INVOCATION_COUNT,
                                            m_parameters.partCount);
         break;
     case VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP:
-        verifyTransformFeedbackBufferTriangles(deviceHelper, tfBufAllocation, tfBufferSize, TRIANGLES_LIST,
-                                               INVOCATION_COUNT, m_parameters.partCount);
+        verifyTransformFeedbackBufferTriangles(tfBufAllocation, tfBufferSize, TRIANGLES_LIST, INVOCATION_COUNT,
+                                               m_parameters.partCount);
         break;
     default:
         TCU_THROW(InternalError, "Unknown topology");
@@ -3689,14 +3473,13 @@ TransformFeedbackDrawOutsideTestInstance::TransformFeedbackDrawOutsideTestInstan
 
 tcu::TestStatus TransformFeedbackDrawOutsideTestInstance::iterate(void)
 {
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
     const auto &vki                 = m_context.getInstanceInterface();
     const auto physicalDevice       = m_context.getPhysicalDevice();
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const ShaderWrapper vertexModule1(vk, device, m_context.getBinaryCollection().get("vert"), 0u);
     const ShaderWrapper vertexModule2(vk, device, m_context.getBinaryCollection().get("vert2"), 0u);
@@ -3777,7 +3560,7 @@ tcu::TestStatus TransformFeedbackDrawOutsideTestInstance::iterate(void)
     endCommandBuffer(vk, *cmdBuffer);
     submitCommandsAndWait(vk, device, queue, *cmdBuffer);
 
-    verifyTransformFeedbackBuffer(deviceHelper, tfBufAllocation, m_parameters.bufferSize);
+    verifyTransformFeedbackBuffer(tfBufAllocation, m_parameters.bufferSize);
 
     return tcu::TestStatus::pass("Pass");
 }
@@ -4110,12 +3893,11 @@ TransformFeedbackShaderObjectRebindTestInstance::TransformFeedbackShaderObjectRe
 
 tcu::TestStatus TransformFeedbackShaderObjectRebindTestInstance::iterate(void)
 {
-    const auto &deviceHelper        = getDeviceHelper(m_context, m_parameters);
-    const DeviceInterface &vk       = deviceHelper.getDeviceInterface();
-    const VkDevice device           = deviceHelper.getDevice();
-    const uint32_t queueFamilyIndex = deviceHelper.getQueueFamilyIndex();
-    const VkQueue queue             = deviceHelper.getQueue();
-    Allocator &allocator            = deviceHelper.getAllocator();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
+    const VkDevice device           = m_context.getDevice();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const auto deviceExtensions = removeUnsupportedShaderObjectExtensions(
         m_context.getInstanceInterface(), m_context.getPhysicalDevice(), m_context.getDeviceExtensions());
@@ -4202,7 +3984,7 @@ tcu::TestStatus TransformFeedbackShaderObjectRebindTestInstance::iterate(void)
     endCommandBuffer(vk, *cmdBuffer);
     submitCommandsAndWait(vk, device, queue, *cmdBuffer);
 
-    verifyTransformFeedbackBuffer(deviceHelper, tfBufAllocation, m_parameters.bufferSize);
+    verifyTransformFeedbackBuffer(tfBufAllocation, m_parameters.bufferSize);
 
     return tcu::TestStatus::pass("Pass");
 }
@@ -4213,6 +3995,9 @@ public:
     TransformFeedbackTestCase(tcu::TestContext &context, const char *name, const TestParameters &parameters);
 
 protected:
+    virtual std::string getRequiredCapabilitiesId() const;
+    virtual void initDeviceCapabilities(DevCaps &caps);
+
     vkt::TestInstance *createInstance(vkt::Context &context) const;
     void initPrograms(SourceCollections &programCollection) const;
     virtual void checkSupport(Context &context) const;
@@ -4225,6 +4010,45 @@ TransformFeedbackTestCase::TransformFeedbackTestCase(tcu::TestContext &context, 
     : TestCase(context, name)
     , m_parameters(parameters)
 {
+}
+
+std::string TransformFeedbackTestCase::getRequiredCapabilitiesId() const
+{
+    const auto &coreFeatures    = getContextManager()->getDeviceFeaturesAndProperties().getDeviceFeatures();
+    const bool featureAvailable = coreFeatures.shaderTessellationAndGeometryPointSize;
+
+    // point lists processed by tessellation or geometry shaders that do not write to PointSize
+    // must use a custom device with shaderTessellationAndGeometryPointSize disabled
+    if (m_parameters.isPoints() && !m_parameters.pointSizeWanted() && m_parameters.usingTessGeom() && featureAvailable)
+        return std::string(std::type_index(typeid(TransformFeedbackTestCase)).name()) + "_no_point_size";
+
+    return DevCaps::DefDevId;
+}
+
+void TransformFeedbackTestCase::initDeviceCapabilities(DevCaps &caps)
+{
+    const auto &contextManager        = caps.getContextManager();
+    const auto &featuresAndProperties = contextManager.getDeviceFeaturesAndProperties();
+    const auto &deviceExtensions      = contextManager.getDeviceExtensions();
+
+    // enable the same extensions as the default device
+    for (const auto &ext : contextManager.getDeviceCreationExtensions())
+        caps.addExtension(ext);
+
+    // disable robustness and shaderTessellationAndGeometryPointSize
+    auto coreFeatures                                   = featuresAndProperties.getDeviceFeatures();
+    coreFeatures.robustBufferAccess                     = VK_FALSE;
+    coreFeatures.shaderTessellationAndGeometryPointSize = VK_FALSE;
+    caps.addFeature(coreFeatures);
+
+    caps.addFeature<VkPhysicalDeviceTransformFeedbackFeaturesEXT>();
+
+    if (de::contains(deviceExtensions, "VK_EXT_graphics_pipeline_library"s))
+        caps.addFeature<VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT>();
+    if (de::contains(deviceExtensions, "VK_KHR_multiview"s))
+        caps.addFeature<VkPhysicalDeviceMultiviewFeatures>();
+    if (de::contains(deviceExtensions, "VK_EXT_host_query_reset"s))
+        caps.addFeature<VkPhysicalDeviceHostQueryResetFeatures>();
 }
 
 std::string vectorToString(const std::vector<uint32_t> &v)
@@ -7182,19 +7006,6 @@ void createTransformFeedbackAndStreamsSimpleTests(tcu::TestCaseGroup *group,
     createTransformFeedbackStreamsSimpleTests(group, constructionType);
 }
 
-class TestGroupWithClean : public tcu::TestCaseGroup
-{
-public:
-    TestGroupWithClean(tcu::TestContext &testCtx, const std::string &name) : tcu::TestCaseGroup(testCtx, name.c_str())
-    {
-    }
-
-    void deinit(void) override
-    {
-        cleanupDevices();
-    }
-};
-
 } // namespace
 
 tcu::TestCaseGroup *createTransformFeedbackSimpleTests(tcu::TestContext &testCtx,
@@ -7207,7 +7018,7 @@ tcu::TestCaseGroup *createTransformFeedbackSimpleTests(tcu::TestContext &testCtx
     };
 
     de::MovePtr<tcu::TestCaseGroup> mainGroup(
-        new TestGroupWithClean(testCtx, "simple" + groupNameSuffix.at(constructionType)));
+        new tcu::TestCaseGroup(testCtx, ("simple" + groupNameSuffix.at(constructionType)).c_str()));
     createTransformFeedbackAndStreamsSimpleTests(mainGroup.get(), constructionType);
     return mainGroup.release();
 }

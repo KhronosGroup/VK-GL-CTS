@@ -41,8 +41,8 @@
 #include "vktSynchronizationOperation.hpp"
 #include "vktSynchronizationOperationTestData.hpp"
 #include "vktSynchronizationOperationResources.hpp"
-#include "vktTestGroupUtil.hpp"
 #include "tcuCommandLine.hpp"
+#include "tcuTestHierarchyUtil.hpp"
 
 #include <unordered_map>
 #include <cstring>
@@ -105,6 +105,7 @@ class MultiQueues
         std::vector<VkQueue> queue;
     };
 
+public:
     MultiQueues(Context &context, SynchronizationType type, bool timelineSemaphore, bool maintenance8)
         : m_instance(context)
         , m_queueCount(0)
@@ -184,17 +185,6 @@ class MultiQueues
         }
     }
 
-    void addQueueIndex(const uint32_t queueFamilyIndex, const uint32_t count, const VkQueueFlags flags)
-    {
-        QueueData dataToPush;
-        dataToPush.flags = flags;
-        dataToPush.queue.resize(count);
-        m_queues[queueFamilyIndex] = dataToPush;
-
-        m_queueCount++;
-    }
-
-public:
     ~MultiQueues() = default;
 
     std::vector<QueuePair> getQueuesPairs(const VkQueueFlags flagsWrite, const VkQueueFlags flagsRead,
@@ -303,30 +293,44 @@ public:
         return m_logicalDevice.getAllocator();
     }
 
-    static SharedPtr<MultiQueues> getInstance(Context &context, SynchronizationType type, bool timelineSemaphore,
-                                              bool maintenance8)
+private:
+    void addQueueIndex(const uint32_t queueFamilyIndex, const uint32_t count, const VkQueueFlags flags)
+    {
+        QueueData dataToPush;
+        dataToPush.flags = flags;
+        dataToPush.queue.resize(count);
+        m_queues[queueFamilyIndex] = dataToPush;
+
+        m_queueCount++;
+    }
+
+    InstanceWrapper m_instance;
+    DeviceWrapper m_logicalDevice;
+    std::map<uint32_t, QueueData> m_queues;
+    uint32_t m_queueCount;
+};
+
+class SharedMultiQueues : public tcu::SharedResourceBase
+{
+public:
+    SharedPtr<MultiQueues> getMultiQueues(Context &context, SynchronizationType type, bool timelineSemaphore,
+                                          bool maintenance8)
     {
         uint32_t index = ((uint32_t)type << 2) | ((uint32_t)timelineSemaphore << 1) | ((uint32_t)maintenance8);
-        if (!m_multiQueues[index])
-            m_multiQueues[index] =
-                SharedPtr<MultiQueues>(new MultiQueues(context, type, timelineSemaphore, maintenance8));
-
-        return m_multiQueues[index];
+        auto &mq       = m_multiQueues[index];
+        if (!mq)
+            mq = SharedPtr<MultiQueues>(new MultiQueues(context, type, timelineSemaphore, maintenance8));
+        return mq;
     }
-    static void destroy()
+
+    void reset() override
     {
         m_multiQueues.clear();
     }
 
 private:
-    InstanceWrapper m_instance;
-    DeviceWrapper m_logicalDevice;
-    std::map<uint32_t, QueueData> m_queues;
-    uint32_t m_queueCount;
-
-    static std::unordered_map<uint32_t, SharedPtr<MultiQueues>> m_multiQueues;
+    std::unordered_map<uint32_t, SharedPtr<MultiQueues>> m_multiQueues;
 };
-std::unordered_map<uint32_t, SharedPtr<MultiQueues>> MultiQueues::m_multiQueues;
 
 // Record simple pipeline memory barrier between two stages.
 void recordSimpleBarrier(SynchronizationWrapperPtr synchronizationWrapper, VkCommandBuffer cmdBuffer,
@@ -427,13 +431,13 @@ VkPipelineStageFlags2 createBarrierMultiQueue(SynchronizationWrapperPtr synchron
 class BaseTestInstance : public TestInstance
 {
 public:
-    BaseTestInstance(Context &context, SynchronizationType type, const ResourceDescription &resourceDesc,
-                     const OperationSupport &writeOp, const OperationSupport &readOp,
-                     PipelineCacheData &pipelineCacheData, bool timelineSemaphore, bool maintenance8,
-                     const bool maintenance9)
+    BaseTestInstance(Context &context, SharedMultiQueues &sharedData, SynchronizationType type,
+                     const ResourceDescription &resourceDesc, const OperationSupport &writeOp,
+                     const OperationSupport &readOp, PipelineCacheData &pipelineCacheData, bool timelineSemaphore,
+                     bool maintenance8, const bool maintenance9)
         : TestInstance(context)
         , m_type(type)
-        , m_queues(MultiQueues::getInstance(context, type, timelineSemaphore, maintenance8))
+        , m_queues(sharedData.getMultiQueues(context, type, timelineSemaphore, maintenance8))
         , m_opContext(new OperationContext(context, type, m_queues->getDeviceInterface(), m_queues->getDevice(),
                                            m_queues->getAllocator(), pipelineCacheData))
         , m_resourceDesc(resourceDesc)
@@ -499,12 +503,12 @@ protected:
 class BinarySemaphoreTestInstance : public BaseTestInstance
 {
 public:
-    BinarySemaphoreTestInstance(Context &context, SynchronizationType type, const ResourceDescription &resourceDesc,
-                                const OperationSupport &writeOp, const OperationSupport &readOp,
-                                PipelineCacheData &pipelineCacheData, const VkSharingMode sharingMode,
-                                bool useAllStages, const bool maintenance9)
-        : BaseTestInstance(context, type, resourceDesc, writeOp, readOp, pipelineCacheData, false, useAllStages,
-                           maintenance9)
+    BinarySemaphoreTestInstance(Context &context, SharedMultiQueues &sharedData, SynchronizationType type,
+                                const ResourceDescription &resourceDesc, const OperationSupport &writeOp,
+                                const OperationSupport &readOp, PipelineCacheData &pipelineCacheData,
+                                const VkSharingMode sharingMode, bool useAllStages, const bool maintenance9)
+        : BaseTestInstance(context, sharedData, type, resourceDesc, writeOp, readOp, pipelineCacheData, false,
+                           useAllStages, maintenance9)
         , m_sharingMode(sharingMode)
         , m_useAllStages(useAllStages)
     {
@@ -635,12 +639,13 @@ protected:
 class IntermediateBarrierInstance : public BinarySemaphoreTestInstance
 {
 public:
-    IntermediateBarrierInstance(Context &context, const ResourceDescription &resourceDesc,
-                                const OperationSupport &writeOp, const OperationSupport &readOp,
-                                const OperationSupport &extraReadOp, const OperationSupport &extraWriteOp,
-                                PipelineCacheData &pipelineCacheData, const bool maintenance9)
-        : BinarySemaphoreTestInstance(context, SynchronizationType::SYNCHRONIZATION2, resourceDesc, writeOp, readOp,
-                                      pipelineCacheData, VK_SHARING_MODE_EXCLUSIVE, true, maintenance9)
+    IntermediateBarrierInstance(Context &context, SharedMultiQueues &sharedData,
+                                const ResourceDescription &resourceDesc, const OperationSupport &writeOp,
+                                const OperationSupport &readOp, const OperationSupport &extraReadOp,
+                                const OperationSupport &extraWriteOp, PipelineCacheData &pipelineCacheData,
+                                const bool maintenance9)
+        : BinarySemaphoreTestInstance(context, sharedData, SynchronizationType::SYNCHRONIZATION2, resourceDesc, writeOp,
+                                      readOp, pipelineCacheData, VK_SHARING_MODE_EXCLUSIVE, true, maintenance9)
         , m_extraReadOp(extraReadOp)
         , m_extraWriteOp(extraWriteOp)
     {
@@ -846,11 +851,12 @@ inline SharedPtr<Move<T>> makeVkSharedPtr(Move<T> move)
 class TimelineSemaphoreTestInstance : public BaseTestInstance
 {
 public:
-    TimelineSemaphoreTestInstance(Context &context, SynchronizationType type, const ResourceDescription &resourceDesc,
-                                  const SharedPtr<OperationSupport> &writeOp, const SharedPtr<OperationSupport> &readOp,
-                                  PipelineCacheData &pipelineCacheData, const VkSharingMode sharingMode,
-                                  const bool maintenance9)
-        : BaseTestInstance(context, type, resourceDesc, *writeOp, *readOp, pipelineCacheData, true, false, maintenance9)
+    TimelineSemaphoreTestInstance(Context &context, SharedMultiQueues &sharedData, SynchronizationType type,
+                                  const ResourceDescription &resourceDesc, const SharedPtr<OperationSupport> &writeOp,
+                                  const SharedPtr<OperationSupport> &readOp, PipelineCacheData &pipelineCacheData,
+                                  const VkSharingMode sharingMode, const bool maintenance9)
+        : BaseTestInstance(context, sharedData, type, resourceDesc, *writeOp, *readOp, pipelineCacheData, true, false,
+                           maintenance9)
         , m_sharingMode(sharingMode)
     {
         uint32_t maxQueues = 0;
@@ -1051,10 +1057,12 @@ private:
 class FenceTestInstance : public BaseTestInstance
 {
 public:
-    FenceTestInstance(Context &context, SynchronizationType type, const ResourceDescription &resourceDesc,
-                      const OperationSupport &writeOp, const OperationSupport &readOp,
-                      PipelineCacheData &pipelineCacheData, const VkSharingMode sharingMode, const bool maintenance9)
-        : BaseTestInstance(context, type, resourceDesc, writeOp, readOp, pipelineCacheData, false, false, maintenance9)
+    FenceTestInstance(Context &context, SharedMultiQueues &sharedData, SynchronizationType type,
+                      const ResourceDescription &resourceDesc, const OperationSupport &writeOp,
+                      const OperationSupport &readOp, PipelineCacheData &pipelineCacheData,
+                      const VkSharingMode sharingMode, const bool maintenance9)
+        : BaseTestInstance(context, sharedData, type, resourceDesc, writeOp, readOp, pipelineCacheData, false, false,
+                           maintenance9)
         , m_sharingMode(sharingMode)
     {
     }
@@ -1264,16 +1272,18 @@ public:
 
     TestInstance *createInstance(Context &context) const override
     {
+        auto &sharedData = tcu::retrieveSharedResource<SharedMultiQueues>(this);
+
         switch (m_syncPrimitive)
         {
         case SYNC_PRIMITIVE_FENCE:
-            return new FenceTestInstance(context, m_type, m_resourceDesc, *m_writeOp, *m_readOp, m_pipelineCacheData,
-                                         m_sharingMode, m_maintenance9);
+            return new FenceTestInstance(context, sharedData, m_type, m_resourceDesc, *m_writeOp, *m_readOp,
+                                         m_pipelineCacheData, m_sharingMode, m_maintenance9);
         case SYNC_PRIMITIVE_BINARY_SEMAPHORE:
-            return new BinarySemaphoreTestInstance(context, m_type, m_resourceDesc, *m_writeOp, *m_readOp,
+            return new BinarySemaphoreTestInstance(context, sharedData, m_type, m_resourceDesc, *m_writeOp, *m_readOp,
                                                    m_pipelineCacheData, m_sharingMode, m_useAllStages, m_maintenance9);
         case SYNC_PRIMITIVE_TIMELINE_SEMAPHORE:
-            return new TimelineSemaphoreTestInstance(context, m_type, m_resourceDesc, m_writeOp, m_readOp,
+            return new TimelineSemaphoreTestInstance(context, sharedData, m_type, m_resourceDesc, m_writeOp, m_readOp,
                                                      m_pipelineCacheData, m_sharingMode, m_maintenance9);
         default:
             DE_ASSERT(0);
@@ -1354,8 +1364,9 @@ public:
 
     TestInstance *createInstance(Context &context) const
     {
-        return new IntermediateBarrierInstance(context, m_resourceDesc, *m_writeOp, *m_readOp, *m_extraReadOp,
-                                               *m_extraWriteOp, m_pipelineCacheData, m_maintenance9);
+        auto &sharedData = tcu::retrieveSharedResource<SharedMultiQueues>(this);
+        return new IntermediateBarrierInstance(context, sharedData, m_resourceDesc, *m_writeOp, *m_readOp,
+                                               *m_extraReadOp, *m_extraWriteOp, m_pipelineCacheData, m_maintenance9);
     }
 
 protected:
@@ -1363,15 +1374,28 @@ protected:
     const SharedPtr<OperationSupport> m_extraWriteOp;
 };
 
-struct TestData
+class MultiQueueTestGroup : public tcu::TestCaseGroup
 {
-    SynchronizationType type;
-    PipelineCacheData *pipelineCacheData;
+public:
+    MultiQueueTestGroup(tcu::TestContext &testCtx, SynchronizationType type, PipelineCacheData &pipelineCacheData)
+        : tcu::TestCaseGroup(testCtx, "multi_queue")
+        , m_type(type)
+        , m_pipelineCacheData(pipelineCacheData)
+    {
+    }
+
+    void init(void) override;
+
+private:
+    const SynchronizationType m_type;
+    PipelineCacheData &m_pipelineCacheData;
 };
 
-void createTests(tcu::TestCaseGroup *group, TestData data)
+void MultiQueueTestGroup::init(void)
 {
-    tcu::TestContext &testCtx = group->getTestContext();
+    setSharedResource(std::make_unique<SharedMultiQueues>());
+
+    tcu::TestContext &testCtx = getTestContext();
 
     static const struct
     {
@@ -1422,7 +1446,7 @@ void createTests(tcu::TestCaseGroup *group, TestData data)
                                     // available in VulkanSC.
                                     continue;
 #endif // CTS_USES_VULKANSC
-                                    if (data.type != SynchronizationType::SYNCHRONIZATION2)
+                                    if (m_type != SynchronizationType::SYNCHRONIZATION2)
                                         continue;
 
                                     if (groups[groupNdx].syncPrimitive != SYNC_PRIMITIVE_BINARY_SEMAPHORE)
@@ -1442,16 +1466,16 @@ void createTests(tcu::TestCaseGroup *group, TestData data)
                                 }
 
                                 opGroup->addChild(new BaseTestCase(
-                                    testCtx, name, data.type, groups[groupNdx].syncPrimitive, resource, writeOp, readOp,
-                                    sharingMode, false, *data.pipelineCacheData, useAllStages));
+                                    testCtx, name, m_type, groups[groupNdx].syncPrimitive, resource, writeOp, readOp,
+                                    sharingMode, false, m_pipelineCacheData, useAllStages));
 
 #ifndef CTS_USES_VULKANSC
                                 if (sharingMode == VK_SHARING_MODE_CONCURRENT)
                                 {
                                     name += "_maintenance9";
                                     opGroup->addChild(new BaseTestCase(
-                                        testCtx, name, data.type, groups[groupNdx].syncPrimitive, resource, writeOp,
-                                        readOp, sharingMode, true, *data.pipelineCacheData, useAllStages));
+                                        testCtx, name, m_type, groups[groupNdx].syncPrimitive, resource, writeOp,
+                                        readOp, sharingMode, true, m_pipelineCacheData, useAllStages));
                                 }
 #endif
                                 empty = false;
@@ -1460,13 +1484,13 @@ void createTests(tcu::TestCaseGroup *group, TestData data)
                 if (!empty)
                     synchGroup->addChild(opGroup.release());
             }
-        group->addChild(synchGroup.release());
+        addChild(synchGroup.release());
     }
 
 #ifndef CTS_USES_VULKANSC
     // VK_DEPENDENCY_QUEUE_FAMILY_OWNERSHIP_TRANSFER_USE_ALL_STAGES_BIT_KHR is not available in VulkanSC.
 
-    if (data.type == SynchronizationType::SYNCHRONIZATION2)
+    if (m_type == SynchronizationType::SYNCHRONIZATION2)
     {
         // We'll use a subset of operations and resources for the extra stages to avoid combinatorial explosions.
 
@@ -1549,13 +1573,13 @@ void createTests(tcu::TestCaseGroup *group, TestData data)
 
                             opGroup->addChild(new IntermediateBarrierCase(testCtx, caseName, resource, writeOp, readOp,
                                                                           extraReadOp, extraWriteOp,
-                                                                          *data.pipelineCacheData, false));
+                                                                          m_pipelineCacheData, false));
 
 #ifndef CTS_USES_VULKANSC
                             caseName += "_maintenance9";
                             opGroup->addChild(new IntermediateBarrierCase(testCtx, caseName, resource, writeOp, readOp,
                                                                           extraReadOp, extraWriteOp,
-                                                                          *data.pipelineCacheData, true));
+                                                                          m_pipelineCacheData, true));
 #endif
 
                             empty = false;
@@ -1567,17 +1591,9 @@ void createTests(tcu::TestCaseGroup *group, TestData data)
                 }
             }
         }
-        group->addChild(interBarrierGroup.release());
+        addChild(interBarrierGroup.release());
     }
 #endif // CTS_USES_VULKANSC
-}
-
-void cleanupGroup(tcu::TestCaseGroup *group, TestData data)
-{
-    DE_UNREF(group);
-    DE_UNREF(data.pipelineCacheData);
-    // Destroy singleton object
-    MultiQueues::destroy();
 }
 
 } // namespace
@@ -1585,10 +1601,7 @@ void cleanupGroup(tcu::TestCaseGroup *group, TestData data)
 tcu::TestCaseGroup *createSynchronizedOperationMultiQueueTests(tcu::TestContext &testCtx, SynchronizationType type,
                                                                PipelineCacheData &pipelineCacheData)
 {
-    TestData data{type, &pipelineCacheData};
-
-    // Synchronization of a memory-modifying operation
-    return createTestGroup(testCtx, "multi_queue", createTests, data, cleanupGroup);
+    return new MultiQueueTestGroup(testCtx, type, pipelineCacheData);
 }
 
 } // namespace vkt::synchronization

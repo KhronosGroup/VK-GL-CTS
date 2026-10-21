@@ -32,19 +32,17 @@
 #include "vkBarrierUtil.hpp"
 
 #include "vkDefs.hpp"
-#include "vkPlatform.hpp"
 #include "vkQueryUtil.hpp"
-#include "vkDeviceUtil.hpp"
 #include "vkCmdUtil.hpp"
 #include "vkImageUtil.hpp"
 #include "vkRef.hpp"
 #include "vkTypeUtil.hpp"
 #include "vkBufferWithMemory.hpp"
-#include "vkSafetyCriticalUtil.hpp"
 #include "vkBuilderUtil.hpp"
 
 #include "tcuTestLog.hpp"
 #include "tcuCommandLine.hpp"
+#include "tcuTestHierarchyUtil.hpp"
 
 #include "deClock.h"
 #include "deRandom.hpp"
@@ -1247,10 +1245,10 @@ public:
     }
 };
 
-class Sytnchronization2DeviceHostTests : public DeviceHostTestsBase
+class Synchronization2DeviceHostTests : public DeviceHostTestsBase
 {
 public:
-    Sytnchronization2DeviceHostTests(tcu::TestContext &testCtx)
+    Synchronization2DeviceHostTests(tcu::TestContext &testCtx)
         : DeviceHostTestsBase(testCtx, SynchronizationType::SYNCHRONIZATION2)
     {
     }
@@ -1358,55 +1356,34 @@ static CustomDevice createTestDevice(Context &context, const InstanceWrapper &in
     return instance.createCustomDevice(physicalDevice, &deviceInfo);
 }
 
-// Class to wrap a singleton instance and device
-class SingletonDevice
+// Instance and device shared by all test cases of the group
+struct SharedTimelineSemaphoreDevice : tcu::SharedResourceBase
 {
-    SingletonDevice(Context &context, SynchronizationType type)
-        : m_instance(context)
-        , m_logicalDevice(createTestDevice(context, m_instance, type))
+    const SynchronizationType type;
+    InstanceWrapper instance;
+    DeviceWrapper device;
+
+    SharedTimelineSemaphoreDevice(SynchronizationType type_) : type(type_)
     {
     }
 
-public:
-    static const InstanceWrapper &getInstance(Context &context, SynchronizationType type)
+    void setup(Context &context)
     {
-        if (!m_singletonDevice)
-            m_singletonDevice = SharedPtr<SingletonDevice>(new SingletonDevice(context, type));
+        // setup shared data only once
+        if (*device)
+            return;
 
-        DE_ASSERT(m_singletonDevice);
-        return m_singletonDevice->m_instance;
+        instance = InstanceWrapper(context);
+        device   = createTestDevice(context, instance, type);
     }
 
-    static vk::VkPhysicalDevice getPhysicalDevice()
+    void reset() override
     {
-        DE_ASSERT(m_singletonDevice);
-        return m_singletonDevice->m_instance.getPhysicalDevice();
+        // device must be destroyed before the instance
+        device   = {};
+        instance = {};
     }
-
-    static const DeviceWrapper &getDevice()
-    {
-        DE_ASSERT(m_singletonDevice);
-        return m_singletonDevice->m_logicalDevice;
-    }
-
-    static void destroy()
-    {
-        m_singletonDevice.clear();
-    }
-
-private:
-    const InstanceWrapper m_instance;
-    const DeviceWrapper m_logicalDevice;
-
-    static SharedPtr<SingletonDevice> m_singletonDevice;
 };
-SharedPtr<SingletonDevice> SingletonDevice::m_singletonDevice;
-
-static void cleanupGroup()
-{
-    // Destroy singleton object
-    SingletonDevice::destroy();
-}
 
 // Create a chain of operations with data copied across queues & host
 // and submit the operations out of order to verify that the queues
@@ -1414,14 +1391,14 @@ static void cleanupGroup()
 class WaitBeforeSignalTestInstance : public TestInstance
 {
 public:
-    WaitBeforeSignalTestInstance(Context &context, SynchronizationType type, const ResourceDescription &resourceDesc,
-                                 const SharedPtr<OperationSupport> &writeOp, const SharedPtr<OperationSupport> &readOp,
-                                 PipelineCacheData &pipelineCacheData)
+    WaitBeforeSignalTestInstance(Context &context, SharedTimelineSemaphoreDevice &sharedData, SynchronizationType type,
+                                 const ResourceDescription &resourceDesc, const SharedPtr<OperationSupport> &writeOp,
+                                 const SharedPtr<OperationSupport> &readOp, PipelineCacheData &pipelineCacheData)
         : TestInstance(context)
         , m_type(type)
         , m_resourceDesc(resourceDesc)
-        , m_instance(SingletonDevice::getInstance(context, type))
-        , m_device(SingletonDevice::getDevice())
+        , m_instance(sharedData.instance)
+        , m_device(sharedData.device)
         , m_context(context)
         , m_opContext(context, type, m_instance.getDriver(), m_device.getDriver(), m_device.getPhysicalDevice(),
                       *m_device, m_device.getAllocator(), m_context.getBinaryCollection(), pipelineCacheData)
@@ -1758,7 +1735,10 @@ public:
 
     TestInstance *createInstance(Context &context) const override
     {
-        return new WaitBeforeSignalTestInstance(context, m_type, m_resourceDesc, m_writeOp, m_readOp,
+        auto &sharedData = tcu::retrieveSharedResource<SharedTimelineSemaphoreDevice>(this);
+        DE_ASSERT(sharedData.type == m_type);
+        sharedData.setup(context);
+        return new WaitBeforeSignalTestInstance(context, sharedData, m_type, m_resourceDesc, m_writeOp, m_readOp,
                                                 m_pipelineCacheData);
     }
 
@@ -1781,8 +1761,10 @@ public:
     {
     }
 
-    void init(void)
+    void init(void) override
     {
+        setSharedResource(std::make_unique<SharedTimelineSemaphoreDevice>(m_type));
+
         static const OperationName writeOps[] = {
             OPERATION_NAME_WRITE_COPY_BUFFER,
             OPERATION_NAME_WRITE_COPY_BUFFER_TO_IMAGE,
@@ -1837,20 +1819,17 @@ public:
             OPERATION_NAME_READ_VERTEX_INPUT,
         };
 
-        for (int writeOpNdx = 0; writeOpNdx < DE_LENGTH_OF_ARRAY(writeOps); ++writeOpNdx)
-            for (int readOpNdx = 0; readOpNdx < DE_LENGTH_OF_ARRAY(readOps); ++readOpNdx)
+        for (auto writeOp : writeOps)
+            for (auto readOp : readOps)
             {
-                const OperationName writeOp   = writeOps[writeOpNdx];
-                const OperationName readOp    = readOps[readOpNdx];
                 const std::string opGroupName = getOperationName(writeOp) + "_" + getOperationName(readOp);
                 bool empty                    = true;
 
                 de::MovePtr<tcu::TestCaseGroup> opGroup(new tcu::TestCaseGroup(m_testCtx, opGroupName.c_str()));
 
-                for (int resourceNdx = 0; resourceNdx < DE_LENGTH_OF_ARRAY(s_resources); ++resourceNdx)
+                for (const auto &resource : s_resources)
                 {
-                    const ResourceDescription &resource = s_resources[resourceNdx];
-                    std::string name                    = getResourceName(resource);
+                    std::string name = getResourceName(resource);
 
                     if (isResourceSupported(writeOp, resource) && isResourceSupported(readOp, resource))
                     {
@@ -1862,11 +1841,6 @@ public:
                 if (!empty)
                     addChild(opGroup.release());
             }
-    }
-
-    void deinit(void)
-    {
-        cleanupGroup();
     }
 
 private:
@@ -1887,14 +1861,14 @@ private:
 class OneToNTestInstance : public TestInstance
 {
 public:
-    OneToNTestInstance(Context &context, SynchronizationType type, const ResourceDescription &resourceDesc,
-                       const SharedPtr<OperationSupport> &writeOp, const SharedPtr<OperationSupport> &readOp,
-                       PipelineCacheData &pipelineCacheData)
+    OneToNTestInstance(Context &context, SharedTimelineSemaphoreDevice &sharedData, SynchronizationType type,
+                       const ResourceDescription &resourceDesc, const SharedPtr<OperationSupport> &writeOp,
+                       const SharedPtr<OperationSupport> &readOp, PipelineCacheData &pipelineCacheData)
         : TestInstance(context)
         , m_type(type)
         , m_resourceDesc(resourceDesc)
-        , m_instance(SingletonDevice::getInstance(context, type))
-        , m_device(SingletonDevice::getDevice())
+        , m_instance(sharedData.instance)
+        , m_device(sharedData.device)
         , m_context(context)
         , m_opContext(context, type, m_instance.getDriver(), m_device.getDriver(), m_device.getPhysicalDevice(),
                       *m_device, m_device.getAllocator(), m_context.getBinaryCollection(), pipelineCacheData)
@@ -1902,7 +1876,7 @@ public:
         const auto &vki                       = m_instance.getDriver();
         const DeviceInterface &vk             = m_device.getDriver();
         const VkDevice device                 = *m_device;
-        const VkPhysicalDevice physicalDevice = SingletonDevice::getPhysicalDevice();
+        const VkPhysicalDevice physicalDevice = m_instance.getPhysicalDevice();
         const std::vector<VkQueueFamilyProperties> queueFamilyProperties =
             getPhysicalDeviceQueueFamilyProperties(vki, physicalDevice);
         const uint32_t universalQueueFamilyIndex = context.getUniversalQueueFamilyIndex();
@@ -2350,7 +2324,11 @@ public:
 
     TestInstance *createInstance(Context &context) const override
     {
-        return new OneToNTestInstance(context, m_type, m_resourceDesc, m_writeOp, m_readOp, m_pipelineCacheData);
+        auto &sharedData = tcu::retrieveSharedResource<SharedTimelineSemaphoreDevice>(this);
+        DE_ASSERT(sharedData.type == m_type);
+        sharedData.setup(context);
+        return new OneToNTestInstance(context, sharedData, m_type, m_resourceDesc, m_writeOp, m_readOp,
+                                      m_pipelineCacheData);
     }
 
 private:
@@ -2371,8 +2349,10 @@ public:
     {
     }
 
-    void init(void)
+    void init(void) override
     {
+        setSharedResource(std::make_unique<SharedTimelineSemaphoreDevice>(m_type));
+
         static const OperationName writeOps[] = {
             OPERATION_NAME_WRITE_COPY_BUFFER,
             OPERATION_NAME_WRITE_COPY_BUFFER_TO_IMAGE,
@@ -2427,20 +2407,17 @@ public:
             OPERATION_NAME_READ_VERTEX_INPUT,
         };
 
-        for (int writeOpNdx = 0; writeOpNdx < DE_LENGTH_OF_ARRAY(writeOps); ++writeOpNdx)
-            for (int readOpNdx = 0; readOpNdx < DE_LENGTH_OF_ARRAY(readOps); ++readOpNdx)
+        for (auto writeOp : writeOps)
+            for (auto readOp : readOps)
             {
-                const OperationName writeOp   = writeOps[writeOpNdx];
-                const OperationName readOp    = readOps[readOpNdx];
                 const std::string opGroupName = getOperationName(writeOp) + "_" + getOperationName(readOp);
                 bool empty                    = true;
 
                 de::MovePtr<tcu::TestCaseGroup> opGroup(new tcu::TestCaseGroup(m_testCtx, opGroupName.c_str()));
 
-                for (int resourceNdx = 0; resourceNdx < DE_LENGTH_OF_ARRAY(s_resources); ++resourceNdx)
+                for (const auto &resource : s_resources)
                 {
-                    const ResourceDescription &resource = s_resources[resourceNdx];
-                    std::string name                    = getResourceName(resource);
+                    std::string name = getResourceName(resource);
 
                     if (isResourceSupported(writeOp, resource) && isResourceSupported(readOp, resource))
                     {
@@ -2452,11 +2429,6 @@ public:
                 if (!empty)
                     addChild(opGroup.release());
             }
-    }
-
-    void deinit(void)
-    {
-        cleanupGroup();
     }
 
 private:
@@ -2971,7 +2943,7 @@ tcu::TestCaseGroup *createSynchronization2TimelineSemaphoreTests(tcu::TestContex
     const SynchronizationType type(SynchronizationType::SYNCHRONIZATION2);
     de::MovePtr<tcu::TestCaseGroup> basicTests(new tcu::TestCaseGroup(testCtx, "timeline_semaphore"));
 
-    basicTests->addChild(new Sytnchronization2DeviceHostTests(testCtx));
+    basicTests->addChild(new Synchronization2DeviceHostTests(testCtx));
     basicTests->addChild(new OneToNTests(testCtx, type));
     basicTests->addChild(new WaitBeforeSignalTests(testCtx, type));
     basicTests->addChild(new WaitTests(testCtx, type));

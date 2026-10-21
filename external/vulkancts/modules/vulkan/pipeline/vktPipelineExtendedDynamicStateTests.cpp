@@ -28,7 +28,6 @@
 #include "vktPipelineExtendedDynamicStateMiscTests.hpp"
 #include "vktPipelineImageUtil.hpp"
 #include "vktTestCase.hpp"
-#include "vktCustomInstancesDevices.hpp"
 
 #include "vkDefs.hpp"
 #include "vkTypeUtil.hpp"
@@ -47,7 +46,6 @@
 #include "tcuVectorUtil.hpp"
 #include "tcuStringTemplate.hpp"
 #include "tcuTextureUtil.hpp"
-#include "tcuCommandLine.hpp"
 
 #include "deUniquePtr.hpp"
 #include "deStringUtil.hpp"
@@ -67,9 +65,7 @@
 #include <map>
 #include <cstring>
 
-namespace vkt
-{
-namespace pipeline
+namespace vkt::pipeline
 {
 
 namespace
@@ -3229,9 +3225,11 @@ public:
     ExtendedDynamicStateTest(tcu::TestContext &testCtx, const std::string &name, const TestConfig &testConfig);
     virtual ~ExtendedDynamicStateTest(void) = default;
 
-    virtual void checkSupport(Context &context) const;
-    virtual void initPrograms(vk::SourceCollections &programCollection) const;
-    virtual TestInstance *createInstance(Context &context) const;
+    virtual void checkSupport(Context &context) const override;
+    virtual void initPrograms(vk::SourceCollections &programCollection) const override;
+    virtual TestInstance *createInstance(Context &context) const override;
+    virtual std::string getRequiredCapabilitiesId() const override;
+    virtual void initDeviceCapabilities(DevCaps &caps) override;
 
 private:
     const TestConfigSharedPtr m_testConfigPtr;
@@ -4165,6 +4163,107 @@ TestInstance *ExtendedDynamicStateTest::createInstance(Context &context) const
     return new ExtendedDynamicStateInstance(context, m_testConfigPtr);
 }
 
+std::string ExtendedDynamicStateTest::getRequiredCapabilitiesId() const
+{
+    // Using the default options results in the default device. Otherwise a custom device is created.
+    if (!m_testConfig.shadingRateImage && !m_testConfig.disableAlphaToOneFeature &&
+        !m_testConfig.disableAdvBlendingCoherentOps)
+        return DevCaps::DefDevId;
+
+    std::string id(std::type_index(typeid(ExtendedDynamicStateTest)).name());
+    if (m_testConfig.shadingRateImage)
+        id += "_sri";
+    if (m_testConfig.disableAlphaToOneFeature)
+        id += "_no_a2o";
+    if (m_testConfig.disableAdvBlendingCoherentOps)
+        id += "_no_adv_blend_coherent";
+    return id;
+}
+
+void ExtendedDynamicStateTest::initDeviceCapabilities(DevCaps &caps)
+{
+    DE_UNREF(caps);
+
+#ifndef CTS_USES_VULKANSC
+    const auto &featuresAndProperties = caps.getContextManager().getDeviceFeaturesAndProperties();
+
+    // enable all supported features except robust buffer access and alpha-to-one, if requested
+    auto coreFeatures               = featuresAndProperties.getDeviceFeatures();
+    coreFeatures.robustBufferAccess = VK_FALSE;
+    if (m_testConfig.disableAlphaToOneFeature)
+        coreFeatures.alphaToOne = VK_FALSE;
+    caps.addFeature(coreFeatures);
+
+    if (caps.addExtension("VK_EXT_extended_dynamic_state3"))
+        caps.addFeature<vk::VkPhysicalDeviceExtendedDynamicState3FeaturesEXT>();
+
+    if (m_testConfig.shadingRateImage)
+    {
+        caps.addExtension("VK_NV_shading_rate_image");
+        caps.addFeature<vk::VkPhysicalDeviceShadingRateImageFeaturesNV>();
+    }
+
+    const auto &contextMeshFeatures = featuresAndProperties.getMeshShaderFeaturesEXT();
+    if (contextMeshFeatures.meshShader)
+    {
+        vk::VkPhysicalDeviceMeshShaderFeaturesEXT meshFeatures = contextMeshFeatures;
+
+        if (m_testConfig.shadingRateImage)
+        {
+            // If the shadingRateImage feature is enabled primitiveFragmentShadingRate must not be enabled
+            meshFeatures.primitiveFragmentShadingRateMeshShader = VK_FALSE;
+        }
+        else if (meshFeatures.primitiveFragmentShadingRateMeshShader)
+        {
+            // If primitiveFragmentShadingRateMeshShader is enabled then
+            // VkPhysicalDeviceFragmentShadingRateFeaturesKHR::primitiveFragmentShadingRate must also be enabled
+            caps.addExtension("VK_KHR_fragment_shading_rate");
+            caps.addFeature(&vk::VkPhysicalDeviceFragmentShadingRateFeaturesKHR::primitiveFragmentShadingRate);
+        }
+
+        caps.addExtension("VK_EXT_mesh_shader");
+        caps.addFeature(meshFeatures);
+
+        if (contextMeshFeatures.multiviewMeshShader)
+        {
+            caps.addExtension("VK_KHR_multiview");
+            caps.addFeature<vk::VkPhysicalDeviceMultiviewFeatures>();
+        }
+    }
+
+    if (featuresAndProperties.getGraphicsPipelineLibraryFeaturesEXT().graphicsPipelineLibrary)
+    {
+        caps.addExtension("VK_KHR_pipeline_library");
+        caps.addExtension("VK_EXT_graphics_pipeline_library");
+        caps.addFeature<vk::VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT>();
+    }
+
+    if (featuresAndProperties.getDepthBiasControlFeaturesEXT().depthBiasControl)
+    {
+        caps.addExtension("VK_EXT_depth_bias_control");
+        caps.addFeature<vk::VkPhysicalDeviceDepthBiasControlFeaturesEXT>();
+    }
+
+    if (featuresAndProperties.getShaderObjectFeaturesEXT().shaderObject)
+    {
+        caps.addExtension("VK_KHR_dynamic_rendering");
+        caps.addExtension("VK_EXT_shader_object");
+        caps.addFeature<vk::VkPhysicalDeviceDynamicRenderingFeatures>();
+        caps.addFeature<vk::VkPhysicalDeviceShaderObjectFeaturesEXT>();
+    }
+
+    // Explicitly disable advanced color blend coherent operations.
+    const auto &blendOperationAdvFeatures = featuresAndProperties.getBlendOperationAdvancedFeaturesEXT();
+    const bool blendFeaturesSupport       = blendOperationAdvFeatures.advancedBlendCoherentOperations;
+    if (m_testConfig.disableAdvBlendingCoherentOps && blendFeaturesSupport)
+    {
+        const vk::VkPhysicalDeviceBlendOperationAdvancedFeaturesEXT boaf = vk::initVulkanStructure();
+        caps.addExtension("VK_EXT_blend_operation_advanced");
+        caps.addFeature(boaf);
+    }
+#endif // CTS_USES_VULKANSC
+}
+
 ExtendedDynamicStateInstance::ExtendedDynamicStateInstance(Context &context, const TestConfigSharedPtr &testConfig)
     : vkt::TestInstance(context)
     , m_testConfigPtr(testConfig)
@@ -4682,384 +4781,20 @@ void prepareVertexBuffers(std::vector<VertexBufferInfo> &buffers, const vk::Devi
     }
 }
 
-// Device helper: this is needed in some tests when we create custom devices.
-class DeviceHelper
-{
-public:
-    virtual ~DeviceHelper()
-    {
-    }
-    virtual const vk::InstanceInterface &getInstanceInterface(void) const   = 0;
-    virtual vk::VkPhysicalDevice getPhysicalDevice(void) const              = 0;
-    virtual const vk::DeviceInterface &getDeviceInterface(void) const       = 0;
-    virtual vk::VkDevice getDevice(void) const                              = 0;
-    virtual uint32_t getQueueFamilyIndex(void) const                        = 0;
-    virtual vk::VkQueue getQueue(void) const                                = 0;
-    virtual vk::Allocator &getAllocator(void) const                         = 0;
-    virtual const std::vector<std::string> &getDeviceExtensions(void) const = 0;
-};
-
-// This one just reuses the default device from the context.
-class ContextDeviceHelper : public DeviceHelper
-{
-public:
-    ContextDeviceHelper(Context &context)
-        : m_instanceInterface(context.getInstanceInterface())
-        , m_physicalDevice(context.getPhysicalDevice())
-        , m_deviceInterface(context.getDeviceInterface())
-        , m_device(context.getDevice())
-        , m_queueFamilyIndex(context.getUniversalQueueFamilyIndex())
-        , m_queue(context.getUniversalQueue())
-        , m_allocator(context.getDefaultAllocator())
-        , m_extensions(context.getDeviceExtensions())
-    {
-    }
-
-    virtual ~ContextDeviceHelper()
-    {
-    }
-
-    const vk::InstanceInterface &getInstanceInterface(void) const override
-    {
-        return m_instanceInterface;
-    }
-    vk::VkPhysicalDevice getPhysicalDevice(void) const override
-    {
-        return m_physicalDevice;
-    }
-    const vk::DeviceInterface &getDeviceInterface(void) const override
-    {
-        return m_deviceInterface;
-    }
-    vk::VkDevice getDevice(void) const override
-    {
-        return m_device;
-    }
-    uint32_t getQueueFamilyIndex(void) const override
-    {
-        return m_queueFamilyIndex;
-    }
-    vk::VkQueue getQueue(void) const override
-    {
-        return m_queue;
-    }
-    vk::Allocator &getAllocator(void) const override
-    {
-        return m_allocator;
-    }
-    const std::vector<std::string> &getDeviceExtensions(void) const override
-    {
-        return m_extensions;
-    }
-
-protected:
-    const vk::InstanceInterface &m_instanceInterface;
-    const vk::VkPhysicalDevice m_physicalDevice;
-    const vk::DeviceInterface &m_deviceInterface;
-    const vk::VkDevice m_device;
-    const uint32_t m_queueFamilyIndex;
-    const vk::VkQueue m_queue;
-    vk::Allocator &m_allocator;
-    std::vector<std::string> m_extensions;
-};
-
-// A non-default device helper that can create a custom device with some options that can be specify in the constructor.
-class CustomizedDeviceHelper : public DeviceHelper
-{
-public:
-    // Options, chosen so that a default value of false gives the default device.
-    struct Options
-    {
-        bool shadingRateImage;  // Enable VK_NV_shading_rate_image.
-        bool disableAlphaToOne; // Forcefully disable alphaToOne.
-        bool disableAdvBlendingCoherentOps;
-
-        // We need to sort these options in a map below, so we need operator< and the boilerplate below.
-        bool operator<(const Options &other) const
-        {
-            return (this->toVec() < other.toVec());
-        }
-
-    private:
-        std::vector<bool> toVec(void) const
-        {
-            return std::vector<bool>{shadingRateImage, disableAlphaToOne, disableAdvBlendingCoherentOps};
-        }
-    };
-
-    CustomizedDeviceHelper(Context &context, const Options &options)
-        : m_instance(context)
-        , m_physicalDevice(m_instance.getPhysicalDevice())
-    {
-        const auto &vki           = m_instance.getDriver();
-        const auto physicalDevice = m_physicalDevice;
-        const auto queuePriority  = 1.0f;
-
-        // Queue index first.
-        m_queueFamilyIndex = context.getUniversalQueueFamilyIndex();
-
-        // Create a universal queue that supports graphics and compute.
-        const vk::VkDeviceQueueCreateInfo queueParams = {
-            vk::VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, // VkStructureType sType;
-            nullptr,                                        // const void* pNext;
-            0u,                                             // VkDeviceQueueCreateFlags flags;
-            m_queueFamilyIndex,                             // uint32_t queueFamilyIndex;
-            1u,                                             // uint32_t queueCount;
-            &queuePriority                                  // const float* pQueuePriorities;
-        };
-
-#ifndef CTS_USES_VULKANSC
-        const auto &contextMeshFeatures  = context.getMeshShaderFeaturesEXT();
-        const auto &contextGPLFeatures   = context.getGraphicsPipelineLibraryFeaturesEXT();
-        const auto &contextDBCFeatures   = context.getDepthBiasControlFeaturesEXT();
-        const auto &contextSOFeatures    = context.getShaderObjectFeaturesEXT();
-        const auto &contextBlendFeatures = context.getBlendOperationAdvancedFeaturesEXT();
-
-        const bool meshShaderSupport    = contextMeshFeatures.meshShader;
-        const bool gplSupport           = contextGPLFeatures.graphicsPipelineLibrary;
-        const bool dbcSupport           = contextDBCFeatures.depthBiasControl;
-        const bool shaderObjectSupport  = contextSOFeatures.shaderObject;
-        const bool eds3Support          = context.isDeviceFunctionalitySupported("VK_EXT_extended_dynamic_state3");
-        const bool blendFeaturesSupport = contextBlendFeatures.advancedBlendCoherentOperations;
-
-        // Mandatory.
-        vk::VkPhysicalDeviceFeatures2 features2 = vk::initVulkanStructure();
-
-        // Optional.
-        vk::VkPhysicalDeviceExtendedDynamicState3FeaturesEXT eds3Features               = vk::initVulkanStructure();
-        vk::VkPhysicalDeviceShadingRateImageFeaturesNV shadingRateImageFeatures         = vk::initVulkanStructure();
-        vk::VkPhysicalDeviceDepthBiasControlFeaturesEXT dbcFeatures                     = vk::initVulkanStructure();
-        vk::VkPhysicalDeviceMeshShaderFeaturesEXT meshFeatures                          = vk::initVulkanStructure();
-        vk::VkPhysicalDeviceMultiviewFeatures multiviewFeatures                         = vk::initVulkanStructure();
-        vk::VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT gplFeatures              = vk::initVulkanStructure();
-        vk::VkPhysicalDeviceShaderObjectFeaturesEXT shaderObjectFeatures                = vk::initVulkanStructure();
-        vk::VkPhysicalDeviceDynamicRenderingFeatures dynamicRenderingFeatures           = vk::initVulkanStructure();
-        vk::VkPhysicalDeviceBlendOperationAdvancedFeaturesEXT blendOperationAdvFeatures = vk::initVulkanStructure();
-        vk::VkPhysicalDeviceFragmentShadingRateFeaturesKHR fragmentShadingRateFeatures  = vk::initVulkanStructure();
-
-        const auto addFeatures = vk::makeStructChainAdder(&features2);
-
-        if (eds3Support)
-            addFeatures(&eds3Features);
-
-        if (options.shadingRateImage)
-            addFeatures(&shadingRateImageFeatures);
-
-        if (meshShaderSupport)
-        {
-            addFeatures(&meshFeatures);
-
-            if (contextMeshFeatures.multiviewMeshShader)
-                addFeatures(&multiviewFeatures);
-        }
-
-        if (gplSupport)
-            addFeatures(&gplFeatures);
-
-        if (dbcSupport)
-            addFeatures(&dbcFeatures);
-
-        if (shaderObjectSupport)
-        {
-            addFeatures(&shaderObjectFeatures);
-            addFeatures(&dynamicRenderingFeatures);
-        }
-
-        if (options.disableAdvBlendingCoherentOps && blendFeaturesSupport)
-            addFeatures(&blendOperationAdvFeatures);
-
-        vki.getPhysicalDeviceFeatures2(physicalDevice, &features2);
-
-        if (options.shadingRateImage)
-        {
-            // [VUID-VkDeviceCreateInfo-shadingRateImage-04479]
-            // If the shadingRateImage feature is enabled primitiveFragmentShadingRate must not be enabled
-            //
-            // [VUID-VkPhysicalDeviceMeshShaderFeaturesEXT-primitiveFragmentShadingRateMeshShader-07033]
-            // If primitiveFragmentShadingRateMeshShader is enabled then
-            // VkPhysicalDeviceFragmentShadingRateFeaturesKHR::primitiveFragmentShadingRate must also be enabled
-            meshFeatures.primitiveFragmentShadingRateMeshShader = VK_FALSE;
-        }
-        else if (meshFeatures.primitiveFragmentShadingRateMeshShader)
-        {
-            addFeatures(&fragmentShadingRateFeatures);
-            fragmentShadingRateFeatures.primitiveFragmentShadingRate = VK_TRUE;
-        }
-
-        // Disable alpha-to-one if requested by options.
-        if (options.disableAlphaToOne)
-            features2.features.alphaToOne = VK_FALSE;
-
-        // Disable robust buffer access and advanced color blend operations explicitly.
-        features2.features.robustBufferAccess                     = VK_FALSE;
-        blendOperationAdvFeatures.advancedBlendCoherentOperations = VK_FALSE;
-
-#else
-        DE_UNREF(vki);
-#endif // CTS_USES_VULKANSC
-
-        std::vector<const char *> extensions;
-
-#ifndef CTS_USES_VULKANSC
-        if (options.shadingRateImage)
-            extensions.push_back("VK_NV_shading_rate_image");
-        else if (meshFeatures.primitiveFragmentShadingRateMeshShader)
-            extensions.push_back("VK_KHR_fragment_shading_rate");
-
-        if (eds3Support)
-            extensions.push_back("VK_EXT_extended_dynamic_state3");
-
-        if (meshShaderSupport)
-        {
-            extensions.push_back("VK_EXT_mesh_shader");
-            if (contextMeshFeatures.multiviewMeshShader)
-                extensions.push_back("VK_KHR_multiview");
-        }
-
-        if (gplSupport)
-        {
-            extensions.push_back("VK_KHR_pipeline_library");
-            extensions.push_back("VK_EXT_graphics_pipeline_library");
-        }
-
-        if (dbcSupport)
-            extensions.push_back("VK_EXT_depth_bias_control");
-
-        if (shaderObjectSupport)
-        {
-            extensions.push_back("VK_KHR_dynamic_rendering");
-            extensions.push_back("VK_EXT_shader_object");
-        }
-
-        if (options.disableAdvBlendingCoherentOps && blendFeaturesSupport)
-            extensions.push_back("VK_EXT_blend_operation_advanced");
-#endif // CTS_USES_VULKANSC
-
-        for (const auto &ext : extensions)
-            m_extensions.push_back(ext);
-
-        const vk::VkDeviceCreateInfo deviceCreateInfo = {
-            vk::VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, //sType;
-#ifndef CTS_USES_VULKANSC
-            &features2, //pNext;
-#else
-            nullptr,
-#endif                                  // CTS_USES_VULKANSC
-            0u,                         //flags
-            1u,                         //queueRecordCount;
-            &queueParams,               //pRequestedQueues;
-            0u,                         //layerCount;
-            nullptr,                    //ppEnabledLayerNames;
-            de::sizeU32(extensions),    // uint32_t enabledExtensionCount;
-            de::dataOrNull(extensions), // const char* const* ppEnabledExtensionNames;
-            nullptr,                    //pEnabledFeatures;
-        };
-
-        m_device = m_instance.createCustomDevice(physicalDevice, &deviceCreateInfo);
-        m_queue  = getDeviceQueue(m_device.getDriver(), m_device, m_queueFamilyIndex, 0u);
-
-#ifdef CTS_USES_VULKANSC
-        DE_UNREF(options);
-#endif // CTS_USES_VULKANSC
-    }
-
-    virtual ~CustomizedDeviceHelper()
-    {
-    }
-
-    const vk::InstanceInterface &getInstanceInterface(void) const override
-    {
-        return m_instance.getDriver();
-    }
-    vk::VkPhysicalDevice getPhysicalDevice(void) const override
-    {
-        return m_physicalDevice;
-    }
-    const vk::DeviceInterface &getDeviceInterface(void) const override
-    {
-        return m_device.getDriver();
-    }
-    vk::VkDevice getDevice(void) const override
-    {
-        return *m_device;
-    }
-    uint32_t getQueueFamilyIndex(void) const override
-    {
-        return m_queueFamilyIndex;
-    }
-    vk::VkQueue getQueue(void) const override
-    {
-        return m_queue;
-    }
-    vk::Allocator &getAllocator(void) const override
-    {
-        return m_device.getAllocator();
-    }
-    const std::vector<std::string> &getDeviceExtensions(void) const override
-    {
-        return m_extensions;
-    }
-
-protected:
-    const InstanceWrapper m_instance;
-    vk::VkPhysicalDevice m_physicalDevice;
-    DeviceWrapper m_device;
-    uint32_t m_queueFamilyIndex;
-    vk::VkQueue m_queue;
-    std::vector<std::string> m_extensions;
-};
-
-using DeviceHelperPtr = std::unique_ptr<DeviceHelper>;
-std::map<CustomizedDeviceHelper::Options, DeviceHelperPtr> g_deviceHelpers;
-
-DeviceHelper &getDeviceHelper(Context &context, const TestConfig &testConfig)
-{
-    const CustomizedDeviceHelper::Options deviceOptions{
-        testConfig.shadingRateImage,
-        testConfig.disableAlphaToOneFeature,
-        testConfig.disableAdvBlendingCoherentOps,
-    };
-
-    auto itr = g_deviceHelpers.find(deviceOptions);
-    if (itr == g_deviceHelpers.end())
-    {
-        using MapValueType = decltype(g_deviceHelpers)::value_type;
-
-        // Using the default options results in a non-custom device from the context. Otherwise a custom device is created.
-        const bool defaultOptions = (!deviceOptions.shadingRateImage && !deviceOptions.disableAlphaToOne &&
-                                     !deviceOptions.disableAdvBlendingCoherentOps);
-        DeviceHelperPtr ptr       = DeviceHelperPtr(
-            defaultOptions ? static_cast<DeviceHelper *>(new ContextDeviceHelper(context)) :
-                             static_cast<DeviceHelper *>(new CustomizedDeviceHelper(context, deviceOptions)));
-        MapValueType mapValue(std::move(deviceOptions), std::move(ptr));
-
-        itr = g_deviceHelpers.insert(std::move(mapValue)).first;
-    }
-    return *itr->second;
-}
-
-void cleanupDevices()
-{
-    for (auto &keyValue : g_deviceHelpers)
-        keyValue.second.reset(nullptr);
-    g_deviceHelpers.clear();
-}
-
 tcu::TestStatus ExtendedDynamicStateInstance::iterate(void)
 {
     using ImageWithMemoryVec = std::vector<std::unique_ptr<vk::ImageWithMemory>>;
     using ImageViewVec       = std::vector<vk::Move<vk::VkImageView>>;
     using RenderPassVec      = std::vector<vk::RenderPassWrapper>;
 
-    const auto &deviceHelper     = getDeviceHelper(m_context, m_testConfig);
-    const auto &vki              = deviceHelper.getInstanceInterface();
-    const auto physicalDevice    = deviceHelper.getPhysicalDevice();
-    const auto &deviceExtensions = deviceHelper.getDeviceExtensions();
-    const auto &vkd              = deviceHelper.getDeviceInterface();
-    const auto device            = deviceHelper.getDevice();
-    auto &allocator              = deviceHelper.getAllocator();
-    const auto queue             = deviceHelper.getQueue();
-    const auto queueIndex        = deviceHelper.getQueueFamilyIndex();
+    const auto &vki              = m_context.getInstanceInterface();
+    const auto physicalDevice    = m_context.getPhysicalDevice();
+    const auto &deviceExtensions = m_context.getDeviceExtensions();
+    const auto &vkd              = m_context.getDeviceInterface();
+    const auto device            = m_context.getDevice();
+    auto &allocator              = m_context.getDefaultAllocator();
+    const auto queue             = m_context.getUniversalQueue();
+    const auto queueIndex        = m_context.getUniversalQueueFamilyIndex();
     auto &log                    = m_context.getTestContext().getLog();
 
     const auto kReversed          = m_testConfig.isReversed();
@@ -6114,12 +5849,12 @@ tcu::TestStatus ExtendedDynamicStateInstance::iterate(void)
         },
     };
 
-    vk::GraphicsPipelineWrapper staticPipeline(vki, vkd, physicalDevice, device, deviceHelper.getDeviceExtensions(),
+    vk::GraphicsPipelineWrapper staticPipeline(vki, vkd, physicalDevice, device, deviceExtensions,
                                                m_testConfig.pipelineConstructionType);
 
     // Create extra dynamic patch control points pipeline if needed.
-    vk::GraphicsPipelineWrapper extraDynPCPPipeline(
-        vki, vkd, physicalDevice, device, deviceHelper.getDeviceExtensions(), m_testConfig.pipelineConstructionType);
+    vk::GraphicsPipelineWrapper extraDynPCPPipeline(vki, vkd, physicalDevice, device, deviceExtensions,
+                                                    m_testConfig.pipelineConstructionType);
 
     if (m_testConfig.useExtraDynPCPPipeline)
     {
@@ -6216,9 +5951,9 @@ tcu::TestStatus ExtendedDynamicStateInstance::iterate(void)
     }
 
     // Create dynamic pipeline.
-    vk::GraphicsPipelineWrapper graphicsPipeline(vki, vkd, physicalDevice, device, deviceHelper.getDeviceExtensions(),
+    vk::GraphicsPipelineWrapper graphicsPipeline(vki, vkd, physicalDevice, device, deviceExtensions,
                                                  m_testConfig.pipelineConstructionType);
-    vk::GraphicsPipelineWrapper extraDynPipeline(vki, vkd, physicalDevice, device, deviceHelper.getDeviceExtensions(),
+    vk::GraphicsPipelineWrapper extraDynPipeline(vki, vkd, physicalDevice, device, deviceExtensions,
                                                  m_testConfig.pipelineConstructionType);
     {
         auto viewports = m_testConfig.viewportConfig.staticValue;
@@ -6384,7 +6119,7 @@ tcu::TestStatus ExtendedDynamicStateInstance::iterate(void)
                 .buildPipeline();
     }
 
-    vk::GraphicsPipelineWrapper meshNoOutPipeline(vki, vkd, physicalDevice, device, deviceHelper.getDeviceExtensions(),
+    vk::GraphicsPipelineWrapper meshNoOutPipeline(vki, vkd, physicalDevice, device, deviceExtensions,
                                                   m_testConfig.pipelineConstructionType);
 
 #ifndef CTS_USES_VULKANSC
@@ -6986,19 +6721,6 @@ uint8_t stencilResult(vk::VkStencilOp op, uint8_t storedValue, uint8_t reference
     return result;
 }
 
-class TestGroupWithClean : public tcu::TestCaseGroup
-{
-public:
-    TestGroupWithClean(tcu::TestContext &testCtx, const char *name) : tcu::TestCaseGroup(testCtx, name)
-    {
-    }
-
-    void deinit(void) override
-    {
-        cleanupDevices();
-    }
-};
-
 using GroupPtr = de::MovePtr<tcu::TestCaseGroup>;
 
 } // anonymous namespace
@@ -7006,7 +6728,7 @@ using GroupPtr = de::MovePtr<tcu::TestCaseGroup>;
 tcu::TestCaseGroup *createExtendedDynamicStateTests(tcu::TestContext &testCtx,
                                                     vk::PipelineConstructionType pipelineConstructionType)
 {
-    GroupPtr extendedDynamicStateGroup(new TestGroupWithClean(testCtx, "extended_dynamic_state"));
+    GroupPtr extendedDynamicStateGroup(new tcu::TestCaseGroup(testCtx, "extended_dynamic_state"));
     GroupPtr meshShaderGroup(new tcu::TestCaseGroup(testCtx, "mesh_shader"));
 
     // Auxiliar constants.
@@ -9960,5 +9682,4 @@ tcu::TestCaseGroup *createExtendedDynamicStateTests(tcu::TestContext &testCtx,
     return extendedDynamicStateGroup.release();
 }
 
-} // namespace pipeline
-} // namespace vkt
+} // namespace vkt::pipeline

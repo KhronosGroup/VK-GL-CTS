@@ -23,8 +23,6 @@
 
 #include "vktSynchronizationCrossInstanceSharingTests.hpp"
 
-#include "vkDeviceUtil.hpp"
-#include "vkPlatform.hpp"
 #include "vkBarrierUtil.hpp"
 #include "vkCmdUtil.hpp"
 #include "deSharedPtr.hpp"
@@ -34,14 +32,13 @@
 #include "vktSynchronizationOperationTestData.hpp"
 #include "vktSynchronizationOperationResources.hpp"
 #include "vktExternalMemoryUtil.hpp"
-#include "vktTestGroupUtil.hpp"
 #include "vktCustomInstancesDevices.hpp"
 
 #include "deRandom.hpp"
 
 #include "tcuResultCollector.hpp"
 #include "tcuTestLog.hpp"
-#include "tcuCommandLine.hpp"
+#include "tcuTestHierarchyUtil.hpp"
 #include <cstring>
 
 using tcu::TestLog;
@@ -52,7 +49,6 @@ namespace vkt::synchronization
 namespace
 {
 using namespace vk;
-using de::SharedPtr;
 
 struct TestConfig
 {
@@ -220,91 +216,40 @@ static CustomDevice createTestDevice(const Context &context, const InstanceWrapp
     }
 }
 
-// Class to wrap a singleton instance and device
-class InstanceAndDevice
+struct SharedInstancesAndDevices : tcu::SharedResourceBase
 {
-    InstanceAndDevice(Context &context)
-        : m_customInstance(createTestInstance(context))
-        , m_instance(m_customInstance)
-        , m_vki(m_instance.getDriver())
-        , m_physicalDevice(m_instance.getPhysicalDevice())
-        , m_logicalDevice(createTestDevice(context, m_instance, m_physicalDevice))
+    static constexpr uint32_t COUNT = 2;
+
+    void setup(Context &context)
     {
+        for (uint32_t i = 0; i < COUNT; ++i)
+        {
+            if (*device[i])
+                continue;
+
+            customInstance[i] = createTestInstance(context);
+            instance[i]       = InstanceWrapper(customInstance[i]);
+            physicalDevice[i] = instance[i].getPhysicalDevice();
+            device[i]         = createTestDevice(context, instance[i], physicalDevice[i]);
+        }
     }
 
-public:
-    static vk::VkInstance getInstanceA(Context &context)
+    void reset() override
     {
-        if (!m_instanceA)
-            m_instanceA = SharedPtr<InstanceAndDevice>(new InstanceAndDevice(context));
-
-        return m_instanceA->m_instance;
-    }
-    static vk::VkInstance getInstanceB(Context &context)
-    {
-        if (!m_instanceB)
-            m_instanceB = SharedPtr<InstanceAndDevice>(new InstanceAndDevice(context));
-
-        return m_instanceB->m_instance;
-    }
-    static const vk::InstanceInterface &getDriverA()
-    {
-        DE_ASSERT(m_instanceA);
-        return m_instanceA->m_instance.getDriver();
-    }
-    static const vk::InstanceInterface &getDriverB()
-    {
-        DE_ASSERT(m_instanceB);
-        return m_instanceB->m_instance.getDriver();
-    }
-    static vk::VkPhysicalDevice getPhysicalDeviceA()
-    {
-        DE_ASSERT(m_instanceA);
-        return m_instanceA->m_physicalDevice;
-    }
-    static vk::VkPhysicalDevice getPhysicalDeviceB()
-    {
-        DE_ASSERT(m_instanceB);
-        return m_instanceB->m_physicalDevice;
-    }
-    static const DeviceWrapper &getDeviceA()
-    {
-        DE_ASSERT(m_instanceA);
-        return m_instanceA->m_logicalDevice;
-    }
-    static const DeviceWrapper &getDeviceB()
-    {
-        DE_ASSERT(m_instanceB);
-        return m_instanceB->m_logicalDevice;
-    }
-    static void collectMessagesA()
-    {
-        DE_ASSERT(m_instanceA);
-        m_instanceA->m_customInstance.collectMessages();
-    }
-    static void collectMessagesB()
-    {
-        DE_ASSERT(m_instanceB);
-        m_instanceB->m_customInstance.collectMessages();
-    }
-    static void destroy()
-    {
-        m_instanceA.clear();
-        m_instanceB.clear();
+        for (uint32_t i = 0; i < COUNT; ++i)
+        {
+            device[i]         = {};
+            physicalDevice[i] = VK_NULL_HANDLE;
+            instance[i]       = {};
+            customInstance[i] = {};
+        }
     }
 
-private:
-    CustomInstance m_customInstance;
-    const InstanceWrapper m_instance;
-    const vk::InstanceInterface &m_vki;
-    const vk::VkPhysicalDevice m_physicalDevice;
-    const DeviceWrapper m_logicalDevice;
-
-    static SharedPtr<InstanceAndDevice> m_instanceA;
-    static SharedPtr<InstanceAndDevice> m_instanceB;
+    CustomInstance customInstance[COUNT];
+    InstanceWrapper instance[COUNT];
+    VkPhysicalDevice physicalDevice[COUNT]{};
+    DeviceWrapper device[COUNT];
 };
-SharedPtr<InstanceAndDevice> InstanceAndDevice::m_instanceA;
-SharedPtr<InstanceAndDevice> InstanceAndDevice::m_instanceB;
 
 vk::VkQueue getQueue(const vk::DeviceInterface &vkd, const vk::VkDevice device, uint32_t familyIndex)
 {
@@ -647,12 +592,13 @@ std::vector<uint32_t> getFamilyIndices(const std::vector<vk::VkQueueFamilyProper
 class SharingTestInstance : public TestInstance
 {
 public:
-    SharingTestInstance(Context &context, TestConfig config);
+    SharingTestInstance(Context &context, TestConfig config, SharedInstancesAndDevices &sharedData);
 
     virtual tcu::TestStatus iterate(void);
 
 private:
     const TestConfig m_config;
+    SharedInstancesAndDevices &m_sharedData;
 
     const de::UniquePtr<OperationSupport> m_supportWriteOp;
     const de::UniquePtr<OperationSupport> m_supportReadOp;
@@ -685,27 +631,28 @@ private:
     size_t m_queueBNdx;
 };
 
-SharingTestInstance::SharingTestInstance(Context &context, TestConfig config)
+SharingTestInstance::SharingTestInstance(Context &context, TestConfig config, SharedInstancesAndDevices &sharedData)
     : TestInstance(context)
     , m_config(config)
+    , m_sharedData(sharedData)
     , m_supportWriteOp(makeOperationSupport(config.writeOp, config.resource))
     , m_supportReadOp(makeOperationSupport(config.readOp, config.resource))
     , m_getMemReq2Supported(context.isDeviceFunctionalitySupported("VK_KHR_get_memory_requirements2"))
 
-    , m_instanceA(InstanceAndDevice::getInstanceA(context))
-    , m_vkiA(InstanceAndDevice::getDriverA())
-    , m_physicalDeviceA(InstanceAndDevice::getPhysicalDeviceA())
+    , m_instanceA(sharedData.instance[0])
+    , m_vkiA(sharedData.instance[0].getDriver())
+    , m_physicalDeviceA(sharedData.physicalDevice[0])
     , m_queueFamiliesA(vk::getPhysicalDeviceQueueFamilyProperties(m_vkiA, m_physicalDeviceA))
     , m_queueFamilyIndicesA(getFamilyIndices(m_queueFamiliesA))
-    , m_deviceA(InstanceAndDevice::getDeviceA())
+    , m_deviceA(sharedData.device[0])
     , m_vkdA(m_deviceA.getDriver())
 
-    , m_instanceB(InstanceAndDevice::getInstanceB(context))
-    , m_vkiB(InstanceAndDevice::getDriverB())
-    , m_physicalDeviceB(InstanceAndDevice::getPhysicalDeviceB())
+    , m_instanceB(sharedData.instance[1])
+    , m_vkiB(sharedData.instance[1].getDriver())
+    , m_physicalDeviceB(sharedData.physicalDevice[1])
     , m_queueFamiliesB(vk::getPhysicalDeviceQueueFamilyProperties(m_vkiB, m_physicalDeviceB))
     , m_queueFamilyIndicesB(getFamilyIndices(m_queueFamiliesB))
-    , m_deviceB(InstanceAndDevice::getDeviceB())
+    , m_deviceB(sharedData.device[1])
     , m_vkdB(m_deviceB.getDriver())
 
     , m_semaphoreHandleType(m_config.semaphoreHandleType)
@@ -978,8 +925,8 @@ tcu::TestStatus SharingTestInstance::iterate(void)
     }
 
     // Collect possible validation errors.
-    InstanceAndDevice::collectMessagesA();
-    InstanceAndDevice::collectMessagesB();
+    m_sharedData.customInstance[0].collectMessages();
+    m_sharedData.customInstance[1].collectMessages();
 
     // Move to next queue
     {
@@ -1185,7 +1132,9 @@ public:
 
     TestInstance *createInstance(Context &context) const
     {
-        return new SharingTestInstance(context, m_config);
+        auto &sharedData = tcu::retrieveSharedResource<SharedInstancesAndDevices>(this);
+        sharedData.setup(context);
+        return new SharingTestInstance(context, m_config, sharedData);
     }
 
 private:
@@ -1194,11 +1143,26 @@ private:
     de::SharedPtr<OperationSupport> m_readOpSupport;
 };
 
-} // namespace
-
-static void createTests(tcu::TestCaseGroup *group, SynchronizationType type)
+class CrossInstanceSharingTestGroup : public tcu::TestCaseGroup
 {
-    tcu::TestContext &testCtx = group->getTestContext();
+public:
+    CrossInstanceSharingTestGroup(tcu::TestContext &testCtx, SynchronizationType type)
+        : tcu::TestCaseGroup(testCtx, "cross_instance")
+        , m_type(type)
+    {
+    }
+
+    void init(void) override;
+
+private:
+    const SynchronizationType m_type;
+};
+
+void CrossInstanceSharingTestGroup::init(void)
+{
+    setSharedResource(std::make_unique<SharedInstancesAndDevices>());
+
+    tcu::TestContext &testCtx = getTestContext();
     const struct
     {
         vk::VkExternalMemoryHandleTypeFlagBits memoryType;
@@ -1255,7 +1219,7 @@ static void createTests(tcu::TestCaseGroup *group, SynchronizationType type)
 
                             if (isResourceSupported(writeOp, resource) && isResourceSupported(readOp, resource))
                             {
-                                const TestConfig config(type, resource, (vk::VkSemaphoreType)semaphoreType, writeOp,
+                                const TestConfig config(m_type, resource, (vk::VkSemaphoreType)semaphoreType, writeOp,
                                                         readOp, cases[caseNdx].memoryType, cases[caseNdx].semaphoreType,
                                                         dedicated);
                                 std::string name = getResourceName(resource) + semaphoreNames[semaphoreType] +
@@ -1272,21 +1236,15 @@ static void createTests(tcu::TestCaseGroup *group, SynchronizationType type)
                     dedicatedGroup->addChild(opGroup.release());
             }
 
-        group->addChild(dedicatedGroup.release());
+        addChild(dedicatedGroup.release());
     }
 }
 
-static void cleanupGroup(tcu::TestCaseGroup *group, SynchronizationType type)
-{
-    DE_UNREF(group);
-    DE_UNREF(type);
-    // Destroy singleton object
-    InstanceAndDevice::destroy();
-}
+} // namespace
 
 tcu::TestCaseGroup *createCrossInstanceSharingTest(tcu::TestContext &testCtx, SynchronizationType type)
 {
-    return createTestGroup(testCtx, "cross_instance", createTests, type, cleanupGroup);
+    return new CrossInstanceSharingTestGroup(testCtx, type);
 }
 
 } // namespace vkt::synchronization

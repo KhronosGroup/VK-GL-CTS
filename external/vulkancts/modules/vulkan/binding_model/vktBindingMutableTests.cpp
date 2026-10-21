@@ -23,10 +23,6 @@
  *//*--------------------------------------------------------------------*/
 #include "vktBindingMutableTests.hpp"
 #include "vktTestCase.hpp"
-#include "vktTestGroupUtil.hpp"
-#include "vktCustomInstancesDevices.hpp"
-
-#include "tcuCommandLine.hpp"
 
 #include "vkDefs.hpp"
 #include "vkRefUtil.hpp"
@@ -54,99 +50,14 @@
 #include <limits>
 #include <cstring>
 
-namespace vkt
-{
-namespace BindingModel
+namespace vkt::BindingModel
 {
 
 namespace
 {
 
 using namespace vk;
-
-struct SingletonInstanceAndDevice
-{
-    InstanceWrapper instance;
-    DeviceWrapper device;
-};
-
-de::SharedPtr<SingletonInstanceAndDevice> g_singletonInstanceAndDevice;
-
-const DeviceWrapper &getDevice(Context &context)
-{
-    if (!g_singletonInstanceAndDevice)
-    {
-        InstanceWrapper instance(context);
-
-        const float queuePriority = 1.0f;
-
-        // Create a universal queue that supports graphics and compute
-        const VkDeviceQueueCreateInfo queueParams{
-            VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, // VkStructureType sType;
-            nullptr,                                    // const void* pNext;
-            0u,                                         // VkDeviceQueueCreateFlags flags;
-            context.getUniversalQueueFamilyIndex(),     // uint32_t queueFamilyIndex;
-            1u,                                         // uint32_t queueCount;
-            &queuePriority                              // const float* pQueuePriorities;
-        };
-
-        // \note Extensions in core are not explicitly enabled even though
-        //         they are in the extension list advertised to tests.
-        const auto &extensionPtrs = context.getDeviceCreationExtensions();
-
-        VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructureFeatures = initVulkanStructure();
-        VkPhysicalDeviceBufferDeviceAddressFeatures bufferDeviceAddressFeatures        = initVulkanStructure();
-        VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipelineFeatures       = initVulkanStructure();
-        VkPhysicalDeviceRayQueryFeaturesKHR rayQueryFeatures                           = initVulkanStructure();
-        VkPhysicalDeviceMutableDescriptorTypeFeaturesEXT mutableDescriptorTypeFeatures = initVulkanStructure();
-        VkPhysicalDeviceDescriptorIndexingFeatures descriptorIndexingFeatures          = initVulkanStructure();
-        VkPhysicalDeviceFeatures2 features2                                            = initVulkanStructure();
-
-        const auto addFeatures = makeStructChainAdder(&features2);
-
-        if (context.isDeviceFunctionalitySupported("VK_KHR_acceleration_structure"))
-            addFeatures(&accelerationStructureFeatures);
-
-        if (context.isDeviceFunctionalitySupported("VK_KHR_buffer_device_address"))
-            addFeatures(&bufferDeviceAddressFeatures);
-
-        if (context.isDeviceFunctionalitySupported("VK_KHR_ray_tracing_pipeline"))
-            addFeatures(&rayTracingPipelineFeatures);
-
-        if (context.isDeviceFunctionalitySupported("VK_KHR_ray_query"))
-            addFeatures(&rayQueryFeatures);
-
-        if (context.isDeviceFunctionalitySupported("VK_VALVE_mutable_descriptor_type") ||
-            context.isDeviceFunctionalitySupported("VK_EXT_mutable_descriptor_type"))
-            addFeatures(&mutableDescriptorTypeFeatures);
-
-        if (context.isDeviceFunctionalitySupported("VK_EXT_descriptor_indexing"))
-            addFeatures(&descriptorIndexingFeatures);
-
-        instance.getDriver().getPhysicalDeviceFeatures2(instance.getPhysicalDevice(), &features2);
-        features2.features.robustBufferAccess = VK_FALSE; // Disable robustness features.
-
-        const VkDeviceCreateInfo deviceCreateInfo{
-            VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, //sType;
-            &features2,                           //pNext;
-            (VkDeviceCreateFlags)0u,              //flags
-            1,                                    //queueRecordCount;
-            &queueParams,                         //pRequestedQueues;
-            0,                                    //layerCount;
-            nullptr,                              //ppEnabledLayerNames;
-            de::sizeU32(extensionPtrs),           // uint32_t enabledExtensionCount;
-            de::dataOrNull(extensionPtrs),        // const char* const* ppEnabledExtensionNames;
-            nullptr,                              //pEnabledFeatures;
-        };
-
-        DeviceWrapper device = instance.createCustomDevice(&deviceCreateInfo);
-
-        g_singletonInstanceAndDevice = de::SharedPtr<SingletonInstanceAndDevice>(
-            new SingletonInstanceAndDevice{std::move(instance), std::move(device)});
-    }
-
-    return g_singletonInstanceAndDevice->device;
-}
+using namespace std::string_literals;
 
 uint32_t getDescriptorNumericValue(uint32_t iteration, uint32_t bindingIdx, uint32_t descriptorIdx = 0u)
 {
@@ -2327,6 +2238,8 @@ public:
     void initPrograms(vk::SourceCollections &programCollection) const override;
     TestInstance *createInstance(Context &context) const override;
     void checkSupport(Context &context) const override;
+    std::string getRequiredCapabilitiesId() const override;
+    void initDeviceCapabilities(DevCaps &caps) override;
 
 private:
     TestParams m_params;
@@ -2749,6 +2662,47 @@ TestInstance *MutableTypesTest::createInstance(Context &context) const
     return new MutableTypesInstance(context, m_params);
 }
 
+std::string MutableTypesTest::getRequiredCapabilitiesId() const
+{
+    return std::type_index(typeid(MutableTypesTest)).name();
+}
+
+void MutableTypesTest::initDeviceCapabilities(DevCaps &caps)
+{
+    const auto &contextManager        = caps.getContextManager();
+    const auto &featuresAndProperties = contextManager.getDeviceFeaturesAndProperties();
+    const auto &deviceExtensions      = contextManager.getDeviceExtensions();
+
+    for (const auto &ext : contextManager.getDeviceCreationExtensions())
+        caps.addExtension(ext);
+
+    // disable robustness features
+    auto coreFeatures               = featuresAndProperties.getDeviceFeatures();
+    coreFeatures.robustBufferAccess = VK_FALSE;
+    caps.addFeature(coreFeatures);
+
+    if (de::contains(deviceExtensions, "VK_KHR_acceleration_structure"s))
+        caps.addFeature<VkPhysicalDeviceAccelerationStructureFeaturesKHR>();
+
+    if (de::contains(deviceExtensions, "VK_KHR_buffer_device_address"s))
+        caps.addFeature<VkPhysicalDeviceBufferDeviceAddressFeatures>();
+
+    if (de::contains(deviceExtensions, "VK_KHR_ray_tracing_pipeline"s))
+        caps.addFeature<VkPhysicalDeviceRayTracingPipelineFeaturesKHR>();
+
+    if (de::contains(deviceExtensions, "VK_KHR_ray_query"s))
+        caps.addFeature<VkPhysicalDeviceRayQueryFeaturesKHR>();
+
+    if (de::contains(deviceExtensions, "VK_EXT_descriptor_indexing"s))
+        caps.addFeature<VkPhysicalDeviceDescriptorIndexingFeatures>();
+
+    if (de::contains(deviceExtensions, "VK_VALVE_mutable_descriptor_type"s) ||
+        de::contains(deviceExtensions, "VK_EXT_mutable_descriptor_type"s))
+    {
+        caps.addFeature<VkPhysicalDeviceMutableDescriptorTypeFeaturesEXT>();
+    }
+}
+
 void requirePartiallyBound(Context &context)
 {
     context.requireDeviceFunctionality("VK_EXT_descriptor_indexing");
@@ -3006,8 +2960,8 @@ void MutableTypesTest::checkSupport(Context &context) const
 
     // Check layout support.
     {
-        const auto &device    = getDevice(context);
-        const auto &vkd       = device.getDriver();
+        const auto device     = context.getDevice();
+        const auto &vkd       = context.getDeviceInterface();
         const auto stageFlags = m_params.getStageFlags();
 
         {
@@ -3244,13 +3198,13 @@ Move<VkFramebuffer> buildFramebuffer(const DeviceInterface &vkd, VkDevice device
 
 tcu::TestStatus MutableTypesInstance::iterate()
 {
-    const auto &device   = getDevice(m_context);
-    const auto &vki      = device.getInstanceDriver();
-    const auto &vkd      = device.getDriver();
-    const auto physDev   = device.getPhysicalDevice();
+    const auto &vki      = m_context.getInstanceInterface();
+    const auto &vkd      = m_context.getDeviceInterface();
+    const auto device    = m_context.getDevice();
+    const auto physDev   = m_context.getPhysicalDevice();
     const auto qIndex    = m_context.getUniversalQueueFamilyIndex();
-    const auto queue     = getDeviceQueue(vkd, device, m_context.getUniversalQueueFamilyIndex(), 0);
-    vk::Allocator &alloc = device.getAllocator();
+    const auto queue     = m_context.getUniversalQueue();
+    vk::Allocator &alloc = m_context.getDefaultAllocator();
 
     const auto &paramSet          = m_params.descriptorSet;
     const auto numIterations      = paramSet->maxTypes();
@@ -3942,23 +3896,22 @@ std::string descriptorTypeStr(VkDescriptorType descriptorType)
     return de::toLower(de::toString(descriptorType).substr(prefixLen));
 }
 
-static void createChildren(tcu::TestCaseGroup *testGroup);
-
-static void cleanupGroup(tcu::TestCaseGroup *testGroup)
+namespace
 {
-    DE_UNREF(testGroup);
-    // Destroy singleton objects.
-    g_singletonInstanceAndDevice.clear();
-}
 
-tcu::TestCaseGroup *createDescriptorMutableTests(tcu::TestContext &testCtx)
+class MutableDescriptorTestGroup : public tcu::TestCaseGroup
 {
-    return createTestGroup(testCtx, "mutable_descriptor", createChildren, cleanupGroup);
-}
+public:
+    MutableDescriptorTestGroup(tcu::TestContext &testCtx, const char *name) : tcu::TestCaseGroup(testCtx, name)
+    {
+    }
 
-void createChildren(tcu::TestCaseGroup *mainGroup)
+    void init(void) override;
+};
+
+void MutableDescriptorTestGroup::init(void)
 {
-    tcu::TestContext &testCtx = mainGroup->getTestContext();
+    tcu::TestContext &testCtx = getTestContext();
 
     const VkDescriptorType basicDescriptorTypes[] = {
         VK_DESCRIPTOR_TYPE_SAMPLER,
@@ -4059,7 +4012,7 @@ void createChildren(tcu::TestCaseGroup *mainGroup)
             singleCases->addChild(subGroup.release());
         }
 
-        mainGroup->addChild(singleCases.release());
+        addChild(singleCases.release());
     }
 
     // Cases with a single non-mutable descriptor. This provides some basic checks to verify copying to non-mutable bindings works.
@@ -4079,7 +4032,7 @@ void createChildren(tcu::TestCaseGroup *mainGroup)
             singleNonMutableGroup->addChild(descGroup.release());
         }
 
-        mainGroup->addChild(singleNonMutableGroup.release());
+        addChild(singleNonMutableGroup.release());
     }
 
     const struct
@@ -4191,7 +4144,7 @@ void createChildren(tcu::TestCaseGroup *mainGroup)
             arrayGroup->addChild(unboundedGroup.release());
         }
 
-        mainGroup->addChild(arrayGroup.release());
+        addChild(arrayGroup.release());
     }
 
     // Cases with a single mutable binding followed by an array of mutable bindings.
@@ -4260,7 +4213,7 @@ void createChildren(tcu::TestCaseGroup *mainGroup)
             singleAndArrayGroup->addChild(descTypeGroup.release());
         }
 
-        mainGroup->addChild(singleAndArrayGroup.release());
+        addChild(singleAndArrayGroup.release());
     }
 
     // Cases with several mutable non-array bindings.
@@ -4296,7 +4249,7 @@ void createChildren(tcu::TestCaseGroup *mainGroup)
 
         multipleGroup->addChild(mutableOnlyGroup.release());
         multipleGroup->addChild(mixedGroup.release());
-        mainGroup->addChild(multipleGroup.release());
+        addChild(multipleGroup.release());
     }
 
     // Corner cases
@@ -4345,9 +4298,15 @@ void createChildren(tcu::TestCaseGroup *mainGroup)
                 }
             }
         }
-        mainGroup->addChild(miscGroup.release());
+        addChild(miscGroup.release());
     }
 }
 
-} // namespace BindingModel
-} // namespace vkt
+} // namespace
+
+tcu::TestCaseGroup *createDescriptorMutableTests(tcu::TestContext &testCtx)
+{
+    return new MutableDescriptorTestGroup(testCtx, "mutable_descriptor");
+}
+
+} // namespace vkt::BindingModel

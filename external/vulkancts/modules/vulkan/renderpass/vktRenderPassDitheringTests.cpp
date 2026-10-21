@@ -24,7 +24,6 @@
  *//*--------------------------------------------------------------------*/
 
 #include "vktRenderPassLoadStoreOpNoneTests.hpp"
-#include "vktCustomInstancesDevices.hpp"
 #include "vktRenderPassTestsUtil.hpp"
 #include "pipeline/vktPipelineImageUtil.hpp"
 #include "vkRefUtil.hpp"
@@ -33,7 +32,7 @@
 #include "vkCmdUtil.hpp"
 #include "vkImageUtil.hpp"
 #include "tcuImageCompare.hpp"
-#include "tcuTestHierarchyUtil.hpp"
+#include "deSTLUtil.hpp"
 #include <cstring>
 
 namespace vkt::renderpass
@@ -71,71 +70,6 @@ struct Vertex4RGBA
     tcu::Vec4 position;
     tcu::Vec4 color;
 };
-
-// Instance and device shared by all test cases of the group; owned by DitheringTestGroup.
-struct SharedInstanceAndDevice : tcu::SharedResourceBase
-{
-    InstanceWrapper instance;
-    DeviceWrapper device;
-
-    void setup(Context &context);
-    void reset() override
-    {
-        *this = SharedInstanceAndDevice{};
-    }
-};
-
-void SharedInstanceAndDevice::setup(Context &context)
-{
-    // setup shared data only once
-    if (*device)
-        return;
-
-    instance = InstanceWrapper(context);
-
-    // Create a universal queue that supports graphics and compute
-    const float queuePriority = 1.0f;
-    const VkDeviceQueueCreateInfo queueParams{
-        VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, // VkStructureType sType;
-        nullptr,                                    // const void* pNext;
-        0u,                                         // VkDeviceQueueCreateFlags flags;
-        context.getUniversalQueueFamilyIndex(),     // uint32_t queueFamilyIndex;
-        1u,                                         // uint32_t queueCount;
-        &queuePriority                              // const float* pQueuePriorities;
-    };
-
-    // \note Extensions in core are not explicitly enabled even though
-    //         they are in the extension list advertised to tests.
-    const auto &extensionPtrs = context.getDeviceCreationExtensions();
-
-    VkPhysicalDeviceLegacyDitheringFeaturesEXT legacyDitheringFeatures = initVulkanStructure();
-    VkPhysicalDeviceDynamicRenderingFeatures dynamicRenderingFeatures  = initVulkanStructure();
-    VkPhysicalDeviceFeatures2 features2                                = initVulkanStructure();
-
-    const auto addFeatures = makeStructChainAdder(&features2);
-    addFeatures(&legacyDitheringFeatures);
-
-    if (context.isDeviceFunctionalitySupported("VK_KHR_dynamic_rendering"))
-        addFeatures(&dynamicRenderingFeatures);
-
-    instance.getDriver().getPhysicalDeviceFeatures2(instance.getPhysicalDevice(), &features2);
-    features2.features.robustBufferAccess = VK_FALSE;
-
-    const VkDeviceCreateInfo deviceCreateInfo{
-        VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, //sType;
-        &features2,                           //pNext;
-        0u,                                   //flags
-        1,                                    //queueRecordCount;
-        &queueParams,                         //pRequestedQueues;
-        0u,                                   //layerCount;
-        nullptr,                              //ppEnabledLayerNames;
-        de::sizeU32(extensionPtrs),           // uint32_t enabledExtensionCount;
-        de::dataOrNull(extensionPtrs),        // const char* const* ppEnabledExtensionNames;
-        nullptr,                              //pEnabledFeatures;
-    };
-
-    device = instance.createCustomDevice(&deviceCreateInfo);
-}
 
 std::vector<Vertex4RGBA> createQuad(void)
 {
@@ -190,9 +124,11 @@ class DitheringTest : public vkt::TestCase
 public:
     DitheringTest(tcu::TestContext &testContext, const std::string &name, TestParams testParams);
     virtual ~DitheringTest(void) = default;
-    virtual void initPrograms(SourceCollections &sourceCollections) const;
-    virtual void checkSupport(Context &context) const;
-    virtual TestInstance *createInstance(Context &context) const;
+    virtual void initPrograms(SourceCollections &sourceCollections) const override;
+    virtual void checkSupport(Context &context) const override;
+    virtual TestInstance *createInstance(Context &context) const override;
+    virtual std::string getRequiredCapabilitiesId() const override;
+    virtual void initDeviceCapabilities(DevCaps &caps) override;
 
 private:
     TestParams m_testParams;
@@ -201,7 +137,7 @@ private:
 class DitheringTestInstance : public vkt::TestInstance
 {
 public:
-    DitheringTestInstance(Context &context, TestParams testParams, SharedInstanceAndDevice &sharedData);
+    DitheringTestInstance(Context &context, TestParams testParams);
     virtual ~DitheringTestInstance(void) = default;
     virtual tcu::TestStatus iterate(void);
 
@@ -218,7 +154,6 @@ private:
     // Data.
 private:
     TestParams m_testParams;
-    SharedInstanceAndDevice &m_sharedData;
 
     // Common resources.
     vk::Allocator &m_memAlloc;
@@ -356,17 +291,44 @@ void DitheringTest::checkSupport(Context &ctx) const
 
 TestInstance *DitheringTest::createInstance(Context &context) const
 {
-    auto &sharedData = tcu::retrieveSharedResource<SharedInstanceAndDevice>(this);
-    sharedData.setup(context);
-    return new DitheringTestInstance(context, m_testParams, sharedData);
+    return new DitheringTestInstance(context, m_testParams);
 }
 
-DitheringTestInstance::DitheringTestInstance(Context &context, TestParams testParams,
-                                             SharedInstanceAndDevice &sharedData)
+std::string DitheringTest::getRequiredCapabilitiesId() const
+{
+    // All test cases share one custom device.
+    return std::type_index(typeid(DitheringTest)).name();
+}
+
+void DitheringTest::initDeviceCapabilities(DevCaps &caps)
+{
+    const auto &contextManager   = caps.getContextManager();
+    const auto &deviceExtensions = contextManager.getDeviceExtensions();
+    const auto isSupported       = [&deviceExtensions](const char *ext)
+    { return de::contains(deviceExtensions.begin(), deviceExtensions.end(), std::string(ext)); };
+
+    // \note Extensions in core are not explicitly enabled even though
+    //         they are in the extension list advertised to tests.
+    for (const auto &ext : contextManager.getDeviceCreationExtensions())
+        caps.addExtension(ext);
+
+    // Enable all supported core features except robust buffer access.
+    auto coreFeatures               = contextManager.getDeviceFeaturesAndProperties().getDeviceFeatures();
+    coreFeatures.robustBufferAccess = VK_FALSE;
+    caps.addFeature(coreFeatures);
+
+    // Note: initDeviceCapabilities() is called before checkSupport(), so the extension may be unsupported here.
+    if (isSupported("VK_EXT_legacy_dithering"))
+        caps.addFeature<VkPhysicalDeviceLegacyDitheringFeaturesEXT>();
+
+    if (isSupported("VK_KHR_dynamic_rendering"))
+        caps.addFeature<VkPhysicalDeviceDynamicRenderingFeatures>();
+}
+
+DitheringTestInstance::DitheringTestInstance(Context &context, TestParams testParams)
     : vkt::TestInstance(context)
     , m_testParams(testParams)
-    , m_sharedData(sharedData)
-    , m_memAlloc(sharedData.device.getAllocator())
+    , m_memAlloc(context.getDefaultAllocator())
 {
     createCommonResources();
     createDrawResources(false); // No dithering
@@ -375,8 +337,8 @@ DitheringTestInstance::DitheringTestInstance(Context &context, TestParams testPa
 
 tcu::TestStatus DitheringTestInstance::iterate(void)
 {
-    const auto &vkDevice            = m_sharedData.device;
-    const DeviceInterface &vk       = vkDevice.getDriver();
+    const VkDevice vkDevice         = m_context.getDevice();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
     const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
     const VkQueue queue             = getDeviceQueue(vk, vkDevice, queueFamilyIndex, 0);
 
@@ -490,8 +452,8 @@ tcu::TestStatus DitheringTestInstance::iterate(void)
 template <typename RenderpassSubpass>
 void DitheringTestInstance::render(const VkViewport &vp, bool useDithering)
 {
-    const auto &vkDevice            = m_sharedData.device;
-    const DeviceInterface &vk       = vkDevice.getDriver();
+    const VkDevice vkDevice         = m_context.getDevice();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
     const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
     const VkQueue queue             = getDeviceQueue(vk, vkDevice, queueFamilyIndex, 0);
 
@@ -667,8 +629,8 @@ void DitheringTestInstance::render(const VkViewport &vp, bool useDithering)
 
 void DitheringTestInstance::createCommonResources(void)
 {
-    const auto &vkDevice            = m_sharedData.device;
-    const DeviceInterface &vk       = vkDevice.getDriver();
+    const VkDevice vkDevice         = m_context.getDevice();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
     const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
 
     // Shaders.
@@ -720,8 +682,8 @@ void DitheringTestInstance::createCommonResources(void)
 
 void DitheringTestInstance::createDrawResources(bool useDithering)
 {
-    const auto &vkDevice            = m_sharedData.device;
-    const DeviceInterface &vk       = vkDevice.getDriver();
+    const VkDevice vkDevice         = m_context.getDevice();
+    const DeviceInterface &vk       = m_context.getDeviceInterface();
     const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
     const VkQueue queue             = getDeviceQueue(vk, vkDevice, queueFamilyIndex, 0);
 
@@ -1036,8 +998,8 @@ template <typename AttachmentDescription, typename AttachmentReference, typename
           typename RenderPassCreateInfo>
 void DitheringTestInstance::createRenderPassFramebuffer(bool useDithering)
 {
-    const auto &vkDevice      = m_sharedData.device;
-    const DeviceInterface &vk = vkDevice.getDriver();
+    const VkDevice vkDevice   = m_context.getDevice();
+    const DeviceInterface &vk = m_context.getDeviceInterface();
 
     uint32_t resourceNdx               = useDithering ? m_ditheringNdx : m_noDitheringNdx;
     std::vector<VkFormat> colorFormats = m_testParams.colorFormats;
@@ -1172,8 +1134,6 @@ private:
 
 void DitheringTestGroup::init(void)
 {
-    setSharedResource(std::make_unique<SharedInstanceAndDevice>());
-
     tcu::TestContext &testCtx           = getTestContext();
     uint32_t imageDimensions            = 256u;
     uint32_t smallRenderAreaDimensions  = 31u;

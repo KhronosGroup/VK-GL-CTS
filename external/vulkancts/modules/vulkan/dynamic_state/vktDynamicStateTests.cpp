@@ -65,12 +65,6 @@ void createChildren(tcu::TestCaseGroup *group, vk::PipelineConstructionType pipe
         group->addChild(createDynamicStateComputeTests(testCtx, pipelineConstructionType));
 }
 
-void cleanupGroup(tcu::TestCaseGroup *)
-{
-    // Destroy singleton objects.
-    cleanupDevice();
-}
-
 void initDynamicStateTestGroup(tcu::TestCaseGroup *mainGroup)
 {
     auto &testCtx = mainGroup->getTestContext();
@@ -108,7 +102,7 @@ void initDynamicStateTestGroup(tcu::TestCaseGroup *mainGroup)
 tcu::TestCaseGroup *createTests(tcu::TestContext &testCtx, const std::string &name)
 {
     // Dynamic State Tests
-    return createTestGroup(testCtx, name.c_str(), initDynamicStateTestGroup, cleanupGroup);
+    return createTestGroup(testCtx, name.c_str(), initDynamicStateTestGroup);
 }
 
 } // namespace DynamicState

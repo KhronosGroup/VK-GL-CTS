@@ -164,7 +164,11 @@ public:
 
     void reset() override
     {
-        *this = SharedData{};
+        // device must be destroyed before the instance
+        m_device           = {};
+        m_instance         = {};
+        m_queueFamilyIndex = 0u;
+        m_queue            = VK_NULL_HANDLE;
     }
 
 private:

@@ -36,7 +36,6 @@
 #include "vktApiCopyDepthStencilMSAATests.hpp"
 
 #include "vktApiBlittingTests.hpp"
-
 #include "vktApiResolveTests.hpp"
 
 #include "vktApiCopiesAndBlittingDynamicStateMetaOpsTests.hpp"
@@ -46,10 +45,7 @@
 #include "vktApiUseAfterCopyTests.hpp"
 #include "vktApiCopyTransferQueueCompressedSyncTests.hpp"
 
-namespace vkt
-{
-
-namespace api
+namespace vkt::api
 {
 
 namespace
@@ -59,17 +55,15 @@ void addSparseCopyTests(tcu::TestCaseGroup *group, AllocationKind allocationKind
 {
     DE_ASSERT((extensionFlags & COPY_COMMANDS_2) && (extensionFlags & SPARSE_BINDING));
 
-    {
-        TestGroupParamsPtr universalGroupParams(new TestGroupParams{
-            allocationKind,
-            extensionFlags,
-            QueueSelectionOptions::Universal,
-            false,
-            true,
-            false,
-        });
-        addTestGroup(group, "image_to_image", addCopyImageToImageTests, universalGroupParams);
-    }
+    TestGroupParamsPtr universalGroupParams(new TestGroupParams{
+        allocationKind,
+        extensionFlags,
+        QueueSelectionOptions::Universal,
+        false,
+        true,
+        false,
+    });
+    addTestGroup(group, "image_to_image", addCopyImageToImageTests, universalGroupParams);
 }
 
 void addIndirectCopyTests(tcu::TestCaseGroup *group, AllocationKind allocationKind)
@@ -260,28 +254,23 @@ void addDeviceAddressTests(tcu::TestCaseGroup *group)
 }
 #endif
 
-static void cleanupGroup(tcu::TestCaseGroup *)
-{
-}
-
 } // namespace
 
 tcu::TestCaseGroup *createCopiesAndBlittingTests(tcu::TestContext &testCtx)
 {
     de::MovePtr<tcu::TestCaseGroup> copiesAndBlittingTests(new tcu::TestCaseGroup(testCtx, "copy_and_blit"));
 
-    copiesAndBlittingTests->addChild(createTestGroup(testCtx, "core", addCoreCopiesAndBlittingTests, cleanupGroup));
+    copiesAndBlittingTests->addChild(createTestGroup(testCtx, "core", addCoreCopiesAndBlittingTests));
     copiesAndBlittingTests->addChild(
-        createTestGroup(testCtx, "dedicated_allocation", addDedicatedAllocationCopiesAndBlittingTests, cleanupGroup));
-    copiesAndBlittingTests->addChild(createTestGroup(
-        testCtx, "copy_commands2",
-        [](tcu::TestCaseGroup *group) { addCopiesAndBlittingTests(group, ALLOCATION_KIND_DEDICATED, COPY_COMMANDS_2); },
-        cleanupGroup));
-    copiesAndBlittingTests->addChild(createTestGroup(
-        testCtx, "sparse",
-        [](tcu::TestCaseGroup *group)
-        { addSparseCopyTests(group, ALLOCATION_KIND_DEDICATED, COPY_COMMANDS_2 | SPARSE_BINDING); },
-        cleanupGroup));
+        createTestGroup(testCtx, "dedicated_allocation", addDedicatedAllocationCopiesAndBlittingTests));
+    copiesAndBlittingTests->addChild(
+        createTestGroup(testCtx, "copy_commands2",
+                        [](tcu::TestCaseGroup *group)
+                        { addCopiesAndBlittingTests(group, ALLOCATION_KIND_DEDICATED, COPY_COMMANDS_2); }));
+    copiesAndBlittingTests->addChild(
+        createTestGroup(testCtx, "sparse",
+                        [](tcu::TestCaseGroup *group)
+                        { addSparseCopyTests(group, ALLOCATION_KIND_DEDICATED, COPY_COMMANDS_2 | SPARSE_BINDING); }));
     copiesAndBlittingTests->addChild(createCopyMultiplaneImageTransferQueueTests(testCtx));
 
 #ifndef CTS_USES_VULKANSC
@@ -295,5 +284,4 @@ tcu::TestCaseGroup *createCopiesAndBlittingTests(tcu::TestContext &testCtx)
     return copiesAndBlittingTests.release();
 }
 
-} // namespace api
-} // namespace vkt
+} // namespace vkt::api

@@ -23,22 +23,19 @@
 
 #include "vktSynchronizationWin32KeyedMutexTests.hpp"
 
-#include "vkDeviceUtil.hpp"
-#include "vkPlatform.hpp"
 #include "vkCmdUtil.hpp"
-#include "vktTestCaseUtil.hpp"
 #include "deSharedPtr.hpp"
 
 #include "vktSynchronizationUtil.hpp"
 #include "vktSynchronizationOperation.hpp"
 #include "vktSynchronizationOperationTestData.hpp"
 #include "vktExternalMemoryUtil.hpp"
-#include "vktTestGroupUtil.hpp"
 #include "vktCustomInstancesDevices.hpp"
 
 #include "tcuResultCollector.hpp"
 #include "tcuTestLog.hpp"
 #include "tcuCommandLine.hpp"
+#include "tcuTestHierarchyUtil.hpp"
 #include <cstring>
 
 #if (DE_OS == DE_OS_WIN32)
@@ -1357,79 +1354,52 @@ private:
 #endif
 };
 
-// Class to wrap a singleton instance and device
-class InstanceAndDevice
+// Instance, device and DX11 support shared by all test cases of the group
+struct SharedWin32KeyedMutexData : tcu::SharedResourceBase
 {
-    InstanceAndDevice(Context &context)
-        : m_customInstance(createTestInstance(context))
-        , m_instance(m_customInstance)
-        , m_vki(m_instance.getDriver())
-        , m_physicalDevice(m_instance.getPhysicalDevice())
-        , m_logicalDevice(createTestDevice(context, m_instance, m_physicalDevice))
-        , m_supportDX11(new DX11OperationSupport(m_vki, m_physicalDevice))
+    // custom instance is kept separately as it is needed to collect validation messages
+    CustomInstance customInstance;
+    InstanceWrapper instance;
+    vk::VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
+    DeviceWrapper device;
+    std::unique_ptr<DX11OperationSupport> supportDX11;
+
+    void setup(Context &context)
     {
+        // setup shared data only once; each part is retried separately if its creation failed before
+        if (!*device)
+        {
+            customInstance = createTestInstance(context);
+            instance       = InstanceWrapper(customInstance);
+            physicalDevice = instance.getPhysicalDevice();
+            device         = createTestDevice(context, instance, physicalDevice);
+        }
+
+        if (!supportDX11)
+            supportDX11.reset(new DX11OperationSupport(instance.getDriver(), physicalDevice));
     }
 
-public:
-    static vk::VkInstance getInstance(Context &context)
+    void reset() override
     {
-        if (!m_instanceAndDevice)
-            m_instanceAndDevice = SharedPtr<InstanceAndDevice>(new InstanceAndDevice(context));
-
-        return m_instanceAndDevice->m_instance;
+        // device must be destroyed before the instance
+        supportDX11.reset();
+        device         = {};
+        physicalDevice = VK_NULL_HANDLE;
+        instance       = {};
+        customInstance = {};
     }
-    static const vk::InstanceInterface &getDriver()
-    {
-        DE_ASSERT(m_instanceAndDevice);
-        return m_instanceAndDevice->m_instance.getDriver();
-    }
-    static vk::VkPhysicalDevice getPhysicalDevice()
-    {
-        DE_ASSERT(m_instanceAndDevice);
-        return m_instanceAndDevice->m_physicalDevice;
-    }
-    static const DeviceWrapper &getDevice()
-    {
-        DE_ASSERT(m_instanceAndDevice);
-        return m_instanceAndDevice->m_logicalDevice;
-    }
-    static const de::UniquePtr<DX11OperationSupport> &getSupportDX11()
-    {
-        DE_ASSERT(m_instanceAndDevice);
-        return m_instanceAndDevice->m_supportDX11;
-    }
-    static void collectMessages()
-    {
-        DE_ASSERT(m_instanceAndDevice);
-        m_instanceAndDevice->m_customInstance.collectMessages();
-    }
-
-    static void destroy()
-    {
-        m_instanceAndDevice.clear();
-    }
-
-private:
-    CustomInstance m_customInstance;
-    const InstanceWrapper m_instance;
-    const vk::InstanceInterface &m_vki;
-    const vk::VkPhysicalDevice m_physicalDevice;
-    const DeviceWrapper m_logicalDevice;
-    const de::UniquePtr<DX11OperationSupport> m_supportDX11;
-
-    static SharedPtr<InstanceAndDevice> m_instanceAndDevice;
 };
-SharedPtr<InstanceAndDevice> InstanceAndDevice::m_instanceAndDevice;
 
 class Win32KeyedMutexTestInstance : public TestInstance
 {
 public:
-    Win32KeyedMutexTestInstance(Context &context, TestConfig config);
+    Win32KeyedMutexTestInstance(Context &context, TestConfig config, SharedWin32KeyedMutexData &sharedData);
 
     virtual tcu::TestStatus iterate(void);
 
 private:
     const TestConfig m_config;
+    SharedWin32KeyedMutexData &m_sharedData;
     const de::SharedPtr<OperationSupport> m_supportWriteOp;
     const de::SharedPtr<OperationSupport> m_supportReadOp;
 
@@ -1452,17 +1422,19 @@ private:
     bool m_useDedicatedAllocation;
 };
 
-Win32KeyedMutexTestInstance::Win32KeyedMutexTestInstance(Context &context, TestConfig config)
+Win32KeyedMutexTestInstance::Win32KeyedMutexTestInstance(Context &context, TestConfig config,
+                                                         SharedWin32KeyedMutexData &sharedData)
     : TestInstance(context)
     , m_config(config)
+    , m_sharedData(sharedData)
     , m_supportWriteOp(makeOperationSupport(config.writeOp, config.resource).release())
     , m_supportReadOp(makeOperationSupport(config.readOp, config.resource).release())
-    , m_instance(InstanceAndDevice::getInstance(context))
-    , m_vki(InstanceAndDevice::getDriver())
-    , m_physicalDevice(InstanceAndDevice::getPhysicalDevice())
+    , m_instance(sharedData.instance)
+    , m_vki(sharedData.instance.getDriver())
+    , m_physicalDevice(sharedData.physicalDevice)
     , m_queueFamilies(vk::getPhysicalDeviceQueueFamilyProperties(m_vki, m_physicalDevice))
     , m_queueFamilyIndices(getFamilyIndices(m_queueFamilies))
-    , m_device(InstanceAndDevice::getDevice())
+    , m_device(sharedData.device)
     , m_vkd(m_device.getDriver())
 
     , m_memoryHandleType((m_config.resource.type == RESOURCE_TYPE_IMAGE) ? m_config.memoryHandleTypeImage :
@@ -1526,7 +1498,7 @@ tcu::TestStatus Win32KeyedMutexTestInstance::iterate(void)
             TCU_THROW(NotSupportedError, "Operation not supported by the source queue");
 
         const de::UniquePtr<DX11Operation> dx11Op(
-            InstanceAndDevice::getSupportDX11()->build(m_config.resource, m_memoryHandleType));
+            m_sharedData.supportDX11->build(m_config.resource, m_memoryHandleType));
 
         NativeHandle nativeHandleWrite = dx11Op->getNativeHandle(DX11Operation::BUFFER_VK_WRITE);
         const de::UniquePtr<Resource> resourceWrite(
@@ -1689,7 +1661,7 @@ tcu::TestStatus Win32KeyedMutexTestInstance::iterate(void)
     }
 
     // Collect possible validation errors.
-    InstanceAndDevice::collectMessages();
+    m_sharedData.customInstance.collectMessages();
 
     // Move to next queue
     {
@@ -1783,7 +1755,9 @@ public:
 
     TestInstance *createInstance(Context &context) const
     {
-        return new Win32KeyedMutexTestInstance(context, m_config);
+        auto &sharedData = tcu::retrieveSharedResource<SharedWin32KeyedMutexData>(this);
+        sharedData.setup(context);
+        return new Win32KeyedMutexTestInstance(context, m_config, sharedData);
     }
 
 private:
@@ -1792,11 +1766,21 @@ private:
     de::SharedPtr<OperationSupport> m_readOpSupport;
 };
 
-} // namespace
-
-static void createTests(tcu::TestCaseGroup *group)
+class Win32KeyedMutexTestGroup : public tcu::TestCaseGroup
 {
-    tcu::TestContext &testCtx = group->getTestContext();
+public:
+    Win32KeyedMutexTestGroup(tcu::TestContext &testCtx) : tcu::TestCaseGroup(testCtx, "win32_keyed_mutex")
+    {
+    }
+
+    void init(void) override;
+};
+
+void Win32KeyedMutexTestGroup::init(void)
+{
+    setSharedResource(std::make_unique<SharedWin32KeyedMutexData>());
+
+    tcu::TestContext &testCtx = getTestContext();
     const struct
     {
         vk::VkExternalMemoryHandleTypeFlagBits memoryHandleTypeBuffer;
@@ -1809,34 +1793,30 @@ static void createTests(tcu::TestCaseGroup *group)
          vk::VK_EXTERNAL_MEMORY_HANDLE_TYPE_D3D11_TEXTURE_KMT_BIT, "_kmt"},
     };
 
-    for (size_t writeOpNdx = 0; writeOpNdx < DE_LENGTH_OF_ARRAY(s_writeOps); ++writeOpNdx)
-        for (size_t readOpNdx = 0; readOpNdx < DE_LENGTH_OF_ARRAY(s_readOps); ++readOpNdx)
+    for (auto writeOp : s_writeOps)
+        for (auto readOp : s_readOps)
         {
-            const OperationName writeOp   = s_writeOps[writeOpNdx];
-            const OperationName readOp    = s_readOps[readOpNdx];
             const std::string opGroupName = getOperationName(writeOp) + "_" + getOperationName(readOp);
             bool empty                    = true;
 
             de::MovePtr<tcu::TestCaseGroup> opGroup(new tcu::TestCaseGroup(testCtx, opGroupName.c_str()));
 
-            for (size_t resourceNdx = 0; resourceNdx < DE_LENGTH_OF_ARRAY(s_resourcesWin32KeyedMutex); ++resourceNdx)
+            for (const auto &resource : s_resourcesWin32KeyedMutex)
             {
-                const ResourceDescription &resource = s_resourcesWin32KeyedMutex[resourceNdx];
-
-                for (size_t caseNdx = 0; caseNdx < DE_LENGTH_OF_ARRAY(cases); caseNdx++)
+                for (const auto &caseData : cases)
                 {
-                    if (resource.type == RESOURCE_TYPE_BUFFER && !cases[caseNdx].memoryHandleTypeBuffer)
+                    if (resource.type == RESOURCE_TYPE_BUFFER && !caseData.memoryHandleTypeBuffer)
                         continue;
 
-                    if (resource.type == RESOURCE_TYPE_IMAGE && !cases[caseNdx].memoryHandleTypeImage)
+                    if (resource.type == RESOURCE_TYPE_IMAGE && !caseData.memoryHandleTypeImage)
                         continue;
 
-                    std::string name = getResourceName(resource) + cases[caseNdx].nameSuffix;
+                    std::string name = getResourceName(resource) + caseData.nameSuffix;
 
                     if (isResourceSupported(writeOp, resource) && isResourceSupported(readOp, resource))
                     {
-                        const TestConfig config(resource, writeOp, readOp, cases[caseNdx].memoryHandleTypeBuffer,
-                                                cases[caseNdx].memoryHandleTypeImage);
+                        const TestConfig config(resource, writeOp, readOp, caseData.memoryHandleTypeBuffer,
+                                                caseData.memoryHandleTypeImage);
 
                         opGroup->addChild(new Win32KeyedMutexTestCase(testCtx, name, config));
                         empty = false;
@@ -1845,20 +1825,15 @@ static void createTests(tcu::TestCaseGroup *group)
             }
 
             if (!empty)
-                group->addChild(opGroup.release());
+                addChild(opGroup.release());
         }
 }
 
-static void cleanupGroup(tcu::TestCaseGroup *group)
-{
-    DE_UNREF(group);
-    // Destroy singleton object
-    InstanceAndDevice::destroy();
-}
+} // namespace
 
 tcu::TestCaseGroup *createWin32KeyedMutexTest(tcu::TestContext &testCtx)
 {
-    return createTestGroup(testCtx, "win32_keyed_mutex", createTests, cleanupGroup);
+    return new Win32KeyedMutexTestGroup(testCtx);
 }
 
 } // namespace vkt::synchronization

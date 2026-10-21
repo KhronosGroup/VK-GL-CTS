@@ -24,7 +24,6 @@
  * \brief Dynamic State tests mixing it with compute and transfer.
  *//*--------------------------------------------------------------------*/
 #include "vktDynamicStateComputeTests.hpp"
-#include "vktCustomInstancesDevices.hpp"
 
 #include "vkBufferWithMemory.hpp"
 #include "vkObjUtil.hpp"
@@ -32,9 +31,6 @@
 #include "vkBarrierUtil.hpp"
 #include "vkBuilderUtil.hpp"
 #include "vkTypeUtil.hpp"
-
-#include "tcuCommandLine.hpp"
-#include "tcuVector.hpp"
 
 #include <vector>
 #include <string>
@@ -46,15 +42,14 @@
 #include <numeric>
 #include <memory>
 
-namespace vkt
-{
-namespace DynamicState
+namespace vkt::DynamicState
 {
 
 namespace
 {
 
 using namespace vk;
+using namespace std::string_literals;
 
 // Additional objects needed to set a given dynamic state that need to exist beyond the state-setting call. Empty by default.
 struct DynamicStateData
@@ -566,218 +561,6 @@ const StateInfo &getDynamicStateInfo(VkDynamicState state)
     return itr->second;
 }
 
-// Device helper: this is needed in some tests when we create custom devices.
-class DeviceHelper
-{
-public:
-    virtual ~DeviceHelper()
-    {
-    }
-    virtual const InstanceInterface &getInstanceInterface(void) const       = 0;
-    virtual VkPhysicalDevice getPhysicalDevice(void) const                  = 0;
-    virtual const DeviceInterface &getDeviceInterface(void) const           = 0;
-    virtual VkDevice getDevice(void) const                                  = 0;
-    virtual uint32_t getQueueFamilyIndex(void) const                        = 0;
-    virtual VkQueue getQueue(void) const                                    = 0;
-    virtual Allocator &getAllocator(void) const                             = 0;
-    virtual const std::vector<std::string> &getDeviceExtensions(void) const = 0;
-};
-
-// This one just reuses the default device from the context.
-class ContextDeviceHelper : public DeviceHelper
-{
-public:
-    ContextDeviceHelper(Context &context)
-        : m_instanceInterface(context.getInstanceInterface())
-        , m_physicalDevice(context.getPhysicalDevice())
-        , m_deviceInterface(context.getDeviceInterface())
-        , m_device(context.getDevice())
-        , m_queueFamilyIndex(context.getUniversalQueueFamilyIndex())
-        , m_queue(context.getUniversalQueue())
-        , m_allocator(context.getDefaultAllocator())
-        , m_extensions(context.getDeviceExtensions())
-    {
-    }
-
-    virtual ~ContextDeviceHelper()
-    {
-    }
-
-    const InstanceInterface &getInstanceInterface(void) const override
-    {
-        return m_instanceInterface;
-    }
-
-    VkPhysicalDevice getPhysicalDevice(void) const override
-    {
-        return m_physicalDevice;
-    }
-
-    const DeviceInterface &getDeviceInterface(void) const override
-    {
-        return m_deviceInterface;
-    }
-    VkDevice getDevice(void) const override
-    {
-        return m_device;
-    }
-    uint32_t getQueueFamilyIndex(void) const override
-    {
-        return m_queueFamilyIndex;
-    }
-    VkQueue getQueue(void) const override
-    {
-        return m_queue;
-    }
-    Allocator &getAllocator(void) const override
-    {
-        return m_allocator;
-    }
-    const std::vector<std::string> &getDeviceExtensions(void) const override
-    {
-        return m_extensions;
-    }
-
-protected:
-    const InstanceInterface &m_instanceInterface;
-    const VkPhysicalDevice m_physicalDevice;
-    const DeviceInterface &m_deviceInterface;
-    const VkDevice m_device;
-    const uint32_t m_queueFamilyIndex;
-    const VkQueue m_queue;
-    Allocator &m_allocator;
-    std::vector<std::string> m_extensions;
-};
-
-// This one creates a new device with VK_NV_shading_rate_image.
-class ShadingRateImageDeviceHelper : public DeviceHelper
-{
-public:
-    ShadingRateImageDeviceHelper(Context &context)
-        : m_instance(context)
-        , m_instanceInterface(m_instance.getDriver())
-        , m_physicalDevice(m_instance.getPhysicalDevice())
-    {
-        const auto &vki           = m_instance.getDriver();
-        const auto physicalDevice = m_physicalDevice;
-        const auto queuePriority  = 1.0f;
-
-        // Queue index first.
-        m_queueFamilyIndex = context.getUniversalQueueFamilyIndex();
-
-        // Create a universal queue that supports graphics and compute.
-        const VkDeviceQueueCreateInfo queueParams = {
-            VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, // VkStructureType sType;
-            nullptr,                                    // const void* pNext;
-            0u,                                         // VkDeviceQueueCreateFlags flags;
-            m_queueFamilyIndex,                         // uint32_t queueFamilyIndex;
-            1u,                                         // uint32_t queueCount;
-            &queuePriority                              // const float* pQueuePriorities;
-        };
-
-        const char *extensions[] = {
-            "VK_NV_shading_rate_image",
-        };
-        m_extensions.push_back("VK_NV_shading_rate_image");
-
-#ifndef CTS_USES_VULKANSC
-        VkPhysicalDeviceShadingRateImageFeaturesNV shadingRateImageFeatures = initVulkanStructure();
-        VkPhysicalDeviceFeatures2 features2 = initVulkanStructure(&shadingRateImageFeatures);
-
-        vki.getPhysicalDeviceFeatures2(physicalDevice, &features2);
-#else
-        DE_UNREF(vki);
-#endif // CTS_USES_VULKANSC
-
-        const VkDeviceCreateInfo deviceCreateInfo = {
-            VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, //sType;
-#ifndef CTS_USES_VULKANSC
-            &features2, //pNext;
-#else
-            nullptr,
-#endif                                                          // CTS_USES_VULKANSC
-            0u,                                                 //flags
-            1u,                                                 //queueRecordCount;
-            &queueParams,                                       //pRequestedQueues;
-            0u,                                                 //layerCount;
-            nullptr,                                            //ppEnabledLayerNames;
-            static_cast<uint32_t>(de::arrayLength(extensions)), // uint32_t enabledExtensionCount;
-            extensions,                                         // const char* const* ppEnabledExtensionNames;
-            nullptr,                                            //pEnabledFeatures;
-        };
-
-        m_device = m_instance.createCustomDevice(physicalDevice, &deviceCreateInfo);
-        m_queue  = getDeviceQueue(m_device.getDriver(), m_device, m_queueFamilyIndex, 0u);
-    }
-
-    virtual ~ShadingRateImageDeviceHelper()
-    {
-    }
-
-    const InstanceInterface &getInstanceInterface(void) const override
-    {
-        return m_instanceInterface;
-    }
-
-    VkPhysicalDevice getPhysicalDevice(void) const override
-    {
-        return m_physicalDevice;
-    }
-
-    const DeviceInterface &getDeviceInterface(void) const override
-    {
-        return m_device.getDriver();
-    }
-    VkDevice getDevice(void) const override
-    {
-        return *m_device;
-    }
-    uint32_t getQueueFamilyIndex(void) const override
-    {
-        return m_queueFamilyIndex;
-    }
-    VkQueue getQueue(void) const override
-    {
-        return m_queue;
-    }
-    Allocator &getAllocator(void) const override
-    {
-        return m_device.getAllocator();
-    }
-    const std::vector<std::string> &getDeviceExtensions(void) const override
-    {
-        return m_extensions;
-    }
-
-protected:
-    const InstanceWrapper m_instance;
-    const InstanceInterface &m_instanceInterface;
-    const VkPhysicalDevice m_physicalDevice;
-    DeviceWrapper m_device;
-    uint32_t m_queueFamilyIndex;
-    VkQueue m_queue;
-    std::vector<std::string> m_extensions;
-};
-
-std::unique_ptr<DeviceHelper> g_shadingRateDeviceHelper;
-std::unique_ptr<DeviceHelper> g_contextDeviceHelper;
-
-DeviceHelper &getDeviceHelper(Context &context, VkDynamicState dynamicState)
-{
-    const auto &stateInfo = getDynamicStateInfo(dynamicState);
-
-    if (de::contains(stateInfo.requirements.begin(), stateInfo.requirements.end(), "VK_NV_shading_rate_image"))
-    {
-        if (!g_shadingRateDeviceHelper)
-            g_shadingRateDeviceHelper.reset(new ShadingRateImageDeviceHelper(context));
-        return *g_shadingRateDeviceHelper;
-    }
-
-    if (!g_contextDeviceHelper)
-        g_contextDeviceHelper.reset(new ContextDeviceHelper(context));
-    return *g_contextDeviceHelper;
-}
-
 // Returns the set of auxiliary data needed to set a given state.
 de::MovePtr<DynamicStateData> getDynamicStateData(Context &ctx, VkDevice device, VkDynamicState state,
                                                   PipelineConstructionType pipelineConstructionType)
@@ -818,9 +601,11 @@ public:
     {
     }
 
-    virtual void checkSupport(Context &context) const;
-    virtual void initPrograms(vk::SourceCollections &programCollection) const;
-    virtual TestInstance *createInstance(Context &context) const;
+    virtual void checkSupport(Context &context) const override;
+    virtual void initPrograms(vk::SourceCollections &programCollection) const override;
+    virtual TestInstance *createInstance(Context &context) const override;
+    virtual std::string getRequiredCapabilitiesId() const override;
+    virtual void initDeviceCapabilities(DevCaps &caps) override;
 
 protected:
     TestParams m_params;
@@ -941,6 +726,24 @@ vkt::TestInstance *DynamicStateComputeCase::createInstance(Context &context) con
     return new DynamicStateComputeInstance(context, m_params, m_pipelineConstructionType);
 }
 
+std::string DynamicStateComputeCase::getRequiredCapabilitiesId() const
+{
+    // tests with VK_NV_shading_rate_image states use a custom device with that extension enabled
+    const auto &requirements = getDynamicStateInfo(m_params.states.at(0)).requirements;
+    if (de::contains(requirements, "VK_NV_shading_rate_image"s))
+        return std::string(std::type_index(typeid(DynamicStateComputeCase)).name()) + "_sri";
+
+    return DevCaps::DefDevId;
+}
+
+void DynamicStateComputeCase::initDeviceCapabilities(DevCaps &caps)
+{
+    caps.addExtension("VK_NV_shading_rate_image");
+#ifndef CTS_USES_VULKANSC
+    caps.addFeature<VkPhysicalDeviceShadingRateImageFeaturesNV>();
+#endif // CTS_USES_VULKANSC
+}
+
 tcu::TestStatus DynamicStateComputeInstance::iterate(void)
 {
     if (m_params.operationType == OperType::COMPUTE)
@@ -960,14 +763,13 @@ void fillBuffer(const DeviceInterface &vkd, VkDevice device, BufferWithMemory &b
 
 tcu::TestStatus DynamicStateComputeInstance::iterateTransfer(void)
 {
-    auto &devHelper   = getDeviceHelper(m_context, m_params.states.at(0));
-    const auto &vki   = devHelper.getInstanceInterface();
-    const auto phyDev = devHelper.getPhysicalDevice();
-    const auto &vkd   = devHelper.getDeviceInterface();
-    const auto device = devHelper.getDevice();
-    const auto qIndex = devHelper.getQueueFamilyIndex();
-    const auto queue  = devHelper.getQueue();
-    auto &alloc       = devHelper.getAllocator();
+    const auto &vki   = m_context.getInstanceInterface();
+    const auto phyDev = m_context.getPhysicalDevice();
+    const auto &vkd   = m_context.getDeviceInterface();
+    const auto device = m_context.getDevice();
+    const auto qIndex = m_context.getUniversalQueueFamilyIndex();
+    const auto queue  = m_context.getUniversalQueue();
+    auto &alloc       = m_context.getDefaultAllocator();
 
     const auto cmdPool      = makeCommandPool(vkd, device, qIndex);
     const auto cmdBufferPtr = allocateCommandBuffer(vkd, device, cmdPool.get(), VK_COMMAND_BUFFER_LEVEL_PRIMARY);
@@ -1052,14 +854,13 @@ tcu::TestStatus DynamicStateComputeInstance::iterateTransfer(void)
 
 tcu::TestStatus DynamicStateComputeInstance::iterateCompute(void)
 {
-    auto &devHelper   = getDeviceHelper(m_context, m_params.states.at(0));
-    const auto &vki   = devHelper.getInstanceInterface();
-    const auto phyDev = devHelper.getPhysicalDevice();
-    const auto &vkd   = devHelper.getDeviceInterface();
-    const auto device = devHelper.getDevice();
-    const auto qIndex = devHelper.getQueueFamilyIndex();
-    const auto queue  = devHelper.getQueue();
-    auto &alloc       = devHelper.getAllocator();
+    const auto &vki   = m_context.getInstanceInterface();
+    const auto phyDev = m_context.getPhysicalDevice();
+    const auto &vkd   = m_context.getDeviceInterface();
+    const auto device = m_context.getDevice();
+    const auto qIndex = m_context.getUniversalQueueFamilyIndex();
+    const auto queue  = m_context.getUniversalQueue();
+    auto &alloc       = m_context.getDefaultAllocator();
 
     const auto cmdPool      = makeCommandPool(vkd, device, qIndex);
     const auto cmdBufferPtr = allocateCommandBuffer(vkd, device, cmdPool.get(), VK_COMMAND_BUFFER_LEVEL_PRIMARY);
@@ -1208,15 +1009,28 @@ std::string getDynamicStateBriefName(VkDynamicState state)
     return de::toLower(fullName.substr(prefixLen));
 }
 
-} // namespace
+// Dynamic state mixed with compute and transfer operations
+class DynamicStateComputeTestGroup : public tcu::TestCaseGroup
+{
+public:
+    DynamicStateComputeTestGroup(tcu::TestContext &testCtx, PipelineConstructionType pipelineConstructionType)
+        : tcu::TestCaseGroup(testCtx, "compute_transfer")
+        , m_pipelineConstructionType(pipelineConstructionType)
+    {
+    }
 
-tcu::TestCaseGroup *createDynamicStateComputeTests(tcu::TestContext &testCtx,
-                                                   vk::PipelineConstructionType pipelineConstructionType)
+    void init(void) override;
+
+private:
+    const PipelineConstructionType m_pipelineConstructionType;
+};
+
+void DynamicStateComputeTestGroup::init(void)
 {
     using GroupPtr = de::MovePtr<tcu::TestCaseGroup>;
 
-    // Dynamic state mixed with compute and transfer operations
-    GroupPtr mainGroup(new tcu::TestCaseGroup(testCtx, "compute_transfer"));
+    tcu::TestContext &testCtx                               = getTestContext();
+    const PipelineConstructionType pipelineConstructionType = m_pipelineConstructionType;
 
     const struct
     {
@@ -1269,7 +1083,7 @@ tcu::TestCaseGroup *createDynamicStateComputeTests(tcu::TestContext &testCtx,
             singleStateGroup->addChild(operationGroup.release());
         }
 
-        mainGroup->addChild(singleStateGroup.release());
+        addChild(singleStateGroup.release());
     }
 
     // A few tests with several dynamic states.
@@ -1303,17 +1117,16 @@ tcu::TestCaseGroup *createDynamicStateComputeTests(tcu::TestContext &testCtx,
             multiStateGroup->addChild(operationGroup.release());
         }
 
-        mainGroup->addChild(multiStateGroup.release());
+        addChild(multiStateGroup.release());
     }
-
-    return mainGroup.release();
 }
 
-void cleanupDevice()
+} // namespace
+
+tcu::TestCaseGroup *createDynamicStateComputeTests(tcu::TestContext &testCtx,
+                                                   vk::PipelineConstructionType pipelineConstructionType)
 {
-    g_shadingRateDeviceHelper.reset(nullptr);
-    g_contextDeviceHelper.reset(nullptr);
+    return new DynamicStateComputeTestGroup(testCtx, pipelineConstructionType);
 }
 
-} // namespace DynamicState
-} // namespace vkt
+} // namespace vkt::DynamicState

@@ -28,7 +28,6 @@
 #include "vktTestCase.hpp"
 #include "vktTestCaseUtil.hpp"
 #include "vktPipelineVertexUtil.hpp"
-#include "vktTestGroupUtil.hpp"
 #include "vkObjUtil.hpp"
 #include "vktCustomInstancesDevices.hpp"
 
@@ -36,7 +35,6 @@
 #include "vkQueryUtil.hpp"
 #include "vkTypeUtil.hpp"
 #include "vkRefUtil.hpp"
-#include "vkBuilderUtil.hpp"
 #include "vkPrograms.hpp"
 #include "vkImageUtil.hpp"
 #include "vkCmdUtil.hpp"
@@ -44,8 +42,8 @@
 #include "tcuTextureUtil.hpp"
 #include "tcuImageCompare.hpp"
 #include "tcuTestLog.hpp"
+#include "tcuTestHierarchyUtil.hpp"
 #include "tcuPlatform.hpp"
-#include "vkPlatform.hpp"
 
 #include "deUniquePtr.hpp"
 #include "deSharedPtr.hpp"
@@ -56,9 +54,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace vkt
-{
-namespace pipeline
+namespace vkt::pipeline
 {
 namespace
 {
@@ -745,19 +741,29 @@ void initPrograms(SourceCollections &programCollection, const CaseDef caseDef)
     }
 }
 
-class SingletonDevice
+// Device without VK_KHR_maintenance9 shared by all test cases of the group
+struct SharedRenderToImageDevice : tcu::SharedResourceBase
 {
-    SingletonDevice(Context &context) : m_context(context), m_instance(context), m_logicalDevice()
+    InstanceWrapper instance;
+    DeviceWrapper device;
+
+    void setup(Context &context)
     {
+        // setup shared data only once
+        if (*device)
+            return;
+
+        instance = InstanceWrapper(context);
+
         const float queuePriority              = 1.0;
         const VkDeviceQueueCreateInfo queues[] = {{
             VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, nullptr, (VkDeviceQueueCreateFlags)0,
-            m_context.getUniversalQueueFamilyIndex(),
+            context.getUniversalQueueFamilyIndex(),
             1u,             // queueCount
             &queuePriority, // pQueuePriorities
         }};
 
-        std::vector<const char *> creationExtensions = m_context.getDeviceCreationExtensions();
+        std::vector<const char *> creationExtensions = context.getDeviceCreationExtensions();
 
         for (auto it = creationExtensions.begin(); it != creationExtensions.end(); ++it)
         {
@@ -768,94 +774,77 @@ class SingletonDevice
             }
         }
 
-        auto features2 = m_context.getDeviceFeatures2();
+        // a custom device and instance could be handled by ContextManager, but this would require
+        // us to explicitly list all the used features; with sharedResource, we can reuse the default
+        // device's entire feature chain, enabling everything supported by the default device except
+        // for VK_KHR_maintenance9.
+        auto features2 = context.getDeviceFeatures2();
 
         VkDeviceCreateInfo createInfo      = initVulkanStructure(&features2);
-        createInfo.flags                   = 0u;
         createInfo.queueCreateInfoCount    = (uint32_t)de::arrayLength(queues);
         createInfo.pQueueCreateInfos       = queues;
-        createInfo.enabledLayerCount       = 0u;
-        createInfo.ppEnabledLayerNames     = nullptr;
         createInfo.enabledExtensionCount   = de::sizeU32(creationExtensions);
         createInfo.ppEnabledExtensionNames = de::dataOrNull(creationExtensions);
-        createInfo.pEnabledFeatures        = nullptr;
 
-        m_logicalDevice = m_instance.createCustomDevice(&createInfo);
+        device = instance.createCustomDevice(&createInfo);
     }
 
+    void reset() override
+    {
+        // device must be destroyed before the instance
+        device   = {};
+        instance = {};
+    }
+};
+
+class AttachmentSizeTestInstance : public TestInstance
+{
 public:
-    ~SingletonDevice()
+    AttachmentSizeTestInstance(Context &context, const CaseDef &caseDef, SharedRenderToImageDevice &sharedData)
+        : TestInstance(context)
+        , m_caseDef(caseDef)
+        , m_sharedData(sharedData)
     {
     }
 
-    static VkDevice getDevice(Context &context)
-    {
-        if (!m_singletonDevice)
-            m_singletonDevice = SharedPtr<SingletonDevice>(new SingletonDevice(context));
-        DE_ASSERT(m_singletonDevice);
-        return m_singletonDevice->m_logicalDevice;
-    }
-
-    static VkQueue getUniversalQueue(Context &context)
-    {
-        return getDeviceQueue(getDeviceInterface(context), getDevice(context), context.getUniversalQueueFamilyIndex(),
-                              0);
-    }
-
-    static const DeviceInterface &getDeviceInterface(Context &context)
-    {
-        if (!m_singletonDevice)
-            m_singletonDevice = SharedPtr<SingletonDevice>(new SingletonDevice(context));
-        DE_ASSERT(m_singletonDevice);
-        return m_singletonDevice->m_logicalDevice.getDriver();
-    }
-
-    static Allocator &getAllocator(Context &context)
-    {
-        if (!m_singletonDevice)
-            m_singletonDevice = SharedPtr<SingletonDevice>(new SingletonDevice(context));
-        DE_ASSERT(m_singletonDevice);
-        return m_singletonDevice->m_logicalDevice.getAllocator();
-    }
-
-    static void destroy()
-    {
-        m_singletonDevice.clear();
-    }
+    tcu::TestStatus iterate(void) override;
 
 private:
-    const Context &m_context;
-    const InstanceWrapper m_instance;
-    DeviceWrapper m_logicalDevice;
-    static SharedPtr<SingletonDevice> m_singletonDevice;
+    const CaseDef m_caseDef;
+    SharedRenderToImageDevice &m_sharedData;
 };
-SharedPtr<SingletonDevice> SingletonDevice::m_singletonDevice;
 
-//! See testAttachmentSize() description
-tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
+//! A test that can exercise very big color and depth/stencil attachment sizes.
+//! If the total memory consumed by images is too large, or if the implementation returns OUT_OF_MEMORY error somewhere,
+//! the test can be retried with a next increment of size reduction index, making the attachments smaller.
+tcu::TestStatus AttachmentSizeTestInstance::iterate(void)
 {
-    const InstanceInterface &vki      = context.getInstanceInterface();
-    const VkPhysicalDevice physDevice = context.getPhysicalDevice();
+    const InstanceInterface &vki      = m_context.getInstanceInterface();
+    const VkPhysicalDevice physDevice = m_context.getPhysicalDevice();
 
-    bool needCustomDevice = (!caseDef.maintenance9 && context.isDeviceFunctionalitySupported("VK_KHR_maintenance9"));
-    const DeviceInterface &vk =
-        needCustomDevice ? SingletonDevice::getDeviceInterface(context) : context.getDeviceInterface();
-    const VkDevice device = needCustomDevice ? SingletonDevice::getDevice(context) : context.getDevice();
-    const VkQueue queue = needCustomDevice ? SingletonDevice::getUniversalQueue(context) : context.getUniversalQueue();
-    const uint32_t queueFamilyIndex = context.getUniversalQueueFamilyIndex();
-    Allocator &allocator = needCustomDevice ? SingletonDevice::getAllocator(context) : context.getDefaultAllocator();
+    bool needCustomDevice =
+        (!m_caseDef.maintenance9 && m_context.isDeviceFunctionalitySupported("VK_KHR_maintenance9"));
+    if (needCustomDevice)
+        m_sharedData.setup(m_context);
 
-    IVec4 imageSize = getMaxImageSize(caseDef.viewType, caseDef.imageSizeHint);
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    const DeviceInterface &vk = needCustomDevice ? m_sharedData.device.getDriver() : m_context.getDeviceInterface();
+    const VkDevice device     = needCustomDevice ? *m_sharedData.device : m_context.getDevice();
+    const VkQueue queue =
+        needCustomDevice ? getDeviceQueue(vk, device, queueFamilyIndex, 0) : m_context.getUniversalQueue();
+    Allocator &allocator = needCustomDevice ? m_sharedData.device.getAllocator() : m_context.getDefaultAllocator();
+
+    IVec4 imageSize = getMaxImageSize(m_caseDef.viewType, m_caseDef.imageSizeHint);
 
     const VkImageUsageFlags colorImageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
     const VkImageUsageFlags depthStencilImageUsage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-    const bool useDepthStencil                     = (caseDef.depthStencilFormat != VK_FORMAT_UNDEFINED);
+    const bool useDepthStencil                     = (m_caseDef.depthStencilFormat != VK_FORMAT_UNDEFINED);
 
     {
         VkImageFormatProperties colorImageFormatProperties;
         const auto result = vki.getPhysicalDeviceImageFormatProperties(
-            physDevice, caseDef.colorFormat, getImageType(caseDef.viewType), VK_IMAGE_TILING_OPTIMAL, colorImageUsage,
-            getImageCreateFlags(caseDef.viewType), &colorImageFormatProperties);
+            physDevice, m_caseDef.colorFormat, getImageType(m_caseDef.viewType), VK_IMAGE_TILING_OPTIMAL,
+            colorImageUsage, getImageCreateFlags(m_caseDef.viewType), &colorImageFormatProperties);
 
         VK_CHECK(result);
 
@@ -869,8 +858,8 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
     {
         VkImageFormatProperties depthStencilImageFormatProperties;
         const auto result = vki.getPhysicalDeviceImageFormatProperties(
-            physDevice, caseDef.depthStencilFormat, getImageType(caseDef.viewType), VK_IMAGE_TILING_OPTIMAL,
-            depthStencilImageUsage, getImageCreateFlags(caseDef.viewType), &depthStencilImageFormatProperties);
+            physDevice, m_caseDef.depthStencilFormat, getImageType(m_caseDef.viewType), VK_IMAGE_TILING_OPTIMAL,
+            depthStencilImageUsage, getImageCreateFlags(m_caseDef.viewType), &depthStencilImageFormatProperties);
 
         VK_CHECK(result);
 
@@ -892,11 +881,11 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
         VkDeviceSize neededMemory = 0;
         uint32_t memoryTypeNdx    = 0;
 
-        if (!getSupportedImageMemoryRequirements(context, caseDef, caseDef.colorFormat, imageSize, colorImageUsage,
-                                                 colorImageMemReqs))
+        if (!getSupportedImageMemoryRequirements(m_context, m_caseDef, m_caseDef.colorFormat, imageSize,
+                                                 colorImageUsage, colorImageMemReqs))
         {
             // Try again with reduced image size
-            imageSize = getReducedImageSize(caseDef, imageSize);
+            imageSize = getReducedImageSize(m_caseDef, imageSize);
             if (imageSize == IVec4())
                 return tcu::TestStatus::fail("Couldn't create an image with required size");
             else
@@ -909,11 +898,11 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
         {
             VkMemoryRequirements depthStencilImageMemReqs;
 
-            if (!getSupportedImageMemoryRequirements(context, caseDef, caseDef.depthStencilFormat, imageSize,
+            if (!getSupportedImageMemoryRequirements(m_context, m_caseDef, m_caseDef.depthStencilFormat, imageSize,
                                                      depthStencilImageUsage, depthStencilImageMemReqs))
             {
                 // Try again with reduced image size
-                imageSize = getReducedImageSize(caseDef, imageSize);
+                imageSize = getReducedImageSize(m_caseDef, imageSize);
                 if (imageSize == IVec4())
                     return tcu::TestStatus::fail("Couldn't create an image with required size");
                 else
@@ -943,7 +932,7 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
                 memoryProperties.memoryHeaps[memoryProperties.memoryTypes[memoryTypeNdx].heapIndex].size;
 #else
             tcu::PlatformMemoryLimits memoryLimits;
-            context.getTestContext().getPlatform().getMemoryLimits(memoryLimits);
+            m_context.getTestContext().getPlatform().getMemoryLimits(memoryLimits);
             VkDeviceSize maxMemory =
                 std::min(memoryProperties.memoryHeaps[memoryProperties.memoryTypes[memoryTypeNdx].heapIndex].size,
                          VkDeviceSize(memoryLimits.totalSystemMemory));
@@ -952,7 +941,7 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
             if (neededMemory > maxMemory)
             {
                 // Try again with reduced image size
-                imageSize = getReducedImageSize(caseDef, imageSize);
+                imageSize = getReducedImageSize(m_caseDef, imageSize);
                 if (imageSize == IVec4())
                     return tcu::TestStatus::fail("Couldn't create an image with required size");
                 else
@@ -965,8 +954,8 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
 #else
         // Attempt a memory allocation
         {
-            VkDeviceMemory object                   = VK_NULL_HANDLE;
-            const VkMemoryAllocateInfo allocateInfo = {
+            VkDeviceMemory object = VK_NULL_HANDLE;
+            const VkMemoryAllocateInfo allocateInfo{
                 VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, //VkStructureType sType;
                 nullptr,                                //const void* pNext;
                 neededMemory,                           //VkDeviceSize allocationSize;
@@ -978,7 +967,7 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
             if (VK_ERROR_OUT_OF_DEVICE_MEMORY == result || VK_ERROR_OUT_OF_HOST_MEMORY == result)
             {
                 // Try again with reduced image size
-                imageSize = getReducedImageSize(caseDef, imageSize);
+                imageSize = getReducedImageSize(m_caseDef, imageSize);
                 if (imageSize == IVec4())
                     return tcu::TestStatus::fail("Couldn't create an image with required size");
             }
@@ -997,9 +986,9 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
 #endif
     }
 
-    context.getTestContext().getLog() << tcu::TestLog::Message
-                                      << "Using an image with size (width, height, depth, layers) = " << imageSize
-                                      << tcu::TestLog::EndMessage;
+    m_context.getTestContext().getLog() << tcu::TestLog::Message
+                                        << "Using an image with size (width, height, depth, layers) = " << imageSize
+                                        << tcu::TestLog::EndMessage;
 
     // "Slices" is either the depth of a 3D image, or the number of layers of an arrayed image
     const int32_t numSlices = maxLayersOrDepth(imageSize);
@@ -1010,25 +999,26 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
     const IVec4 checkOffset = (imageSize - checkSize) / 2;
 
     // Only make enough space for the check region
-    const VkDeviceSize colorBufferSize = product(checkSize) * tcu::getPixelSize(mapVkFormat(caseDef.colorFormat));
+    const VkDeviceSize colorBufferSize = product(checkSize) * tcu::getPixelSize(mapVkFormat(m_caseDef.colorFormat));
     const Unique<VkBuffer> colorBuffer(makeBuffer(vk, device, colorBufferSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT));
-    const UniquePtr<Allocation> colorBufferAlloc(bindBuffer(
-        vki, vk, physDevice, device, *colorBuffer, MemoryRequirement::HostVisible, allocator, caseDef.allocationKind));
+    const UniquePtr<Allocation> colorBufferAlloc(bindBuffer(vki, vk, physDevice, device, *colorBuffer,
+                                                            MemoryRequirement::HostVisible, allocator,
+                                                            m_caseDef.allocationKind));
 
     {
         std::memset(colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
         flushAlloc(vk, device, *colorBufferAlloc);
     }
 
-    const ShaderWrapper vertexModule(ShaderWrapper(vk, device, context.getBinaryCollection().get("vert"), 0u));
-    const ShaderWrapper fragmentModule(ShaderWrapper(vk, device, context.getBinaryCollection().get("frag"), 0u));
-    const VkImageLayout initialLayout = (caseDef.viewType == VK_IMAGE_VIEW_TYPE_3D && !caseDef.maintenance9) ?
+    const ShaderWrapper vertexModule(ShaderWrapper(vk, device, m_context.getBinaryCollection().get("vert")));
+    const ShaderWrapper fragmentModule(ShaderWrapper(vk, device, m_context.getBinaryCollection().get("frag")));
+    const VkImageLayout initialLayout = (m_caseDef.viewType == VK_IMAGE_VIEW_TYPE_3D && !m_caseDef.maintenance9) ?
                                             VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL :
                                             VK_IMAGE_LAYOUT_UNDEFINED;
-    RenderPassWrapper renderPass(makeRenderPass(vk, device, caseDef.pipelineConstructionType, caseDef.colorFormat,
-                                                caseDef.depthStencilFormat, static_cast<uint32_t>(numSlices),
+    RenderPassWrapper renderPass(makeRenderPass(vk, device, m_caseDef.pipelineConstructionType, m_caseDef.colorFormat,
+                                                m_caseDef.depthStencilFormat, static_cast<uint32_t>(numSlices),
                                                 initialLayout));
-    const PipelineLayoutWrapper pipelineLayout(caseDef.pipelineConstructionType, vk, device);
+    const PipelineLayoutWrapper pipelineLayout(m_caseDef.pipelineConstructionType, vk, device);
     vector<GraphicsPipelineWrapper> pipelines;
 
     Move<VkImage> colorImage;
@@ -1044,19 +1034,19 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
 
     // Create a color image
     {
-        colorImage      = makeImage(vk, device, getImageCreateFlags(caseDef.viewType), getImageType(caseDef.viewType),
-                                    caseDef.colorFormat, imageSize.swizzle(0, 1, 2), 1u, imageSize.w(), colorImageUsage);
+        colorImage = makeImage(vk, device, getImageCreateFlags(m_caseDef.viewType), getImageType(m_caseDef.viewType),
+                               m_caseDef.colorFormat, imageSize.swizzle(0, 1, 2), 1u, imageSize.w(), colorImageUsage);
         colorImageAlloc = bindImage(vki, vk, physDevice, device, *colorImage, MemoryRequirement::Any, allocator,
-                                    caseDef.allocationKind);
+                                    m_caseDef.allocationKind);
     }
 
     // Create a depth/stencil image (always a 2D image, optionally layered)
     if (useDepthStencil)
     {
-        depthStencilImage = makeImage(vk, device, (VkImageCreateFlags)0, VK_IMAGE_TYPE_2D, caseDef.depthStencilFormat,
+        depthStencilImage = makeImage(vk, device, (VkImageCreateFlags)0, VK_IMAGE_TYPE_2D, m_caseDef.depthStencilFormat,
                                       IVec3(imageSize.x(), imageSize.y(), 1), 1u, numSlices, depthStencilImageUsage);
         depthStencilImageAlloc = bindImage(vki, vk, physDevice, device, *depthStencilImage, MemoryRequirement::Any,
-                                           allocator, caseDef.allocationKind);
+                                           allocator, m_caseDef.allocationKind);
     }
 
     // Create a vertex buffer
@@ -1066,7 +1056,7 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
 
         vertexBuffer      = makeBuffer(vk, device, vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
         vertexBufferAlloc = bindBuffer(vki, vk, physDevice, device, *vertexBuffer, MemoryRequirement::HostVisible,
-                                       allocator, caseDef.allocationKind);
+                                       allocator, m_caseDef.allocationKind);
 
         std::memcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], static_cast<std::size_t>(vertexBufferSize));
         flushAlloc(vk, device, *vertexBufferAlloc);
@@ -1074,7 +1064,7 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
 
     // Prepare color image upfront for rendering to individual slices.  3D slices aren't separate subresources, so they shouldn't be transitioned
     // during each subpass like array layers.
-    if (caseDef.viewType == VK_IMAGE_VIEW_TYPE_3D && !caseDef.maintenance9)
+    if (m_caseDef.viewType == VK_IMAGE_VIEW_TYPE_3D && !m_caseDef.maintenance9)
     {
         const Unique<VkCommandPool> cmdPool(
             createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, queueFamilyIndex));
@@ -1111,7 +1101,7 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
 
     // For each image layer or slice (3D), create an attachment and a pipeline
     {
-        const VkImageAspectFlags depthStencilAspect = getFormatAspectFlags(caseDef.depthStencilFormat);
+        const VkImageAspectFlags depthStencilAspect = getFormatAspectFlags(m_caseDef.depthStencilFormat);
         const bool useDepth                         = (depthStencilAspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
         const bool useStencil                       = (depthStencilAspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0;
         VkPipeline basePipeline                     = VK_NULL_HANDLE;
@@ -1121,20 +1111,20 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
         for (int subpassNdx = 0; subpassNdx < numSlices; ++subpassNdx)
         {
             colorAttachments.push_back(
-                makeSharedPtr(makeImageView(vk, device, *colorImage, getImageViewSliceType(caseDef.viewType),
-                                            caseDef.colorFormat, makeColorSubresourceRange(subpassNdx, 1))));
+                makeSharedPtr(makeImageView(vk, device, *colorImage, getImageViewSliceType(m_caseDef.viewType),
+                                            m_caseDef.colorFormat, makeColorSubresourceRange(subpassNdx, 1))));
             images.push_back(*colorImage);
             attachmentHandles.push_back(**colorAttachments.back());
 
 #ifndef CTS_USES_VULKANSC // Pipeline derivatives are forbidden in Vulkan SC
             // We also have to create pipelines for each subpass
-            pipelines.emplace_back(vki, vk, physDevice, device, context.getDeviceExtensions(),
-                                   caseDef.pipelineConstructionType,
+            pipelines.emplace_back(vki, vk, physDevice, device, m_context.getDeviceExtensions(),
+                                   m_caseDef.pipelineConstructionType,
                                    (basePipeline == VK_NULL_HANDLE ? VK_PIPELINE_CREATE_ALLOW_DERIVATIVES_BIT :
                                                                      VK_PIPELINE_CREATE_DERIVATIVE_BIT));
 #else
-            pipelines.emplace_back(vki, vk, physDevice, device, context.getDeviceExtensions(),
-                                   caseDef.pipelineConstructionType, 0u);
+            pipelines.emplace_back(vki, vk, physDevice, device, m_context.getDeviceExtensions(),
+                                   m_caseDef.pipelineConstructionType, 0u);
 #endif // CTS_USES_VULKANSC
             preparePipelineWrapper(pipelines.back(), basePipeline, pipelineLayout, *renderPass, vertexModule,
                                    fragmentModule, imageSize.swizzle(0, 1), VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP,
@@ -1149,7 +1139,7 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
             for (int subpassNdx = 0; subpassNdx < numSlices; ++subpassNdx)
             {
                 depthStencilAttachments.push_back(makeSharedPtr(
-                    makeImageView(vk, device, *depthStencilImage, VK_IMAGE_VIEW_TYPE_2D, caseDef.depthStencilFormat,
+                    makeImageView(vk, device, *depthStencilImage, VK_IMAGE_VIEW_TYPE_2D, m_caseDef.depthStencilFormat,
                                   makeImageSubresourceRange(depthStencilAspect, 0u, 1u, subpassNdx, 1u))));
                 images.push_back(*depthStencilImage);
                 attachmentHandles.push_back(**depthStencilAttachments.back());
@@ -1167,7 +1157,7 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
 
         beginCommandBuffer(vk, *cmdBuffer);
         {
-            vector<VkClearValue> clearValues(numSlices, getClearValue(caseDef.colorFormat));
+            vector<VkClearValue> clearValues(numSlices, getClearValue(m_caseDef.colorFormat));
 
             if (useDepthStencil)
                 clearValues.insert(clearValues.end(), numSlices,
@@ -1194,7 +1184,7 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
 
         // Copy colorImage -> host visible colorBuffer
         {
-            const uint32_t layers = caseDef.maintenance9 ? imageSize.z() : imageSize.w();
+            const uint32_t layers = m_caseDef.maintenance9 ? imageSize.z() : imageSize.w();
 
             const VkImageMemoryBarrier imageBarriers[] = {{
                 VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,   // VkStructureType sType;
@@ -1257,29 +1247,27 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
     }
 
     // Verify results
-    {
-        invalidateAlloc(vk, device, *colorBufferAlloc);
+    invalidateAlloc(vk, device, *colorBufferAlloc);
 
-        const tcu::TextureFormat format = mapVkFormat(caseDef.colorFormat);
-        const int checkDepth            = maxLayersOrDepth(checkSize);
-        const int depthOffset           = maxLayersOrDepth(checkOffset);
-        const tcu::ConstPixelBufferAccess resultImage(format, checkSize.x(), checkSize.y(), checkDepth,
-                                                      colorBufferAlloc->getHostPtr());
-        tcu::TextureLevel textureLevel(format, checkSize.x(), checkSize.y(), checkDepth);
-        const tcu::PixelBufferAccess expectedImage = textureLevel.getAccess();
-        bool ok                                    = false;
+    const tcu::TextureFormat format = mapVkFormat(m_caseDef.colorFormat);
+    const int checkDepth            = maxLayersOrDepth(checkSize);
+    const int depthOffset           = maxLayersOrDepth(checkOffset);
+    const tcu::ConstPixelBufferAccess resultImage(format, checkSize.x(), checkSize.y(), checkDepth,
+                                                  colorBufferAlloc->getHostPtr());
+    tcu::TextureLevel textureLevel(format, checkSize.x(), checkSize.y(), checkDepth);
+    const tcu::PixelBufferAccess expectedImage = textureLevel.getAccess();
+    bool ok                                    = false;
 
-        generateExpectedImage(expectedImage, checkSize.swizzle(0, 1), depthOffset);
+    generateExpectedImage(expectedImage, checkSize.swizzle(0, 1), depthOffset);
 
-        if (isFloatFormat(caseDef.colorFormat))
-            ok = tcu::floatThresholdCompare(context.getTestContext().getLog(), "Image Comparison", "", expectedImage,
-                                            resultImage, tcu::Vec4(0.01f), tcu::COMPARE_LOG_RESULT);
-        else
-            ok = tcu::intThresholdCompare(context.getTestContext().getLog(), "Image Comparison", "", expectedImage,
-                                          resultImage, tcu::UVec4(2), tcu::COMPARE_LOG_RESULT);
+    if (isFloatFormat(m_caseDef.colorFormat))
+        ok = tcu::floatThresholdCompare(m_context.getTestContext().getLog(), "Image Comparison", "", expectedImage,
+                                        resultImage, tcu::Vec4(0.01f), tcu::COMPARE_LOG_RESULT);
+    else
+        ok = tcu::intThresholdCompare(m_context.getTestContext().getLog(), "Image Comparison", "", expectedImage,
+                                      resultImage, tcu::UVec4(2), tcu::COMPARE_LOG_RESULT);
 
-        return ok ? tcu::TestStatus::pass("Pass") : tcu::TestStatus::fail("Fail");
-    }
+    return ok ? tcu::TestStatus::pass("Pass") : tcu::TestStatus::fail("Fail");
 }
 
 void checkImageViewTypeRequirements(Context &context, const VkImageViewType viewType)
@@ -1302,22 +1290,48 @@ void checkImageViewTypeRequirements(Context &context, const VkImageViewType view
         context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_IMAGE_CUBE_ARRAY);
 }
 
-void checkSupportAttachmentSize(Context &context, const CaseDef caseDef)
+class AttachmentSizeTestCase : public TestCase
+{
+public:
+    AttachmentSizeTestCase(tcu::TestContext &testCtx, const std::string &name, const CaseDef &caseDef)
+        : TestCase(testCtx, name)
+        , m_caseDef(caseDef)
+    {
+    }
+
+    void checkSupport(Context &context) const override;
+
+    void initPrograms(SourceCollections &programCollection) const override
+    {
+        pipeline::initPrograms(programCollection, m_caseDef);
+    }
+
+    TestInstance *createInstance(Context &context) const override
+    {
+        auto &sharedData = tcu::retrieveSharedResource<SharedRenderToImageDevice>(this);
+        return new AttachmentSizeTestInstance(context, m_caseDef, sharedData);
+    }
+
+private:
+    const CaseDef m_caseDef;
+};
+
+void AttachmentSizeTestCase::checkSupport(Context &context) const
 {
     const InstanceInterface &vki      = context.getInstanceInterface();
     const VkPhysicalDevice physDevice = context.getPhysicalDevice();
 
-    checkImageViewTypeRequirements(context, caseDef.viewType);
+    checkImageViewTypeRequirements(context, m_caseDef.viewType);
 
-    if (caseDef.allocationKind == ALLOCATION_KIND_DEDICATED)
+    if (m_caseDef.allocationKind == ALLOCATION_KIND_DEDICATED)
         context.requireDeviceFunctionality("VK_KHR_dedicated_allocation");
 
     {
         VkImageFormatProperties colorImageFormatProperties;
         const auto result = vki.getPhysicalDeviceImageFormatProperties(
-            physDevice, caseDef.colorFormat, getImageType(caseDef.viewType), VK_IMAGE_TILING_OPTIMAL,
+            physDevice, m_caseDef.colorFormat, getImageType(m_caseDef.viewType), VK_IMAGE_TILING_OPTIMAL,
             (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT),
-            getImageCreateFlags(caseDef.viewType), &colorImageFormatProperties);
+            getImageCreateFlags(m_caseDef.viewType), &colorImageFormatProperties);
 
         if (result != VK_SUCCESS)
         {
@@ -1325,13 +1339,13 @@ void checkSupportAttachmentSize(Context &context, const CaseDef caseDef)
         }
     }
 
-    if (caseDef.depthStencilFormat != VK_FORMAT_UNDEFINED)
+    if (m_caseDef.depthStencilFormat != VK_FORMAT_UNDEFINED)
     {
 
         VkImageFormatProperties depthStencilImageFormatProperties;
         const auto result = vki.getPhysicalDeviceImageFormatProperties(
-            physDevice, caseDef.depthStencilFormat, getImageType(caseDef.viewType), VK_IMAGE_TILING_OPTIMAL,
-            VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, getImageCreateFlags(caseDef.viewType),
+            physDevice, m_caseDef.depthStencilFormat, getImageType(m_caseDef.viewType), VK_IMAGE_TILING_OPTIMAL,
+            VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, getImageCreateFlags(m_caseDef.viewType),
             &depthStencilImageFormatProperties);
 
         if (result != VK_SUCCESS)
@@ -1341,19 +1355,10 @@ void checkSupportAttachmentSize(Context &context, const CaseDef caseDef)
     }
 
     checkPipelineConstructionRequirements(context.getInstanceInterface(), context.getPhysicalDevice(),
-                                          caseDef.pipelineConstructionType);
+                                          m_caseDef.pipelineConstructionType);
 
-    if (caseDef.maintenance9)
+    if (m_caseDef.maintenance9)
         context.requireDeviceFunctionality("VK_KHR_maintenance9");
-}
-
-//! A test that can exercise very big color and depth/stencil attachment sizes.
-//! If the total memory consumed by images is too large, or if the implementation returns OUT_OF_MEMORY error somewhere,
-//! the test can be retried with a next increment of size reduction index, making the attachments smaller.
-tcu::TestStatus testAttachmentSize(Context &context, const CaseDef caseDef)
-{
-    return testWithSizeReduction(context, caseDef);
-    // Never reached
 }
 
 vector<IVec4> getMipLevelSizes(IVec4 baseSize)
@@ -1378,8 +1383,8 @@ vector<VkDeviceSize> getPerMipLevelStorageSize(const vector<IVec4> &mipLevelSize
     const int64_t levelAlignment = 16;
     vector<VkDeviceSize> storageSizes;
 
-    for (vector<IVec4>::const_iterator it = mipLevelSizes.begin(); it != mipLevelSizes.end(); ++it)
-        storageSizes.push_back(deAlign64(pixelSize * product(*it), levelAlignment));
+    for (const auto &mls : mipLevelSizes)
+        storageSizes.push_back(deAlign64(pixelSize * product(mls), levelAlignment));
 
     return storageSizes;
 }
@@ -1777,7 +1782,34 @@ tcu::TestStatus testRenderToMipMaps(Context &context, const CaseDef caseDef)
     }
 }
 
-std::string getSizeDescription(const IVec4 &size)
+class RenderToImageTestGroup : public tcu::TestCaseGroup
+{
+public:
+    RenderToImageTestGroup(tcu::TestContext &testCtx, const char *name,
+                           PipelineConstructionType pipelineConstructionType, AllocationKind allocationKind)
+        : tcu::TestCaseGroup(testCtx, name)
+        , m_pipelineConstructionType(pipelineConstructionType)
+        , m_allocationKind(allocationKind)
+    {
+    }
+
+    void init(void) override;
+
+protected:
+    static std::string getSizeDescription(const IVec4 &size);
+    static std::string getFormatString(const VkFormat format);
+    static std::string getFormatString(const VkFormat colorFormat, const VkFormat depthStencilFormat);
+    static std::string getShortImageViewTypeName(const VkImageViewType imageViewType);
+    static BVec4 bvecFromMask(uint32_t mask);
+    static std::vector<IVec4> genSizeCombinations(const IVec4 &baselineSize, const uint32_t sizeMask,
+                                                  const VkImageViewType imageViewType);
+
+private:
+    const PipelineConstructionType m_pipelineConstructionType;
+    const AllocationKind m_allocationKind;
+};
+
+std::string RenderToImageTestGroup::getSizeDescription(const IVec4 &size)
 {
     std::ostringstream str;
 
@@ -1803,13 +1835,13 @@ std::string getSizeDescription(const IVec4 &size)
     return str.str();
 }
 
-inline std::string getFormatString(const VkFormat format)
+std::string RenderToImageTestGroup::getFormatString(const VkFormat format)
 {
     std::string name(getFormatName(format));
     return de::toLower(name.substr(10));
 }
 
-std::string getFormatString(const VkFormat colorFormat, const VkFormat depthStencilFormat)
+std::string RenderToImageTestGroup::getFormatString(const VkFormat colorFormat, const VkFormat depthStencilFormat)
 {
     std::ostringstream str;
     str << getFormatString(colorFormat);
@@ -1818,21 +1850,21 @@ std::string getFormatString(const VkFormat colorFormat, const VkFormat depthSten
     return str.str();
 }
 
-std::string getShortImageViewTypeName(const VkImageViewType imageViewType)
+std::string RenderToImageTestGroup::getShortImageViewTypeName(const VkImageViewType imageViewType)
 {
     std::string s(getImageViewTypeName(imageViewType));
     return de::toLower(s.substr(19));
 }
 
-inline BVec4 bvecFromMask(uint32_t mask)
+BVec4 RenderToImageTestGroup::bvecFromMask(uint32_t mask)
 {
     return BVec4((mask >> 0) & 1, (mask >> 1) & 1, (mask >> 2) & 1, (mask >> 3) & 1);
 }
 
-vector<IVec4> genSizeCombinations(const IVec4 &baselineSize, const uint32_t sizeMask,
-                                  const VkImageViewType imageViewType)
+std::vector<IVec4> RenderToImageTestGroup::genSizeCombinations(const IVec4 &baselineSize, const uint32_t sizeMask,
+                                                               const VkImageViewType imageViewType)
 {
-    vector<IVec4> sizes;
+    std::vector<IVec4> sizes;
     std::set<uint32_t> masks;
 
     for (uint32_t i = 0; i < (1u << 4); ++i)
@@ -1850,15 +1882,16 @@ vector<IVec4> genSizeCombinations(const IVec4 &baselineSize, const uint32_t size
     return sizes;
 }
 
-void addTestCasesWithFunctions(tcu::TestCaseGroup *group, PipelineConstructionType pipelineConstructionType,
-                               AllocationKind allocationKind)
+void RenderToImageTestGroup::init(void)
 {
+    setSharedResource(std::make_unique<SharedRenderToImageDevice>());
+
     const struct
     {
         VkImageViewType viewType;
         IVec4 baselineSize; //!< image size: (dimX, dimY, dimZ, arraySize)
         uint32_t sizeMask;  //!< if a dimension is masked, generate a huge size case for it
-    } testCase[] = {
+    } testCase[]{
         {VK_IMAGE_VIEW_TYPE_1D, IVec4(54, 1, 1, 1), MASK_W},
         {VK_IMAGE_VIEW_TYPE_1D_ARRAY, IVec4(54, 1, 1, 4), MASK_W_LAYERS},
         {VK_IMAGE_VIEW_TYPE_2D, IVec4(44, 23, 1, 1), MASK_WH},
@@ -1868,31 +1901,31 @@ void addTestCasesWithFunctions(tcu::TestCaseGroup *group, PipelineConstructionTy
         {VK_IMAGE_VIEW_TYPE_CUBE_ARRAY, IVec4(35, 35, 1, 2 * 6), MASK_WH_LAYERS},
     };
 
-    const VkFormat format[] = {VK_FORMAT_R8G8B8A8_UNORM,
-                               VK_FORMAT_R32_UINT,
-                               VK_FORMAT_R16G16_SINT,
-                               VK_FORMAT_R32G32B32A32_SFLOAT,
-                               VK_FORMAT_A1R5G5B5_UNORM_PACK16,
-                               VK_FORMAT_R5G6B5_UNORM_PACK16,
-                               VK_FORMAT_A2B10G10R10_UINT_PACK32,
-                               VK_FORMAT_A2B10G10R10_UNORM_PACK32};
+    const VkFormat format[]{VK_FORMAT_R8G8B8A8_UNORM,
+                            VK_FORMAT_R32_UINT,
+                            VK_FORMAT_R16G16_SINT,
+                            VK_FORMAT_R32G32B32A32_SFLOAT,
+                            VK_FORMAT_A1R5G5B5_UNORM_PACK16,
+                            VK_FORMAT_R5G6B5_UNORM_PACK16,
+                            VK_FORMAT_A2B10G10R10_UINT_PACK32,
+                            VK_FORMAT_A2B10G10R10_UNORM_PACK32};
 
-    const VkFormat depthStencilFormat[] = {
+    const VkFormat depthStencilFormat[]{
         VK_FORMAT_UNDEFINED, // don't use a depth/stencil attachment
-        VK_FORMAT_D16_UNORM,          VK_FORMAT_S8_UINT,
+        VK_FORMAT_D16_UNORM, //
+        VK_FORMAT_S8_UINT,
         VK_FORMAT_D24_UNORM_S8_UINT, // one of the following mixed formats must be supported
         VK_FORMAT_D32_SFLOAT_S8_UINT,
     };
 
-    for (int caseNdx = 0; caseNdx < DE_LENGTH_OF_ARRAY(testCase); ++caseNdx)
+    for (const auto &[viewType, baselineSize, sizeMask] : testCase)
     {
-        MovePtr<tcu::TestCaseGroup> imageGroup(new tcu::TestCaseGroup(
-            group->getTestContext(), getShortImageViewTypeName(testCase[caseNdx].viewType).c_str()));
+        MovePtr<tcu::TestCaseGroup> imageGroup(
+            new tcu::TestCaseGroup(getTestContext(), getShortImageViewTypeName(viewType).c_str()));
 
         // Generate attachment size cases
         {
-            vector<IVec4> sizes = genSizeCombinations(testCase[caseNdx].baselineSize, testCase[caseNdx].sizeMask,
-                                                      testCase[caseNdx].viewType);
+            vector<IVec4> sizes = genSizeCombinations(baselineSize, sizeMask, viewType);
 
 #ifdef CTS_USES_VULKANSC
             // filter out sizes in which width and height is equal to maximimum values
@@ -1901,8 +1934,8 @@ void addTestCasesWithFunctions(tcu::TestCaseGroup *group, PipelineConstructionTy
                         end(sizes));
 #endif // CTS_USES_VULKANSC
 
-            MovePtr<tcu::TestCaseGroup> smallGroup(new tcu::TestCaseGroup(group->getTestContext(), "small"));
-            MovePtr<tcu::TestCaseGroup> hugeGroup(new tcu::TestCaseGroup(group->getTestContext(), "huge"));
+            MovePtr<tcu::TestCaseGroup> smallGroup(new tcu::TestCaseGroup(getTestContext(), "small"));
+            MovePtr<tcu::TestCaseGroup> hugeGroup(new tcu::TestCaseGroup(getTestContext(), "huge"));
 
             imageGroup->addChild(smallGroup.get());
             imageGroup->addChild(hugeGroup.get());
@@ -1912,60 +1945,53 @@ void addTestCasesWithFunctions(tcu::TestCaseGroup *group, PipelineConstructionTy
                 // The first size is the baseline size, put it in a dedicated group
                 if (sizeIter == sizes.begin())
                 {
-                    for (int dsFormatNdx = 0; dsFormatNdx < DE_LENGTH_OF_ARRAY(depthStencilFormat); ++dsFormatNdx)
-                        for (int formatNdx = 0; formatNdx < DE_LENGTH_OF_ARRAY(format); ++formatNdx)
+                    for (auto dsFormat : depthStencilFormat)
+                        for (auto colorFormat : format)
                         {
                             CaseDef caseDef{
-                                pipelineConstructionType,        // PipelineConstructionType pipelineConstructionType;
-                                testCase[caseNdx].viewType,      // VkImageViewType imageType;
-                                *sizeIter,                       // IVec4 imageSizeHint;
-                                format[formatNdx],               // VkFormat colorFormat;
-                                depthStencilFormat[dsFormatNdx], // VkFormat depthStencilFormat;
-                                allocationKind,                  // AllocationKind allocationKind;
-                                false                            // bool maintenance9
+                                m_pipelineConstructionType, // PipelineConstructionType pipelineConstructionType;
+                                viewType,                   // VkImageViewType imageType;
+                                *sizeIter,                  // IVec4 imageSizeHint;
+                                colorFormat,                // VkFormat colorFormat;
+                                dsFormat,                   // VkFormat depthStencilFormat;
+                                m_allocationKind,           // AllocationKind allocationKind;
+                                false                       // bool maintenance9
                             };
-                            addFunctionCaseWithPrograms(
-                                smallGroup.get(), getFormatString(format[formatNdx], depthStencilFormat[dsFormatNdx]),
-                                checkSupportAttachmentSize, initPrograms, testAttachmentSize, caseDef);
+                            smallGroup->addChild(new AttachmentSizeTestCase(
+                                getTestContext(), getFormatString(colorFormat, dsFormat), caseDef));
 
-                            if (testCase[caseNdx].viewType == VK_IMAGE_VIEW_TYPE_3D)
+                            if (viewType == VK_IMAGE_VIEW_TYPE_3D)
                             {
                                 caseDef.maintenance9 = true;
 
-                                addFunctionCaseWithPrograms(
-                                    smallGroup.get(),
-                                    getFormatString(format[formatNdx], depthStencilFormat[dsFormatNdx]) +
-                                        "_2d_compatible",
-                                    checkSupportAttachmentSize, initPrograms, testAttachmentSize, caseDef);
+                                smallGroup->addChild(new AttachmentSizeTestCase(
+                                    getTestContext(), getFormatString(colorFormat, dsFormat) + "_2d_compatible",
+                                    caseDef));
                             }
                         }
                 }
-                else // All huge cases go into a separate group
+                else if (m_allocationKind != ALLOCATION_KIND_DEDICATED) // All huge cases go into a separate group
                 {
-                    if (allocationKind != ALLOCATION_KIND_DEDICATED)
-                    {
-                        MovePtr<tcu::TestCaseGroup> sizeGroup(
-                            new tcu::TestCaseGroup(group->getTestContext(), getSizeDescription(*sizeIter).c_str()));
-                        const VkFormat colorFormat = VK_FORMAT_R8G8B8A8_UNORM;
+                    MovePtr<tcu::TestCaseGroup> sizeGroup(
+                        new tcu::TestCaseGroup(getTestContext(), getSizeDescription(*sizeIter).c_str()));
+                    const VkFormat colorFormat = VK_FORMAT_R8G8B8A8_UNORM;
 
-                        // Use the same color format for all cases, to reduce the number of permutations
-                        for (int dsFormatNdx = 0; dsFormatNdx < DE_LENGTH_OF_ARRAY(depthStencilFormat); ++dsFormatNdx)
-                        {
-                            const CaseDef caseDef{
-                                pipelineConstructionType,        // PipelineConstructionType pipelineConstructionType;
-                                testCase[caseNdx].viewType,      // VkImageViewType viewType;
-                                *sizeIter,                       // IVec4 imageSizeHint;
-                                colorFormat,                     // VkFormat colorFormat;
-                                depthStencilFormat[dsFormatNdx], // VkFormat depthStencilFormat;
-                                allocationKind,                  // AllocationKind allocationKind;
-                                false                            // bool maintenance9
-                            };
-                            addFunctionCaseWithPrograms(
-                                sizeGroup.get(), getFormatString(colorFormat, depthStencilFormat[dsFormatNdx]),
-                                checkSupportAttachmentSize, initPrograms, testAttachmentSize, caseDef);
-                        }
-                        hugeGroup->addChild(sizeGroup.release());
+                    // Use the same color format for all cases, to reduce the number of permutations
+                    for (auto dsFormat : depthStencilFormat)
+                    {
+                        const CaseDef caseDef{
+                            m_pipelineConstructionType, // PipelineConstructionType pipelineConstructionType;
+                            viewType,                   // VkImageViewType viewType;
+                            *sizeIter,                  // IVec4 imageSizeHint;
+                            colorFormat,                // VkFormat colorFormat;
+                            dsFormat,                   // VkFormat depthStencilFormat;
+                            m_allocationKind,           // AllocationKind allocationKind;
+                            false                       // bool maintenance9
+                        };
+                        sizeGroup->addChild(new AttachmentSizeTestCase(
+                            getTestContext(), getFormatString(colorFormat, dsFormat), caseDef));
                     }
+                    hugeGroup->addChild(sizeGroup.release());
                 }
             }
             smallGroup.release();
@@ -1974,60 +2000,44 @@ void addTestCasesWithFunctions(tcu::TestCaseGroup *group, PipelineConstructionTy
 
         // Generate mip map cases
         {
-            MovePtr<tcu::TestCaseGroup> mipmapGroup(new tcu::TestCaseGroup(group->getTestContext(), "mipmap"));
+            MovePtr<tcu::TestCaseGroup> mipmapGroup(new tcu::TestCaseGroup(getTestContext(), "mipmap"));
 
-            for (int dsFormatNdx = 0; dsFormatNdx < DE_LENGTH_OF_ARRAY(depthStencilFormat); ++dsFormatNdx)
-                for (int formatNdx = 0; formatNdx < DE_LENGTH_OF_ARRAY(format); ++formatNdx)
+            for (auto dsFormat : depthStencilFormat)
+                for (auto colorFormat : format)
                 {
                     const CaseDef caseDef{
-                        pipelineConstructionType,        // PipelineConstructionType pipelineConstructionType;
-                        testCase[caseNdx].viewType,      // VkImageViewType imageType;
-                        testCase[caseNdx].baselineSize,  // IVec4 imageSizeHint;
-                        format[formatNdx],               // VkFormat colorFormat;
-                        depthStencilFormat[dsFormatNdx], // VkFormat depthStencilFormat;
-                        allocationKind,                  // AllocationKind allocationKind;
-                        false                            // bool maintenance9
+                        m_pipelineConstructionType, // PipelineConstructionType pipelineConstructionType;
+                        viewType,                   // VkImageViewType imageType;
+                        baselineSize,               // IVec4 imageSizeHint;
+                        colorFormat,                // VkFormat colorFormat;
+                        dsFormat,                   // VkFormat depthStencilFormat;
+                        m_allocationKind,           // AllocationKind allocationKind;
+                        false                       // bool maintenance9
                     };
-                    addFunctionCaseWithPrograms(
-                        mipmapGroup.get(), getFormatString(format[formatNdx], depthStencilFormat[dsFormatNdx]),
-                        checkSupportRenderToMipMaps, initPrograms, testRenderToMipMaps, caseDef);
+                    addFunctionCaseWithPrograms(mipmapGroup.get(), getFormatString(colorFormat, dsFormat),
+                                                checkSupportRenderToMipMaps, initPrograms, testRenderToMipMaps,
+                                                caseDef);
                 }
             imageGroup->addChild(mipmapGroup.release());
         }
 
-        group->addChild(imageGroup.release());
+        addChild(imageGroup.release());
     }
-}
-
-void addCoreRenderToImageTests(tcu::TestCaseGroup *group, PipelineConstructionType pipelineConstructionType)
-{
-    addTestCasesWithFunctions(group, pipelineConstructionType, ALLOCATION_KIND_SUBALLOCATED);
-}
-
-void addDedicatedAllocationRenderToImageTests(tcu::TestCaseGroup *group,
-                                              PipelineConstructionType pipelineConstructionType)
-{
-    addTestCasesWithFunctions(group, pipelineConstructionType, ALLOCATION_KIND_DEDICATED);
 }
 
 } // namespace
 
-tcu::TestCaseGroup *createRenderToImageTests(tcu::TestContext &testCtx,
-                                             PipelineConstructionType pipelineConstructionType)
+tcu::TestCaseGroup *createRenderToImageTests(tcu::TestContext &testCtx, PipelineConstructionType pct)
 {
     de::MovePtr<tcu::TestCaseGroup> renderToImageTests(new tcu::TestCaseGroup(testCtx, "render_to_image"));
 
-    const auto cleanupGroup = [](tcu::TestCaseGroup *, PipelineConstructionType) { SingletonDevice::destroy(); };
     // Core render to image tests
-    renderToImageTests->addChild(
-        createTestGroup(testCtx, "core", addCoreRenderToImageTests, pipelineConstructionType, cleanupGroup));
+    renderToImageTests->addChild(new RenderToImageTestGroup(testCtx, "core", pct, ALLOCATION_KIND_SUBALLOCATED));
     // Render to image tests for dedicated memory allocation
-    renderToImageTests->addChild(createTestGroup(testCtx, "dedicated_allocation",
-                                                 addDedicatedAllocationRenderToImageTests, pipelineConstructionType,
-                                                 cleanupGroup));
+    renderToImageTests->addChild(
+        new RenderToImageTestGroup(testCtx, "dedicated_allocation", pct, ALLOCATION_KIND_DEDICATED));
 
     return renderToImageTests.release();
 }
 
-} // namespace pipeline
-} // namespace vkt
+} // namespace vkt::pipeline

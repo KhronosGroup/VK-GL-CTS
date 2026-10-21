@@ -31,18 +31,16 @@
 #include "vkBarrierUtil.hpp"
 
 #include "vkDefs.hpp"
-#include "vkPlatform.hpp"
 #include "vkQueryUtil.hpp"
 #include "vkCmdUtil.hpp"
-#include "vkDeviceUtil.hpp"
 #include "vkRef.hpp"
 
 #include "tcuCommandLine.hpp"
+#include "tcuTestHierarchyUtil.hpp"
 
 #include "deRandom.hpp"
 #include "deUniquePtr.hpp"
 
-#include <limits>
 #include <cstring>
 
 namespace vkt::synchronization
@@ -104,13 +102,34 @@ protected:
     const VkDevice m_device;
 };
 
-static CustomDevice createTestDevice(const Context &context, const InstanceWrapper &instance)
+// Instance and device shared by all test cases of the group
+struct SharedSignalOrderDevice : tcu::SharedResourceBase
 {
+    InstanceWrapper instance;
+    DeviceWrapper device;
+
+    void setup(Context &context);
+    void reset() override
+    {
+        // device must be destroyed before the instance
+        device   = {};
+        instance = {};
+    }
+};
+
+void SharedSignalOrderDevice::setup(Context &context)
+{
+    // setup shared data only once
+    if (*device)
+        return;
+
+    instance = InstanceWrapper(context);
+
+    // create custom device
     const vk::InstanceInterface &vki      = instance.getDriver();
     const VkPhysicalDevice physicalDevice = instance.getPhysicalDevice();
     const float priority                  = 0.0f;
-    const std::vector<VkQueueFamilyProperties> queueFamilyProperties =
-        getPhysicalDeviceQueueFamilyProperties(vki, physicalDevice);
+    const auto queueFamilyProperties      = getPhysicalDeviceQueueFamilyProperties(vki, physicalDevice);
     std::vector<uint32_t> queueFamilyIndices(queueFamilyProperties.size(), 0xFFFFFFFFu);
     std::vector<const char *> extensions;
 
@@ -128,9 +147,10 @@ static CustomDevice createTestDevice(const Context &context, const InstanceWrapp
         addToChainVulkanStructure(&nextPtr, timelineSemaphoreFeatures);
     }
 
-    if (!isCoreDeviceExtension(context.getUsedApiVersion(), "VK_KHR_external_semaphore"))
+    const auto apiVersion = context.getUsedApiVersion();
+    if (!isCoreDeviceExtension(apiVersion, "VK_KHR_external_semaphore"))
         extensions.push_back("VK_KHR_external_semaphore");
-    if (!isCoreDeviceExtension(context.getUsedApiVersion(), "VK_KHR_external_memory"))
+    if (!isCoreDeviceExtension(apiVersion, "VK_KHR_external_memory"))
         extensions.push_back("VK_KHR_external_memory");
 
     if (context.isDeviceFunctionalitySupported("VK_KHR_external_semaphore_fd"))
@@ -159,32 +179,25 @@ static CustomDevice createTestDevice(const Context &context, const InstanceWrapp
 
         for (size_t ndx = 0; ndx < queueFamilyProperties.size(); ndx++)
         {
-            const VkDeviceQueueCreateInfo createInfo = {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
-                                                        nullptr,
-                                                        0u,
-
-                                                        (uint32_t)ndx,
-                                                        queueFamilyProperties[ndx].queueCount,
-                                                        queuePriorities.data()};
-
-            queues.push_back(createInfo);
+            queues.push_back({VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, nullptr, 0u, (uint32_t)ndx,
+                              queueFamilyProperties[ndx].queueCount, queuePriorities.data()});
         }
 
-        const VkDeviceCreateInfo createInfo = {VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
-                                               &createPhysicalFeature,
-                                               0u,
+        const VkDeviceCreateInfo createInfo{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+                                            &createPhysicalFeature,
+                                            0u,
 
-                                               (uint32_t)queues.size(),
-                                               &queues[0],
+                                            (uint32_t)queues.size(),
+                                            &queues[0],
 
-                                               0u,
-                                               nullptr,
+                                            0u,
+                                            nullptr,
 
-                                               (uint32_t)extensions.size(),
-                                               extensions.empty() ? nullptr : &extensions[0],
-                                               0u};
+                                            (uint32_t)extensions.size(),
+                                            extensions.empty() ? nullptr : &extensions[0],
+                                            0u};
 
-        return instance.createCustomDevice(physicalDevice, &createInfo);
+        device = instance.createCustomDevice(physicalDevice, &createInfo);
     }
     catch (const vk::Error &error)
     {
@@ -193,48 +206,6 @@ static CustomDevice createTestDevice(const Context &context, const InstanceWrapp
         else
             throw;
     }
-}
-
-// Class to wrap a singleton instance and device
-class SingletonDevice
-{
-    SingletonDevice(Context &context) : m_instance(context), m_logicalDevice(createTestDevice(context, m_instance))
-    {
-    }
-
-public:
-    static const InstanceWrapper &getInstance(Context &context)
-    {
-        if (!m_singletonDevice)
-            m_singletonDevice = SharedPtr<SingletonDevice>(new SingletonDevice(context));
-
-        DE_ASSERT(m_singletonDevice);
-        return m_singletonDevice->m_instance;
-    }
-
-    static const DeviceWrapper &getDevice()
-    {
-        DE_ASSERT(m_singletonDevice);
-        return m_singletonDevice->m_logicalDevice;
-    }
-
-    static void destroy()
-    {
-        m_singletonDevice.clear();
-    }
-
-private:
-    const InstanceWrapper m_instance;
-    const DeviceWrapper m_logicalDevice;
-
-    static SharedPtr<SingletonDevice> m_singletonDevice;
-};
-SharedPtr<SingletonDevice> SingletonDevice::m_singletonDevice;
-
-static void cleanupGroup()
-{
-    // Destroy singleton object
-    SingletonDevice::destroy();
 }
 
 class SimpleAllocation : public Allocation
@@ -337,9 +308,7 @@ struct QueueTimelineIteration
     {
         timelineValue = lastValue + rng.getInt(1, 100);
     }
-    ~QueueTimelineIteration()
-    {
-    }
+    ~QueueTimelineIteration() = default;
 
     SharedPtr<OperationSupport> opSupport;
     VkQueue queue;
@@ -414,12 +383,8 @@ de::MovePtr<Resource> importResource(const DeviceInterface &vkd, VkDevice device
 
 struct QueueSubmitOrderSharedIteration
 {
-    QueueSubmitOrderSharedIteration()
-    {
-    }
-    ~QueueSubmitOrderSharedIteration()
-    {
-    }
+    QueueSubmitOrderSharedIteration()  = default;
+    ~QueueSubmitOrderSharedIteration() = default;
 
     SharedPtr<Resource> resourceA;
     SharedPtr<Resource> resourceB;
@@ -441,12 +406,16 @@ struct QueueSubmitOrderSharedIteration
 class QueueSubmitSignalOrderSharedTestInstance : public TestInstance
 {
 public:
-    QueueSubmitSignalOrderSharedTestInstance(
-        Context &context, SynchronizationType type, const SharedPtr<OperationSupport> writeOpSupport,
-        const SharedPtr<OperationSupport> readOpSupport, const ResourceDescription &resourceDesc,
-        VkExternalMemoryHandleTypeFlagBits memoryHandleType, VkSemaphoreType semaphoreType,
-        VkExternalSemaphoreHandleTypeFlagBits semaphoreHandleType, PipelineCacheData &pipelineCacheData)
+    QueueSubmitSignalOrderSharedTestInstance(Context &context, SharedSignalOrderDevice &sharedData,
+                                             SynchronizationType type, const SharedPtr<OperationSupport> writeOpSupport,
+                                             const SharedPtr<OperationSupport> readOpSupport,
+                                             const ResourceDescription &resourceDesc,
+                                             VkExternalMemoryHandleTypeFlagBits memoryHandleType,
+                                             VkSemaphoreType semaphoreType,
+                                             VkExternalSemaphoreHandleTypeFlagBits semaphoreHandleType,
+                                             PipelineCacheData &pipelineCacheData)
         : TestInstance(context)
+        , m_sharedData(sharedData)
         , m_type(type)
         , m_writeOpSupport(writeOpSupport)
         , m_readOpSupport(readOpSupport)
@@ -456,7 +425,6 @@ public:
         , m_semaphoreHandleType(semaphoreHandleType)
         , m_pipelineCacheData(pipelineCacheData)
         , m_rng(1234)
-
     {
     }
 
@@ -512,10 +480,10 @@ public:
         // We're using 2 devices to make sure we have 2 queues even on
         // implementations that only have a single queue.
         const auto &vkiA = m_context.getInstanceInterface();
-        const auto &vkiB = SingletonDevice::getInstance(m_context).getDriver();
+        const auto &vkiB = m_sharedData.instance.getDriver();
         const bool isTimelineSemaphore(m_semaphoreType == VK_SEMAPHORE_TYPE_TIMELINE_KHR);
         const VkDevice &deviceA = m_context.getDevice();
-        const DeviceWrapper &deviceB(SingletonDevice::getDevice());
+        const DeviceWrapper &deviceB(m_sharedData.device);
         const DeviceInterface &vkA = m_context.getDeviceInterface();
         const DeviceInterface &vkB(deviceB.getDriver());
         const VkPhysicalDevice physicalDeviceA = m_context.getPhysicalDevice();
@@ -775,11 +743,10 @@ public:
         }
 
         // Verify the result of the operations.
-        for (uint32_t iterIdx = 0; iterIdx < iterations.size(); iterIdx++)
+        for (const auto &iter : iterations)
         {
-            QueueSubmitOrderSharedIteration &iter = iterations[iterIdx];
-            const Data expected                   = iter.writeOp->getData();
-            const Data actual                     = iter.readOp->getData();
+            const Data expected = iter.writeOp->getData();
+            const Data actual   = iter.readOp->getData();
 
             if (isIndirectBuffer(iter.resourceA->getType()))
             {
@@ -827,6 +794,7 @@ private:
                                  m_rng.getInt(1, 100));
     }
 
+    SharedSignalOrderDevice &m_sharedData;
     SynchronizationType m_type;
     SharedPtr<OperationSupport> m_writeOpSupport;
     SharedPtr<OperationSupport> m_readOpSupport;
@@ -964,9 +932,11 @@ public:
 
     TestInstance *createInstance(Context &context) const
     {
-        return new QueueSubmitSignalOrderSharedTestInstance(context, m_type, m_writeOpSupport, m_readOpSupport,
-                                                            m_resourceDesc, m_memoryHandleType, m_semaphoreType,
-                                                            m_semaphoreHandleType, m_pipelineCacheData);
+        auto &sharedData = tcu::retrieveSharedResource<SharedSignalOrderDevice>(this);
+        sharedData.setup(context);
+        return new QueueSubmitSignalOrderSharedTestInstance(
+            context, sharedData, m_type, m_writeOpSupport, m_readOpSupport, m_resourceDesc, m_memoryHandleType,
+            m_semaphoreType, m_semaphoreHandleType, m_pipelineCacheData);
     }
 
     void initPrograms(SourceCollections &programCollection) const
@@ -997,8 +967,10 @@ public:
     {
     }
 
-    void init(void)
+    void init(void) override
     {
+        setSharedResource(std::make_unique<SharedSignalOrderDevice>());
+
         static const OperationName writeOps[] = {
             OPERATION_NAME_WRITE_COPY_BUFFER,
             OPERATION_NAME_WRITE_COPY_BUFFER_TO_IMAGE,
@@ -1073,31 +1045,26 @@ public:
             },
         };
 
-        for (uint32_t writeOpIdx = 0; writeOpIdx < DE_LENGTH_OF_ARRAY(writeOps); writeOpIdx++)
-            for (uint32_t readOpIdx = 0; readOpIdx < DE_LENGTH_OF_ARRAY(readOps); readOpIdx++)
+        for (const auto &writeOp : writeOps)
+            for (const auto &readOp : readOps)
             {
-                const OperationName writeOp   = writeOps[writeOpIdx];
-                const OperationName readOp    = readOps[readOpIdx];
                 const std::string opGroupName = getOperationName(writeOp) + "_" + getOperationName(readOp);
                 bool empty                    = true;
 
                 de::MovePtr<tcu::TestCaseGroup> opGroup(new tcu::TestCaseGroup(m_testCtx, opGroupName.c_str()));
 
-                for (int resourceNdx = 0; resourceNdx < DE_LENGTH_OF_ARRAY(s_resources); ++resourceNdx)
+                for (const auto &resource : s_resources)
                 {
-                    const ResourceDescription &resource = s_resources[resourceNdx];
-
                     if (isResourceSupported(writeOp, resource) && isResourceSupported(readOp, resource))
                     {
-                        for (uint32_t exportIdx = 0; exportIdx < DE_LENGTH_OF_ARRAY(exportCases); exportIdx++)
+                        for (auto &[memoryType, semaphoreType] : exportCases)
                         {
-                            std::string caseName = getResourceName(resource) + "_" +
-                                                   externalSemaphoreTypeToName(exportCases[exportIdx].semaphoreType);
+                            std::string caseName =
+                                getResourceName(resource) + "_" + externalSemaphoreTypeToName(semaphoreType);
 
                             opGroup->addChild(new QueueSubmitSignalOrderSharedTestCase(
-                                m_testCtx, m_type, caseName, writeOp, readOp, resource,
-                                exportCases[exportIdx].memoryType, m_semaphoreType,
-                                exportCases[exportIdx].semaphoreType, m_pipelineCacheData));
+                                m_testCtx, m_type, caseName, writeOp, readOp, resource, memoryType, m_semaphoreType,
+                                semaphoreType, m_pipelineCacheData));
                             empty = false;
                         }
                     }
@@ -1105,11 +1072,6 @@ public:
                 if (!empty)
                     addChild(opGroup.release());
             }
-    }
-
-    void deinit(void)
-    {
-        cleanupGroup();
     }
 
 private:
@@ -1122,12 +1084,8 @@ private:
 
 struct QueueSubmitOrderIteration
 {
-    QueueSubmitOrderIteration()
-    {
-    }
-    ~QueueSubmitOrderIteration()
-    {
-    }
+    QueueSubmitOrderIteration()  = default;
+    ~QueueSubmitOrderIteration() = default;
 
     SharedPtr<Resource> resource;
 
@@ -1148,7 +1106,7 @@ struct QueueSubmitOrderIteration
 class QueueSubmitSignalOrderTestInstance : public TestInstance
 {
 public:
-    QueueSubmitSignalOrderTestInstance(Context &context, SynchronizationType type,
+    QueueSubmitSignalOrderTestInstance(Context &context, SharedSignalOrderDevice &sharedData, SynchronizationType type,
                                        const SharedPtr<OperationSupport> writeOpSupport,
                                        const SharedPtr<OperationSupport> readOpSupport,
                                        const ResourceDescription &resourceDesc, VkSemaphoreType semaphoreType,
@@ -1159,8 +1117,8 @@ public:
         , m_readOpSupport(readOpSupport)
         , m_resourceDesc(resourceDesc)
         , m_semaphoreType(semaphoreType)
-        , m_instance(SingletonDevice::getInstance(context))
-        , m_device(SingletonDevice::getDevice())
+        , m_instance(sharedData.instance)
+        , m_device(sharedData.device)
         , m_operationContext(new OperationContext(context, type, m_device.getDriver(), *m_device,
                                                   m_device.getAllocator(), pipelineCacheData))
         , m_queueA(nullptr)
@@ -1511,7 +1469,9 @@ public:
 
     TestInstance *createInstance(Context &context) const
     {
-        return new QueueSubmitSignalOrderTestInstance(context, m_type, m_writeOpSupport, m_readOpSupport,
+        auto &sharedData = tcu::retrieveSharedResource<SharedSignalOrderDevice>(this);
+        sharedData.setup(context);
+        return new QueueSubmitSignalOrderTestInstance(context, sharedData, m_type, m_writeOpSupport, m_readOpSupport,
                                                       m_resourceDesc, m_semaphoreType, m_pipelineCacheData);
     }
 
@@ -1541,8 +1501,10 @@ public:
     {
     }
 
-    void init(void)
+    void init(void) override
     {
+        setSharedResource(std::make_unique<SharedSignalOrderDevice>());
+
         static const OperationName writeOps[] = {
             OPERATION_NAME_WRITE_COPY_BUFFER,
             OPERATION_NAME_WRITE_COPY_BUFFER_TO_IMAGE,
@@ -1597,20 +1559,16 @@ public:
             OPERATION_NAME_READ_VERTEX_INPUT,
         };
 
-        for (uint32_t writeOpIdx = 0; writeOpIdx < DE_LENGTH_OF_ARRAY(writeOps); writeOpIdx++)
-            for (uint32_t readOpIdx = 0; readOpIdx < DE_LENGTH_OF_ARRAY(readOps); readOpIdx++)
+        for (const auto &writeOp : writeOps)
+            for (const auto &readOp : readOps)
             {
-                const OperationName writeOp   = writeOps[writeOpIdx];
-                const OperationName readOp    = readOps[readOpIdx];
                 const std::string opGroupName = getOperationName(writeOp) + "_" + getOperationName(readOp);
                 bool empty                    = true;
 
                 de::MovePtr<tcu::TestCaseGroup> opGroup(new tcu::TestCaseGroup(m_testCtx, opGroupName.c_str()));
 
-                for (int resourceNdx = 0; resourceNdx < DE_LENGTH_OF_ARRAY(s_resources); ++resourceNdx)
+                for (const auto &resource : s_resources)
                 {
-                    const ResourceDescription &resource = s_resources[resourceNdx];
-
                     if (isResourceSupported(writeOp, resource) && isResourceSupported(readOp, resource))
                     {
                         opGroup->addChild(
@@ -1622,11 +1580,6 @@ public:
                 if (!empty)
                     addChild(opGroup.release());
             }
-    }
-
-    void deinit(void)
-    {
-        cleanupGroup();
     }
 
 private:

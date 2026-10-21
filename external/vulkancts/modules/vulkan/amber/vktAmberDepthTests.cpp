@@ -24,20 +24,12 @@
 
 #include "vktAmberDepthTests.hpp"
 #include "vktAmberTestCase.hpp"
-#include "vktCustomInstancesDevices.hpp"
 #include "vktTestGroupUtil.hpp"
 
-#include "vkQueryUtil.hpp"
-
-#include "tcuCommandLine.hpp"
-
 #include <vector>
-#include <utility>
 #include <string>
 
-namespace vkt
-{
-namespace cts_amber
+namespace vkt::cts_amber
 {
 
 using namespace vk;
@@ -156,14 +148,9 @@ static void createTests(tcu::TestCaseGroup *g)
     }
 }
 
-static void cleanupGroup(tcu::TestCaseGroup *)
-{
-}
-
 tcu::TestCaseGroup *createAmberDepthGroup(tcu::TestContext &testCtx, const std::string &name)
 {
-    return createTestGroup(testCtx, name.c_str(), createTests, cleanupGroup);
+    return createTestGroup(testCtx, name.c_str(), createTests);
 }
 
-} // namespace cts_amber
-} // namespace vkt
+} // namespace vkt::cts_amber

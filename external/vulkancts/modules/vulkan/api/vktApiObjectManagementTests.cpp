@@ -40,7 +40,7 @@
 #include "vkBuilderUtil.hpp"
 #include "vkSafetyCriticalUtil.hpp"
 
-#include "vktTestGroupUtil.hpp"
+#include "tcuTestHierarchyUtil.hpp"
 
 #include "tcuVector.hpp"
 #include "tcuResultCollector.hpp"
@@ -50,7 +50,6 @@
 
 #include "deUniquePtr.hpp"
 #include "deSharedPtr.hpp"
-#include "deArrayUtil.hpp"
 #include "deSpinBarrier.hpp"
 #include "deThread.hpp"
 #include "deInt32.h"
@@ -2507,279 +2506,6 @@ tcu::TestStatus createMultipleSharedResourcesTest(Context &context, typename Obj
 }
 
 #ifndef CTS_USES_VULKANSC
-
-// Class to wrap singleton devices used by private_data tests
-class SingletonDevice
-{
-    CustomDevice createPrivateDataDevice(const Context &context, const InstanceWrapper &instance, int idx)
-    {
-        const int requestedSlots[NUM_DEVICES][2] = {
-            {0, 0}, {1, 0}, {1, 1}, {4, 4}, {1, 100},
-        };
-
-        const float queuePriority              = 1.0;
-        const VkDeviceQueueCreateInfo queues[] = {{
-            VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, nullptr, (VkDeviceQueueCreateFlags)0,
-            context.getUniversalQueueFamilyIndex(),
-            1u,             // queueCount
-            &queuePriority, // pQueuePriorities
-        }};
-
-        VkDevicePrivateDataCreateInfoEXT pdci0 = {
-            VK_STRUCTURE_TYPE_DEVICE_PRIVATE_DATA_CREATE_INFO_EXT, // VkStructureType                       sType;
-            nullptr,                                               // const void*                           pNext;
-            0u, // uint32_t                              privateDataSlotRequestCount;
-        };
-        VkDevicePrivateDataCreateInfoEXT pdci1 = {
-            VK_STRUCTURE_TYPE_DEVICE_PRIVATE_DATA_CREATE_INFO_EXT, // VkStructureType                       sType;
-            nullptr,                                               // const void*                           pNext;
-            0u, // uint32_t                              privateDataSlotRequestCount;
-        };
-        void *pNext = nullptr;
-
-        if (requestedSlots[idx][0])
-        {
-            pNext                             = &pdci0;
-            pdci0.privateDataSlotRequestCount = requestedSlots[idx][0];
-            if (requestedSlots[idx][1])
-            {
-                pdci0.pNext                       = &pdci1;
-                pdci1.privateDataSlotRequestCount = requestedSlots[idx][1];
-            }
-        }
-
-        VkPhysicalDevicePrivateDataFeaturesEXT privateDataFeatures = {
-            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRIVATE_DATA_FEATURES_EXT, // VkStructureType    sType;
-            pNext,                                                       // void*              pNext;
-            VK_TRUE,                                                     // VkBool32           privateData;
-        };
-        pNext = &privateDataFeatures;
-
-        const char *extName = "VK_EXT_private_data";
-
-        VkPhysicalDeviceFeatures enabledFeatures =
-            getPhysicalDeviceFeatures(instance.getDriver(), instance.getPhysicalDevice());
-
-        const VkDeviceCreateInfo deviceInfo = {
-            VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
-            pNext,
-            (VkDeviceCreateFlags)0,
-            DE_LENGTH_OF_ARRAY(queues),
-            queues,
-            0u,               // enabledLayerNameCount
-            nullptr,          // ppEnabledLayerNames
-            1u,               // enabledExtensionNameCount
-            &extName,         // ppEnabledExtensionNames
-            &enabledFeatures, // pEnabledFeatures
-        };
-
-        return instance.createCustomDevice(&deviceInfo);
-    }
-
-    SingletonDevice(Context &context, int idx)
-        : m_instance(context)
-        , m_logicalDevice(createPrivateDataDevice(context, m_instance, idx))
-    {
-    }
-
-public:
-    static const int NUM_DEVICES = 5;
-
-    static const DeviceWrapper &getDevice(Context &context, int idx)
-    {
-        if (!m_singletonDevice[idx])
-            m_singletonDevice[idx] = SharedPtr<SingletonDevice>(new SingletonDevice(context, idx));
-
-        DE_ASSERT(m_singletonDevice[idx]);
-        return m_singletonDevice[idx]->m_logicalDevice;
-    }
-
-    static const InstanceWrapper &getInstance(Context &context, int idx)
-    {
-        if (!m_singletonDevice[idx])
-            m_singletonDevice[idx] = SharedPtr<SingletonDevice>(new SingletonDevice(context, idx));
-
-        DE_ASSERT(m_singletonDevice[idx]);
-        return m_singletonDevice[idx]->m_instance;
-    }
-
-    static void destroy()
-    {
-        for (int idx = 0; idx < NUM_DEVICES; ++idx)
-            m_singletonDevice[idx].clear();
-    }
-
-private:
-    const InstanceWrapper m_instance;
-    const DeviceWrapper m_logicalDevice;
-    static SharedPtr<SingletonDevice> m_singletonDevice[NUM_DEVICES];
-};
-
-SharedPtr<SingletonDevice> SingletonDevice::m_singletonDevice[NUM_DEVICES];
-
-template <typename T>
-static uint64_t HandleToInt(T t)
-{
-    return t.getInternal();
-}
-template <typename T>
-static uint64_t HandleToInt(T *t)
-{
-    return (uint64_t)(uintptr_t)(t);
-}
-
-template <typename Object>
-tcu::TestStatus createPrivateDataTest(Context &context, typename Object::Parameters params)
-{
-    for (int d = 0; d < SingletonDevice::NUM_DEVICES; ++d)
-    {
-        const InstanceWrapper &instance = SingletonDevice::getInstance(context, d);
-        const DeviceWrapper &device     = SingletonDevice::getDevice(context, d);
-        const Environment env(context, context.getPlatformInterface(), context.getUsedApiVersion(),
-                              instance.getDriver(), *instance, device.getDriver(), *device,
-                              context.getUniversalQueueFamilyIndex(), context.getBinaryCollection(), nullptr, 4u,
-                              context.getTestContext().getCommandLine());
-
-        const typename Object::Resources res(env, params);
-
-        const VkPrivateDataSlotCreateInfoEXT createInfo = {
-            VK_STRUCTURE_TYPE_PRIVATE_DATA_SLOT_CREATE_INFO_EXT, // VkStructureType                    sType;
-            nullptr,                                             // const void*                        pNext;
-            0u,                                                  // VkPrivateDataSlotCreateFlagsEXT    flags;
-        };
-
-        const int numSlots = 100;
-
-        typedef Unique<VkPrivateDataSlot> PrivateDataSlotUp;
-        typedef SharedPtr<PrivateDataSlotUp> PrivateDataSlotSp;
-        vector<PrivateDataSlotSp> slots;
-
-        // interleave allocating objects and slots
-        for (int i = 0; i < numSlots / 2; ++i)
-        {
-            Move<VkPrivateDataSlot> s = createPrivateDataSlot(env.vkd, *device, &createInfo, nullptr);
-            slots.push_back(PrivateDataSlotSp(new PrivateDataSlotUp(s)));
-        }
-
-        typename Object::UniqueObject obj0(Object::create(env, res, params));
-        typename Object::UniqueObject obj1(Object::create(env, res, params));
-
-        for (int i = numSlots / 2; i < numSlots; ++i)
-        {
-            Move<VkPrivateDataSlot> s = createPrivateDataSlot(env.vkd, *device, &createInfo, nullptr);
-            slots.push_back(PrivateDataSlotSp(new PrivateDataSlotUp(s)));
-        }
-
-        typename Object::UniqueObject obj2(Object::create(env, res, params));
-        typename Object::UniqueObject obj3(Object::create(env, res, params));
-
-        typename Object::UniqueObject *objs[4] = {&obj0, &obj1, &obj2, &obj3};
-
-        for (int r = 0; r < 3; ++r)
-        {
-            uint64_t data;
-
-            // Test private data for the objects
-            for (int o = 0; o < 4; ++o)
-            {
-                auto &obj = *objs[o];
-                for (int i = 0; i < numSlots; ++i)
-                {
-                    data = 1234;
-                    env.vkd.getPrivateData(*device, getObjectType<typename Object::Type>(), HandleToInt(obj.get()),
-                                           **slots[i], &data);
-                    if (data != 0)
-                        return tcu::TestStatus::fail("Expected initial value of zero");
-                }
-            }
-            for (int o = 0; o < 4; ++o)
-            {
-                auto &obj = *objs[o];
-                for (int i = 0; i < numSlots; ++i)
-                    VK_CHECK(env.vkd.setPrivateData(*device, getObjectType<typename Object::Type>(),
-                                                    HandleToInt(obj.get()), **slots[i], i * i * i + o * o + 1));
-            }
-            for (int o = 0; o < 4; ++o)
-            {
-                auto &obj = *objs[o];
-                for (int i = 0; i < numSlots; ++i)
-                {
-                    data = 1234;
-                    env.vkd.getPrivateData(*device, getObjectType<typename Object::Type>(), HandleToInt(obj.get()),
-                                           **slots[i], &data);
-                    if (data != (uint64_t)(i * i * i + o * o + 1))
-                        return tcu::TestStatus::fail("Didn't read back set value");
-                }
-            }
-
-            // Test private data for the private data objects
-            for (int o = 0; o < numSlots; ++o)
-            {
-                auto &obj = **slots[o];
-                for (int i = 0; i < numSlots; ++i)
-                {
-                    data = 1234;
-                    env.vkd.getPrivateData(*device, VK_OBJECT_TYPE_PRIVATE_DATA_SLOT_EXT,
-                                           HandleToInt<VkPrivateDataSlotEXT>(obj), **slots[i], &data);
-                    if (data != 0)
-                        return tcu::TestStatus::fail("Expected initial value of zero");
-                }
-            }
-            for (int o = 0; o < numSlots; ++o)
-            {
-                auto &obj = **slots[o];
-                for (int i = 0; i < numSlots; ++i)
-                    VK_CHECK(env.vkd.setPrivateData(*device, VK_OBJECT_TYPE_PRIVATE_DATA_SLOT_EXT,
-                                                    HandleToInt<VkPrivateDataSlotEXT>(obj), **slots[i],
-                                                    i * i * i + o * o + 1));
-            }
-            for (int o = 0; o < numSlots; ++o)
-            {
-                auto &obj = **slots[o];
-                for (int i = 0; i < numSlots; ++i)
-                {
-                    data = 1234;
-                    env.vkd.getPrivateData(*device, VK_OBJECT_TYPE_PRIVATE_DATA_SLOT_EXT,
-                                           HandleToInt<VkPrivateDataSlotEXT>(obj), **slots[i], &data);
-                    if (data != (uint64_t)(i * i * i + o * o + 1))
-                        return tcu::TestStatus::fail("Didn't read back set value");
-                }
-            }
-
-            // Test private data for the device
-            for (int i = 0; i < numSlots; ++i)
-            {
-                data = 1234;
-                env.vkd.getPrivateData(*device, VK_OBJECT_TYPE_DEVICE, (uint64_t)(uintptr_t)(*device), **slots[i],
-                                       &data);
-                if (data != 0)
-                    return tcu::TestStatus::fail("Expected initial value of zero for device");
-            }
-            for (int i = 0; i < numSlots; ++i)
-                VK_CHECK(env.vkd.setPrivateData(*device, VK_OBJECT_TYPE_DEVICE, (uint64_t)(uintptr_t)(*device),
-                                                **slots[i], i * i * i + r * r + 1));
-            for (int i = 0; i < numSlots; ++i)
-            {
-                data = 1234;
-                env.vkd.getPrivateData(*device, VK_OBJECT_TYPE_DEVICE, (uint64_t)(uintptr_t)(*device), **slots[i],
-                                       &data);
-                if (data != (uint64_t)(i * i * i + r * r + 1))
-                    return tcu::TestStatus::fail("Didn't read back set value from device");
-            }
-
-            // Destroy and realloc slots for the next iteration
-            slots.clear();
-            for (int i = 0; i < numSlots; ++i)
-            {
-                Move<VkPrivateDataSlotEXT> s = createPrivateDataSlot(env.vkd, *device, &createInfo, nullptr);
-                slots.push_back(PrivateDataSlotSp(new PrivateDataSlotUp(s)));
-            }
-        }
-    }
-
-    return tcu::TestStatus::pass("Ok");
-}
-
 template <typename Object>
 tcu::TestStatus createMaxConcurrentTest(Context &context, typename Object::Parameters params)
 {
@@ -3395,20 +3121,6 @@ void checkDeviceGroupSupport(Context &context, const DeviceGroup::Parameters par
         TCU_THROW(NotSupportedError, "Device Group not found");
 }
 
-template <typename Object>
-void checkPrivateDataSupport(Context &context, typename Object::Parameters params)
-{
-    if (!context.getPrivateDataFeatures().privateData)
-        TCU_THROW(NotSupportedError, "privateData not supported");
-
-    DE_UNREF(params);
-
-    if constexpr (std::is_same_v<Object, ImageView>)
-        checkImageCubeArraySupport(context, params);
-    if constexpr (std::is_same_v<Object, Event>)
-        checkEventSupport(context, params);
-}
-
 void checkPipelineCacheControlSupport(Context &context, const MergedPipelineCache::Parameters)
 {
 #ifndef CTS_USES_VULKANSC
@@ -3446,7 +3158,7 @@ void addCasesWithProgs(tcu::TestCaseGroup *group, const CaseDescription<Object> 
     }
 }
 
-static void createTests(tcu::TestCaseGroup *group, CaseDescriptions cases)
+static void createTests(tcu::TestCaseGroup *group, const CaseDescriptions &cases)
 {
     addCases(group, cases.instance);
     addCases(group, cases.device);
@@ -3480,23 +3192,377 @@ static void createTests(tcu::TestCaseGroup *group, CaseDescriptions cases)
     addCases(group, cases.commandBuffer);
 }
 
-#ifndef CTS_USES_VULKANSC
-static void cleanupGroup(tcu::TestCaseGroup *group, CaseDescriptions cases)
-{
-    DE_UNREF(group);
-    DE_UNREF(cases);
-    // Destroy singleton object
-
-    SingletonDevice::destroy();
-}
-#endif // CTS_USES_VULKANSC
-
 tcu::TestCaseGroup *createGroup(tcu::TestContext &testCtx, const char *name, const CaseDescriptions &cases)
 {
     MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, name));
     createTests(group.get(), cases);
     return group.release();
 }
+
+#ifndef CTS_USES_VULKANSC
+
+// Test case for shared private data requires custom test case group to manage shared devices
+
+struct SharedPrivateDataDevices : public tcu::SharedResourceBase
+{
+    static const uint32_t COUNT = 5u;
+
+    InstanceWrapper instances[COUNT];
+    DeviceWrapper devices[COUNT];
+
+    void setup(Context &context);
+    void reset() override;
+};
+
+void SharedPrivateDataDevices::setup(Context &context)
+{
+    const int requestedSlots[COUNT][2]{
+        {0, 0}, {1, 0}, {1, 1}, {4, 4}, {1, 100},
+    };
+
+    for (auto idx = 0u; idx < COUNT; ++idx)
+    {
+        // setup each device only once
+        if (*devices[idx])
+            continue;
+
+        instances[idx] = InstanceWrapper(context);
+
+        const float queuePriority = 1.0;
+        const VkDeviceQueueCreateInfo queue{
+            VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+            nullptr,
+            (VkDeviceQueueCreateFlags)0,
+            context.getUniversalQueueFamilyIndex(),
+            1u,             // queueCount
+            &queuePriority, // pQueuePriorities
+        };
+
+        VkDevicePrivateDataCreateInfoEXT pdci0 = initVulkanStructure();
+        VkDevicePrivateDataCreateInfoEXT pdci1 = initVulkanStructure();
+        void *pNext                            = nullptr;
+
+        if (requestedSlots[idx][0])
+        {
+            pNext                             = &pdci0;
+            pdci0.privateDataSlotRequestCount = requestedSlots[idx][0];
+            if (requestedSlots[idx][1])
+            {
+                pdci0.pNext                       = &pdci1;
+                pdci1.privateDataSlotRequestCount = requestedSlots[idx][1];
+            }
+        }
+
+        VkPhysicalDevicePrivateDataFeaturesEXT privateDataFeatures = initVulkanStructure(pNext);
+        privateDataFeatures.privateData                            = VK_TRUE;
+
+        auto &instance       = instances[idx];
+        auto enabledFeatures = getPhysicalDeviceFeatures(instance.getDriver(), instance.getPhysicalDevice());
+        const char *extName  = "VK_EXT_private_data";
+
+        const VkDeviceCreateInfo deviceInfo{
+            VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+            &privateDataFeatures,
+            (VkDeviceCreateFlags)0,
+            1,
+            &queue,
+            0u,               // enabledLayerNameCount
+            nullptr,          // ppEnabledLayerNames
+            1u,               // enabledExtensionNameCount
+            &extName,         // ppEnabledExtensionNames
+            &enabledFeatures, // pEnabledFeatures
+        };
+
+        devices[idx] = instance.createCustomDevice(&deviceInfo);
+    }
+}
+
+void SharedPrivateDataDevices::reset()
+{
+    // devices must be destroyed before the instances
+    for (auto &device : devices)
+        device = {};
+    for (auto &instance : instances)
+        instance = {};
+}
+
+template <typename Object>
+class PrivateDataTestInstance : public TestInstance
+{
+public:
+    PrivateDataTestInstance(Context &context, const typename Object::Parameters &params,
+                            const SharedPrivateDataDevices &sharedDevices)
+        : TestInstance(context)
+        , m_params(params)
+        , m_sharedDevices(sharedDevices)
+    {
+    }
+
+    tcu::TestStatus iterate(void) override;
+
+private:
+    const typename Object::Parameters m_params;
+    const SharedPrivateDataDevices &m_sharedDevices;
+};
+
+template <typename T>
+static uint64_t HandleToInt(T t)
+{
+    return t.getInternal();
+}
+template <typename T>
+static uint64_t HandleToInt(T *t)
+{
+    return (uint64_t)(uintptr_t)(t);
+}
+
+template <typename Object>
+tcu::TestStatus PrivateDataTestInstance<Object>::iterate(void)
+{
+    for (auto d = 0u; d < SharedPrivateDataDevices::COUNT; ++d)
+    {
+        const InstanceWrapper &instance = m_sharedDevices.instances[d];
+        const DeviceWrapper &device     = m_sharedDevices.devices[d];
+        const Environment env(m_context, m_context.getPlatformInterface(), m_context.getUsedApiVersion(),
+                              instance.getDriver(), *instance, device.getDriver(), *device,
+                              m_context.getUniversalQueueFamilyIndex(), m_context.getBinaryCollection(), nullptr, 4u,
+                              m_context.getTestContext().getCommandLine());
+
+        const typename Object::Resources res(env, m_params);
+
+        const VkPrivateDataSlotCreateInfoEXT createInfo = initVulkanStructure();
+        const int numSlots                              = 100;
+
+        typedef Unique<VkPrivateDataSlot> PrivateDataSlotUp;
+        typedef SharedPtr<PrivateDataSlotUp> PrivateDataSlotSp;
+        vector<PrivateDataSlotSp> slots;
+
+        // interleave allocating objects and slots
+        for (int i = 0; i < numSlots / 2; ++i)
+        {
+            Move<VkPrivateDataSlot> s = createPrivateDataSlot(env.vkd, *device, &createInfo, nullptr);
+            slots.push_back(PrivateDataSlotSp(new PrivateDataSlotUp(s)));
+        }
+
+        typename Object::UniqueObject obj0(Object::create(env, res, m_params));
+        typename Object::UniqueObject obj1(Object::create(env, res, m_params));
+
+        for (int i = numSlots / 2; i < numSlots; ++i)
+        {
+            Move<VkPrivateDataSlot> s = createPrivateDataSlot(env.vkd, *device, &createInfo, nullptr);
+            slots.push_back(PrivateDataSlotSp(new PrivateDataSlotUp(s)));
+        }
+
+        typename Object::UniqueObject obj2(Object::create(env, res, m_params));
+        typename Object::UniqueObject obj3(Object::create(env, res, m_params));
+
+        typename Object::UniqueObject *objs[4] = {&obj0, &obj1, &obj2, &obj3};
+
+        for (int r = 0; r < 3; ++r)
+        {
+            uint64_t data;
+
+            // Test private data for the objects
+            for (int o = 0; o < 4; ++o)
+            {
+                auto &obj = *objs[o];
+                for (int i = 0; i < numSlots; ++i)
+                {
+                    data = 1234;
+                    env.vkd.getPrivateData(*device, getObjectType<typename Object::Type>(), HandleToInt(obj.get()),
+                                           **slots[i], &data);
+                    if (data != 0)
+                        return tcu::TestStatus::fail("Expected initial value of zero");
+                }
+            }
+            for (int o = 0; o < 4; ++o)
+            {
+                auto &obj = *objs[o];
+                for (int i = 0; i < numSlots; ++i)
+                    VK_CHECK(env.vkd.setPrivateData(*device, getObjectType<typename Object::Type>(),
+                                                    HandleToInt(obj.get()), **slots[i], i * i * i + o * o + 1));
+            }
+            for (int o = 0; o < 4; ++o)
+            {
+                auto &obj = *objs[o];
+                for (int i = 0; i < numSlots; ++i)
+                {
+                    data = 1234;
+                    env.vkd.getPrivateData(*device, getObjectType<typename Object::Type>(), HandleToInt(obj.get()),
+                                           **slots[i], &data);
+                    if (data != (uint64_t)(i * i * i + o * o + 1))
+                        return tcu::TestStatus::fail("Didn't read back set value");
+                }
+            }
+
+            // Test private data for the private data objects
+            for (int o = 0; o < numSlots; ++o)
+            {
+                auto &obj = **slots[o];
+                for (int i = 0; i < numSlots; ++i)
+                {
+                    data = 1234;
+                    env.vkd.getPrivateData(*device, VK_OBJECT_TYPE_PRIVATE_DATA_SLOT_EXT,
+                                           HandleToInt<VkPrivateDataSlotEXT>(obj), **slots[i], &data);
+                    if (data != 0)
+                        return tcu::TestStatus::fail("Expected initial value of zero");
+                }
+            }
+            for (int o = 0; o < numSlots; ++o)
+            {
+                auto &obj = **slots[o];
+                for (int i = 0; i < numSlots; ++i)
+                    VK_CHECK(env.vkd.setPrivateData(*device, VK_OBJECT_TYPE_PRIVATE_DATA_SLOT_EXT,
+                                                    HandleToInt<VkPrivateDataSlotEXT>(obj), **slots[i],
+                                                    i * i * i + o * o + 1));
+            }
+            for (int o = 0; o < numSlots; ++o)
+            {
+                auto &obj = **slots[o];
+                for (int i = 0; i < numSlots; ++i)
+                {
+                    data = 1234;
+                    env.vkd.getPrivateData(*device, VK_OBJECT_TYPE_PRIVATE_DATA_SLOT_EXT,
+                                           HandleToInt<VkPrivateDataSlotEXT>(obj), **slots[i], &data);
+                    if (data != (uint64_t)(i * i * i + o * o + 1))
+                        return tcu::TestStatus::fail("Didn't read back set value");
+                }
+            }
+
+            // Test private data for the device
+            for (int i = 0; i < numSlots; ++i)
+            {
+                data = 1234;
+                env.vkd.getPrivateData(*device, VK_OBJECT_TYPE_DEVICE, (uint64_t)(uintptr_t)(*device), **slots[i],
+                                       &data);
+                if (data != 0)
+                    return tcu::TestStatus::fail("Expected initial value of zero for device");
+            }
+            for (int i = 0; i < numSlots; ++i)
+                VK_CHECK(env.vkd.setPrivateData(*device, VK_OBJECT_TYPE_DEVICE, (uint64_t)(uintptr_t)(*device),
+                                                **slots[i], i * i * i + r * r + 1));
+            for (int i = 0; i < numSlots; ++i)
+            {
+                data = 1234;
+                env.vkd.getPrivateData(*device, VK_OBJECT_TYPE_DEVICE, (uint64_t)(uintptr_t)(*device), **slots[i],
+                                       &data);
+                if (data != (uint64_t)(i * i * i + r * r + 1))
+                    return tcu::TestStatus::fail("Didn't read back set value from device");
+            }
+
+            // Destroy and realloc slots for the next iteration
+            slots.clear();
+            for (int i = 0; i < numSlots; ++i)
+            {
+                Move<VkPrivateDataSlotEXT> s = createPrivateDataSlot(env.vkd, *device, &createInfo, nullptr);
+                slots.push_back(PrivateDataSlotSp(new PrivateDataSlotUp(s)));
+            }
+        }
+    }
+
+    return tcu::TestStatus::pass("Ok");
+}
+
+template <typename Object>
+class PrivateDataTestCase : public TestCase
+{
+public:
+    PrivateDataTestCase(tcu::TestContext &testCtx, const std::string &name, const typename Object::Parameters &params)
+        : TestCase(testCtx, name)
+        , m_params(params)
+    {
+    }
+
+    void checkSupport(Context &context) const override
+    {
+        if (!context.getPrivateDataFeatures().privateData)
+            TCU_THROW(NotSupportedError, "privateData not supported");
+
+        if constexpr (std::is_same_v<Object, ImageView>)
+            checkImageCubeArraySupport(context, m_params);
+        if constexpr (std::is_same_v<Object, Event>)
+            checkEventSupport(context, m_params);
+    }
+
+    void initPrograms(SourceCollections &dst) const override
+    {
+        DE_UNREF(dst);
+        if constexpr (std::is_same_v<Object, ShaderModule> ||    //
+                      std::is_same_v<Object, ComputePipeline> || //
+                      std::is_same_v<Object, GraphicsPipeline>)
+        {
+            Object::initPrograms(dst, m_params);
+        }
+    }
+
+    TestInstance *createInstance(Context &context) const override
+    {
+        auto &sharedDevices = tcu::retrieveSharedResource<SharedPrivateDataDevices>(this);
+        sharedDevices.setup(context);
+        return new PrivateDataTestInstance<Object>(context, m_params, sharedDevices);
+    }
+
+private:
+    const typename Object::Parameters m_params;
+};
+
+class PrivateDataTestGroup : public tcu::TestCaseGroup
+{
+public:
+    PrivateDataTestGroup(tcu::TestContext &testCtx, const char *name, const CaseDescriptions &cases)
+        : tcu::TestCaseGroup(testCtx, name)
+        , m_cases(cases)
+    {
+    }
+
+    void init(void) override;
+
+protected:
+    template <typename Object>
+    void addPrivateDataCases(const CaseDescription<Object> &cases);
+
+private:
+    const CaseDescriptions m_cases;
+};
+
+void PrivateDataTestGroup::init(void)
+{
+    setSharedResource(std::make_unique<SharedPrivateDataDevices>());
+
+    // keep the same case order as createTests
+    addPrivateDataCases(m_cases.deviceMemory);
+    addPrivateDataCases(m_cases.buffer);
+    addPrivateDataCases(m_cases.bufferView);
+    addPrivateDataCases(m_cases.image);
+    addPrivateDataCases(m_cases.imageView);
+    addPrivateDataCases(m_cases.semaphore);
+    addPrivateDataCases(m_cases.event);
+    addPrivateDataCases(m_cases.fence);
+    addPrivateDataCases(m_cases.queryPool);
+    addPrivateDataCases(m_cases.sampler);
+    addPrivateDataCases(m_cases.shaderModule);
+    addPrivateDataCases(m_cases.pipelineCache);
+    addPrivateDataCases(m_cases.pipelineLayout);
+    addPrivateDataCases(m_cases.renderPass);
+    addPrivateDataCases(m_cases.graphicsPipeline);
+    addPrivateDataCases(m_cases.computePipeline);
+    addPrivateDataCases(m_cases.descriptorSetLayout);
+    addPrivateDataCases(m_cases.descriptorPool);
+    addPrivateDataCases(m_cases.descriptorSet);
+    addPrivateDataCases(m_cases.framebuffer);
+    addPrivateDataCases(m_cases.commandPool);
+    addPrivateDataCases(m_cases.commandBuffer);
+}
+
+template <typename Object>
+void PrivateDataTestGroup::addPrivateDataCases(const CaseDescription<Object> &cases)
+{
+    tcu::TestContext &testCtx = getTestContext();
+    for (const auto *cur = cases.paramsBegin; cur != cases.paramsEnd; ++cur)
+        addChild(new PrivateDataTestCase<Object>(testCtx, cur->name, cur->parameters));
+}
+
+#endif // CTS_USES_VULKANSC
 
 } // namespace
 
@@ -3994,43 +4060,37 @@ tcu::TestCaseGroup *createObjectManagementTests(tcu::TestContext &testCtx)
 #endif // CTS_USES_VULKANSC
 
 #ifndef CTS_USES_VULKANSC
-    // Removed from Vulkan SC test set: VK_EXT_private_data extension does not exist in Vulkan SC
-    const CaseDescriptions s_privateDataResourcesGroup = {
+    // VK_EXT_private_data extension does not exist in Vulkan SC
+    const CaseDescriptions s_privateDataResourcesGroup{
         EMPTY_CASE_DESC(Instance),    // Does not make sense
         EMPTY_CASE_DESC(Device),      // Device is tested in each object test
         EMPTY_CASE_DESC(DeviceGroup), // Device is tested in each object test
-        CASE_DESC(createPrivateDataTest<DeviceMemory>, s_deviceMemCases, checkPrivateDataSupport<DeviceMemory>),
-        CASE_DESC(createPrivateDataTest<Buffer>, s_bufferCases, checkPrivateDataSupport<Buffer>),
-        CASE_DESC(createPrivateDataTest<BufferView>, s_bufferViewCases, checkPrivateDataSupport<BufferView>),
-        CASE_DESC(createPrivateDataTest<Image>, s_imageCases, checkPrivateDataSupport<Image>),
-        CASE_DESC(createPrivateDataTest<ImageView>, s_imageViewCases, checkPrivateDataSupport<ImageView>),
-        CASE_DESC(createPrivateDataTest<Semaphore>, s_semaphoreCases, checkPrivateDataSupport<Semaphore>),
-        CASE_DESC(createPrivateDataTest<Event>, s_eventCases, checkPrivateDataSupport<Event>),
-        CASE_DESC(createPrivateDataTest<Fence>, s_fenceCases, checkPrivateDataSupport<Fence>),
-        CASE_DESC(createPrivateDataTest<QueryPool>, s_queryPoolCases, checkPrivateDataSupport<QueryPool>),
-        CASE_DESC(createPrivateDataTest<ShaderModule>, s_shaderModuleCases, checkPrivateDataSupport<ShaderModule>),
-        CASE_DESC(createPrivateDataTest<PipelineCache>, s_pipelineCacheCases, checkPrivateDataSupport<PipelineCache>),
+        CASE_DESC({}, s_deviceMemCases, nullptr),
+        CASE_DESC({}, s_bufferCases, nullptr),
+        CASE_DESC({}, s_bufferViewCases, nullptr),
+        CASE_DESC({}, s_imageCases, nullptr),
+        CASE_DESC({}, s_imageViewCases, nullptr),
+        CASE_DESC({}, s_semaphoreCases, nullptr),
+        CASE_DESC({}, s_eventCases, nullptr),
+        CASE_DESC({}, s_fenceCases, nullptr),
+        CASE_DESC({}, s_queryPoolCases, nullptr),
+        CASE_DESC({}, s_shaderModuleCases, nullptr),
+        CASE_DESC({}, s_pipelineCacheCases, nullptr),
         EMPTY_CASE_DESC(MergedPipelineCache),
-        CASE_DESC(createPrivateDataTest<PipelineLayout>, s_pipelineLayoutCases,
-                  checkPrivateDataSupport<PipelineLayout>),
-        CASE_DESC(createPrivateDataTest<RenderPass>, s_renderPassCases, checkPrivateDataSupport<RenderPass>),
-        CASE_DESC(createPrivateDataTest<GraphicsPipeline>, s_graphicsPipelineCases,
-                  checkPrivateDataSupport<GraphicsPipeline>),
-        CASE_DESC(createPrivateDataTest<ComputePipeline>, s_computePipelineCases,
-                  checkPrivateDataSupport<ComputePipeline>),
-        CASE_DESC(createPrivateDataTest<DescriptorSetLayout>, s_descriptorSetLayoutCases,
-                  checkPrivateDataSupport<DescriptorSetLayout>),
-        CASE_DESC(createPrivateDataTest<Sampler>, s_samplerCases, checkPrivateDataSupport<Sampler>),
-        CASE_DESC(createPrivateDataTest<DescriptorPool>, s_descriptorPoolCases,
-                  checkPrivateDataSupport<DescriptorPool>),
-        CASE_DESC(createPrivateDataTest<DescriptorSet>, s_descriptorSetCases, checkPrivateDataSupport<DescriptorSet>),
-        CASE_DESC(createPrivateDataTest<Framebuffer>, s_framebufferCases, checkPrivateDataSupport<Framebuffer>),
-        CASE_DESC(createPrivateDataTest<CommandPool>, s_commandPoolCases, checkPrivateDataSupport<CommandPool>),
-        CASE_DESC(createPrivateDataTest<CommandBuffer>, s_commandBufferCases, checkPrivateDataSupport<CommandBuffer>),
+        CASE_DESC({}, s_pipelineLayoutCases, nullptr),
+        CASE_DESC({}, s_renderPassCases, nullptr),
+        CASE_DESC({}, s_graphicsPipelineCases, nullptr),
+        CASE_DESC({}, s_computePipelineCases, nullptr),
+        CASE_DESC({}, s_descriptorSetLayoutCases, nullptr),
+        CASE_DESC({}, s_samplerCases, nullptr),
+        CASE_DESC({}, s_descriptorPoolCases, nullptr),
+        CASE_DESC({}, s_descriptorSetCases, nullptr),
+        CASE_DESC({}, s_framebufferCases, nullptr),
+        CASE_DESC({}, s_commandPoolCases, nullptr),
+        CASE_DESC({}, s_commandBufferCases, nullptr),
     };
     // Multiple objects with private data
-    objectMgmtTests->addChild(
-        createTestGroup(testCtx, "private_data", createTests, s_privateDataResourcesGroup, cleanupGroup));
+    objectMgmtTests->addChild(new PrivateDataTestGroup(testCtx, "private_data", s_privateDataResourcesGroup));
 #endif // CTS_USES_VULKANSC
 
     return objectMgmtTests.release();
