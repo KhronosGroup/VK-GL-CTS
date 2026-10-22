@@ -41,6 +41,7 @@
 
 #include "deStringUtil.hpp"
 
+#include <array>
 #include <vector>
 
 using namespace vk;
@@ -88,8 +89,8 @@ static void checkImageCompressionControlSupport(Context &context, bool swapchain
 static void validate(const InstanceInterface &vki, const DeviceInterface &vkd, tcu::ResultCollector &results,
                      VkPhysicalDevice physicalDevice, VkDevice device, TestParams &testParams, VkImage image)
 {
-    constexpr VkImageAspectFlags planeAspects[]{VK_IMAGE_ASPECT_PLANE_0_BIT, VK_IMAGE_ASPECT_PLANE_1_BIT,
-                                                VK_IMAGE_ASPECT_PLANE_2_BIT};
+    constexpr std::array<VkImageAspectFlags, 3> planeAspects{VK_IMAGE_ASPECT_PLANE_0_BIT, VK_IMAGE_ASPECT_PLANE_1_BIT,
+                                                             VK_IMAGE_ASPECT_PLANE_2_BIT};
     const bool isYCbCr  = isYCbCrFormat(testParams.format);
     const int numPlanes = isYCbCr ? getPlaneCount(testParams.format) : 1;
     for (int planeIndex = 0; planeIndex < numPlanes; planeIndex++)
@@ -98,7 +99,7 @@ static void validate(const InstanceInterface &vki, const DeviceInterface &vkd, t
         // VUID-vkGetImageSubresourceLayout2-format-08886
         if (isYCbCr && numPlanes > 1)
         {
-            aspect = planeAspects[planeIndex];
+            aspect = planeAspects.at(planeIndex);
         }
 
         VkImageCompressionPropertiesEXT compressionProperties = initVulkanStructure();
@@ -173,7 +174,9 @@ static void validate(const InstanceInterface &vki, const DeviceInterface &vkd, t
 
             if (testParams.control.flags == VK_IMAGE_COMPRESSION_FIXED_RATE_EXPLICIT_EXT)
             {
-                uint32_t minRequestedRate = 1 << deCtz32(testParams.control.pFixedRateFlags[planeIndex]);
+                const VkImageCompressionFixedRateFlagsEXT requestedRates =
+                    testParams.control.pFixedRateFlags[planeIndex];
+                uint32_t minRequestedRate = requestedRates ? 1u << deCtz32(requestedRates) : 0u;
                 uint32_t actualRate       = compressionProperties.imageCompressionFixedRateFlags;
                 if (compressionProperties.imageCompressionFlags != VK_IMAGE_COMPRESSION_DISABLED_EXT &&
                     compressionProperties.imageCompressionFlags != VK_IMAGE_COMPRESSION_DEFAULT_EXT)
