@@ -1495,8 +1495,78 @@ public:
         }
     }
 
-private:
+protected:
     TestParams m_params;
+};
+
+// Zero-size source region is not a no-op: the sampled source color is replicated over the whole dst box
+class BlittingImagesZeroSrcExtent : public BlittingImages
+{
+public:
+    BlittingImagesZeroSrcExtent(Context &context, TestParams params) : BlittingImages(context, params)
+    {
+    }
+
+protected:
+    tcu::TestStatus checkTestResult(tcu::ConstPixelBufferAccess result) override;
+    void generateExpectedResult(void) override;
+};
+
+void BlittingImagesZeroSrcExtent::generateExpectedResult(void)
+{
+    const tcu::ConstPixelBufferAccess src = m_sourceTextureLevel->getAccess();
+    const tcu::ConstPixelBufferAccess dst = m_destinationTextureLevel->getAccess();
+
+    // Uniform source color
+    const tcu::Vec4 srcColor = src.getPixel(0, 0, 0);
+
+    m_expectedTextureLevel[0] = de::MovePtr<tcu::TextureLevel>(
+        new tcu::TextureLevel(dst.getFormat(), dst.getWidth(), dst.getHeight(), dst.getDepth()));
+    const tcu::PixelBufferAccess expected = m_expectedTextureLevel[0]->getAccess();
+    tcu::copy(expected, dst);
+
+    for (const auto &region : m_params.regions)
+    {
+        // Mirrored dst offsets form the same box
+        const VkOffset3D &dst0 = region.imageBlit.dstOffsets[0];
+        const VkOffset3D &dst1 = region.imageBlit.dstOffsets[1];
+        const tcu::IVec3 boxMin(de::min(dst0.x, dst1.x), de::min(dst0.y, dst1.y), de::min(dst0.z, dst1.z));
+        const tcu::IVec3 boxMax(de::max(dst0.x, dst1.x), de::max(dst0.y, dst1.y), de::max(dst0.z, dst1.z));
+        const tcu::IVec3 boxSize = boxMax - boxMin;
+
+        DE_ASSERT(boxSize.x() > 0 && boxSize.y() > 0 && boxSize.z() > 0);
+
+        tcu::clear(
+            tcu::getSubregion(expected, boxMin.x(), boxMin.y(), boxMin.z(), boxSize.x(), boxSize.y(), boxSize.z()),
+            srcColor);
+    }
+}
+
+tcu::TestStatus BlittingImagesZeroSrcExtent::checkTestResult(tcu::ConstPixelBufferAccess result)
+{
+    SlicedImageLogGuard slicedImageLogGuard(m_context.getTestContext().getLog());
+
+    const tcu::Vec4 threshold(0.01f);
+
+    if (!tcu::floatThresholdCompare(m_context.getTestContext().getLog(), "Compare", "Result comparison",
+                                    m_expectedTextureLevel[0]->getAccess(), result, threshold, tcu::COMPARE_LOG_RESULT))
+        return tcu::TestStatus::fail("Result image is incorrect");
+
+    return tcu::TestStatus::pass("Pass");
+}
+
+class BlitImageZeroSrcExtentTestCase : public BlitImageTestCase
+{
+public:
+    BlitImageZeroSrcExtentTestCase(tcu::TestContext &testCtx, const std::string &name, const TestParams params)
+        : BlitImageTestCase(testCtx, name, params)
+    {
+    }
+
+    TestInstance *createInstance(Context &context) const override
+    {
+        return new BlittingImagesZeroSrcExtent(context, m_params);
+    }
 };
 
 class BlittingMipmaps : public CopiesAndBlittingTestInstanceWithSparseSemaphore
@@ -3041,6 +3111,186 @@ void addBlittingImageSimpleWithoutScalingPartialTests(tcu::TestCaseGroup *group,
     addBlittingImageSimpleTests(group, params);
 }
 
+enum ZeroExtentAxisBits
+{
+    ZERO_EXTENT_AXIS_X = (1u << 0),
+    ZERO_EXTENT_AXIS_Y = (1u << 1),
+    ZERO_EXTENT_AXIS_Z = (1u << 2),
+};
+
+using ZeroExtentAxes = uint32_t;
+
+enum class ZeroExtentPosition
+{
+    START,  // Offset 0
+    MIDDLE, // Offset size / 2
+    END,    // Offset equal to image size
+};
+
+int32_t getZeroExtentOffset(ZeroExtentPosition position, uint32_t size)
+{
+    switch (position)
+    {
+    case ZeroExtentPosition::START:
+        return 0;
+    case ZeroExtentPosition::MIDDLE:
+        return static_cast<int32_t>(size / 2u);
+    case ZeroExtentPosition::END:
+        return static_cast<int32_t>(size);
+    default:
+        DE_ASSERT(false);
+        return 0;
+    }
+}
+
+// Source region is zero-size along zeroAxes and covers the whole image along the others
+VkImageBlit makeZeroSrcExtentBlit(const VkExtent3D &srcSize, ZeroExtentAxes zeroAxes, ZeroExtentPosition position,
+                                  const VkOffset3D &dstOffset0, const VkOffset3D &dstOffset1)
+{
+    VkOffset3D srcOffset0 = {0, 0, 0};
+    VkOffset3D srcOffset1 = {static_cast<int32_t>(srcSize.width), static_cast<int32_t>(srcSize.height),
+                             static_cast<int32_t>(srcSize.depth)};
+
+    if (zeroAxes & ZERO_EXTENT_AXIS_X)
+        srcOffset0.x = srcOffset1.x = getZeroExtentOffset(position, srcSize.width);
+
+    if (zeroAxes & ZERO_EXTENT_AXIS_Y)
+        srcOffset0.y = srcOffset1.y = getZeroExtentOffset(position, srcSize.height);
+
+    if (zeroAxes & ZERO_EXTENT_AXIS_Z)
+        srcOffset0.z = srcOffset1.z = getZeroExtentOffset(position, srcSize.depth);
+
+    const VkImageBlit imageBlit = {
+        defaultSourceLayer,       // VkImageSubresourceLayers srcSubresource;
+        {srcOffset0, srcOffset1}, // VkOffset3D srcOffsets[2];
+        defaultSourceLayer,       // VkImageSubresourceLayers dstSubresource;
+        {dstOffset0, dstOffset1}, // VkOffset3D dstOffsets[2];
+    };
+
+    return imageBlit;
+}
+
+// Red source, green destination: each dst box must turn red, the rest must stay green
+void addBlittingImageSimpleZeroSrcExtentTests(tcu::TestCaseGroup *group, TestParamsPtr paramsPtr)
+{
+    tcu::TestContext &testCtx = group->getTestContext();
+    TestParams params         = *paramsPtr;
+    DE_ASSERT(params.src.image.imageType == params.dst.image.imageType);
+    const bool is3D = (params.src.image.imageType == VK_IMAGE_TYPE_3D);
+
+    const int32_t size      = (is3D ? defaultHalfSize : defaultSize);
+    const int32_t quarter   = size / 4;
+    const int32_t eighth    = size / 8;
+    const uint32_t sizeU    = static_cast<uint32_t>(size);
+    const VkExtent3D extent = {sizeU, sizeU, (is3D ? sizeU : 1u)};
+
+    params.src.image.format   = VK_FORMAT_R8G8B8A8_UNORM;
+    params.dst.image.format   = VK_FORMAT_R8G8B8A8_UNORM;
+    params.src.image.extent   = extent;
+    params.dst.image.extent   = extent;
+    params.src.image.fillMode = FILL_MODE_RED;
+    params.dst.image.fillMode = FILL_MODE_GREEN;
+
+    // 3D only adds z, x and y are covered by 2D and multiple_regions
+    std::vector<std::pair<ZeroExtentAxes, const char *>> axesCases;
+    if (is3D)
+        axesCases.emplace_back(ZERO_EXTENT_AXIS_Z, "z");
+    else
+    {
+        axesCases.emplace_back(ZERO_EXTENT_AXIS_X, "x");
+        axesCases.emplace_back(ZERO_EXTENT_AXIS_Y, "y");
+    }
+
+    // Middle position is covered by multiple_regions
+    const struct
+    {
+        ZeroExtentPosition position;
+        const char *name;
+    } positionCases[] = {
+        {ZeroExtentPosition::START, "start"},
+        {ZeroExtentPosition::END, "end"},
+    };
+
+    // Cubic is 2D only
+    std::vector<std::pair<VkFilter, const char *>> filterCases = {
+        {VK_FILTER_NEAREST, "nearest"},
+        {VK_FILTER_LINEAR, "linear"},
+    };
+    if (!is3D)
+        filterCases.emplace_back(VK_FILTER_CUBIC_EXT, "cubic");
+
+    // Dst box in the middle, untouched texels on every side
+    const VkOffset3D dstOffset0 = {quarter, quarter, (is3D ? quarter : 0)};
+    const VkOffset3D dstOffset1 = {size - quarter, size - quarter, (is3D ? size - quarter : 1)};
+
+    for (const auto &filterCase : filterCases)
+    {
+        params.filter = filterCase.first;
+
+        for (const auto &axesCase : axesCases)
+            for (const auto &positionCase : positionCases)
+            {
+                CopyRegion region;
+                region.imageBlit =
+                    makeZeroSrcExtentBlit(extent, axesCase.first, positionCase.position, dstOffset0, dstOffset1);
+
+                params.regions.clear();
+                params.regions.push_back(region);
+
+                const std::string testName =
+                    std::string(axesCase.second) + "_" + positionCase.name + "_" + filterCase.second;
+                group->addChild(new BlitImageZeroSrcExtentTestCase(testCtx, testName, params));
+            }
+
+        // Ordinary and zero-size regions in one command, dst boxes do not overlap
+        {
+            const int32_t zNear = (is3D ? quarter : 1);
+            const int32_t zFar0 = (is3D ? size - eighth : 0);
+            const int32_t zFar1 = (is3D ? 2 * quarter + eighth : 1);
+
+            ZeroExtentAxes axes = (ZERO_EXTENT_AXIS_X | ZERO_EXTENT_AXIS_Y);
+            if (is3D)
+                axes = ZERO_EXTENT_AXIS_Z;
+
+            const struct
+            {
+                ZeroExtentAxes axes;
+                ZeroExtentPosition position;
+                VkOffset3D dst0;
+                VkOffset3D dst1;
+            } regionCases[] = {
+                {0u, ZeroExtentPosition::START, {0, 0, 0}, {quarter, quarter, zNear}},
+                {ZERO_EXTENT_AXIS_X,
+                 ZeroExtentPosition::START,
+                 {quarter + eighth, 0, 0},
+                 {2 * quarter + eighth, quarter, zNear}},
+                // Mirrored x
+                {ZERO_EXTENT_AXIS_Y,
+                 ZeroExtentPosition::END,
+                 {quarter, quarter + eighth, 0},
+                 {0, 2 * quarter + eighth, zNear}},
+                // Mirrored y (and z for 3D)
+                {axes,
+                 ZeroExtentPosition::MIDDLE,
+                 {2 * quarter + eighth, size - eighth, zFar0},
+                 {size - eighth, 2 * quarter + eighth, zFar1}},
+            };
+
+            params.regions.clear();
+            for (const auto &regionCase : regionCases)
+            {
+                CopyRegion region;
+                region.imageBlit = makeZeroSrcExtentBlit(extent, regionCase.axes, regionCase.position, regionCase.dst0,
+                                                         regionCase.dst1);
+                params.regions.push_back(region);
+            }
+
+            group->addChild(new BlitImageZeroSrcExtentTestCase(
+                testCtx, std::string("multiple_regions_") + filterCase.second, params));
+        }
+    }
+}
+
 void addBlittingImageSimpleTests(tcu::TestCaseGroup *group, AllocationKind allocationKind, uint32_t extensionFlags)
 {
     TestParams params;
@@ -3064,6 +3314,7 @@ void addBlittingImageSimpleTests(tcu::TestCaseGroup *group, AllocationKind alloc
     addTestGroup(group, "scaling_whole2", addBlittingImageSimpleScalingWhole2Tests, params2D);
     addTestGroup(group, "scaling_and_offset", addBlittingImageSimpleScalingAndOffsetTests, params2D);
     addTestGroup(group, "without_scaling_partial", addBlittingImageSimpleWithoutScalingPartialTests, params2D);
+    addTestGroup(group, "src_zero_extent", addBlittingImageSimpleZeroSrcExtentTests, params2D);
 
     params.src.image.imageType = VK_IMAGE_TYPE_3D;
     params.dst.image.imageType = VK_IMAGE_TYPE_3D;
@@ -3078,6 +3329,7 @@ void addBlittingImageSimpleTests(tcu::TestCaseGroup *group, AllocationKind alloc
     addTestGroup(group, "scaling_whole2_3d", addBlittingImageSimpleScalingWhole2Tests, params3D);
     addTestGroup(group, "scaling_and_offset_3d", addBlittingImageSimpleScalingAndOffsetTests, params3D);
     addTestGroup(group, "without_scaling_partial_3d", addBlittingImageSimpleWithoutScalingPartialTests, params3D);
+    addTestGroup(group, "src_zero_extent_3d", addBlittingImageSimpleZeroSrcExtentTests, params3D);
 
     params.src.image.imageType = VK_IMAGE_TYPE_3D;
     params.dst.image.imageType = VK_IMAGE_TYPE_2D;

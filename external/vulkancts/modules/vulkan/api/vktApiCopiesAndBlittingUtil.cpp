@@ -1227,6 +1227,17 @@ void CopiesAndBlittingTestInstance::generateBuffer(tcu::PixelBufferAccess buffer
                         buffer.setPixel(redColor, x, y, z);
                     break;
 
+                case FILL_MODE_GREEN:
+                    if (tcu::isCombinedDepthStencilType(buffer.getFormat().type))
+                    {
+                        buffer.setPixDepth(greenColor[0], x, y, z);
+                        if (tcu::hasStencilComponent(buffer.getFormat().order))
+                            buffer.setPixStencil((int)greenColor[3], x, y, z);
+                    }
+                    else
+                        buffer.setPixel(greenColor, x, y, z);
+                    break;
+
                 case FILL_MODE_RANDOM_GRAY:
                 {
                     if (de::contains(formats::signedAndUnsignedFloatFormats, m_params.src.image.format) ||
