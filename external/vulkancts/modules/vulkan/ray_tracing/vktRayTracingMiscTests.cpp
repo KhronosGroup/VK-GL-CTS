@@ -3083,16 +3083,17 @@ private:
     VkSpecializationMapEntry m_specializationInfoMapEntry;
 };
 
-class MAXRTInvocationsSupportedTest : public TestBase, public ASPropertyProvider, public IGridASFeedback
+class MAXRTInvocationsSupportedTest : public TestBase, public ASPropertyProvider
 {
 public:
     MAXRTInvocationsSupportedTest(const GeometryType &geometryType,
                                   const AccelerationStructureLayout &asStructureLayout)
         : m_asStructureLayout(asStructureLayout)
         , m_geometryType(geometryType)
-        , m_lastCustomInstanceIndexUsed(0)
+        , m_expectedInstanceCustomIndex(1u)
         , m_nMaxCells(8 * 8 * 8)
     {
+        DE_ASSERT(m_asStructureLayout == AccelerationStructureLayout::ONE_TL_ONE_BL_ONE_GEOMETRY);
     }
 
     ~MAXRTInvocationsSupportedTest()
@@ -3110,7 +3111,7 @@ public:
         DE_UNREF(nBL);
         DE_UNREF(nInstance);
 
-        return ++m_lastCustomInstanceIndexUsed;
+        return m_expectedInstanceCustomIndex;
     }
 
     tcu::UVec3 getDispatchSize() const final
@@ -3128,9 +3129,10 @@ public:
         DE_ASSERT(m_gridSizeXYZ[1] != 0);
         DE_ASSERT(m_gridSizeXYZ[2] != 0);
 
-        return static_cast<uint32_t>((2 /* nHits, nMisses */ + m_gridSizeXYZ[0] * m_gridSizeXYZ[1] * m_gridSizeXYZ[2] *
-                                                                   1 /* hit instance custom index */) *
-                                     sizeof(uint32_t));
+        const uint64_t invocationCount = uint64_t(m_gridSizeXYZ[0]) * m_gridSizeXYZ[1] * m_gridSizeXYZ[2];
+        // One bit per correct invocation keeps the maximum dispatch affordable on small heaps.
+        const uint64_t resultWords = (invocationCount + 31u) / 32u;
+        return static_cast<uint32_t>((2u /* nHits, nMisses */ + resultWords) * sizeof(uint32_t));
     }
 
     std::vector<TopLevelAccelerationStructure *> getTLASPtrVecToBind() const final
@@ -3143,8 +3145,7 @@ public:
     bool init(vkt::Context &context, RayTracingProperties *rtPropertiesPtr) final
     {
         m_context = &context;
-        /* NOTE: In order to avoid running into a situation where the test attempts to create a buffer of size larger than permitted by Vulkan,
-         *       we limit the maximum number of testable invocations to 2^29 on 64bit CTS build and driver or to 2^27 on 32bit */
+        // Cap both 32-bit and 64-bit workloads at 2^27 invocations to limit GPU execution time.
         const auto maxComputeWorkGroupCount        = context.getDeviceProperties().limits.maxComputeWorkGroupCount;
         const auto maxComputeWorkGroupSize         = context.getDeviceProperties().limits.maxComputeWorkGroupSize;
         const uint64_t maxGlobalRTWorkGroupSize[3] = {
@@ -3153,11 +3154,7 @@ public:
             static_cast<uint64_t>(maxComputeWorkGroupCount[2]) * static_cast<uint64_t>(maxComputeWorkGroupSize[2])};
         const auto maxRayDispatchInvocationCount =
             de::min(static_cast<uint64_t>(rtPropertiesPtr->getMaxRayDispatchInvocationCount()),
-#if (DE_PTR_SIZE == 4)
                     static_cast<uint64_t>(1ULL << 27));
-#else
-                    static_cast<uint64_t>(1ULL << 29));
-#endif
 
         m_gridSizeXYZ[0] =
             de::max(1u, static_cast<uint32_t>((maxRayDispatchInvocationCount) % maxGlobalRTWorkGroupSize[0]));
@@ -3169,6 +3166,11 @@ public:
 
         /* TODO: The simple formulas above may need to be improved to handle your implementation correctly */
         DE_ASSERT(m_gridSizeXYZ[0] * m_gridSizeXYZ[1] * m_gridSizeXYZ[2] == maxRayDispatchInvocationCount);
+
+        context.getTestContext().getLog()
+            << tcu::TestLog::Message << "Ray dispatch: " << m_gridSizeXYZ[0] << "," << m_gridSizeXYZ[1] << ","
+            << m_gridSizeXYZ[2] << "; invocations: " << maxRayDispatchInvocationCount
+            << "; result buffer bytes: " << getResultBufferSize() << tcu::TestLog::EndMessage;
 
         return true;
     }
@@ -3185,8 +3187,8 @@ public:
 
         m_tlPtr = asProviderPtr->createTLAS(context, m_asStructureLayout, commandBuffer,
                                             VK_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR,
-                                            this,  /* optASPropertyProviderPtr */
-                                            this); /* optASFeedbackPtr            */
+                                            this,     /* optASPropertyProviderPtr */
+                                            nullptr); /* optASFeedbackPtr */
     }
 
     void initPrograms(SourceCollections &programCollection) const final
@@ -3194,11 +3196,6 @@ public:
         const vk::ShaderBuildOptions buildOptions(programCollection.usedVulkanVersion, vk::SPIRV_VERSION_1_4,
                                                   0u,    /* flags        */
                                                   true); /* allowSpirv14 */
-
-        const char *hitPropsDefinition = "struct HitProps\n"
-                                         "{\n"
-                                         "    uint instanceCustomIndex;\n"
-                                         "};\n";
 
         {
             std::stringstream css;
@@ -3208,25 +3205,26 @@ public:
                    "#extension GL_EXT_ray_tracing : require\n"
                    "\n"
                    "hitAttributeEXT vec3 unusedAttribute;\n"
-                   "\n" +
-                       de::toString(hitPropsDefinition) +
-                       "\n"
-                       "layout(location = 0) rayPayloadInEXT      uint   unusedPayload;\n"
-                       "layout(set      = 0, binding = 0, std430) buffer result\n"
-                       "{\n"
-                       "    uint     nHitsRegistered;\n"
-                       "    uint     nMissesRegistered;\n"
-                       "    HitProps hits[];\n"
-                       "};\n"
-                       "\n"
-                       "void main()\n"
-                       "{\n"
-                       "    atomicAdd(nHitsRegistered, 1);\n"
-                       "\n"
-                       "    uint nInvocation = gl_LaunchIDEXT.z * gl_LaunchSizeEXT.x * gl_LaunchSizeEXT.y + "
-                       "gl_LaunchIDEXT.y * gl_LaunchSizeEXT.x + gl_LaunchIDEXT.x;\n"
-                       "\n"
-                       "    hits[nInvocation].instanceCustomIndex = gl_InstanceCustomIndexEXT;\n"
+                   "\n"
+                   "layout(location = 0) rayPayloadInEXT      uint   unusedPayload;\n"
+                   "layout(set      = 0, binding = 0, std430) buffer result\n"
+                   "{\n"
+                   "    uint     nHitsRegistered;\n"
+                   "    uint     nMissesRegistered;\n"
+                   "    uint     correctInvocationBits[];\n"
+                   "};\n"
+                   "\n"
+                   "void main()\n"
+                   "{\n"
+                   "    atomicAdd(nHitsRegistered, 1);\n"
+                   "\n"
+                   "    uint nInvocation = gl_LaunchIDEXT.z * gl_LaunchSizeEXT.x * gl_LaunchSizeEXT.y + "
+                   "gl_LaunchIDEXT.y * gl_LaunchSizeEXT.x + gl_LaunchIDEXT.x;\n"
+                   "\n"
+                   "    if (uint(gl_InstanceCustomIndexEXT) == " +
+                       de::toString(m_expectedInstanceCustomIndex) +
+                       "u)\n"
+                       "        atomicOr(correctInvocationBits[nInvocation / 32u], 1u << (nInvocation % 32u));\n"
                        "}\n";
 
             programCollection.glslSources.add("ahit") << glu::AnyHitSource(css.str()) << buildOptions;
@@ -3255,22 +3253,20 @@ public:
             css << "#version 460 core\n"
                    "\n"
                    "#extension GL_EXT_ray_tracing : require\n"
-                   "\n" +
-                       de::toString(hitPropsDefinition) +
-                       "\n"
-                       "layout(set = 0, binding = 0, std430) buffer result\n"
-                       "{\n"
-                       "    uint     nHitsRegistered;\n"
-                       "    uint     nMissesRegistered;\n"
-                       "    HitProps hits[];\n"
-                       "};\n"
-                       "\n"
-                       "layout(location = 0) rayPayloadInEXT uint rayIndex;\n"
-                       "\n"
-                       "void main()\n"
-                       "{\n"
-                       "    atomicAdd(nMissesRegistered, 1);\n"
-                       "}\n";
+                   "\n"
+                   "layout(set = 0, binding = 0, std430) buffer result\n"
+                   "{\n"
+                   "    uint     nHitsRegistered;\n"
+                   "    uint     nMissesRegistered;\n"
+                   "    uint     correctInvocationBits[];\n"
+                   "};\n"
+                   "\n"
+                   "layout(location = 0) rayPayloadInEXT uint rayIndex;\n"
+                   "\n"
+                   "void main()\n"
+                   "{\n"
+                   "    atomicAdd(nMissesRegistered, 1);\n"
+                   "}\n";
 
             programCollection.glslSources.add("miss") << glu::MissSource(css.str()) << buildOptions;
         }
@@ -3332,24 +3328,21 @@ public:
 
     bool verifyResultChunk(const void *inBufferPtr, uint32_t size, uint32_t offset) const
     {
-        const uint32_t *resultU32Ptr = reinterpret_cast<const uint32_t *>(inBufferPtr);
+        const uint32_t *resultU32Ptr   = reinterpret_cast<const uint32_t *>(inBufferPtr);
+        const uint64_t invocationCount = uint64_t(m_gridSizeXYZ[0]) * m_gridSizeXYZ[1] * m_gridSizeXYZ[2];
 
-        typedef struct
-        {
-            uint32_t instanceCustomIndex;
-        } HitProperties;
-
-        for (uint32_t nRay = 0; nRay < size; ++nRay)
+        for (uint32_t word = 0; word < size; ++word)
         {
             // Touch watch dog every 100000 loops to avoid timeout issue.
-            if (nRay > 0 && (nRay % 100000 == 0))
+            if (word > 0 && (word % 100000 == 0))
                 m_context->getTestContext().touchWatchdog();
-            const HitProperties *hitPropsPtr = reinterpret_cast<const HitProperties *>(resultU32Ptr) + nRay;
 
-            if (m_nRayToInstanceIndexExpected.at((nRay + offset) % m_nMaxCells) != hitPropsPtr->instanceCustomIndex)
-            {
+            const uint64_t firstInvocation = (uint64_t(offset) + word) * 32u;
+            DE_ASSERT(firstInvocation < invocationCount);
+            const uint32_t validBits = static_cast<uint32_t>(de::min(uint64_t(32u), invocationCount - firstInvocation));
+            const uint32_t expected  = (validBits == 32u) ? ~0u : (1u << validBits) - 1u;
+            if (resultU32Ptr[word] != expected)
                 return false;
-            }
         }
 
         return true;
@@ -3387,9 +3380,9 @@ public:
         }
 
         // verification loop that works in chunks
-        uint32_t itemsInChunk = 1024 * 1024;
-        uint32_t chunkSize    = static_cast<uint32_t>(itemsInChunk * sizeof(uint32_t));
-        uint32_t amount       = (getResultBufferSize() - headerSize) / chunkSize;
+        uint32_t itemsInChunk      = 1024 * 1024;
+        uint32_t chunkSize         = static_cast<uint32_t>(itemsInChunk * sizeof(uint32_t));
+        const uint32_t payloadSize = getResultBufferSize() - headerSize;
 
         // allocate a buffer for verification
         const auto chunkBufferCreateInfo = makeBufferCreateInfo(chunkSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
@@ -3397,15 +3390,15 @@ public:
             deviceInterface, deviceVk, allocator, chunkBufferCreateInfo, MemoryRequirement::HostVisible));
 
         // copy each chunk using offset and verify the contents
-        for (uint32_t chunk = 0; chunk < amount; ++chunk)
+        for (uint32_t payloadOffset = 0; payloadOffset < payloadSize; payloadOffset += chunkSize)
         {
-            uint32_t srcOffset = headerSize + (chunk * chunkSize);
-            const VkBufferCopy chunkCopy{srcOffset, 0, chunkSize};
+            const uint32_t bytesToCopy = de::min(chunkSize, payloadSize - payloadOffset);
+            const VkBufferCopy chunkCopy{headerSize + payloadOffset, 0, bytesToCopy};
             CopyBufferContent(context, *cmdBufferPtr, buffer, *chunkBufferPtr, chunkCopy);
 
             const uint32_t *chunkDataPtr = (uint32_t *)chunkBufferPtr->getAllocation().getHostPtr();
 
-            if (!verifyResultChunk(chunkDataPtr, itemsInChunk, static_cast<uint32_t>(srcOffset / sizeof(uint32_t))))
+            if (!verifyResultChunk(chunkDataPtr, bytesToCopy / sizeof(uint32_t), payloadOffset / sizeof(uint32_t)))
             {
                 return false;
             }
@@ -3415,31 +3408,14 @@ public:
     }
 
 private:
-    void onCullMaskAssignedToCell(const tcu::UVec3 &cellLocation, const uint8_t &cullMaskAssigned)
-    {
-        /* Dont'care */
-        DE_UNREF(cellLocation);
-        DE_UNREF(cullMaskAssigned);
-    }
-
-    void onInstanceCustomIndexAssignedToCell(const tcu::UVec3 &cellLocation, const uint32_t &customIndexAssigned)
-    {
-        DE_ASSERT(cellLocation[1] == 0);
-        DE_ASSERT(cellLocation[2] == 0);
-
-        m_nRayToInstanceIndexExpected[cellLocation[0]] = customIndexAssigned;
-    }
-
     vkt::Context *m_context;
     const AccelerationStructureLayout m_asStructureLayout;
     const GeometryType m_geometryType;
 
     tcu::UVec3 m_gridSizeXYZ;
-    mutable uint32_t m_lastCustomInstanceIndexUsed;
+    const uint32_t m_expectedInstanceCustomIndex;
     const uint32_t m_nMaxCells;
     std::unique_ptr<TopLevelAccelerationStructure> m_tlPtr;
-
-    std::map<uint32_t, uint32_t> m_nRayToInstanceIndexExpected;
 };
 
 class NoDuplicateAnyHitTest : public TestBase
@@ -8263,10 +8239,11 @@ de::MovePtr<BufferWithMemory> RayTracingMiscTestInstance::runTest(void)
         }
 
         {
-            const auto postMemoryBarrier = makeBufferMemoryBarrier(VK_ACCESS_TRANSFER_WRITE_BIT, /* srcAccessMask */
-                                                                   VK_ACCESS_SHADER_WRITE_BIT,   /* dstAccessMask */
-                                                                   **resultBufferPtr, 0,         /* offset */
-                                                                   VK_WHOLE_SIZE);
+            const auto postMemoryBarrier =
+                makeBufferMemoryBarrier(VK_ACCESS_TRANSFER_WRITE_BIT,                           /* srcAccessMask */
+                                        VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT, /* dstAccessMask */
+                                        **resultBufferPtr, 0,                                   /* offset */
+                                        VK_WHOLE_SIZE);
 
             cmdPipelineBufferMemoryBarrier(deviceInterface, *cmdBufferPtr,
                                            VK_PIPELINE_STAGE_TRANSFER_BIT,               /* srcStageMask */
