@@ -83,6 +83,7 @@ dEQP-VK.compute.pipeline.basic.unbound_dynamic_buffer_descriptor_set
 dEQP-VK.compute.pipeline.basic.undefined_values
 dEQP-VK.compute.pipeline.basic.vec2_nclamp_nan_component
 dEQP-VK.compute.pipeline.basic.webgl_spirv_loop
+dEQP-VK.compute.pipeline.basic.workgroup_vec4h_align
 dEQP-VK.compute.pipeline.basic.write_multiple_arr_multiple_groups
 dEQP-VK.compute.pipeline.basic.write_multiple_arr_single_invocation
 dEQP-VK.compute.pipeline.basic.write_multiple_unsized_arr_multiple_groups

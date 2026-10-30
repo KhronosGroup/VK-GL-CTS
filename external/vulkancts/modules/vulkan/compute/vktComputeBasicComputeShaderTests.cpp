@@ -6109,6 +6109,22 @@ tcu::TestCaseGroup *createBasicComputeShaderTests(tcu::TestContext &testCtx,
 
         {
             cts_amber::AmberTestCase *testCase = cts_amber::createAmberTestCase(
+                testCtx, "workgroup_vec4h_align", "Test vec4h alignment in workgroup memory", "compute",
+                "workgroup_vec4h_align.amber");
+            testCase->addRequirement("VK_KHR_shader_float16_int8");
+            testCase->addRequirement("VK_KHR_16bit_storage");
+            testCase->addRequirement("VK_KHR_storage_buffer_storage_class");
+            testCase->addRequirement("VK_KHR_spirv_1_4");
+            testCase->addRequirement("Float16Int8Features.shaderFloat16");
+            testCase->addRequirement("Storage16BitFeatures.storageBuffer16BitAccess");
+            vk::SpirVAsmBuildOptions asmOptions(VK_MAKE_API_VERSION(0, 1, 1, 0), vk::SPIRV_VERSION_1_4);
+            asmOptions.supports_VK_KHR_spirv_1_4 = true;
+            testCase->setSpirVAsmBuildOptions(asmOptions);
+            basicComputeTests->addChild(testCase);
+        }
+
+        {
+            cts_amber::AmberTestCase *testCase = cts_amber::createAmberTestCase(
                 testCtx, "pk_immediate", "Immediate/inline arguments to packed 16-bit operations", "compute",
                 "pk-immediate.amber");
             testCase->addRequirement("Storage16BitFeatures.storageBuffer16BitAccess");
