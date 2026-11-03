@@ -11213,10 +11213,10 @@ struct ConvertCase
 {
     ConvertCase(const string &instruction, ConversionDataType from, ConversionDataType to, int64_t number,
                 bool separateOutput = false, int64_t outputNumber = 0, const char *suffix = nullptr,
-                bool useStorageExt = true)
+                bool useStorageExt = true, uint32_t elements = 1)
         : m_fromType(from)
         , m_toType(to)
-        , m_elements(1)
+        , m_elements(elements)
         , m_useStorageExt(useStorageExt)
         , m_name(getTestName(from, to, suffix))
     {
@@ -11224,8 +11224,8 @@ struct ConvertCase
         string decl;
         string exts;
 
-        m_asmTypes["inStorageType"]  = getAsmTypeName(from);
-        m_asmTypes["outStorageType"] = getAsmTypeName(to);
+        m_asmTypes["inStorageType"]  = getAsmTypeName(from, m_elements);
+        m_asmTypes["outStorageType"] = getAsmTypeName(to, m_elements);
         m_asmTypes["inCast"]         = "OpCopyObject";
         m_asmTypes["outCast"]        = "OpCopyObject";
         // If the storage extensions are being avoided, tests instead uses
@@ -11918,6 +11918,8 @@ void createConvertCases(vector<ConvertCase> &testCases, const string &instructio
             ConvertCase(instruction, DATA_TYPE_SIGNED_8, DATA_TYPE_FLOAT_16, -12, true, 0xCA00, "m21", false));
         testCases.push_back(
             ConvertCase(instruction, DATA_TYPE_SIGNED_8, DATA_TYPE_FLOAT_32, -21, true, 0xC1A80000, "m21"));
+        testCases.push_back(ConvertCase(instruction, DATA_TYPE_UNSIGNED_8, DATA_TYPE_FLOAT_32, 235, true, 0xC1A80000,
+                                        "vec2_m21", true, 2));
         testCases.push_back(
             ConvertCase(instruction, DATA_TYPE_SIGNED_8, DATA_TYPE_FLOAT_64, -99, true, 0xC058C00000000000ull, "m99"));
 

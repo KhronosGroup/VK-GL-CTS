@@ -1774,6 +1774,7 @@ dEQP-VK.spirv_assembly.instruction.compute.compute_shader_derivatives.task.deriv
 dEQP-VK.spirv_assembly.instruction.compute.compute_shader_derivatives.task.derivative_value.normal.vec4_float32.quads.4_8_1
 dEQP-VK.spirv_assembly.instruction.compute.compute_shader_derivatives.task.derivative_value.normal.vec4_float32.quads.8_4_1
 dEQP-VK.spirv_assembly.instruction.compute.compute_shader_derivatives.task.derivative_value.normal.vec4_float32.quads.8_8_1
+dEQP-VK.spirv_assembly.instruction.compute.convertstof.uint8_to_float32_vec2_m21
 dEQP-VK.spirv_assembly.instruction.compute.expression_rearrangement.ftz_mul_add
 dEQP-VK.spirv_assembly.instruction.compute.expression_rearrangement.ftz_mul_add_no_contraction
 dEQP-VK.spirv_assembly.instruction.compute.expression_rearrangement.preserve_add
@@ -8965,6 +8966,11 @@ dEQP-VK.spirv_assembly.instruction.compute.variable_pointers.compute.opselect_di
 dEQP-VK.spirv_assembly.instruction.compute.vector_shuffle.float16_denorm
 dEQP-VK.spirv_assembly.instruction.compute.vector_shuffle.long_vector_shuffle
 dEQP-VK.spirv_assembly.instruction.demote_to_helper_invocation.statement_discard
+dEQP-VK.spirv_assembly.instruction.graphics.convertstof.uint8_to_float32_vec2_m21_frag
+dEQP-VK.spirv_assembly.instruction.graphics.convertstof.uint8_to_float32_vec2_m21_geom
+dEQP-VK.spirv_assembly.instruction.graphics.convertstof.uint8_to_float32_vec2_m21_tessc
+dEQP-VK.spirv_assembly.instruction.graphics.convertstof.uint8_to_float32_vec2_m21_tesse
+dEQP-VK.spirv_assembly.instruction.graphics.convertstof.uint8_to_float32_vec2_m21_vert
 dEQP-VK.spirv_assembly.instruction.graphics.float_controls.fp16.generated_args.inf_vselect_var_preserve_frag
 dEQP-VK.spirv_assembly.instruction.graphics.float_controls.fp16.generated_args.inf_vselect_var_preserve_nostorage_frag
 dEQP-VK.spirv_assembly.instruction.graphics.float_controls.fp16.generated_args.inf_vselect_var_preserve_nostorage_vert

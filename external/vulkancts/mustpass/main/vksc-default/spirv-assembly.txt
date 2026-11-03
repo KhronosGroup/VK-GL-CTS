@@ -2649,6 +2649,7 @@ dEQP-VKSC.spirv_assembly.instruction.compute.convertstof.int8_to_float32_min
 dEQP-VKSC.spirv_assembly.instruction.compute.convertstof.int8_to_float64_m99
 dEQP-VKSC.spirv_assembly.instruction.compute.convertstof.int8_to_float64_max
 dEQP-VKSC.spirv_assembly.instruction.compute.convertstof.int8_to_float64_min
+dEQP-VKSC.spirv_assembly.instruction.compute.convertstof.uint8_to_float32_vec2_m21
 dEQP-VKSC.spirv_assembly.instruction.compute.convertutof.uint16_to_float16_1234
 dEQP-VKSC.spirv_assembly.instruction.compute.convertutof.uint16_to_float16_max
 dEQP-VKSC.spirv_assembly.instruction.compute.convertutof.uint16_to_float32
@@ -11404,6 +11405,11 @@ dEQP-VKSC.spirv_assembly.instruction.graphics.convertstof.int8_to_float64_min_ge
 dEQP-VKSC.spirv_assembly.instruction.graphics.convertstof.int8_to_float64_min_tessc
 dEQP-VKSC.spirv_assembly.instruction.graphics.convertstof.int8_to_float64_min_tesse
 dEQP-VKSC.spirv_assembly.instruction.graphics.convertstof.int8_to_float64_min_vert
+dEQP-VKSC.spirv_assembly.instruction.graphics.convertstof.uint8_to_float32_vec2_m21_frag
+dEQP-VKSC.spirv_assembly.instruction.graphics.convertstof.uint8_to_float32_vec2_m21_geom
+dEQP-VKSC.spirv_assembly.instruction.graphics.convertstof.uint8_to_float32_vec2_m21_tessc
+dEQP-VKSC.spirv_assembly.instruction.graphics.convertstof.uint8_to_float32_vec2_m21_tesse
+dEQP-VKSC.spirv_assembly.instruction.graphics.convertstof.uint8_to_float32_vec2_m21_vert
 dEQP-VKSC.spirv_assembly.instruction.graphics.convertutof.uint16_to_float16_1234_frag
 dEQP-VKSC.spirv_assembly.instruction.graphics.convertutof.uint16_to_float16_1234_geom
 dEQP-VKSC.spirv_assembly.instruction.graphics.convertutof.uint16_to_float16_1234_tessc
