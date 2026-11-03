@@ -11778,6 +11778,7 @@ dEQP-VK.spirv_assembly.instruction.compute.physical_storage_buffer.ptr_access_ch
 dEQP-VK.spirv_assembly.instruction.compute.physical_storage_buffer.push_constants
 dEQP-VK.spirv_assembly.instruction.compute.physical_storage_buffer.push_constants_forward_ptrs
 dEQP-VK.spirv_assembly.instruction.compute.physical_storage_buffer.push_constants_function
+dEQP-VK.spirv_assembly.instruction.compute.physical_storage_buffer.struct_member_offset_ptr_to_u
 dEQP-VK.spirv_assembly.instruction.compute.pointer_parameter.buffer_memory
 dEQP-VK.spirv_assembly.instruction.compute.pointer_parameter.buffer_memory_variable_pointers
 dEQP-VK.spirv_assembly.instruction.compute.pointer_parameter.param_to_global

@@ -23,6 +23,8 @@
  *//*--------------------------------------------------------------------*/
 
 #include "vktSpvAsmPhysicalStorageBufferPointerTests.hpp"
+#include "vktSpvAsmComputeShaderCase.hpp"
+#include "vktSpvAsmComputeShaderTestUtil.hpp"
 #include "vktTestCase.hpp"
 #include "vktTestCaseUtil.hpp"
 #include "vkBarrierUtil.hpp"
@@ -1065,6 +1067,77 @@ tcu::TestCaseGroup *createPhysicalStorageBufferTestGroup(tcu::TestContext &testC
     {
         group->addChild(new SpvAsmPhysicalStorageBufferTestCase(testCtx, method.testName,
                                                                 TestParamsPtr(new TestParams({method.method, 64}))));
+    }
+
+    {
+        ComputeShaderSpec spec;
+        const std::vector<uint64_t> pushData = {0x0000001000016000ull};
+        const std::vector<uint64_t> expAddrs = {
+            0x0000001000016000ull,
+            0x0000001000016004ull,
+        };
+
+        spec.pushConstants = BufferSp(new Uint64Buffer(pushData));
+        spec.outputs.push_back(Resource(BufferSp(new Uint64Buffer(expAddrs)), VK_DESCRIPTOR_TYPE_STORAGE_BUFFER));
+        spec.numWorkGroups                                    = tcu::IVec3(1, 1, 1);
+        spec.usesPhysStorageBuffer                            = true;
+        spec.requestedVulkanFeatures.coreFeatures.shaderInt64 = VK_TRUE;
+        spec.extensions.push_back("VK_KHR_buffer_device_address");
+        spec.assembly = "OpCapability Shader\n"
+                        "OpCapability Int64\n"
+                        "OpCapability PhysicalStorageBufferAddresses\n"
+                        "OpExtension \"SPV_KHR_physical_storage_buffer\"\n"
+                        "OpMemoryModel PhysicalStorageBuffer64 GLSL450\n"
+                        "OpEntryPoint GLCompute %main \"main\"\n"
+                        "OpExecutionMode %main LocalSize 1 1 1\n"
+                        "OpMemberDecorate %pc_block 0 Offset 0\n"
+                        "OpDecorate %pc_block Block\n"
+                        "OpMemberDecorate %s_block 0 Offset 0\n"
+                        "OpMemberDecorate %s_block 1 Offset 4\n"
+                        "OpDecorate %s_block Block\n"
+                        "OpDecorate %ptr_psb_u64 ArrayStride 8\n"
+                        "OpMemberDecorate %addr_block 0 Offset 0\n"
+                        "OpDecorate %addr_block BufferBlock\n"
+                        "OpDecorate %addrs DescriptorSet 0\n"
+                        "OpDecorate %addrs Binding 0\n"
+                        "%void = OpTypeVoid\n"
+                        "%voidf = OpTypeFunction %void\n"
+                        "%u32 = OpTypeInt 32 0\n"
+                        "%u64 = OpTypeInt 64 0\n"
+                        "%u32_0 = OpConstant %u32 0\n"
+                        "%u32_1 = OpConstant %u32 1\n"
+                        "%u64_1 = OpConstant %u64 1\n"
+                        "%pc_block = OpTypeStruct %u64\n"
+                        "%ptr_pc_block = OpTypePointer PushConstant %pc_block\n"
+                        "%ptr_pc_u64 = OpTypePointer PushConstant %u64\n"
+                        "%pc = OpVariable %ptr_pc_block PushConstant\n"
+                        "%s_block = OpTypeStruct %u32 %u32\n"
+                        "%ptr_psb_s = OpTypePointer PhysicalStorageBuffer %s_block\n"
+                        "%ptr_psb_u32 = OpTypePointer PhysicalStorageBuffer %u32\n"
+                        "%ptr_psb_u64 = OpTypePointer PhysicalStorageBuffer %u64\n"
+                        "%addr_block = OpTypeStruct %u64\n"
+                        "%ptr_ub_addr_block = OpTypePointer Uniform %addr_block\n"
+                        "%ptr_ub_u64 = OpTypePointer Uniform %u64\n"
+                        "%addrs = OpVariable %ptr_ub_addr_block Uniform\n"
+                        "%main = OpFunction %void None %voidf\n"
+                        "%entry = OpLabel\n"
+                        "%out_addr_p = OpAccessChain %ptr_ub_u64 %addrs %u32_0\n"
+                        "%out_addr = OpLoad %u64 %out_addr_p\n"
+                        "%out_base = OpConvertUToPtr %ptr_psb_u64 %out_addr\n"
+                        "%pc_p = OpAccessChain %ptr_pc_u64 %pc %u32_0\n"
+                        "%base_addr = OpLoad %u64 %pc_p\n"
+                        "%base = OpConvertUToPtr %ptr_psb_s %base_addr\n"
+                        "%p0 = OpAccessChain %ptr_psb_u32 %base %u32_0\n"
+                        "%a0 = OpConvertPtrToU %u64 %p0\n"
+                        "OpStore %out_base %a0 Aligned 8\n"
+                        "%p1 = OpAccessChain %ptr_psb_u32 %base %u32_1\n"
+                        "%a1 = OpConvertPtrToU %u64 %p1\n"
+                        "%out1_p = OpPtrAccessChain %ptr_psb_u64 %out_base %u64_1\n"
+                        "OpStore %out1_p %a1 Aligned 8\n"
+                        "OpReturn\n"
+                        "OpFunctionEnd\n";
+
+        group->addChild(new SpvAsmComputeShaderCase(testCtx, "struct_member_offset_ptr_to_u", spec));
     }
 
     return group;
