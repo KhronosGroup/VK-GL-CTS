@@ -25,31 +25,26 @@
 
 #include "vktRobustnessBufferAccessTests.hpp"
 #include "vktRobustnessUtil.hpp"
-#include "vktTestCaseUtil.hpp"
 #include "vkBuilderUtil.hpp"
 #include "vkImageUtil.hpp"
 #include "vkPrograms.hpp"
 #include "vkQueryUtil.hpp"
-#include "vkDeviceUtil.hpp"
 #include "vkRef.hpp"
 #include "vkRefUtil.hpp"
-#include "vkTypeUtil.hpp"
 #include "tcuTestLog.hpp"
 
 #include <limits>
 #include <sstream>
 #include <cstring>
 
-namespace vkt
-{
-namespace robustness
+namespace vkt::robustness
 {
 
 using namespace vk;
 
 enum ShaderType
 {
-    SHADER_TYPE_MATRIX_COPY,
+    SHADER_TYPE_MATRIX_COPY = 0,
     SHADER_TYPE_VECTOR_COPY,
     SHADER_TYPE_VECTOR_MEMBER_COPY,
     SHADER_TYPE_SCALAR_COPY,
@@ -60,7 +55,7 @@ enum ShaderType
 
 enum BufferAccessType
 {
-    BUFFER_ACCESS_TYPE_READ,
+    BUFFER_ACCESS_TYPE_READ = 0,
     BUFFER_ACCESS_TYPE_READ_FROM_STORAGE,
     BUFFER_ACCESS_TYPE_WRITE,
 };
@@ -82,9 +77,7 @@ public:
                            ShaderType shaderType, VkFormat bufferFormat, bool testPipelineRobustness,
                            bool testDescriptorHeaps);
 
-    virtual ~RobustBufferAccessTest(void)
-    {
-    }
+    virtual ~RobustBufferAccessTest(void) = default;
 
     virtual void checkSupport(Context &context) const;
 
@@ -123,10 +116,9 @@ public:
                          bool testDescriptorHeaps, VkDeviceSize readAccessRange, bool readFromStorage,
                          bool accessOutOfBackingMemory);
 
-    virtual ~RobustBufferReadTest(void)
-    {
-    }
+    virtual ~RobustBufferReadTest(void) = default;
 
+    virtual void checkSupport(Context &context) const;
     virtual void initPrograms(SourceCollections &programCollection) const;
     virtual TestInstance *createInstance(Context &context) const;
 
@@ -143,10 +135,9 @@ public:
                           ShaderType shaderType, VkFormat bufferFormat, bool testPipelineRobustness,
                           bool testDescriptorHeaps, VkDeviceSize writeAccessRange, bool accessOutOfBackingMemory);
 
-    virtual ~RobustBufferWriteTest(void)
-    {
-    }
+    virtual ~RobustBufferWriteTest(void) = default;
 
+    virtual void checkSupport(Context &context) const;
     virtual void initPrograms(SourceCollections &programCollection) const;
     virtual TestInstance *createInstance(Context &context) const;
 
@@ -231,9 +222,7 @@ public:
                        VkDeviceSize inBufferAccessRange, bool accessOutOfBackingMemory, bool testPipelineRobustness,
                        bool testDescriptorHeaps);
 
-    virtual ~BufferReadInstance(void)
-    {
-    }
+    virtual ~BufferReadInstance(void) = default;
 
 private:
 };
@@ -245,9 +234,7 @@ public:
                         VkShaderStageFlags shaderStage, VkFormat bufferFormat, VkDeviceSize writeBufferAccessRange,
                         bool accessOutOfBackingMemory, bool testPipelineRobustness, bool testDescriptorHeaps);
 
-    virtual ~BufferWriteInstance(void)
-    {
-    }
+    virtual ~BufferWriteInstance(void) = default;
 };
 
 // RobustBufferAccessTest
@@ -287,6 +274,41 @@ void RobustBufferAccessTest::checkSupport(Context &context) const
 
     if (isFragmentTest())
         context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_FRAGMENT_STORES_AND_ATOMICS);
+
+    if (m_bufferFormat == VK_FORMAT_R64_UINT || m_bufferFormat == VK_FORMAT_R64_SINT)
+        context.requireDeviceFunctionality("VK_EXT_shader_image_atomic_int64");
+
+    // Check storage support
+    if (m_shaderStage == VK_SHADER_STAGE_VERTEX_BIT)
+    {
+        if (!context.getDeviceFeatures().vertexPipelineStoresAndAtomics)
+            TCU_THROW(NotSupportedError, "Stores not supported in vertex stage");
+    }
+    else if (m_shaderStage == VK_SHADER_STAGE_FRAGMENT_BIT)
+    {
+        if (!context.getDeviceFeatures().fragmentStoresAndAtomics)
+            TCU_THROW(NotSupportedError, "Stores not supported in fragment stage");
+    }
+
+    // Check format support
+    const auto &vki             = context.getInstanceInterface();
+    const auto physicalDevice   = context.getPhysicalDevice();
+    const auto formatProperties = getPhysicalDeviceFormatProperties(vki, physicalDevice, m_bufferFormat);
+    const bool isTexelAccess    = !!(m_shaderType == SHADER_TYPE_TEXEL_COPY);
+
+    VkFormatFeatureFlags requiredFormatFeatures = 0;
+    if (isTexelAccess)
+    {
+        requiredFormatFeatures =
+            VK_FORMAT_FEATURE_STORAGE_TEXEL_BUFFER_BIT | VK_FORMAT_FEATURE_UNIFORM_TEXEL_BUFFER_BIT;
+    }
+
+    if ((formatProperties.bufferFeatures & requiredFormatFeatures) != requiredFormatFeatures)
+    {
+        TCU_THROW(NotSupportedError, (std::string("Format cannot be used in uniform and storage") +
+                                      (isTexelAccess ? " texel" : "") + " buffers: " + getFormatName(m_bufferFormat))
+                                         .c_str());
+    }
 }
 
 void RobustBufferAccessTest::genBufferShaderAccess(ShaderType shaderType, VkFormat bufferFormat, bool readFromStorage,
@@ -687,6 +709,22 @@ RobustBufferReadTest::RobustBufferReadTest(tcu::TestContext &testContext, const 
 {
 }
 
+void RobustBufferReadTest::checkSupport(Context &context) const
+{
+    RobustBufferAccessTest::checkSupport(context);
+
+#ifndef CTS_USES_VULKANSC
+    if (m_testPipelineRobustness)
+        context.requireDeviceFunctionality("VK_EXT_pipeline_robustness");
+
+    if (m_testDescriptorHeaps)
+    {
+        context.requireDeviceFunctionality(VK_EXT_DESCRIPTOR_HEAP_EXTENSION_NAME);
+        context.requireDeviceFunctionality(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
+    }
+#endif
+}
+
 void RobustBufferReadTest::initPrograms(SourceCollections &programCollection) const
 {
     initBufferAccessPrograms(programCollection, m_shaderStage, m_shaderType, m_bufferFormat, m_readFromStorage);
@@ -716,8 +754,6 @@ TestInstance *RobustBufferReadTest::createInstance(Context &context) const
     VkPhysicalDevicePipelineRobustnessFeaturesEXT pipelineRobustnessFeatures = initVulkanStructure();
     if (m_testPipelineRobustness)
     {
-        context.requireDeviceFunctionality("VK_EXT_pipeline_robustness");
-
         pipelineRobustnessFeatures.pipelineRobustness = VK_TRUE;
 
         pipelineRobustnessFeatures.pNext = features2.pNext;
@@ -728,9 +764,6 @@ TestInstance *RobustBufferReadTest::createInstance(Context &context) const
     VkPhysicalDeviceBufferDeviceAddressFeaturesKHR bufferDeviceAddressFeatures = initVulkanStructure();
     if (m_testDescriptorHeaps)
     {
-        context.requireDeviceFunctionality(VK_EXT_DESCRIPTOR_HEAP_EXTENSION_NAME);
-        context.requireDeviceFunctionality(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
-
         descriptorHeapFeatures.descriptorHeap           = VK_TRUE;
         bufferDeviceAddressFeatures.bufferDeviceAddress = VK_TRUE;
 
@@ -768,6 +801,22 @@ RobustBufferWriteTest::RobustBufferWriteTest(tcu::TestContext &testContext, cons
 {
 }
 
+void RobustBufferWriteTest::checkSupport(Context &context) const
+{
+    RobustBufferAccessTest::checkSupport(context);
+
+#ifndef CTS_USES_VULKANSC
+    if (m_testPipelineRobustness)
+        context.requireDeviceFunctionality("VK_EXT_pipeline_robustness");
+
+    if (m_testDescriptorHeaps)
+    {
+        context.requireDeviceFunctionality(VK_EXT_DESCRIPTOR_HEAP_EXTENSION_NAME);
+        context.requireDeviceFunctionality(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
+    }
+#endif
+}
+
 void RobustBufferWriteTest::initPrograms(SourceCollections &programCollection) const
 {
     initBufferAccessPrograms(programCollection, m_shaderStage, m_shaderType, m_bufferFormat,
@@ -798,8 +847,6 @@ TestInstance *RobustBufferWriteTest::createInstance(Context &context) const
     VkPhysicalDevicePipelineRobustnessFeaturesEXT pipelineRobustnessFeatures = initVulkanStructure();
     if (m_testPipelineRobustness)
     {
-        context.requireDeviceFunctionality("VK_EXT_pipeline_robustness");
-
         const auto &vki           = context.getInstanceInterface();
         const auto physicalDevice = context.getPhysicalDevice();
 
@@ -813,9 +860,6 @@ TestInstance *RobustBufferWriteTest::createInstance(Context &context) const
     VkPhysicalDeviceBufferDeviceAddressFeaturesKHR bufferDeviceAddressFeatures = initVulkanStructure();
     if (m_testDescriptorHeaps)
     {
-        context.requireDeviceFunctionality(VK_EXT_DESCRIPTOR_HEAP_EXTENSION_NAME);
-        context.requireDeviceFunctionality(VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
-
         const auto &vki           = context.getInstanceInterface();
         const auto physicalDevice = context.getPhysicalDevice();
 
@@ -868,61 +912,17 @@ BufferAccessInstance::BufferAccessInstance(Context &context, InstanceWrapper &&i
     , m_testPipelineRobustness(testPipelineRobustness)
     , m_testDescriptorHeaps(testDescriptorHeaps)
 {
-    const DeviceInterface &vk             = m_device.getDriver();
-    const auto &vki                       = m_device.getInstanceDriver();
-    const uint32_t queueFamilyIndex       = context.getUniversalQueueFamilyIndex();
-    const bool isTexelAccess              = !!(m_shaderType == SHADER_TYPE_TEXEL_COPY);
-    const bool readFromStorage            = !!(m_bufferAccessType == BUFFER_ACCESS_TYPE_READ_FROM_STORAGE);
-    const VkPhysicalDevice physicalDevice = m_device.getPhysicalDevice();
-    vk::Allocator &memAlloc               = m_device.getAllocator();
-    tcu::TestLog &log                     = m_context.getTestContext().getLog();
+    const DeviceInterface &vk       = m_device.getDriver();
+    const uint32_t queueFamilyIndex = context.getUniversalQueueFamilyIndex();
+    const bool isTexelAccess        = !!(m_shaderType == SHADER_TYPE_TEXEL_COPY);
+    const bool readFromStorage      = !!(m_bufferAccessType == BUFFER_ACCESS_TYPE_READ_FROM_STORAGE);
+    vk::Allocator &memAlloc         = m_device.getAllocator();
+    tcu::TestLog &log               = m_context.getTestContext().getLog();
 
     uint32_t numberOfBytesAccessed = RobustBufferAccessTest::getNumberOfBytesAccesssed(shaderType);
     DE_ASSERT(numberOfBytesAccessed % sizeof(uint32_t) == 0);
     DE_ASSERT(inBufferAccessRange <= numberOfBytesAccessed);
     DE_ASSERT(outBufferAccessRange <= numberOfBytesAccessed);
-
-    if (m_bufferFormat == VK_FORMAT_R64_UINT || m_bufferFormat == VK_FORMAT_R64_SINT)
-    {
-        context.requireDeviceFunctionality("VK_EXT_shader_image_atomic_int64");
-    }
-
-    // Check storage support
-    if (shaderStage == VK_SHADER_STAGE_VERTEX_BIT)
-    {
-        if (!context.getDeviceFeatures().vertexPipelineStoresAndAtomics)
-        {
-            TCU_THROW(NotSupportedError, "Stores not supported in vertex stage");
-        }
-    }
-    else if (shaderStage == VK_SHADER_STAGE_FRAGMENT_BIT)
-    {
-        if (!context.getDeviceFeatures().fragmentStoresAndAtomics)
-        {
-            TCU_THROW(NotSupportedError, "Stores not supported in fragment stage");
-        }
-    }
-
-    // Check format support
-    {
-        VkFormatFeatureFlags requiredFormatFeatures = 0;
-        const VkFormatProperties formatProperties =
-            getPhysicalDeviceFormatProperties(vki, physicalDevice, m_bufferFormat);
-
-        if (isTexelAccess)
-        {
-            requiredFormatFeatures =
-                VK_FORMAT_FEATURE_STORAGE_TEXEL_BUFFER_BIT | VK_FORMAT_FEATURE_UNIFORM_TEXEL_BUFFER_BIT;
-        }
-
-        if ((formatProperties.bufferFeatures & requiredFormatFeatures) != requiredFormatFeatures)
-        {
-            TCU_THROW(NotSupportedError,
-                      (std::string("Format cannot be used in uniform and storage") + (isTexelAccess ? " texel" : "") +
-                       " buffers: " + getFormatName(m_bufferFormat))
-                          .c_str());
-        }
-    }
 
     // Create buffer to read data from
     {
@@ -1212,6 +1212,9 @@ BufferAccessInstance::BufferAccessInstance(Context &context, InstanceWrapper &&i
 #ifndef CTS_USES_VULKANSC
     if (m_testDescriptorHeaps)
     {
+        auto &vki           = context.getInstanceInterface();
+        auto physicalDevice = context.getPhysicalDevice();
+
         VkPhysicalDeviceDescriptorHeapPropertiesEXT heapProps = initVulkanStructure();
         VkPhysicalDeviceProperties2KHR features2              = initVulkanStructure();
         features2.pNext                                       = &heapProps;
@@ -2037,5 +2040,4 @@ tcu::TestCaseGroup *createPipelineRobustnessHeapBufferAccessTests(tcu::TestConte
 }
 #endif
 
-} // namespace robustness
-} // namespace vkt
+} // namespace vkt::robustness

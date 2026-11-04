@@ -33,8 +33,6 @@
 
 #include "vkDefs.hpp"
 #include "vkBarrierUtil.hpp"
-#include "vkQueryUtil.hpp"
-#include "vkBuilderUtil.hpp"
 #include "vkTypeUtil.hpp"
 #include "vkImageUtil.hpp"
 #include "vkCmdUtil.hpp"
@@ -47,9 +45,7 @@
 #include <string>
 #include <vector>
 
-namespace vkt
-{
-namespace tessellation
+namespace vkt::tessellation
 {
 
 using namespace vk;
@@ -79,6 +75,7 @@ typedef uint32_t Flags;
 class GridRenderTestCase : public TestCase
 {
 public:
+    void checkSupport(Context &context) const;
     void initPrograms(vk::SourceCollections &programCollection) const;
     TestInstance *createInstance(Context &context) const;
 
@@ -142,6 +139,12 @@ GridRenderTestCase::GridRenderTestCase(tcu::TestContext &testCtx, const std::str
 
         m_numGeometryPrimitivesPerInvocation = (numSliceNodes - 1) * 2;
     }
+}
+
+void GridRenderTestCase::checkSupport(Context &context) const
+{
+    requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
+                    FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER);
 }
 
 void GridRenderTestCase::initPrograms(SourceCollections &programCollection) const
@@ -617,9 +620,6 @@ bool verifyResultLayer(tcu::TestLog &log, const tcu::ConstPixelBufferAccess &ima
 
 tcu::TestStatus GridRenderTestInstance::iterate(void)
 {
-    requireFeatures(m_context.getInstanceInterface(), m_context.getPhysicalDevice(),
-                    FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER);
-
     m_context.getTestContext().getLog() << tcu::TestLog::Message
                                         << "Rendering single point at the origin. Expecting yellow and green colored "
                                            "grid-like image. (High-frequency grid may appear unicolored)."
@@ -755,8 +755,8 @@ tcu::TestCaseGroup *createGeometryGridRenderLimitsTests(tcu::TestContext &testCt
         {"output_required_max_invocations", FLAG_GEOMETRY_INVOCATIONS_MAX_SPEC},
     };
 
-    for (int ndx = 0; ndx < DE_LENGTH_OF_ARRAY(cases); ++ndx)
-        group->addChild(new GridRenderTestCase(testCtx, cases[ndx].name, cases[ndx].flags));
+    for (auto &[name, flags] : cases)
+        group->addChild(new GridRenderTestCase(testCtx, name, flags));
 
     return group.release();
 }
@@ -776,11 +776,10 @@ tcu::TestCaseGroup *createGeometryGridRenderScatterTests(tcu::TestContext &testC
         {"geometry_scatter_layers", FLAG_GEOMETRY_SCATTER_LAYERS | FLAG_GEOMETRY_SEPARATE_PRIMITIVES},
     };
 
-    for (int ndx = 0; ndx < DE_LENGTH_OF_ARRAY(cases); ++ndx)
-        group->addChild(new GridRenderTestCase(testCtx, cases[ndx].name, cases[ndx].flags));
+    for (auto &[name, flags] : cases)
+        group->addChild(new GridRenderTestCase(testCtx, name, flags));
 
     return group.release();
 }
 
-} // namespace tessellation
-} // namespace vkt
+} // namespace vkt::tessellation

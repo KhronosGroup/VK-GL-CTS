@@ -30,8 +30,6 @@
 #include "tcuTexture.hpp"
 
 #include "vkDefs.hpp"
-#include "vkQueryUtil.hpp"
-#include "vkBuilderUtil.hpp"
 #include "vkImageUtil.hpp"
 #include "vkBarrierUtil.hpp"
 #include "vkTypeUtil.hpp"
@@ -48,9 +46,7 @@
 #include <vector>
 #include <cstring>
 
-namespace vkt
-{
-namespace tessellation
+namespace vkt::tessellation
 {
 
 using namespace vk;
@@ -241,13 +237,16 @@ void initPrograms(vk::SourceCollections &programCollection, const CaseDefinition
     }
 }
 
+void checkSupport(Context &context, const CaseDefinition)
+{
+    requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(), FEATURE_TESSELLATION_SHADER);
+}
+
 //! Generic test code used by all test cases.
 tcu::TestStatus test(Context &context, const CaseDefinition caseDef)
 {
     DE_ASSERT(caseDef.primitiveType == TESSPRIMITIVETYPE_TRIANGLES || caseDef.primitiveType == TESSPRIMITIVETYPE_QUADS);
     DE_ASSERT(caseDef.caseType == CASETYPE_BASIC || caseDef.caseType == CASETYPE_PRECISE);
-
-    requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(), FEATURE_TESSELLATION_SHADER);
 
     const DeviceInterface &vk       = context.getDeviceInterface();
     const VkDevice device           = context.getDevice();
@@ -504,21 +503,19 @@ tcu::TestCaseGroup *createCommonEdgeTests(tcu::TestContext &testCtx)
         TESSPRIMITIVETYPE_QUADS,
     };
 
-    for (int primitiveTypeNdx = 0; primitiveTypeNdx < DE_LENGTH_OF_ARRAY(primitiveTypes); ++primitiveTypeNdx)
+    for (auto primitiveType : primitiveTypes)
         for (int caseTypeNdx = 0; caseTypeNdx < CASETYPE_LAST; ++caseTypeNdx)
             for (int spacingModeNdx = 0; spacingModeNdx < SPACINGMODE_LAST; ++spacingModeNdx)
             {
-                const TessPrimitiveType primitiveType = primitiveTypes[primitiveTypeNdx];
-                const CaseType caseType               = static_cast<CaseType>(caseTypeNdx);
-                const SpacingMode spacingMode         = static_cast<SpacingMode>(spacingModeNdx);
-                const CaseDefinition caseDef          = {primitiveType, spacingMode, caseType};
+                const CaseType caseType       = static_cast<CaseType>(caseTypeNdx);
+                const SpacingMode spacingMode = static_cast<SpacingMode>(spacingModeNdx);
+                const CaseDefinition caseDef  = {primitiveType, spacingMode, caseType};
 
                 addFunctionCaseWithPrograms(group.get(), getCaseName(primitiveType, spacingMode, caseType),
-                                            initPrograms, test, caseDef);
+                                            checkSupport, initPrograms, test, caseDef);
             }
 
     return group.release();
 }
 
-} // namespace tessellation
-} // namespace vkt
+} // namespace vkt::tessellation

@@ -31,14 +31,12 @@
 
 #include "vkDefs.hpp"
 #include "vkBarrierUtil.hpp"
-#include "vkQueryUtil.hpp"
 #include "vkBuilderUtil.hpp"
 #include "vkImageUtil.hpp"
 #include "vkTypeUtil.hpp"
 #include "vkCmdUtil.hpp"
 #include "vkObjUtil.hpp"
 #include "vkBufferWithMemory.hpp"
-#include "vkImageWithMemory.hpp"
 
 #include "deUniquePtr.hpp"
 #include "deStringUtil.hpp"
@@ -49,9 +47,7 @@
 #include <set>
 #include <cstring>
 
-namespace vkt
-{
-namespace tessellation
+namespace vkt::tessellation
 {
 
 using namespace vk;
@@ -664,9 +660,6 @@ BaseTestInstance::BaseTestInstance(Context &context, const CaseDefinition caseDe
     , m_cmdBuffer(allocateCommandBuffer(m_context.getDeviceInterface(), m_context.getDevice(), *m_cmdPool,
                                         VK_COMMAND_BUFFER_LEVEL_PRIMARY))
 {
-    requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
-                    FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
-
     const VkDescriptorBufferInfo resultBufferInfo =
         makeDescriptorBufferInfo(m_resultBuffer.get(), 0ull, m_resultBufferSizeBytes);
 
@@ -1174,6 +1167,10 @@ public:
 
     void checkSupport(Context &context) const
     {
+        requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
+                        FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER |
+                            FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
+
 #ifndef CTS_USES_VULKANSC
         if (const vk::VkPhysicalDevicePortabilitySubsetFeaturesKHR *const features = getPortability(context))
             checkPointMode(*features);
@@ -1210,6 +1207,10 @@ public:
 
     void checkSupport(Context &context) const
     {
+        requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
+                        FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER |
+                            FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
+
         checkSupportCase(context, m_caseDef);
     }
 
@@ -1240,6 +1241,10 @@ public:
 
     void checkSupport(Context &context) const
     {
+        requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
+                        FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER |
+                            FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
+
         checkSupportCase(context, m_caseDef);
     }
 
@@ -1468,6 +1473,9 @@ void InvarianceTestCase::initPrograms(SourceCollections &programCollection) cons
 
 void InvarianceTestCase::checkSupport(Context &context) const
 {
+    requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
+                    FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
+
     checkSupportCase(context, m_caseDef);
 }
 
@@ -1502,7 +1510,7 @@ std::vector<LevelCase> InvarianceTestInstance::genTessLevelCases(void) const
 
     std::vector<LevelCase> result;
     for (int i = 0; i < DE_LENGTH_OF_ARRAY(basicTessLevelCases); ++i)
-        result.push_back(LevelCase(basicTessLevelCases[i]));
+        result.emplace_back(basicTessLevelCases[i]);
 
     {
         de::Random rnd(123);
@@ -1513,7 +1521,7 @@ std::vector<LevelCase> InvarianceTestInstance::genTessLevelCases(void) const
                 levels.inner[j] = rnd.getFloat(1.0f, 16.0f);
             for (int j = 0; j < DE_LENGTH_OF_ARRAY(levels.outer); ++j)
                 levels.outer[j] = rnd.getFloat(1.0f, 16.0f);
-            result.push_back(LevelCase(levels));
+            result.emplace_back(levels);
         }
     }
 
@@ -1522,9 +1530,6 @@ std::vector<LevelCase> InvarianceTestInstance::genTessLevelCases(void) const
 
 tcu::TestStatus InvarianceTestInstance::iterate(void)
 {
-    requireFeatures(m_context.getInstanceInterface(), m_context.getPhysicalDevice(),
-                    FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
-
     const DeviceInterface &vk       = m_context.getDeviceInterface();
     const VkDevice device           = m_context.getDevice();
     const VkQueue queue             = m_context.getUniversalQueue();
@@ -2280,11 +2285,15 @@ void initPrograms(vk::SourceCollections &programCollection, const CaseDefinition
     }
 }
 
-tcu::TestStatus test(Context &context, const CaseDefinition caseDef)
+void checkTestSupport(Context &context, const CaseDefinition caseDef)
 {
+    checkSupportCase(context, caseDef);
     requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
                     FEATURE_TESSELLATION_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
+}
 
+tcu::TestStatus test(Context &context, const CaseDefinition caseDef)
+{
     const DeviceInterface &vk       = context.getDeviceInterface();
     const VkDevice device           = context.getDevice();
     const VkQueue queue             = context.getUniversalQueue();
@@ -2454,7 +2463,7 @@ tcu::TestCase *makeTessCoordRangeTest(tcu::TestContext &testCtx, const std::stri
                                       const Winding winding, const bool usePointMode)
 {
     const CaseDefinition caseDef = {CASETYPE_TESS_COORD_RANGE, primitiveType, spacingMode, winding, usePointMode};
-    return createFunctionCaseWithPrograms(testCtx, name, checkSupportCase, initPrograms, test, caseDef);
+    return createFunctionCaseWithPrograms(testCtx, name, checkTestSupport, initPrograms, test, caseDef);
 }
 
 tcu::TestCase *makeOneMinusTessCoordTest(tcu::TestContext &testCtx, const std::string &name,
@@ -2462,7 +2471,7 @@ tcu::TestCase *makeOneMinusTessCoordTest(tcu::TestContext &testCtx, const std::s
                                          const Winding winding, const bool usePointMode)
 {
     const CaseDefinition caseDef = {CASETYPE_ONE_MINUS_TESS_COORD, primitiveType, spacingMode, winding, usePointMode};
-    return createFunctionCaseWithPrograms(testCtx, name, checkSupportCase, initPrograms, test, caseDef);
+    return createFunctionCaseWithPrograms(testCtx, name, checkTestSupport, initPrograms, test, caseDef);
 }
 
 } // namespace TessCoordComponent
@@ -2551,5 +2560,4 @@ tcu::TestCaseGroup *createInvarianceTests(tcu::TestContext &testCtx)
     return group.release();
 }
 
-} // namespace tessellation
-} // namespace vkt
+} // namespace vkt::tessellation

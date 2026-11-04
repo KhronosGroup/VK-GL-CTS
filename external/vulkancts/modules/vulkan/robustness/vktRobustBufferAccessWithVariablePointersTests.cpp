@@ -37,12 +37,10 @@
 
 #include "vktRobustBufferAccessWithVariablePointersTests.hpp"
 #include "vktRobustnessUtil.hpp"
-#include "vktTestCaseUtil.hpp"
 #include "vkBuilderUtil.hpp"
 #include "vkImageUtil.hpp"
 #include "vkPrograms.hpp"
 #include "vkQueryUtil.hpp"
-#include "vkDeviceUtil.hpp"
 #include "vkRef.hpp"
 #include "vkRefUtil.hpp"
 #include "vkTypeUtil.hpp"
@@ -54,9 +52,7 @@
 #include <sstream>
 #include <cstring>
 
-namespace vkt
-{
-namespace robustness
+namespace vkt::robustness
 {
 
 using namespace vk;
@@ -176,9 +172,7 @@ public:
     RobustAccessWithPointersTest(tcu::TestContext &testContext, const std::string &name, VkShaderStageFlags shaderStage,
                                  ShaderType shaderType, VkFormat bufferFormat);
 
-    virtual ~RobustAccessWithPointersTest(void)
-    {
-    }
+    virtual ~RobustAccessWithPointersTest(void) = default;
 
     void checkSupport(Context &context) const override;
 
@@ -213,6 +207,24 @@ void RobustAccessWithPointersTest::checkSupport(Context &context) const
         !context.getDeviceFeatures().robustBufferAccess)
         TCU_THROW(NotSupportedError,
                   "VK_KHR_portability_subset: robustBufferAccess not supported by this implementation");
+
+    if (m_bufferFormat == VK_FORMAT_R64_UINT || m_bufferFormat == VK_FORMAT_R64_SINT)
+    {
+        if (!context.getDeviceFeatures().shaderInt64)
+            TCU_THROW(NotSupportedError, "64-bit integers not supported");
+    }
+
+    // Check storage support
+    if (m_shaderStage == VK_SHADER_STAGE_VERTEX_BIT)
+    {
+        if (!context.getDeviceFeatures().vertexPipelineStoresAndAtomics)
+            TCU_THROW(NotSupportedError, "Stores not supported in vertex stage");
+    }
+    else if (m_shaderStage == VK_SHADER_STAGE_FRAGMENT_BIT)
+    {
+        if (!context.getDeviceFeatures().fragmentStoresAndAtomics)
+            TCU_THROW(NotSupportedError, "Stores not supported in fragment stage");
+    }
 }
 
 // A subclass for testing reading with variable pointers
@@ -223,9 +235,7 @@ public:
                    ShaderType shaderType, VkFormat bufferFormat, VkDeviceSize readAccessRange,
                    bool accessOutOfBackingMemory);
 
-    virtual ~RobustReadTest(void)
-    {
-    }
+    virtual ~RobustReadTest(void) = default;
     virtual TestInstance *createInstance(Context &context) const;
 
 private:
@@ -242,9 +252,7 @@ public:
                     ShaderType shaderType, VkFormat bufferFormat, VkDeviceSize writeAccessRange,
                     bool accessOutOfBackingMemory);
 
-    virtual ~RobustWriteTest(void)
-    {
-    }
+    virtual ~RobustWriteTest(void) = default;
     virtual TestInstance *createInstance(Context &context) const;
 
 private:
@@ -263,9 +271,7 @@ public:
     {
     }
 
-    virtual ~NotSupportedInstance(void)
-    {
-    }
+    virtual ~NotSupportedInstance(void) = default;
 
     virtual tcu::TestStatus iterate(void)
     {
@@ -285,7 +291,7 @@ public:
                    VkShaderStageFlags shaderStage, VkFormat bufferFormat, BufferAccessType bufferAccessType,
                    VkDeviceSize inBufferAccessRange, VkDeviceSize outBufferAccessRange, bool accessOutOfBackingMemory);
 
-    virtual ~AccessInstance(void);
+    virtual ~AccessInstance(void) = default;
 
     virtual tcu::TestStatus iterate(void);
 
@@ -339,9 +345,7 @@ public:
                  VkShaderStageFlags shaderStage, VkFormat bufferFormat, VkDeviceSize inBufferAccessRange,
                  bool accessOutOfBackingMemory);
 
-    virtual ~ReadInstance(void)
-    {
-    }
+    virtual ~ReadInstance(void) = default;
 };
 
 // A subclass for write tests
@@ -352,9 +356,7 @@ public:
                   VkShaderStageFlags shaderStage, VkFormat bufferFormat, VkDeviceSize writeBufferAccessRange,
                   bool accessOutOfBackingMemory);
 
-    virtual ~WriteInstance(void)
-    {
-    }
+    virtual ~WriteInstance(void) = default;
 };
 
 // Automatically incremented counter.
@@ -1298,30 +1300,6 @@ AccessInstance::AccessInstance(Context &context, InstanceWrapper &&instance, Dev
     DE_ASSERT(inBufferAccessRange <= RobustAccessWithPointersTest::s_numberOfBytesAccessed);
     DE_ASSERT(outBufferAccessRange <= RobustAccessWithPointersTest::s_numberOfBytesAccessed);
 
-    if (m_bufferFormat == VK_FORMAT_R64_UINT || m_bufferFormat == VK_FORMAT_R64_SINT)
-    {
-        if (!context.getDeviceFeatures().shaderInt64)
-        {
-            TCU_THROW(NotSupportedError, "64-bit integers not supported");
-        }
-    }
-
-    // Check storage support
-    if (shaderStage == VK_SHADER_STAGE_VERTEX_BIT)
-    {
-        if (!context.getDeviceFeatures().vertexPipelineStoresAndAtomics)
-        {
-            TCU_THROW(NotSupportedError, "Stores not supported in vertex stage");
-        }
-    }
-    else if (shaderStage == VK_SHADER_STAGE_FRAGMENT_BIT)
-    {
-        if (!context.getDeviceFeatures().fragmentStoresAndAtomics)
-        {
-            TCU_THROW(NotSupportedError, "Stores not supported in fragment stage");
-        }
-    }
-
     createTestBuffer(context, vk, *m_device, inBufferAccessRange, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, memAlloc,
                      m_inBuffer, m_inBufferAlloc, m_inBufferAccess, &populateBufferWithValues, &m_bufferFormat, false);
     createTestBuffer(context, vk, *m_device, outBufferAccessRange, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, memAlloc,
@@ -1451,10 +1429,6 @@ AccessInstance::AccessInstance(Context &context, InstanceWrapper &&instance, Dev
             GraphicsEnvironment::VertexBindings(1, vertexInputBindingDescription),
             GraphicsEnvironment::VertexAttributes(1, vertexInputAttributeDescription), drawWithOneVertexBuffer));
     }
-}
-
-AccessInstance::~AccessInstance()
-{
 }
 
 // Verifies if the buffer has the value initialized by BufferAccessInstance::populateReadBuffer at a given offset.
@@ -1895,5 +1869,4 @@ tcu::TestCaseGroup *createBufferAccessWithVariablePointersTests(tcu::TestContext
     return bufferAccessWithVariablePointersTests.release();
 }
 
-} // namespace robustness
-} // namespace vkt
+} // namespace vkt::robustness

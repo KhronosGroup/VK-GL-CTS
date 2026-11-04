@@ -30,13 +30,11 @@
 
 #include "vkDefs.hpp"
 #include "vkBarrierUtil.hpp"
-#include "vkQueryUtil.hpp"
 #include "vkBuilderUtil.hpp"
 #include "vkTypeUtil.hpp"
 #include "vkCmdUtil.hpp"
 #include "vkObjUtil.hpp"
 #include "vkBufferWithMemory.hpp"
-#include "vkImageWithMemory.hpp"
 
 #include "deUniquePtr.hpp"
 #include "deStringUtil.hpp"
@@ -45,9 +43,7 @@
 #include <vector>
 #include <cstring>
 
-namespace vkt
-{
-namespace tessellation
+namespace vkt::tessellation
 {
 
 using namespace vk;
@@ -565,9 +561,6 @@ tcu::TestStatus test(Context &context, TestParams testParams)
               testParams.spacingMode == SPACINGMODE_FRACTIONAL_EVEN);
     DE_ASSERT(testParams.shaderLanguage == SHADER_LANGUAGE_GLSL || testParams.shaderLanguage == SHADER_LANGUAGE_HLSL);
 
-    requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
-                    FEATURE_TESSELLATION_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
-
     const DeviceInterface &vk       = context.getDeviceInterface();
     const VkDevice device           = context.getDevice();
     const VkQueue queue             = context.getUniversalQueue();
@@ -746,14 +739,15 @@ tcu::TestStatus test(Context &context, TestParams testParams)
 
 void checkSupportTess(Context &context, const TestParams)
 {
+    requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
+                    FEATURE_TESSELLATION_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
+
 #ifndef CTS_USES_VULKANSC
     if (const vk::VkPhysicalDevicePortabilitySubsetFeaturesKHR *const features = getPortability(context))
     {
         checkPointMode(*features);
         checkIsolines(*features);
     }
-#else
-    DE_UNREF(context);
 #endif // CTS_USES_VULKANSC
 }
 
@@ -777,5 +771,4 @@ tcu::TestCaseGroup *createFractionalSpacingTests(tcu::TestContext &testCtx)
     return group.release();
 }
 
-} // namespace tessellation
-} // namespace vkt
+} // namespace vkt::tessellation

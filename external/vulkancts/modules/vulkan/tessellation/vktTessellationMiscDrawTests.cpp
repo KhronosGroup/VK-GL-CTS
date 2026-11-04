@@ -25,7 +25,6 @@
 #include "vktTessellationMiscDrawTests.hpp"
 #include "vktTestCaseUtil.hpp"
 #include "vktTessellationUtil.hpp"
-#include "vktAmberTestCase.hpp"
 
 #include "tcuTestLog.hpp"
 #include "tcuImageIO.hpp"
@@ -57,9 +56,7 @@
 #include <utility>
 #include <cstring>
 
-namespace vkt
-{
-namespace tessellation
+namespace vkt::tessellation
 {
 
 using namespace vk;
@@ -121,16 +118,16 @@ std::vector<tcu::Vec2> genVertexPositions(const TessPrimitiveType primitiveType)
 
     if (primitiveType == TESSPRIMITIVETYPE_TRIANGLES)
     {
-        positions.push_back(tcu::Vec2(0.8f, 0.6f));
-        positions.push_back(tcu::Vec2(0.0f, -0.786f));
-        positions.push_back(tcu::Vec2(-0.8f, 0.6f));
+        positions.emplace_back(0.8f, 0.6f);
+        positions.emplace_back(0.0f, -0.786f);
+        positions.emplace_back(-0.8f, 0.6f);
     }
     else if (primitiveType == TESSPRIMITIVETYPE_QUADS || primitiveType == TESSPRIMITIVETYPE_ISOLINES)
     {
-        positions.push_back(tcu::Vec2(-0.8f, -0.8f));
-        positions.push_back(tcu::Vec2(0.8f, -0.8f));
-        positions.push_back(tcu::Vec2(-0.8f, 0.8f));
-        positions.push_back(tcu::Vec2(0.8f, 0.8f));
+        positions.emplace_back(-0.8f, -0.8f);
+        positions.emplace_back(0.8f, -0.8f);
+        positions.emplace_back(-0.8f, 0.8f);
+        positions.emplace_back(0.8f, 0.8f);
     }
     else
         DE_ASSERT(false);
@@ -138,11 +135,17 @@ std::vector<tcu::Vec2> genVertexPositions(const TessPrimitiveType primitiveType)
     return positions;
 }
 
-//! Common test function used by all test cases.
-tcu::TestStatus runTest(Context &context, const CaseDefinition caseDef)
+void checkTestSupport(Context &context, const CaseDefinition caseDef)
 {
     requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(), FEATURE_TESSELLATION_SHADER);
 
+    if (caseDef.primitiveType == TESSPRIMITIVETYPE_ISOLINES)
+        checkSupportCase(context, caseDef);
+}
+
+//! Common test function used by all test cases.
+tcu::TestStatus runTest(Context &context, const CaseDefinition caseDef)
+{
     const DeviceInterface &vk       = context.getDeviceInterface();
     const VkDevice device           = context.getDevice();
     const VkQueue queue             = context.getUniversalQueue();
@@ -2645,14 +2648,12 @@ tcu::TestCaseGroup *createMiscDrawTests(tcu::TestContext &testCtx)
     };
 
     // Triangle fill case
-    for (int drawTypeNdx = 0; drawTypeNdx < DE_LENGTH_OF_ARRAY(drawTypes); ++drawTypeNdx)
-        for (int primitiveTypeNdx = 0; primitiveTypeNdx < DE_LENGTH_OF_ARRAY(primitivesNoIsolines); ++primitiveTypeNdx)
+    for (auto drawType : drawTypes)
+        for (auto primitiveType : primitivesNoIsolines)
             for (int spacingModeNdx = 0; spacingModeNdx < SPACINGMODE_LAST; ++spacingModeNdx)
             {
-                const TessPrimitiveType primitiveType = primitivesNoIsolines[primitiveTypeNdx];
-                const SpacingMode spacingMode         = static_cast<SpacingMode>(spacingModeNdx);
-                const DrawType drawType               = static_cast<DrawType>(drawTypeNdx);
-                const std::string caseName            = std::string() + "fill_cover_" +
+                const SpacingMode spacingMode = static_cast<SpacingMode>(spacingModeNdx);
+                const std::string caseName    = std::string() + "fill_cover_" +
                                              getTessPrimitiveTypeShaderName(primitiveType) + "_" +
                                              getSpacingModeShaderName(spacingMode) + "_" + getDrawName(drawType);
                 const std::string refName = std::string() + "fill_cover_" +
@@ -2661,19 +2662,17 @@ tcu::TestCaseGroup *createMiscDrawTests(tcu::TestContext &testCtx)
 
                 // Check that there are no obvious gaps in the triangle-filled area of a tessellated shape
                 addFunctionCaseWithPrograms(
-                    group.get(), caseName, initProgramsFillCoverCase, runTest,
+                    group.get(), caseName, checkTestSupport, initProgramsFillCoverCase, runTest,
                     makeCaseDefinition(primitiveType, spacingMode, drawType, getReferenceImagePathPrefix(refName)));
             }
 
     // Triangle non-overlap case
-    for (int drawTypeNdx = 0; drawTypeNdx < DE_LENGTH_OF_ARRAY(drawTypes); ++drawTypeNdx)
-        for (int primitiveTypeNdx = 0; primitiveTypeNdx < DE_LENGTH_OF_ARRAY(primitivesNoIsolines); ++primitiveTypeNdx)
+    for (auto drawType : drawTypes)
+        for (auto primitiveType : primitivesNoIsolines)
             for (int spacingModeNdx = 0; spacingModeNdx < SPACINGMODE_LAST; ++spacingModeNdx)
             {
-                const TessPrimitiveType primitiveType = primitivesNoIsolines[primitiveTypeNdx];
-                const SpacingMode spacingMode         = static_cast<SpacingMode>(spacingModeNdx);
-                const DrawType drawType               = static_cast<DrawType>(drawTypeNdx);
-                const std::string caseName            = std::string() + "fill_overlap_" +
+                const SpacingMode spacingMode = static_cast<SpacingMode>(spacingModeNdx);
+                const std::string caseName    = std::string() + "fill_overlap_" +
                                              getTessPrimitiveTypeShaderName(primitiveType) + "_" +
                                              getSpacingModeShaderName(spacingMode) + "_" + getDrawName(drawType);
                 const std::string refName = std::string() + "fill_overlap_" +
@@ -2682,22 +2681,21 @@ tcu::TestCaseGroup *createMiscDrawTests(tcu::TestContext &testCtx)
 
                 // Check that there are no obvious triangle overlaps in the triangle-filled area of a tessellated shape
                 addFunctionCaseWithPrograms(
-                    group.get(), caseName, initProgramsFillNonOverlapCase, runTest,
+                    group.get(), caseName, checkTestSupport, initProgramsFillNonOverlapCase, runTest,
                     makeCaseDefinition(primitiveType, spacingMode, drawType, getReferenceImagePathPrefix(refName)));
             }
 
     // Isolines
-    for (int drawTypeNdx = 0; drawTypeNdx < DE_LENGTH_OF_ARRAY(drawTypes); ++drawTypeNdx)
+    for (auto drawType : drawTypes)
         for (int spacingModeNdx = 0; spacingModeNdx < SPACINGMODE_LAST; ++spacingModeNdx)
         {
             const SpacingMode spacingMode = static_cast<SpacingMode>(spacingModeNdx);
-            const DrawType drawType       = static_cast<DrawType>(drawTypeNdx);
             const std::string caseName =
                 std::string() + "isolines_" + getSpacingModeShaderName(spacingMode) + "_" + getDrawName(drawType);
             const std::string refName = std::string() + "isolines_" + getSpacingModeShaderName(spacingMode);
 
             // Basic isolines render test
-            addFunctionCaseWithPrograms(group.get(), caseName, checkSupportCase, initProgramsIsolinesCase, runTest,
+            addFunctionCaseWithPrograms(group.get(), caseName, checkTestSupport, initProgramsIsolinesCase, runTest,
                                         makeCaseDefinition(TESSPRIMITIVETYPE_ISOLINES, spacingMode, drawType,
                                                            getReferenceImagePathPrefix(refName)));
         }
@@ -2708,11 +2706,9 @@ tcu::TestCaseGroup *createMiscDrawTests(tcu::TestContext &testCtx)
     };
 
     // Instanced
-    for (int primitiveTypeNdx = 0; primitiveTypeNdx < DE_LENGTH_OF_ARRAY(primitivesNoIsolines); ++primitiveTypeNdx)
-        for (int testTypeNdx = 0; testTypeNdx < DE_LENGTH_OF_ARRAY(tessInstancedTypes); ++testTypeNdx)
+    for (auto primitiveType : primitivesNoIsolines)
+        for (auto testType : tessInstancedTypes)
         {
-            const TessPrimitiveType primitiveType = primitivesNoIsolines[primitiveTypeNdx];
-            const TessInstancedType testType      = tessInstancedTypes[testTypeNdx];
             const std::string caseName = std::string() + getTessPrimitiveTypeShaderName(primitiveType) + "_" +
                                          getInstancedDrawTestName(testType);
 
@@ -2880,5 +2876,4 @@ tcu::TestCaseGroup *createUnusedBuiltinOutputTests(tcu::TestContext &testCtx)
     return unusedBuiltinGroup.release();
 }
 
-} // namespace tessellation
-} // namespace vkt
+} // namespace vkt::tessellation

@@ -32,9 +32,7 @@
 
 #include "deUniquePtr.hpp"
 
-namespace vkt
-{
-namespace tessellation
+namespace vkt::tessellation
 {
 
 using namespace vk;
@@ -44,7 +42,7 @@ namespace
 
 enum TessellationLimits
 {
-    LIMIT_MAX_TESSELLATION_GENERATION_LEVEL,
+    LIMIT_MAX_TESSELLATION_GENERATION_LEVEL = 0,
     LIMIT_MAX_TESSELLATION_PATCH_SIZE,
     LIMIT_MAX_TESSELLATION_CONTROL_PER_VERTEX_INPUT_COMPONENTS,
     LIMIT_MAX_TESSELLATION_CONTROL_PER_VERTEX_OUTPUT_COMPONENTS,
@@ -70,15 +68,16 @@ tcu::TestStatus expectGreaterOrEqual(tcu::TestLog &log, const uint32_t expected,
         return tcu::TestStatus::fail("Value doesn't meet minimal spec requirements");
 }
 
+void checkSupport(Context &context, const LimitsCaseDefinition)
+{
+    if (!context.getDeviceFeatures().tessellationShader)
+        throw tcu::NotSupportedError("Tessellation shader not supported");
+}
+
 tcu::TestStatus deviceLimitsTestCase(Context &context, const LimitsCaseDefinition caseDef)
 {
-    const InstanceInterface &vki            = context.getInstanceInterface();
-    const VkPhysicalDevice physDevice       = context.getPhysicalDevice();
-    const VkPhysicalDeviceFeatures features = getPhysicalDeviceFeatures(vki, physDevice);
-
-    if (!features.tessellationShader)
-        throw tcu::NotSupportedError("Tessellation shader not supported");
-
+    const InstanceInterface &vki                = context.getInstanceInterface();
+    const VkPhysicalDevice physDevice           = context.getPhysicalDevice();
     const VkPhysicalDeviceProperties properties = getPhysicalDeviceProperties(vki, physDevice);
     tcu::TestLog &log                           = context.getTestContext().getLog();
 
@@ -137,11 +136,10 @@ tcu::TestCaseGroup *createLimitsTests(tcu::TestContext &testCtx)
         {"max_tessellation_evaluation_output_components", {LIMIT_MAX_TESSELLATION_EVALUATION_OUTPUT_COMPONENTS, 64}},
     };
 
-    for (int i = 0; i < DE_LENGTH_OF_ARRAY(cases); ++i)
-        addFunctionCase<LimitsCaseDefinition>(group.get(), cases[i].caseName, deviceLimitsTestCase, cases[i].caseDef);
+    for (auto &[caseName, caseDef] : cases)
+        addFunctionCase<LimitsCaseDefinition>(group.get(), caseName, checkSupport, deviceLimitsTestCase, caseDef);
 
     return group.release();
 }
 
-} // namespace tessellation
-} // namespace vkt
+} // namespace vkt::tessellation

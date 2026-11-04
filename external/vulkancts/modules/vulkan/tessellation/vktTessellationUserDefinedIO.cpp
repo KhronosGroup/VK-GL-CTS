@@ -35,7 +35,6 @@
 
 #include "vkDefs.hpp"
 #include "vkBarrierUtil.hpp"
-#include "vkQueryUtil.hpp"
 #include "vkImageUtil.hpp"
 #include "vkBuilderUtil.hpp"
 #include "vkTypeUtil.hpp"
@@ -48,9 +47,7 @@
 #include "deSharedPtr.hpp"
 #include <cstring>
 
-namespace vkt
-{
-namespace tessellation
+namespace vkt::tessellation
 {
 
 using namespace vk;
@@ -103,9 +100,7 @@ typedef std::string (*BasicTypeVisitFunc)(const std::string &name, glu::DataType
 class TopLevelObject
 {
 public:
-    virtual ~TopLevelObject(void)
-    {
-    }
+    virtual ~TopLevelObject(void) = default;
 
     virtual std::string name(void) const                                     = 0;
     virtual std::string declare(void) const                                  = 0;
@@ -474,6 +469,8 @@ private:
 void UserDefinedIOTest::checkSupport(Context &context) const
 {
     checkSupportCase(context, m_caseDef);
+    requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
+                    FEATURE_TESSELLATION_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
 }
 
 UserDefinedIOTest::UserDefinedIOTest(tcu::TestContext &testCtx, const std::string &name, const CaseDefinition caseDef)
@@ -534,11 +531,11 @@ UserDefinedIOTest::UserDefinedIOTest(tcu::TestContext &testCtx, const std::strin
         const bool useLightweightBlock = (m_caseDef.ioType == IO_TYPE_PER_PATCH_BLOCK_ARRAY);
 
         if (!useLightweightBlock)
-            blockMembers.push_back(IOBlock::Member("blockS", structVarType));
+            blockMembers.emplace_back("blockS", structVarType);
 
-        blockMembers.push_back(IOBlock::Member("blockFa", glu::VarType(highpFloat, 3)));
-        blockMembers.push_back(IOBlock::Member("blockSa", glu::VarType(structVarType, 2)));
-        blockMembers.push_back(IOBlock::Member("blockF", highpFloat));
+        blockMembers.emplace_back("blockFa", glu::VarType(highpFloat, 3));
+        blockMembers.emplace_back("blockSa", glu::VarType(structVarType, 2));
+        blockMembers.emplace_back("blockF", highpFloat);
 
         m_tcsOutputs.push_back(de::SharedPtr<TopLevelObject>(new IOBlock("TheBlock", "tcBlock", blockMembers)));
         m_tesInputs.push_back(de::SharedPtr<TopLevelObject>(new IOBlock("TheBlock", "teBlock", blockMembers)));
@@ -792,9 +789,6 @@ UserDefinedIOTestInstance::UserDefinedIOTestInstance(Context &context, const Cas
 
 tcu::TestStatus UserDefinedIOTestInstance::iterate(void)
 {
-    requireFeatures(m_context.getInstanceInterface(), m_context.getPhysicalDevice(),
-                    FEATURE_TESSELLATION_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
-
     const DeviceInterface &vk       = m_context.getDeviceInterface();
     const VkDevice device           = m_context.getDevice();
     const VkQueue queue             = m_context.getUniversalQueue();
@@ -1062,20 +1056,19 @@ tcu::TestCaseGroup *createUserDefinedIOTests(tcu::TestContext &testCtx)
         {"vertex_io_array_size_spec_min", VERTEX_IO_ARRAY_SIZE_EXPLICIT_SPEC_MIN},
     };
 
-    for (int caseNdx = 0; caseNdx < DE_LENGTH_OF_ARRAY(ioCases); ++caseNdx)
+    for (auto &[ioCaseName, ioType] : ioCases)
     {
-        de::MovePtr<tcu::TestCaseGroup> ioTypeGroup(new tcu::TestCaseGroup(testCtx, ioCases[caseNdx].name));
-        for (int arrayCaseNdx = 0; arrayCaseNdx < DE_LENGTH_OF_ARRAY(vertexArraySizeCases); ++arrayCaseNdx)
+        de::MovePtr<tcu::TestCaseGroup> ioTypeGroup(new tcu::TestCaseGroup(testCtx, ioCaseName));
+        for (auto &[vertexArraySizeName, vertexIOArraySize] : vertexArraySizeCases)
         {
-            de::MovePtr<tcu::TestCaseGroup> vertexArraySizeGroup(
-                new tcu::TestCaseGroup(testCtx, vertexArraySizeCases[arrayCaseNdx].name));
+            de::MovePtr<tcu::TestCaseGroup> vertexArraySizeGroup(new tcu::TestCaseGroup(testCtx, vertexArraySizeName));
             for (int primitiveTypeNdx = 0; primitiveTypeNdx < TESSPRIMITIVETYPE_LAST; ++primitiveTypeNdx)
             {
                 const TessPrimitiveType primitiveType = static_cast<TessPrimitiveType>(primitiveTypeNdx);
                 const std::string primitiveName       = getTessPrimitiveTypeShaderName(primitiveType);
-                const CaseDefinition caseDef          = {
-                    primitiveType, ioCases[caseNdx].ioType, vertexArraySizeCases[arrayCaseNdx].vertexIOArraySize,
-                    std::string() + "vulkan/data/tessellation/user_defined_io_" + primitiveName + "_ref.png"};
+                const CaseDefinition caseDef          = {primitiveType, ioType, vertexIOArraySize,
+                                                         std::string() + "vulkan/data/tessellation/user_defined_io_" +
+                                                             primitiveName + "_ref.png"};
 
                 vertexArraySizeGroup->addChild(new UserDefinedIOTest(testCtx, primitiveName, caseDef));
             }
@@ -1087,5 +1080,4 @@ tcu::TestCaseGroup *createUserDefinedIOTests(tcu::TestContext &testCtx)
     return group.release();
 }
 
-} // namespace tessellation
-} // namespace vkt
+} // namespace vkt::tessellation

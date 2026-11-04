@@ -34,13 +34,11 @@
 
 #include "vkDefs.hpp"
 #include "vkBarrierUtil.hpp"
-#include "vkQueryUtil.hpp"
 #include "vkBuilderUtil.hpp"
 #include "vkTypeUtil.hpp"
 #include "vkCmdUtil.hpp"
 #include "vkObjUtil.hpp"
 #include "vkBufferWithMemory.hpp"
-#include "vkImageWithMemory.hpp"
 
 #include "deUniquePtr.hpp"
 
@@ -48,9 +46,7 @@
 #include <vector>
 #include <cstring>
 
-namespace vkt
-{
-namespace tessellation
+namespace vkt::tessellation
 {
 
 using namespace vk;
@@ -399,14 +395,15 @@ TessCoordTest::TessCoordTest(tcu::TestContext &testCtx, const TessPrimitiveType 
 
 void TessCoordTest::checkSupport(Context &context) const
 {
+    requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
+                    FEATURE_TESSELLATION_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
+
 #ifndef CTS_USES_VULKANSC
     if (const vk::VkPhysicalDevicePortabilitySubsetFeaturesKHR *const features = getPortability(context))
     {
         checkPointMode(*features);
         checkPrimitive(*features, m_primitiveType);
     }
-#else
-    DE_UNREF(context);
 #endif // CTS_USES_VULKANSC
 }
 
@@ -858,9 +855,6 @@ tcu::TestStatus TessCoordTestInstance::iterate(void)
 
 TestInstance *TessCoordTest::createInstance(Context &context) const
 {
-    requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
-                    FEATURE_TESSELLATION_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
-
     return new TessCoordTestInstance(context, m_primitiveType, m_spacingMode);
 }
 
@@ -876,16 +870,16 @@ tcu::TestCaseGroup *createCoordinatesTests(tcu::TestContext &testCtx)
     for (int primitiveTypeNdx = 0; primitiveTypeNdx < TESSPRIMITIVETYPE_LAST; ++primitiveTypeNdx)
         for (int spacingModeNdx = 0; spacingModeNdx < SPACINGMODE_LAST; ++spacingModeNdx)
         {
-            group->addChild(
-                new TessCoordTest(testCtx, (TessPrimitiveType)primitiveTypeNdx, (SpacingMode)spacingModeNdx));
+            const auto primitiveType = static_cast<TessPrimitiveType>(primitiveTypeNdx);
+            const auto spacingMode   = static_cast<SpacingMode>(spacingModeNdx);
+
+            group->addChild(new TessCoordTest(testCtx, primitiveType, spacingMode));
 
             // test if TessCoord builtin has correct value in Evaluation shader when execution mode is set only in Control shader
-            group->addChild(
-                new TessCoordTest(testCtx, (TessPrimitiveType)primitiveTypeNdx, (SpacingMode)spacingModeNdx, false));
+            group->addChild(new TessCoordTest(testCtx, primitiveType, spacingMode, false));
         }
 
     return group.release();
 }
 
-} // namespace tessellation
-} // namespace vkt
+} // namespace vkt::tessellation

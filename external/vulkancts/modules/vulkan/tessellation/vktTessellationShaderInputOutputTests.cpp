@@ -33,8 +33,6 @@
 
 #include "vkDefs.hpp"
 #include "vkBarrierUtil.hpp"
-#include "vkQueryUtil.hpp"
-#include "vkBuilderUtil.hpp"
 #include "vkImageUtil.hpp"
 #include "vkTypeUtil.hpp"
 #include "vkStrUtil.hpp"
@@ -50,9 +48,7 @@
 #include <vector>
 #include <cstring>
 
-namespace vkt
-{
-namespace tessellation
+namespace vkt::tessellation
 {
 
 using namespace vk;
@@ -65,13 +61,22 @@ enum Constants
     RENDER_SIZE = 256,
 };
 
+void genericCheckSupport(Context &context)
+{
+    requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(), FEATURE_TESSELLATION_SHADER);
+}
+
+template <typename CaseDefinition>
+void checkTestSupport(Context &context, const CaseDefinition)
+{
+    genericCheckSupport(context);
+}
+
 //! Generic test code used by all test cases.
 tcu::TestStatus runTest(Context &context, const int numPrimitives, const int inPatchSize, const int outPatchSize,
                         const VkFormat vertexFormat, const void *vertexData, const VkDeviceSize vertexDataSizeBytes,
                         const tcu::ConstPixelBufferAccess &referenceImageAccess)
 {
-    requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(), FEATURE_TESSELLATION_SHADER);
-
     const DeviceInterface &vk       = context.getDeviceInterface();
     const VkDevice device           = context.getDevice();
     const VkQueue queue             = context.getUniversalQueue();
@@ -982,19 +987,16 @@ tcu::TestCaseGroup *createShaderInputOutputTests(tcu::TestContext &testCtx)
             int outPatchSize;
         } patchVertexCountCases[] = {{5, 10}, {10, 5}};
 
-        for (int caseNdx = 0; caseNdx < DE_LENGTH_OF_ARRAY(patchVertexCountCases); caseNdx++)
+        for (auto &[inSize, outSize] : patchVertexCountCases)
         {
-            const int inSize  = patchVertexCountCases[caseNdx].inPatchSize;
-            const int outSize = patchVertexCountCases[caseNdx].outPatchSize;
-
             const std::string caseName =
                 "patch_vertices_" + de::toString(inSize) + "_in_" + de::toString(outSize) + "_out";
             const PatchVertexCount::CaseDefinition caseDef = {inSize, outSize,
                                                               "vulkan/data/tessellation/" + caseName + "_ref.png"};
 
             // Test input and output patch vertex counts
-            addFunctionCaseWithPrograms(group.get(), caseName, PatchVertexCount::initPrograms, PatchVertexCount::test,
-                                        caseDef);
+            addFunctionCaseWithPrograms(group.get(), caseName, checkTestSupport, PatchVertexCount::initPrograms,
+                                        PatchVertexCount::test, caseDef);
         }
     }
 
@@ -1025,9 +1027,9 @@ tcu::TestCaseGroup *createShaderInputOutputTests(tcu::TestContext &testCtx)
             {PerPatchData::CASETYPE_TESS_LEVEL_OUTER3_TES, "tess_level_outer_3_tes", false, ""},
         };
 
-        for (int caseNdx = 0; caseNdx < DE_LENGTH_OF_ARRAY(cases); ++caseNdx)
-            addFunctionCaseWithPrograms(group.get(), cases[caseNdx].caseName, PerPatchData::initPrograms,
-                                        PerPatchData::test, cases[caseNdx]);
+        for (const auto &caseDef : cases)
+            addFunctionCaseWithPrograms(group.get(), caseDef.caseName, checkTestSupport, PerPatchData::initPrograms,
+                                        PerPatchData::test, caseDef);
     }
 
     // gl_Position
@@ -1042,16 +1044,16 @@ tcu::TestCaseGroup *createShaderInputOutputTests(tcu::TestContext &testCtx)
             {GLPosition::CASETYPE_VS_TO_TCS_TO_TES, "gl_position_vs_to_tcs_to_tes"},
         };
 
-        for (int caseNdx = 0; caseNdx < DE_LENGTH_OF_ARRAY(cases); ++caseNdx)
+        for (auto &[type, caseName] : cases)
         {
             // Pass gl_Position between VS and TCS, or between TCS and TES
-            addFunctionCaseWithPrograms(group.get(), cases[caseNdx].caseName, GLPosition::initPrograms,
-                                        GLPosition::test, cases[caseNdx].type);
+            addFunctionCaseWithPrograms(group.get(), caseName, checkTestSupport, GLPosition::initPrograms,
+                                        GLPosition::test, type);
         }
     }
 
     // Barrier
-    addFunctionCaseWithPrograms(group.get(), "barrier", Barrier::initPrograms, Barrier::test);
+    addFunctionCaseWithPrograms(group.get(), "barrier", genericCheckSupport, Barrier::initPrograms, Barrier::test);
 
     // Cross invocation communication
     {
@@ -1070,21 +1072,19 @@ tcu::TestCaseGroup *createShaderInputOutputTests(tcu::TestContext &testCtx)
                          {CrossInvocation::DATATYPE_FLOAT, "float"}, {CrossInvocation::DATATYPE_VEC3, "vec3"},
                          {CrossInvocation::DATATYPE_VEC4, "vec4"},   {CrossInvocation::DATATYPE_MAT4X3, "mat4x3"}};
 
-        for (int caseNdx = 0; caseNdx < DE_LENGTH_OF_ARRAY(caseTypes); ++caseNdx)
-            for (int dataTypeNdx = 0; dataTypeNdx < DE_LENGTH_OF_ARRAY(dataTypes); ++dataTypeNdx)
+        for (auto &[caseType, caseName] : caseTypes)
+            for (auto &[dataDype, dataName] : dataTypes)
             {
-                std::string testName                    = caseTypes[caseNdx].name + "_" + dataTypes[dataTypeNdx].name;
-                CrossInvocation::CaseDefinition caseDef = {caseTypes[caseNdx].caseType,
-                                                           dataTypes[dataTypeNdx].dataType};
+                std::string testName = caseName + "_" + dataName;
+                CrossInvocation::CaseDefinition caseDef{caseType, dataDype};
 
                 // Write output varyings from multiple invocations.
-                addFunctionCaseWithPrograms(group.get(), testName, CrossInvocation::initPrograms, CrossInvocation::test,
-                                            caseDef);
+                addFunctionCaseWithPrograms(group.get(), testName, checkTestSupport, CrossInvocation::initPrograms,
+                                            CrossInvocation::test, caseDef);
             }
     }
 
     return group.release();
 }
 
-} // namespace tessellation
-} // namespace vkt
+} // namespace vkt::tessellation

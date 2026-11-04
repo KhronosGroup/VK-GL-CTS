@@ -46,9 +46,7 @@
 #include <vector>
 #include <cstring>
 
-namespace vkt
-{
-namespace tessellation
+namespace vkt::tessellation
 {
 
 using namespace vk;
@@ -365,6 +363,13 @@ void initPrograms(vk::SourceCollections &programCollection, const CaseDefinition
     }
 }
 
+void checkTestSupport(Context &context, const CaseDefinition caseDef)
+{
+    checkSupportCase(context, caseDef);
+    requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
+                    FEATURE_TESSELLATION_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
+}
+
 /*--------------------------------------------------------------------*//*!
  * \brief Test that patch is discarded if relevant outer level <= 0.0
  *
@@ -377,9 +382,6 @@ void initPrograms(vk::SourceCollections &programCollection, const CaseDefinition
  *//*--------------------------------------------------------------------*/
 tcu::TestStatus test(Context &context, const CaseDefinition caseDef)
 {
-    requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
-                    FEATURE_TESSELLATION_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
-
     const DeviceInterface &vk       = context.getDeviceInterface();
     const VkDevice device           = context.getDevice();
     const VkQueue queue             = context.getUniversalQueue();
@@ -648,12 +650,11 @@ tcu::TestCaseGroup *createPrimitiveDiscardTests(tcu::TestContext &testCtx)
                             getWindingShaderName(caseDef.winding) + (caseDef.usePointMode ? "_point_mode" : "") +
                             (caseDef.useLessThanOneInnerLevels ? "" : "_valid_levels");
 
-                        addFunctionCaseWithPrograms(group.get(), caseName, checkSupportCase, initPrograms, test,
+                        addFunctionCaseWithPrograms(group.get(), caseName, checkTestSupport, initPrograms, test,
                                                     caseDef);
                     }
 
     return group.release();
 }
 
-} // namespace tessellation
-} // namespace vkt
+} // namespace vkt::tessellation

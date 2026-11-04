@@ -30,8 +30,6 @@
 
 #include "vkDefs.hpp"
 #include "vkBarrierUtil.hpp"
-#include "vkQueryUtil.hpp"
-#include "vkBuilderUtil.hpp"
 #include "vkTypeUtil.hpp"
 #include "vkImageUtil.hpp"
 #include "vkCmdUtil.hpp"
@@ -42,11 +40,8 @@
 #include "deUniquePtr.hpp"
 
 #include <string>
-#include <vector>
 
-namespace vkt
-{
-namespace tessellation
+namespace vkt::tessellation
 {
 
 using namespace vk;
@@ -68,14 +63,6 @@ enum FlagBits
     FLAG_GEOMETRY_ADD                = 1u << 4, // !< read and add to gl_PointSize in geometry shader
 };
 typedef uint32_t Flags;
-
-void checkPointSizeRequirements(const InstanceInterface &vki, const VkPhysicalDevice physDevice, const int maxPointSize)
-{
-    const VkPhysicalDeviceProperties properties = getPhysicalDeviceProperties(vki, physDevice);
-    if (maxPointSize > static_cast<int>(properties.limits.pointSizeRange[1]))
-        throw tcu::NotSupportedError("Test requires point size " + de::toString(maxPointSize));
-    // Point size granularity must be 1.0 at most, so no need to check it for this test.
-}
 
 int getExpectedPointSize(const Flags flags)
 {
@@ -292,15 +279,6 @@ tcu::TestStatus test(Context &context, const Flags flags)
 {
     const int expectedPointSize = getExpectedPointSize(flags);
     {
-        const InstanceInterface &vki      = context.getInstanceInterface();
-        const VkPhysicalDevice physDevice = context.getPhysicalDevice();
-
-        requireFeatures(vki, physDevice,
-                        FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER |
-                            FEATURE_SHADER_TESSELLATION_AND_GEOMETRY_POINT_SIZE);
-        checkPointSizeRequirements(vki, physDevice, expectedPointSize);
-    }
-    {
         tcu::TestLog &log = context.getTestContext().getLog();
 
         if (flags & FLAG_VERTEX_SET)
@@ -451,13 +429,23 @@ std::string getTestCaseName(const Flags flags)
 
 void checkSupportTess(Context &context, const Flags flags)
 {
+    const int expectedPointSize       = getExpectedPointSize(flags);
+    const InstanceInterface &vki      = context.getInstanceInterface();
+    const VkPhysicalDevice physDevice = context.getPhysicalDevice();
+
+    requireFeatures(vki, physDevice,
+                    FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER |
+                        FEATURE_SHADER_TESSELLATION_AND_GEOMETRY_POINT_SIZE);
+
+    const auto &properties = context.getDeviceProperties();
+    if (expectedPointSize > static_cast<int>(properties.limits.pointSizeRange[1]))
+        TCU_THROW(NotSupportedError, "Test requires point size " + de::toString(expectedPointSize));
+        // Point size granularity must be 1.0 at most, so no need to check it for this test.
+
 #ifndef CTS_USES_VULKANSC
     if (isTessellationStage(flags))
         if (const vk::VkPhysicalDevicePortabilitySubsetFeaturesKHR *const features = getPortability(context))
             checkPointMode(*features);
-#else
-    DE_UNREF(context);
-    DE_UNREF(flags);
 #endif // CTS_USES_VULKANSC
 }
 
@@ -469,7 +457,7 @@ tcu::TestCaseGroup *createGeometryPointSizeTests(tcu::TestContext &testCtx)
 {
     de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, "point_size"));
 
-    static const Flags caseFlags[] = {
+    static const Flags caseFlags[]{
         FLAG_VERTEX_SET,
         FLAG_TESSELLATION_EVALUATION_SET,
         FLAG_GEOMETRY_SET,
@@ -479,15 +467,14 @@ tcu::TestCaseGroup *createGeometryPointSizeTests(tcu::TestContext &testCtx)
         FLAG_VERTEX_SET | FLAG_TESSELLATION_ADD | FLAG_GEOMETRY_ADD,
     };
 
-    for (int ndx = 0; ndx < DE_LENGTH_OF_ARRAY(caseFlags); ++ndx)
+    for (auto flags : caseFlags)
     {
-        const std::string name = getTestCaseName(caseFlags[ndx]);
+        const std::string name = getTestCaseName(flags);
 
-        addFunctionCaseWithPrograms(group.get(), name, checkSupportTess, initPrograms, test, caseFlags[ndx]);
+        addFunctionCaseWithPrograms(group.get(), name, checkSupportTess, initPrograms, test, flags);
     }
 
     return group.release();
 }
 
-} // namespace tessellation
-} // namespace vkt
+} // namespace vkt::tessellation

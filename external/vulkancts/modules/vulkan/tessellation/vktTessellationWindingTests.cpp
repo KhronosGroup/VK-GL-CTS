@@ -33,8 +33,6 @@
 
 #include "vkDefs.hpp"
 #include "vkBarrierUtil.hpp"
-#include "vkQueryUtil.hpp"
-#include "vkBuilderUtil.hpp"
 #include "vkImageUtil.hpp"
 #include "vkTypeUtil.hpp"
 #include "vkStrUtil.hpp"
@@ -45,9 +43,7 @@
 
 #include "deUniquePtr.hpp"
 
-namespace vkt
-{
-namespace tessellation
+namespace vkt::tessellation
 {
 
 using namespace vk;
@@ -201,6 +197,7 @@ public:
     WindingTest(tcu::TestContext &testCtx, const TessPrimitiveType primitiveType, const MaybeDomainOrigin &domainOrigin,
                 const ShaderLanguage shaderLanguage, const Winding winding, bool yFlip);
 
+    void checkSupport(Context &context) const;
     void initPrograms(SourceCollections &programCollection) const;
     TestInstance *createInstance(Context &context) const;
 
@@ -374,8 +371,6 @@ public:
     tcu::TestStatus iterate(void);
 
 private:
-    void requireExtension(const char *name) const;
-
     const TessPrimitiveType m_primitiveType;
     const MaybeDomainOrigin m_domainOrigin;
     const Winding m_winding;
@@ -390,17 +385,6 @@ WindingTestInstance::WindingTestInstance(Context &context, const TessPrimitiveTy
     , m_winding(winding)
     , m_yFlip(yFlip)
 {
-    if (m_yFlip)
-        requireExtension("VK_KHR_maintenance1");
-
-    if ((bool)m_domainOrigin)
-        requireExtension("VK_KHR_maintenance2");
-}
-
-void WindingTestInstance::requireExtension(const char *name) const
-{
-    if (!m_context.isDeviceFunctionalitySupported(name))
-        TCU_THROW(NotSupportedError, (std::string(name) + " is not supported").c_str());
 }
 
 tcu::TestStatus WindingTestInstance::iterate(void)
@@ -572,35 +556,40 @@ tcu::TestStatus WindingTestInstance::iterate(void)
     return (success ? tcu::TestStatus::pass("OK") : tcu::TestStatus::fail("Failure"));
 }
 
-TestInstance *WindingTest::createInstance(Context &context) const
+void WindingTest::checkSupport(Context &context) const
 {
     requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(), FEATURE_TESSELLATION_SHADER);
+    if (m_yFlip)
+        context.requireDeviceFunctionality("VK_KHR_maintenance1");
+    if ((bool)m_domainOrigin)
+        context.requireDeviceFunctionality("VK_KHR_maintenance2");
+}
 
+TestInstance *WindingTest::createInstance(Context &context) const
+{
     return new WindingTestInstance(context, m_primitiveType, m_domainOrigin, m_winding, m_yFlip);
 }
 
 void populateWindingGroup(tcu::TestCaseGroup *group, tcu::Maybe<VkTessellationDomainOrigin> domainOrigin)
 {
-    static const TessPrimitiveType primitivesNoIsolines[] = {
+    static const TessPrimitiveType primitivesNoIsolines[]{
         TESSPRIMITIVETYPE_TRIANGLES,
         TESSPRIMITIVETYPE_QUADS,
     };
 
-    static const ShaderLanguage shaderLanguage[] = {
+    static const ShaderLanguage shaderLanguage[]{
         SHADER_LANGUAGE_GLSL,
         SHADER_LANGUAGE_HLSL,
     };
 
-    for (int primitiveTypeNdx = 0; primitiveTypeNdx < DE_LENGTH_OF_ARRAY(primitivesNoIsolines); ++primitiveTypeNdx)
-        for (int shaderLanguageNdx = 0; shaderLanguageNdx < DE_LENGTH_OF_ARRAY(shaderLanguage); ++shaderLanguageNdx)
+    for (auto primitiveType : primitivesNoIsolines)
+        for (auto shaderLang : shaderLanguage)
             for (int windingNdx = 0; windingNdx < WINDING_LAST; ++windingNdx)
             {
-                group->addChild(new WindingTest(group->getTestContext(), primitivesNoIsolines[primitiveTypeNdx],
-                                                domainOrigin, shaderLanguage[shaderLanguageNdx], (Winding)windingNdx,
-                                                false));
-                group->addChild(new WindingTest(group->getTestContext(), primitivesNoIsolines[primitiveTypeNdx],
-                                                domainOrigin, shaderLanguage[shaderLanguageNdx], (Winding)windingNdx,
-                                                true));
+                group->addChild(new WindingTest(group->getTestContext(), primitiveType, domainOrigin, shaderLang,
+                                                (Winding)windingNdx, false));
+                group->addChild(new WindingTest(group->getTestContext(), primitiveType, domainOrigin, shaderLang,
+                                                (Winding)windingNdx, true));
             }
 }
 
@@ -624,5 +613,4 @@ tcu::TestCaseGroup *createWindingTests(tcu::TestContext &testCtx)
     return group.release();
 }
 
-} // namespace tessellation
-} // namespace vkt
+} // namespace vkt::tessellation
