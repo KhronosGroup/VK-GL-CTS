@@ -27,9 +27,18 @@
 #include "vktSpvAsmGraphicsShaderTestUtil.hpp"
 #include "vktTestGroupUtil.hpp"
 
+#include "vkBarrierUtil.hpp"
+#include "vkBuilderUtil.hpp"
+#include "vkCmdUtil.hpp"
 #include "vkImageUtil.hpp"
+#include "vkObjUtil.hpp"
+#include "vkQueryUtil.hpp"
+#include "vkRefUtil.hpp"
+#include "vkTypeUtil.hpp"
 #include "tcuTextureUtil.hpp"
 #include "tcuVectorUtil.hpp"
+
+#include <cstring>
 
 namespace vkt
 {
@@ -1333,6 +1342,292 @@ void addGraphicsImageSamplerTest(tcu::TestCaseGroup *group)
         group->addChild(readOpGroup.release());
     }
 }
+class Large2DUnnormalizedClampToEdgeInstance : public TestInstance
+{
+public:
+    Large2DUnnormalizedClampToEdgeInstance(Context &ctx) : TestInstance(ctx)
+    {
+    }
+
+    tcu::TestStatus iterate(void) override
+    {
+        const InstanceInterface &vkp    = m_context.getInstanceInterface();
+        const VkPhysicalDevice physDev  = m_context.getPhysicalDevice();
+        const DeviceInterface &vki      = m_context.getDeviceInterface();
+        const VkDevice dev              = m_context.getDevice();
+        const VkQueue queue             = m_context.getUniversalQueue();
+        const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+        Allocator &allocator            = m_context.getDefaultAllocator();
+
+        const VkFormat format          = VK_FORMAT_R8G8B8A8_UNORM;
+        const VkImageLayout imgLay     = VK_IMAGE_LAYOUT_GENERAL;
+        const VkImageUsageFlags usages = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+                                         VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
+        const VkImageSubresourceRange subrange = makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u);
+
+        VkImageFormatProperties fmtProps;
+        VK_CHECK(vkp.getPhysicalDeviceImageFormatProperties(physDev, format, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL,
+                                                            usages, 0u, &fmtProps));
+        const VkPhysicalDeviceMemoryProperties memProps = getPhysicalDeviceMemoryProperties(vkp, physDev);
+        VkDeviceSize heapLimits[VK_MAX_MEMORY_HEAPS]    = {};
+        for (uint32_t i = 0u; i < memProps.memoryHeapCount; ++i)
+        {
+            heapLimits[i] = memProps.memoryHeaps[i].size / 4u;
+#if (DE_PTR_SIZE == 4)
+            heapLimits[i] = std::min(heapLimits[i], VkDeviceSize(256ull << 20));
+#endif
+        }
+        if (m_context.isInstanceFunctionalitySupported("VK_KHR_get_physical_device_properties2") &&
+            m_context.isDeviceFunctionalitySupported("VK_EXT_memory_budget"))
+        {
+            VkPhysicalDeviceMemoryBudgetPropertiesEXT budgetProps = initVulkanStructure();
+            VkPhysicalDeviceMemoryProperties2 memProps2           = initVulkanStructure(&budgetProps);
+            vkp.getPhysicalDeviceMemoryProperties2(physDev, &memProps2);
+            for (uint32_t i = 0u; i < memProps.memoryHeapCount; ++i)
+            {
+                if (budgetProps.heapBudget[i] > 0u)
+                {
+                    const VkDeviceSize avail = (budgetProps.heapBudget[i] > budgetProps.heapUsage[i]) ?
+                                                   (budgetProps.heapBudget[i] - budgetProps.heapUsage[i]) :
+                                                   0ull;
+                    heapLimits[i]            = std::min(heapLimits[i], avail / 2u);
+                }
+            }
+        }
+
+        VkDeviceSize maxAllocSize = fmtProps.maxResourceSize;
+        if (m_context.isDeviceFunctionalitySupported("VK_KHR_maintenance3"))
+            maxAllocSize = std::min(maxAllocSize, m_context.getMaintenance3Properties().maxMemoryAllocationSize);
+        if (m_context.isDeviceFunctionalitySupported("VK_KHR_maintenance4"))
+            maxAllocSize = std::min(maxAllocSize, m_context.getMaintenance4Properties().maxBufferSize);
+
+        uint32_t maxDim = std::min({m_context.getDeviceProperties().limits.maxImageDimension2D,
+                                    fmtProps.maxExtent.width, fmtProps.maxExtent.height});
+        uint32_t width  = 0u;
+        uint32_t height = 0u;
+        de::MovePtr<BufferWithMemory> ioBuf;
+        de::MovePtr<ImageWithMemory> srcImage;
+        de::MovePtr<ImageWithMemory> dstImage;
+
+        for (; maxDim >= 256u; maxDim -= (maxDim >> 3u))
+        {
+            height                      = maxDim & ~127u;
+            width                       = height - 1u;
+            const VkDeviceSize imgBytes = static_cast<VkDeviceSize>(width) * static_cast<VkDeviceSize>(height) * 4ull;
+            if (imgBytes > maxAllocSize)
+                continue;
+
+            const VkBufferCreateInfo bufInfo =
+                makeBufferCreateInfo(imgBytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+            const VkImageCreateInfo imgInfo = {
+                VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+                nullptr,
+                0u,
+                VK_IMAGE_TYPE_2D,
+                format,
+                {width, height, 1u},
+                1u,
+                1u,
+                VK_SAMPLE_COUNT_1_BIT,
+                VK_IMAGE_TILING_OPTIMAL,
+                usages,
+                VK_SHARING_MODE_EXCLUSIVE,
+                1u,
+                &queueFamilyIndex,
+                VK_IMAGE_LAYOUT_UNDEFINED,
+            };
+            const VkMemoryRequirements bufReqs =
+                getBufferMemoryRequirements(vki, dev, *createBuffer(vki, dev, &bufInfo));
+            const VkMemoryRequirements imgReqs = getImageMemoryRequirements(vki, dev, *createImage(vki, dev, &imgInfo));
+            if (bufReqs.size > maxAllocSize || imgReqs.size > maxAllocSize)
+                continue;
+
+            const uint32_t bufMemType =
+                selectMatchingMemoryType(memProps, bufReqs.memoryTypeBits, MemoryRequirement::HostVisible);
+            const uint32_t imgMemType =
+                selectMatchingMemoryType(memProps, imgReqs.memoryTypeBits, MemoryRequirement::Any);
+            const uint32_t bufHeapIdx = memProps.memoryTypes[bufMemType].heapIndex;
+            const uint32_t imgHeapIdx = memProps.memoryTypes[imgMemType].heapIndex;
+            if (bufHeapIdx == imgHeapIdx)
+            {
+                const VkDeviceSize heapLimit = heapLimits[imgHeapIdx];
+                if (bufReqs.size > heapLimit || imgReqs.size > (heapLimit - bufReqs.size) / 2u)
+                    continue;
+            }
+            else
+            {
+                if (bufReqs.size > heapLimits[bufHeapIdx] || imgReqs.size > heapLimits[imgHeapIdx] / 2u)
+                    continue;
+            }
+
+            try
+            {
+                ioBuf = de::MovePtr<BufferWithMemory>(
+                    new BufferWithMemory(vki, dev, allocator, bufInfo, MemoryRequirement::HostVisible));
+                srcImage = de::MovePtr<ImageWithMemory>(
+                    new ImageWithMemory(vki, dev, allocator, imgInfo, MemoryRequirement::Any));
+                dstImage = de::MovePtr<ImageWithMemory>(
+                    new ImageWithMemory(vki, dev, allocator, imgInfo, MemoryRequirement::Any));
+                break;
+            }
+            catch (const OutOfMemoryError &)
+            {
+                dstImage.clear();
+                srcImage.clear();
+                ioBuf.clear();
+            }
+        }
+        if (!ioBuf)
+            TCU_THROW(NotSupportedError, "Could not allocate large 2D images");
+
+        const uint32_t startY       = height - (height >> 3u);
+        const size_t numPixels      = static_cast<size_t>(width) * static_cast<size_t>(height);
+        const size_t startPixel     = static_cast<size_t>(startY) * static_cast<size_t>(width);
+        const VkDeviceSize imgBytes = static_cast<VkDeviceSize>(numPixels) * 4ull;
+
+        uint32_t *ioPtr = static_cast<uint32_t *>(ioBuf->getAllocation().getHostPtr());
+        for (size_t i = startPixel; i < numPixels; ++i)
+            ioPtr[i] = static_cast<uint32_t>((i + 1u) * 2654435761u);
+        flushAlloc(vki, dev, ioBuf->getAllocation());
+
+        Move<VkImageView> srcView = makeImageView(vki, dev, **srcImage, VK_IMAGE_VIEW_TYPE_2D, format, subrange);
+        Move<VkImageView> dstView = makeImageView(vki, dev, **dstImage, VK_IMAGE_VIEW_TYPE_2D, format, subrange);
+
+        const VkBufferImageCopy copyRegion = makeBufferImageCopy(
+            makeExtent3D(width, height, 1u), makeImageSubresourceLayers(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 0u, 1u));
+        const vector<VkBufferImageCopy> copyRegions(1, copyRegion);
+        copyBufferToImage(vki, dev, queue, queueFamilyIndex, **ioBuf, imgBytes, copyRegions, nullptr,
+                          VK_IMAGE_ASPECT_COLOR_BIT, 1u, 1u, **srcImage, imgLay, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+        std::memset(ioPtr + startPixel, 0, (numPixels - startPixel) * sizeof(uint32_t));
+        flushAlloc(vki, dev, ioBuf->getAllocation());
+
+        const tcu::Sampler tcuSampler(tcu::Sampler::CLAMP_TO_EDGE, tcu::Sampler::CLAMP_TO_EDGE,
+                                      tcu::Sampler::CLAMP_TO_EDGE, tcu::Sampler::NEAREST, tcu::Sampler::NEAREST, 0.0f,
+                                      false);
+        const VkSamplerCreateInfo samplerInfo = mapSampler(tcuSampler, mapVkFormat(format), 0.0f, 0.0f, true);
+        Move<VkSampler> sampler               = createSampler(vki, dev, &samplerInfo);
+
+        Move<VkDescriptorSetLayout> setLayout =
+            DescriptorSetLayoutBuilder()
+                .addSingleBinding(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_COMPUTE_BIT)
+                .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, VK_SHADER_STAGE_COMPUTE_BIT)
+                .build(vki, dev);
+
+        Move<VkDescriptorPool> descPool = DescriptorPoolBuilder()
+                                              .addType(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER)
+                                              .addType(VK_DESCRIPTOR_TYPE_STORAGE_IMAGE)
+                                              .build(vki, dev, VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT, 1u);
+
+        Move<VkDescriptorSet> descSet         = makeDescriptorSet(vki, dev, *descPool, *setLayout);
+        Move<VkPipelineLayout> pipelineLayout = makePipelineLayout(vki, dev, *setLayout);
+        Move<VkShaderModule> shaderModule =
+            createShaderModule(vki, dev, m_context.getBinaryCollection().get("comp"), 0u);
+        Move<VkPipeline> pipeline = makeComputePipeline(vki, dev, *pipelineLayout, *shaderModule);
+
+        const VkDescriptorImageInfo descSrcInfo = makeDescriptorImageInfo(*sampler, *srcView, imgLay);
+        const VkDescriptorImageInfo descDstInfo = makeDescriptorImageInfo(VK_NULL_HANDLE, *dstView, imgLay);
+
+        DescriptorSetUpdateBuilder()
+            .writeSingle(*descSet, DescriptorSetUpdateBuilder::Location::binding(0u),
+                         VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &descSrcInfo)
+            .writeSingle(*descSet, DescriptorSetUpdateBuilder::Location::binding(1u), VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+                         &descDstInfo)
+            .update(vki, dev);
+
+        CommandPoolWithBuffer cmd(vki, dev, queueFamilyIndex);
+        beginCommandBuffer(vki, *cmd.cmdBuffer);
+
+        const VkImageMemoryBarrier dstInitBarrier = makeImageMemoryBarrier(
+            0u, VK_ACCESS_SHADER_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED, imgLay, **dstImage, subrange);
+        vki.cmdPipelineBarrier(*cmd.cmdBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                               0u, 0u, nullptr, 0u, nullptr, 1u, &dstInitBarrier);
+
+        vki.cmdBindPipeline(*cmd.cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, *pipeline);
+        vki.cmdBindDescriptorSets(*cmd.cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, *pipelineLayout, 0u, 1u,
+                                  &descSet.get(), 0u, nullptr);
+        vki.cmdDispatch(*cmd.cmdBuffer, width, height / 128u, 1u);
+
+        copyImageToBuffer(vki, *cmd.cmdBuffer, **dstImage, **ioBuf, tcu::IVec2(width, height),
+                          VK_ACCESS_SHADER_WRITE_BIT, imgLay, 1u, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_ASPECT_COLOR_BIT,
+                          VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+        endCommandBuffer(vki, *cmd.cmdBuffer);
+
+        submitCommandsAndWait(vki, dev, queue, *cmd.cmdBuffer);
+        invalidateAlloc(vki, dev, ioBuf->getAllocation());
+
+        const uint32_t *res = static_cast<const uint32_t *>(ioBuf->getAllocation().getHostPtr());
+        for (size_t i = startPixel; i < numPixels; ++i)
+        {
+            const uint32_t expected = static_cast<uint32_t>((i + 1u) * 2654435761u);
+            if (res[i] != expected)
+            {
+                m_context.getTestContext().getLog()
+                    << tcu::TestLog::Message << "Mismatch at (" << (i % width) << ", " << (i / width) << "): got 0x"
+                    << std::hex << res[i] << ", expected 0x" << expected << std::dec << tcu::TestLog::EndMessage;
+                return tcu::TestStatus::fail("Output doesn't match with expected");
+            }
+        }
+        return tcu::TestStatus::pass("Pass");
+    }
+};
+
+class Large2DUnnormalizedClampToEdgeCase : public TestCase
+{
+public:
+    Large2DUnnormalizedClampToEdgeCase(tcu::TestContext &testCtx, const std::string &name) : TestCase(testCtx, name)
+    {
+    }
+
+    void initPrograms(vk::SourceCollections &programCollection) const override
+    {
+        const std::string comp = "OpCapability Shader\n"
+                                 "OpMemoryModel Logical GLSL450\n"
+                                 "OpEntryPoint GLCompute %main \"main\" %gid\n"
+                                 "OpExecutionMode %main LocalSize 1 128 1\n"
+                                 "OpDecorate %gid BuiltIn GlobalInvocationId\n"
+                                 "OpDecorate %tex DescriptorSet 0\n"
+                                 "OpDecorate %tex Binding 0\n"
+                                 "OpDecorate %dst_img DescriptorSet 0\n"
+                                 "OpDecorate %dst_img Binding 1\n"
+                                 "OpDecorate %dst_img NonReadable\n"
+                                 "%void = OpTypeVoid\n"
+                                 "%voidf = OpTypeFunction %void\n"
+                                 "%u32 = OpTypeInt 32 0\n"
+                                 "%f32 = OpTypeFloat 32\n"
+                                 "%v2u32 = OpTypeVector %u32 2\n"
+                                 "%v3u32 = OpTypeVector %u32 3\n"
+                                 "%v2f32 = OpTypeVector %f32 2\n"
+                                 "%v4f32 = OpTypeVector %f32 4\n"
+                                 "%f32_0 = OpConstant %f32 0.0\n"
+                                 "%ptr_in_v3u32 = OpTypePointer Input %v3u32\n"
+                                 "%gid = OpVariable %ptr_in_v3u32 Input\n"
+                                 "%img_t = OpTypeImage %f32 2D 0 0 0 1 Unknown\n"
+                                 "%sampled_img_t = OpTypeSampledImage %img_t\n"
+                                 "%ptr_sampled_img = OpTypePointer UniformConstant %sampled_img_t\n"
+                                 "%tex = OpVariable %ptr_sampled_img UniformConstant\n"
+                                 "%dst_img_t = OpTypeImage %f32 2D 0 0 0 2 Rgba8\n"
+                                 "%ptr_dst_img = OpTypePointer UniformConstant %dst_img_t\n"
+                                 "%dst_img = OpVariable %ptr_dst_img UniformConstant\n"
+                                 "%main = OpFunction %void None %voidf\n"
+                                 "%entry = OpLabel\n"
+                                 "%si = OpLoad %sampled_img_t %tex\n"
+                                 "%dst = OpLoad %dst_img_t %dst_img\n"
+                                 "%id = OpLoad %v3u32 %gid\n"
+                                 "%coord_u = OpVectorShuffle %v2u32 %id %id 0 1\n"
+                                 "%coord = OpConvertUToF %v2f32 %coord_u\n"
+                                 "%pix = OpImageSampleExplicitLod %v4f32 %si %coord Lod %f32_0\n"
+                                 "OpImageWrite %dst %coord_u %pix\n"
+                                 "OpReturn\n"
+                                 "OpFunctionEnd\n";
+
+        programCollection.spirvAsmSources.add("comp") << comp;
+    }
+
+    TestInstance *createInstance(Context &ctx) const override
+    {
+        return new Large2DUnnormalizedClampToEdgeInstance(ctx);
+    }
+};
 } // namespace
 
 tcu::TestCaseGroup *createImageSamplerComputeGroup(tcu::TestContext &testCtx)
@@ -1340,6 +1635,10 @@ tcu::TestCaseGroup *createImageSamplerComputeGroup(tcu::TestContext &testCtx)
     // Compute tests for combining images and samplers.
     de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, "image_sampler"));
     addComputeImageSamplerTest(group.get());
+
+    de::MovePtr<tcu::TestCaseGroup> large2DGroup(new tcu::TestCaseGroup(testCtx, "large_2d"));
+    large2DGroup->addChild(new Large2DUnnormalizedClampToEdgeCase(testCtx, "unnormalized_clamp_to_edge"));
+    group->addChild(large2DGroup.release());
 
     return group.release();
 }
