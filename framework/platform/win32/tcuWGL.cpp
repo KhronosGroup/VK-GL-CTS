@@ -24,7 +24,6 @@
 #include "tcuWGL.hpp"
 #include "tcuWin32Window.hpp"
 #include "deDynamicLibrary.hpp"
-#include "deMemory.h"
 #include "deStringUtil.hpp"
 #include "tcuFormatUtil.hpp"
 #include "gluRenderConfig.hpp"
@@ -36,6 +35,7 @@
 #include <set>
 
 #include <wingdi.h>
+#include <cstring>
 
 // WGL_ARB_pixel_format
 #define WGL_NUMBER_PIXEL_FORMATS_ARB 0x2000
@@ -234,7 +234,7 @@ Library::Library(HINSTANCE instance) : m_library("opengl32.dll")
 
     {
         PIXELFORMATDESCRIPTOR pixelFormatDesc;
-        deMemset(&pixelFormatDesc, 0, sizeof(pixelFormatDesc));
+        std::memset(&pixelFormatDesc, 0, sizeof(pixelFormatDesc));
 
         pixelFormatDesc.nSize      = sizeof(pixelFormatDesc);
         pixelFormatDesc.nVersion   = 1;
@@ -518,7 +518,7 @@ Context::Context(const Core *core, HDC deviceCtx, const Context *sharedContext, 
     // Set pixel format
     {
         PIXELFORMATDESCRIPTOR pixelFormatDesc;
-        deMemset(&pixelFormatDesc, 0, sizeof(pixelFormatDesc));
+        std::memset(&pixelFormatDesc, 0, sizeof(pixelFormatDesc));
 
         if (!DescribePixelFormat(deviceCtx, pixelFormat, sizeof(pixelFormatDesc), &pixelFormatDesc))
             throw ResourceError("DescribePixelFormat() failed");
