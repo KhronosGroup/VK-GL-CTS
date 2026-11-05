@@ -38,7 +38,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <string.h>
+#include <cstring>
 #include <vector>
 
 using namespace glw;
@@ -1768,7 +1768,7 @@ bool SparseTextureCommitmentTestCase::writeDataToTexture(const Functions &gl, GL
         vecData.resize(texSize);
         GLubyte *data = vecData.data();
 
-        deMemset(data, 16 + 16 * level, texSize);
+        std::memset(data, 16 + 16 * level, texSize);
 
         Texture::SubImage(gl, target, level, 0, 0, 0, width, height, depth, transferFormat.format,
                           transferFormat.dataType, (GLvoid *)data);
@@ -1825,8 +1825,8 @@ bool SparseTextureCommitmentTestCase::verifyTextureData(const Functions &gl, GLi
         GLubyte *exp_data = vecExpData.data();
         GLubyte *out_data = vecOutData.data();
 
-        deMemset(exp_data, 16 + 16 * level, texSize);
-        deMemset(out_data, 255, texSize);
+        std::memset(exp_data, 16 + 16 * level, texSize);
+        std::memset(out_data, 255, texSize);
 
         Texture::GetData(gl, level, target, transferFormat.format, transferFormat.dataType, (GLvoid *)out_data);
         GLU_EXPECT_NO_ERROR(gl.getError(), "Texture::GetData");
@@ -1839,7 +1839,7 @@ bool SparseTextureCommitmentTestCase::verifyTextureData(const Functions &gl, GLi
                     int pixelSize          = mState.format.getPixelSize();
                     GLubyte *dataRegion    = exp_data + ((x + y * width) * pixelSize);
                     GLubyte *outDataRegion = out_data + ((x + y * width) * pixelSize);
-                    if (deMemCmp(dataRegion, outDataRegion, pixelSize) != 0)
+                    if (std::memcmp(dataRegion, outDataRegion, pixelSize) != 0)
                         result = false;
                 }
     }
@@ -1863,8 +1863,8 @@ bool SparseTextureCommitmentTestCase::verifyTextureData(const Functions &gl, GLi
         GLubyte *exp_data = vecExpData.data();
         GLubyte *out_data = vecOutData.data();
 
-        deMemset(exp_data, 16 + 16 * level, texSize);
-        deMemset(out_data, 255, texSize);
+        std::memset(exp_data, 16 + 16 * level, texSize);
+        std::memset(out_data, 255, texSize);
 
         for (size_t i = 0; i < subTargets.size(); ++i)
         {
@@ -1872,7 +1872,7 @@ bool SparseTextureCommitmentTestCase::verifyTextureData(const Functions &gl, GLi
 
             mLog << "Verify Subtarget [subtarget: " << subTarget << "] - ";
 
-            deMemset(out_data, 255, texSize);
+            std::memset(out_data, 255, texSize);
 
             Texture::GetData(gl, level, subTarget, transferFormat.format, transferFormat.dataType, (GLvoid *)out_data);
             GLU_EXPECT_NO_ERROR(gl.getError(), "Texture::GetData");
@@ -1885,7 +1885,7 @@ bool SparseTextureCommitmentTestCase::verifyTextureData(const Functions &gl, GLi
                         int pixelSize          = mState.format.getPixelSize();
                         GLubyte *dataRegion    = exp_data + ((x + y * width) * pixelSize);
                         GLubyte *outDataRegion = out_data + ((x + y * width) * pixelSize);
-                        if (deMemCmp(dataRegion, outDataRegion, pixelSize) != 0)
+                        if (std::memcmp(dataRegion, outDataRegion, pixelSize) != 0)
                             result = false;
                     }
 

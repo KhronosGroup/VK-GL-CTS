@@ -2369,7 +2369,7 @@ void ConversionDatabase::initializeDatabase()
     if (entries.empty())
         TCU_FAIL("Out of memory while pre-allocating space for conversion database entries");
 
-    deMemset(&entries[0], 0, N_START_CONVERSION_DATABASE_ENTRIES * sizeof(ConversionDatabaseEntry));
+    std::memset(&entries[0], 0, N_START_CONVERSION_DATABASE_ENTRIES * sizeof(ConversionDatabaseEntry));
 
     // Add all predefined entries that the test implementation is aware of
     configureConversionDatabase();
@@ -2612,7 +2612,7 @@ PixelData ConversionDatabase::getAlpha8OESPixelData(GLenum type, unsigned char a
     DE_ASSERT(type == GL_UNSIGNED_BYTE);
 
     // Carry on
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.alpha.unsigned_byte_data = alpha;
     result.alpha.data_type          = CHANNEL_DATA_TYPE_UNSIGNED_BYTE_8BITS;
@@ -2643,7 +2643,7 @@ PixelData ConversionDatabase::getLuminance8OESPixelData(GLenum type, unsigned ch
     DE_ASSERT(type == GL_UNSIGNED_BYTE);
 
     /* Carry on */
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.alpha.unsigned_byte_data = 255;
     result.alpha.data_type          = CHANNEL_DATA_TYPE_UNSIGNED_BYTE_8BITS;
@@ -2678,7 +2678,7 @@ PixelData ConversionDatabase::getLuminance8Alpha8OESPixelData(GLenum type, unsig
     DE_ASSERT(type == GL_UNSIGNED_BYTE);
 
     /* Carry on */
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.alpha.unsigned_byte_data = alpha;
     result.alpha.data_type          = CHANNEL_DATA_TYPE_UNSIGNED_BYTE_8BITS;
@@ -2721,7 +2721,7 @@ PixelData ConversionDatabase::getR16IPixelData(int is_source_pixel, GLenum type,
     }
 
     /* Carry on */
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.blue.data_type  = CHANNEL_DATA_TYPE_NONE;
     result.green.data_type = CHANNEL_DATA_TYPE_NONE;
@@ -2771,7 +2771,7 @@ PixelData ConversionDatabase::getR16UIPixelData(int is_source_pixel, GLenum type
         DE_ASSERT(type == GL_UNSIGNED_INT);
     }
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.alpha.data_type = CHANNEL_DATA_TYPE_NONE;
     result.blue.data_type  = CHANNEL_DATA_TYPE_NONE;
@@ -2812,7 +2812,7 @@ PixelData ConversionDatabase::getR32IPixelData(int is_source_pixel, GLenum type,
 
     DE_ASSERT(type == GL_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (!is_source_pixel)
     {
@@ -2850,7 +2850,7 @@ PixelData ConversionDatabase::getR32UIPixelData(int is_source_pixel, GLenum type
 
     DE_ASSERT(type == GL_UNSIGNED_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (!is_source_pixel)
     {
@@ -2895,7 +2895,7 @@ PixelData ConversionDatabase::getR8IPixelData(int is_source_pixel, GLenum type, 
         DE_ASSERT(type == GL_INT);
 
     // Carry on
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.blue.data_type  = CHANNEL_DATA_TYPE_NONE;
     result.green.data_type = CHANNEL_DATA_TYPE_NONE;
@@ -2942,7 +2942,7 @@ PixelData ConversionDatabase::getR8UIPixelData(int is_source_pixel, GLenum type,
     else
         DE_ASSERT(type == GL_UNSIGNED_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.blue.data_type  = CHANNEL_DATA_TYPE_NONE;
     result.green.data_type = CHANNEL_DATA_TYPE_NONE;
@@ -2982,7 +2982,7 @@ PixelData ConversionDatabase::getR8PixelData(int is_source_pixel, GLenum type, u
     PixelData result;
 
     DE_ASSERT(type == GL_UNSIGNED_BYTE);
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -3030,7 +3030,7 @@ PixelData ConversionDatabase::getRG16IPixelData(int is_source_pixel, GLenum type
         DE_ASSERT(type == GL_INT);
     }
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.blue.data_type = CHANNEL_DATA_TYPE_NONE;
 
@@ -3080,7 +3080,7 @@ PixelData ConversionDatabase::getRG16UIPixelData(int is_source_pixel, GLenum typ
     else
         DE_ASSERT(type == GL_UNSIGNED_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.blue.data_type = CHANNEL_DATA_TYPE_NONE;
 
@@ -3125,7 +3125,7 @@ PixelData ConversionDatabase::getRG32IPixelData(int is_source_pixel, GLenum type
 
     DE_ASSERT(type == GL_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
         result.alpha.data_type = CHANNEL_DATA_TYPE_NONE;
@@ -3163,7 +3163,7 @@ PixelData ConversionDatabase::getRG32UIPixelData(int is_source_pixel, GLenum typ
 
     DE_ASSERT(type == GL_UNSIGNED_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -3208,7 +3208,7 @@ PixelData ConversionDatabase::getRG8IPixelData(int is_source_pixel, GLenum type,
     else
         DE_ASSERT(type == GL_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.blue.data_type = CHANNEL_DATA_TYPE_NONE;
 
@@ -3258,7 +3258,7 @@ PixelData ConversionDatabase::getRG8UIPixelData(int is_source_pixel, GLenum type
     else
         DE_ASSERT(type == GL_UNSIGNED_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.blue.data_type = CHANNEL_DATA_TYPE_NONE;
 
@@ -3303,7 +3303,7 @@ PixelData ConversionDatabase::getRG8PixelData(int is_source_pixel, GLenum type, 
 
     DE_ASSERT(type == GL_UNSIGNED_BYTE);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -3351,7 +3351,7 @@ PixelData ConversionDatabase::getRGB10A2PixelData(GLenum type, unsigned short re
 
     DE_ASSERT(type == GL_UNSIGNED_INT_2_10_10_10_REV);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.alpha.unsigned_byte_data  = alpha;
     result.alpha.data_type           = CHANNEL_DATA_TYPE_UNSIGNED_BYTE_2BITS;
@@ -3392,7 +3392,7 @@ PixelData ConversionDatabase::getRGB10A2UIPixelData(int is_source_pixel, GLenum 
     else
         DE_ASSERT(type == GL_UNSIGNED_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -3446,7 +3446,7 @@ PixelData ConversionDatabase::getRGB16IPixelData(int is_source_pixel, GLenum typ
     else
         DE_ASSERT(type == GL_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -3500,7 +3500,7 @@ PixelData ConversionDatabase::getRGB16UIPixelData(int is_source_pixel, GLenum ty
     else
         DE_ASSERT(type == GL_UNSIGNED_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -3548,7 +3548,7 @@ PixelData ConversionDatabase::getRGB32IPixelData(int is_source_pixel, GLenum typ
 
     DE_ASSERT(type == GL_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -3591,7 +3591,7 @@ PixelData ConversionDatabase::getRGB32UIPixelData(int is_source_pixel, GLenum ty
 
     DE_ASSERT(type == GL_UNSIGNED_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -3646,7 +3646,7 @@ PixelData ConversionDatabase::getRGB5A1PixelData(int is_source_pixel, GLenum typ
         DE_ASSERT(type == GL_UNSIGNED_BYTE);
     }
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     switch (type)
     {
@@ -3741,7 +3741,7 @@ PixelData ConversionDatabase::getRGB565PixelData(int is_source_pixel, GLenum typ
     else
         DE_ASSERT(type == GL_UNSIGNED_BYTE);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     switch (type)
     {
@@ -3811,7 +3811,7 @@ PixelData ConversionDatabase::getRGB8PixelData(int is_source_pixel, GLenum type,
 
     DE_ASSERT(type == GL_UNSIGNED_BYTE);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -3858,7 +3858,7 @@ PixelData ConversionDatabase::getRGB8IPixelData(int is_source_pixel, GLenum type
     else
         DE_ASSERT(type == GL_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -3913,7 +3913,7 @@ PixelData ConversionDatabase::getRGB8UIPixelData(int is_source_pixel, GLenum typ
     else
         DE_ASSERT(type == GL_UNSIGNED_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -3968,7 +3968,7 @@ PixelData ConversionDatabase::getRGBA16IPixelData(int is_source_pixel, GLenum ty
     else
         DE_ASSERT(type == GL_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -4024,7 +4024,7 @@ PixelData ConversionDatabase::getRGBA16UIPixelData(int is_source_pixel, GLenum t
     else
         DE_ASSERT(type == GL_UNSIGNED_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -4074,7 +4074,7 @@ PixelData ConversionDatabase::getRGBA32IPixelData(GLenum type, int red, int gree
 
     DE_ASSERT(type == GL_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.alpha.data_type           = CHANNEL_DATA_TYPE_SIGNED_INTEGER_32BITS;
     result.alpha.signed_integer_data = alpha;
@@ -4110,7 +4110,7 @@ PixelData ConversionDatabase::getRGBA32UIPixelData(GLenum type, unsigned int red
 
     DE_ASSERT(type == GL_UNSIGNED_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.alpha.data_type             = CHANNEL_DATA_TYPE_UNSIGNED_INTEGER_32BITS;
     result.alpha.unsigned_integer_data = alpha;
@@ -4151,7 +4151,7 @@ PixelData ConversionDatabase::getRGBA8IPixelData(int is_source_pixel, GLenum typ
     else
         DE_ASSERT(type == GL_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -4207,7 +4207,7 @@ PixelData ConversionDatabase::getRGBA8UIPixelData(int is_source_pixel, GLenum ty
     else
         DE_ASSERT(type == GL_UNSIGNED_INT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -4263,7 +4263,7 @@ PixelData ConversionDatabase::getRGBA4PixelData(int is_source_pixel, GLenum type
     else
         DE_ASSERT(type == GL_UNSIGNED_BYTE);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     switch (type)
     {
@@ -4329,7 +4329,7 @@ PixelData ConversionDatabase::getRGBA8PixelData(GLenum type, unsigned char red, 
 
     DE_ASSERT(type == GL_UNSIGNED_BYTE);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.alpha.data_type          = CHANNEL_DATA_TYPE_UNSIGNED_BYTE_8BITS;
     result.alpha.unsigned_byte_data = alpha;
@@ -4414,7 +4414,7 @@ PixelData ConversionDatabase::getR16FPixelData(int is_source_pixel, GLenum type,
 
     DE_ASSERT(type == GL_HALF_FLOAT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -4451,7 +4451,7 @@ PixelData ConversionDatabase::getR32FPixelData(int is_source_pixel, GLenum type,
 
     DE_ASSERT(type == GL_FLOAT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -4489,7 +4489,7 @@ PixelData ConversionDatabase::getRG16FPixelData(int is_source_pixel, GLenum type
 
     DE_ASSERT(type == GL_HALF_FLOAT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -4531,7 +4531,7 @@ PixelData ConversionDatabase::getRG32FPixelData(int is_source_pixel, GLenum type
 
     DE_ASSERT(type == GL_FLOAT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -4574,7 +4574,7 @@ PixelData ConversionDatabase::getRGB16FPixelData(int is_source_pixel, GLenum typ
 
     DE_ASSERT(type == GL_HALF_FLOAT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -4621,7 +4621,7 @@ PixelData ConversionDatabase::getRGB32FPixelData(int is_source_pixel, GLenum typ
 
     DE_ASSERT(type == GL_FLOAT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     if (is_source_pixel)
     {
@@ -4669,7 +4669,7 @@ PixelData ConversionDatabase::getRGBA16FPixelData(GLenum type, float red, float 
 
     DE_ASSERT(type == GL_HALF_FLOAT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.alpha.float_data = alpha;
     result.alpha.data_type  = CHANNEL_DATA_TYPE_FLOAT;
@@ -4705,7 +4705,7 @@ PixelData ConversionDatabase::getRGBA32FPixelData(GLenum type, float red, float 
 
     DE_ASSERT(type == GL_FLOAT);
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.alpha.float_data = alpha;
     result.alpha.data_type  = CHANNEL_DATA_TYPE_FLOAT;
@@ -8330,9 +8330,9 @@ RequiredCase::RequiredCase(deqp::Context &context, de::SharedPtr<ConversionDatab
     , m_src_object_id(0)
     , m_conversion_database(database)
 {
-    deMemset(&m_f_src_f_dst_internalformat, 0, sizeof(m_f_src_f_dst_internalformat));
-    deMemset(&m_i_src_i_dst_internalformat, 0, sizeof(m_i_src_i_dst_internalformat));
-    deMemset(&m_ui_src_ui_dst_internalformat, 0, sizeof(m_ui_src_ui_dst_internalformat));
+    std::memset(&m_f_src_f_dst_internalformat, 0, sizeof(m_f_src_f_dst_internalformat));
+    std::memset(&m_i_src_i_dst_internalformat, 0, sizeof(m_i_src_i_dst_internalformat));
+    std::memset(&m_ui_src_ui_dst_internalformat, 0, sizeof(m_ui_src_ui_dst_internalformat));
 }
 
 RequiredCase::~RequiredCase()
@@ -9543,7 +9543,7 @@ bool RequiredCase::getPixelDataFromRawData(void *raw_data, GLenum raw_data_forma
     }
 
     // Reset the result structure
-    deMemset(out_result, 0, sizeof(PixelData));
+    std::memset(out_result, 0, sizeof(PixelData));
 
     out_result->data_internalformat = raw_data_format;
     out_result->data_type           = raw_data_type;
@@ -9865,7 +9865,7 @@ bool RequiredCase::comparePixelData(PixelData downloaded_pixel, PixelData refere
  **/
 bool RequiredCase::getNumberOfBitsForInternalFormat(GLenum internalformat, int *out_rgba_bits)
 {
-    deMemset(out_rgba_bits, 0, sizeof(int) * 4);
+    std::memset(out_rgba_bits, 0, sizeof(int) * 4);
 
     switch (internalformat)
     {

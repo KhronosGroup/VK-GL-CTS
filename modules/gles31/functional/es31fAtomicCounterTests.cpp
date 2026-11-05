@@ -34,10 +34,10 @@
 
 #include "deStringUtil.hpp"
 #include "deRandom.hpp"
-#include "deMemory.h"
 
 #include <vector>
 #include <string>
+#include <cstring>
 
 using namespace glw;
 using tcu::TestLog;
@@ -1073,7 +1073,7 @@ TestCase::IterateResult AtomicCounterTest::iterate(void)
                                       GL_MAP_READ_BIT);
         GLU_EXPECT_NO_ERROR(gl.getError(), "glMapBufferRange()");
 
-        deMemcpy(&(output[0]), ptr, (int)output.size() * sizeof(uint32_t));
+        std::memcpy(&(output[0]), ptr, output.size() * sizeof(uint32_t));
 
         if (!gl.unmapBuffer(GL_SHADER_STORAGE_BUFFER))
         {
@@ -1094,7 +1094,7 @@ TestCase::IterateResult AtomicCounterTest::iterate(void)
                                       GL_MAP_READ_BIT);
         GLU_EXPECT_NO_ERROR(gl.getError(), "glMapBufferRange()");
 
-        deMemcpy(&(counters[0]), ptr, (int)counters.size() * sizeof(uint32_t));
+        std::memcpy(&(counters[0]), ptr, counters.size() * sizeof(uint32_t));
 
         if (!gl.unmapBuffer(GL_SHADER_STORAGE_BUFFER))
         {

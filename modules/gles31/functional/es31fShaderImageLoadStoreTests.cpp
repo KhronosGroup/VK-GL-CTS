@@ -43,7 +43,6 @@
 #include "deSharedPtr.hpp"
 #include "deUniquePtr.hpp"
 #include "deRandom.hpp"
-#include "deMemory.h"
 #include "glwFunctions.hpp"
 #include "glwDefs.hpp"
 #include "glwEnums.hpp"
@@ -52,6 +51,7 @@
 #include <string>
 #include <algorithm>
 #include <map>
+#include <cstring>
 
 using de::SharedPtr;
 using de::toString;
@@ -1207,7 +1207,7 @@ static bool readBufferTextureWithMappingAndVerify(const RenderContext &renderCtx
 
     {
         const BufferMemMap bufMap(renderCtx.getFunctions(), GL_TEXTURE_BUFFER, 0, dataSize, GL_MAP_READ_BIT);
-        deMemcpy(resultAccess.getDataPtr(), bufMap.getPtr(), dataSize);
+        std::memcpy(resultAccess.getDataPtr(), bufMap.getPtr(), dataSize);
     }
 
     return verifyLayer(glLog.getLog(), resultAccess, 0);
@@ -1733,14 +1733,14 @@ ImageLoadAndStoreCase::IterateResult ImageLoadAndStoreCase::iterate(void)
                     {
                         void *const pixelData = (uint8_t *)data + y * rowPitch + x * pixelSize;
 
-                        deMemcpy(scratchAccess.getDataPtr(), pixelData, pixelSize);
+                        std::memcpy(scratchAccess.getDataPtr(), pixelData, pixelSize);
 
                         if (isFormatTypeInteger(m_imageFormat.type))
                             scratchAccess.setPixel(scratchAccess.getPixelUint(0, 0), 0, 0);
                         else
                             scratchAccess.setPixel(scratchAccess.getPixel(0, 0), 0, 0);
 
-                        deMemcpy(pixelData, scratchAccess.getDataPtr(), pixelSize);
+                        std::memcpy(pixelData, scratchAccess.getDataPtr(), pixelSize);
                     }
             }
         }

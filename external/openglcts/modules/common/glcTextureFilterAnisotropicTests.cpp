@@ -41,6 +41,7 @@
 #include "tcuRenderTarget.hpp"
 #include "tcuTestLog.hpp"
 #include "tcuTexture.hpp"
+#include <cstring>
 
 using namespace glw;
 using namespace glu;
@@ -678,12 +679,12 @@ bool TextureFilterAnisotropicDrawingTestCase::drawTexture(const glw::Functions &
     if (texCoordType == "vec2")
     {
         texCoordDim = 2;
-        deMemcpy((void *)vboData.data(), (void *)vertices2, sizeof(vertices2));
+        std::memcpy(vboData.data(), vertices2, sizeof(vertices2));
     }
     else
     {
         texCoordDim = 3;
-        deMemcpy((void *)vboData.data(), (void *)vertices3, sizeof(vertices3));
+        std::memcpy(vboData.data(), vertices3, sizeof(vertices3));
     }
 
     gl.bufferData(GL_ARRAY_BUFFER, vboData.size() * sizeof(GLfloat), (GLvoid *)vboData.data(), GL_DYNAMIC_DRAW);

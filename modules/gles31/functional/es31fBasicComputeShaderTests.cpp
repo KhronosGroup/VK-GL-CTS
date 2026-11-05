@@ -32,7 +32,7 @@
 #include "tcuTestLog.hpp"
 #include "deRandom.hpp"
 #include "deStringUtil.hpp"
-#include "deMemory.h"
+#include <cstring>
 
 namespace deqp
 {
@@ -853,7 +853,7 @@ public:
 
             {
                 const BufferMemMap bufMap(gl, GL_SHADER_STORAGE_BUFFER, 0, blockSize, GL_MAP_WRITE_BIT);
-                deMemset(bufMap.getPtr(), 0, blockSize);
+                std::memset(bufMap.getPtr(), 0, blockSize);
             }
 
             gl.bindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, *outputBuffer);
@@ -1576,7 +1576,7 @@ public:
 
             {
                 const BufferMemMap bufMap(gl, GL_SHADER_STORAGE_BUFFER, 0, blockSize, GL_MAP_WRITE_BIT);
-                deMemset(bufMap.getPtr(), 0, blockSize);
+                std::memset(bufMap.getPtr(), 0, blockSize);
             }
 
             gl.bindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, *outputBuffer);
@@ -1690,7 +1690,7 @@ public:
 
             {
                 const BufferMemMap memMap(gl, GL_ATOMIC_COUNTER_BUFFER, 0, bufferSize, GL_MAP_WRITE_BIT);
-                deMemset(memMap.getPtr(), 0, (int)bufferSize);
+                std::memset(memMap.getPtr(), 0, bufferSize);
             }
 
             gl.bindBufferBase(GL_ATOMIC_COUNTER_BUFFER, 0, *counterBuffer);

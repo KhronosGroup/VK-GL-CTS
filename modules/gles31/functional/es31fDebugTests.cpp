@@ -65,6 +65,7 @@
 #include "tcuResultCollector.hpp"
 
 #include "glsStateQueryUtil.hpp"
+#include <cstring>
 
 namespace deqp
 {
@@ -1798,7 +1799,7 @@ LabelCase::IterateResult LabelCase::iterate(void)
 
     gl.objectLabel(m_identifier, object, -1, msg);
 
-    deMemset(buffer, 'X', sizeof(buffer));
+    std::memset(buffer, 'X', sizeof(buffer));
     gl.getObjectLabel(m_identifier, object, sizeof(buffer), &outlen, buffer);
 
     if (outlen == 0)
@@ -1898,7 +1899,7 @@ SyncLabelCase::IterateResult SyncLabelCase::iterate(void)
 
     gl.objectPtrLabel(sync, -1, msg);
 
-    deMemset(buffer, 'X', sizeof(buffer));
+    std::memset(buffer, 'X', sizeof(buffer));
     gl.getObjectPtrLabel(sync, sizeof(buffer), &outlen, buffer);
 
     if (outlen == 0)
@@ -2136,7 +2137,7 @@ SpecifyWithLengthCase::IterateResult SpecifyWithLengthCase::iterate(void)
         GLS_COLLECT_GL_ERROR(result, gl.getError(), "objectLabel");
 
         m_testCtx.getLog() << TestLog::Message << "Querying label" << TestLog::EndMessage;
-        deMemset(buffer, 'X', sizeof(buffer));
+        std::memset(buffer, 'X', sizeof(buffer));
         gl.getObjectLabel(GL_SHADER, shader, sizeof(buffer), &outlen, buffer);
         GLS_COLLECT_GL_ERROR(result, gl.getError(), "getObjectLabel");
 
@@ -2165,7 +2166,7 @@ SpecifyWithLengthCase::IterateResult SpecifyWithLengthCase::iterate(void)
         GLS_COLLECT_GL_ERROR(result, gl.getError(), "objectPtrLabel");
 
         m_testCtx.getLog() << TestLog::Message << "Querying label" << TestLog::EndMessage;
-        deMemset(buffer, 'X', sizeof(buffer));
+        std::memset(buffer, 'X', sizeof(buffer));
         gl.getObjectPtrLabel(sync, sizeof(buffer), &outlen, buffer);
         GLS_COLLECT_GL_ERROR(result, gl.getError(), "getObjectPtrLabel");
 
@@ -2194,7 +2195,7 @@ SpecifyWithLengthCase::IterateResult SpecifyWithLengthCase::iterate(void)
         GLS_COLLECT_GL_ERROR(result, gl.getError(), "objectLabel");
 
         m_testCtx.getLog() << TestLog::Message << "Querying label" << TestLog::EndMessage;
-        deMemset(buffer, 'X', sizeof(buffer));
+        std::memset(buffer, 'X', sizeof(buffer));
         gl.getObjectLabel(GL_SHADER, shader, sizeof(buffer), &outlen, buffer);
         GLS_COLLECT_GL_ERROR(result, gl.getError(), "getObjectLabel");
 
@@ -2254,7 +2255,7 @@ BufferLimitedLabelCase::IterateResult BufferLimitedLabelCase::iterate(void)
             const tcu::ScopedLogSection section(m_testCtx.getLog(), "QueryAll", "Query All");
 
             m_testCtx.getLog() << TestLog::Message << "Querying whole label, buffer size = 22" << TestLog::EndMessage;
-            deMemset(buffer, 'X', sizeof(buffer));
+            std::memset(buffer, 'X', sizeof(buffer));
             gl.getObjectLabel(GL_SHADER, shader, 22, &outlen, buffer);
             GLS_COLLECT_GL_ERROR(result, gl.getError(), "getObjectLabel");
 
@@ -2279,7 +2280,7 @@ BufferLimitedLabelCase::IterateResult BufferLimitedLabelCase::iterate(void)
             const tcu::ScopedLogSection section(m_testCtx.getLog(), "QueryAllNoSize", "Query all without size");
 
             m_testCtx.getLog() << TestLog::Message << "Querying whole label, buffer size = 22" << TestLog::EndMessage;
-            deMemset(buffer, 'X', sizeof(buffer));
+            std::memset(buffer, 'X', sizeof(buffer));
             gl.getObjectLabel(GL_SHADER, shader, 22, nullptr, buffer);
             GLS_COLLECT_GL_ERROR(result, gl.getError(), "getObjectLabel");
 
@@ -2305,7 +2306,7 @@ BufferLimitedLabelCase::IterateResult BufferLimitedLabelCase::iterate(void)
             const tcu::ScopedLogSection section(m_testCtx.getLog(), "QueryLess", "Query substring");
 
             m_testCtx.getLog() << TestLog::Message << "Querying whole label, buffer size = 2" << TestLog::EndMessage;
-            deMemset(buffer, 'X', sizeof(buffer));
+            std::memset(buffer, 'X', sizeof(buffer));
             gl.getObjectLabel(GL_SHADER, shader, 2, &outlen, buffer);
             GLS_COLLECT_GL_ERROR(result, gl.getError(), "getObjectLabel");
 
@@ -2330,7 +2331,7 @@ BufferLimitedLabelCase::IterateResult BufferLimitedLabelCase::iterate(void)
             const tcu::ScopedLogSection section(m_testCtx.getLog(), "QueryNone", "Query one character");
 
             m_testCtx.getLog() << TestLog::Message << "Querying whole label, buffer size = 1" << TestLog::EndMessage;
-            deMemset(buffer, 'X', sizeof(buffer));
+            std::memset(buffer, 'X', sizeof(buffer));
             gl.getObjectLabel(GL_SHADER, shader, 1, &outlen, buffer);
             GLS_COLLECT_GL_ERROR(result, gl.getError(), "getObjectLabel");
 
@@ -2357,7 +2358,7 @@ BufferLimitedLabelCase::IterateResult BufferLimitedLabelCase::iterate(void)
             const tcu::ScopedLogSection section(m_testCtx.getLog(), "QueryAll", "Query All");
 
             m_testCtx.getLog() << TestLog::Message << "Querying whole label, buffer size = 22" << TestLog::EndMessage;
-            deMemset(buffer, 'X', sizeof(buffer));
+            std::memset(buffer, 'X', sizeof(buffer));
             gl.getObjectPtrLabel(sync, 22, &outlen, buffer);
             GLS_COLLECT_GL_ERROR(result, gl.getError(), "getObjectPtrLabel");
 
@@ -2382,7 +2383,7 @@ BufferLimitedLabelCase::IterateResult BufferLimitedLabelCase::iterate(void)
             const tcu::ScopedLogSection section(m_testCtx.getLog(), "QueryAllNoSize", "Query all without size");
 
             m_testCtx.getLog() << TestLog::Message << "Querying whole label, buffer size = 22" << TestLog::EndMessage;
-            deMemset(buffer, 'X', sizeof(buffer));
+            std::memset(buffer, 'X', sizeof(buffer));
             gl.getObjectPtrLabel(sync, 22, nullptr, buffer);
             GLS_COLLECT_GL_ERROR(result, gl.getError(), "getObjectPtrLabel");
 
@@ -2408,7 +2409,7 @@ BufferLimitedLabelCase::IterateResult BufferLimitedLabelCase::iterate(void)
             const tcu::ScopedLogSection section(m_testCtx.getLog(), "QueryLess", "Query substring");
 
             m_testCtx.getLog() << TestLog::Message << "Querying whole label, buffer size = 2" << TestLog::EndMessage;
-            deMemset(buffer, 'X', sizeof(buffer));
+            std::memset(buffer, 'X', sizeof(buffer));
             gl.getObjectPtrLabel(sync, 2, &outlen, buffer);
             GLS_COLLECT_GL_ERROR(result, gl.getError(), "getObjectPtrLabel");
 
@@ -2433,7 +2434,7 @@ BufferLimitedLabelCase::IterateResult BufferLimitedLabelCase::iterate(void)
             const tcu::ScopedLogSection section(m_testCtx.getLog(), "QueryNone", "Query one character");
 
             m_testCtx.getLog() << TestLog::Message << "Querying whole label, buffer size = 1" << TestLog::EndMessage;
-            deMemset(buffer, 'X', sizeof(buffer));
+            std::memset(buffer, 'X', sizeof(buffer));
             gl.getObjectPtrLabel(sync, 1, &outlen, buffer);
             GLS_COLLECT_GL_ERROR(result, gl.getError(), "getObjectPtrLabel");
 

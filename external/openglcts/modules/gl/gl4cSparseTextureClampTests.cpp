@@ -39,7 +39,7 @@
 #include "tcuTestLog.hpp"
 
 #include <cmath>
-#include <string.h>
+#include <cstring>
 #include <vector>
 
 using namespace glw;
@@ -304,7 +304,7 @@ bool SparseTextureClampLookupResidencyTestCase::verifyLookupTextureData(const Fu
     GLubyte *out_data = vecOutData.data();
 
     // Expected data is 255 because
-    deMemset(exp_data, 255, texSize);
+    std::memset(exp_data, 255, texSize);
 
     // Create verifying texture
     GLint verifyTarget = GL_TEXTURE_2D;
@@ -377,7 +377,7 @@ bool SparseTextureClampLookupResidencyTestCase::verifyLookupTextureData(const Fu
         {
             for (GLint z = 0; z < depth; ++z)
             {
-                deMemset(out_data, 0, texSize);
+                std::memset(out_data, 0, texSize);
 
                 Texture::Bind(gl, verifyTexture, verifyTarget);
                 Texture::SubImage(gl, verifyTarget, 0, 0, 0, 0, width, height, 0, GL_RED, GL_UNSIGNED_BYTE,
@@ -699,7 +699,7 @@ bool SparseTextureClampLookupColorTestCase::writeDataToTexture(const Functions &
         vecData.resize(texSize);
         GLubyte *data = vecData.data();
 
-        deMemset(data, 255, texSize);
+        std::memset(data, 255, texSize);
 
         for (GLint sample = 0; sample < mState.samples; ++sample)
         {
@@ -801,7 +801,7 @@ bool SparseTextureClampLookupColorTestCase::verifyLookupTextureData(const Functi
     GLubyte *out_data = vecOutData.data();
 
     // Expected data is 255 because
-    deMemset(exp_data, 255, texSize);
+    std::memset(exp_data, 255, texSize);
 
     // Create verifying texture
     GLint verifyTarget = GL_TEXTURE_2D;
@@ -881,7 +881,7 @@ bool SparseTextureClampLookupColorTestCase::verifyLookupTextureData(const Functi
         {
             for (GLint z = 0; z < depth; ++z)
             {
-                deMemset(out_data, 0, texSize);
+                std::memset(out_data, 0, texSize);
 
                 Texture::Bind(gl, verifyTexture, verifyTarget);
                 Texture::SubImage(gl, verifyTarget, 0, 0, 0, 0, width, height, 0, GL_RED, GL_UNSIGNED_BYTE,

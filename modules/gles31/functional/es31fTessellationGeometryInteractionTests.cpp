@@ -44,6 +44,7 @@
 #include <sstream>
 #include <algorithm>
 #include <iterator>
+#include <cstring>
 
 namespace deqp
 {
@@ -1134,7 +1135,7 @@ void FeedbackPrimitiveTypeCase::renderWithFeedback(tcu::Surface &dst)
         if (!mappedPtr)
             throw tcu::TestError("mapBufferRange returned null");
 
-        deMemcpy(feedbackResults[0].getPtr(), mappedPtr, (int)(feedbackResults.size() * sizeof(tcu::Vec4)));
+        std::memcpy(feedbackResults[0].getPtr(), mappedPtr, feedbackResults.size() * sizeof(tcu::Vec4));
 
         unmapResult = gl.unmapBuffer(GL_TRANSFORM_FEEDBACK_BUFFER);
         GLU_EXPECT_NO_ERROR(gl.getError(), "unmapBuffer");
@@ -3147,7 +3148,7 @@ FeedbackRecordVariableSelectionCase::IterateResult FeedbackRecordVariableSelecti
         if (mapPtr == nullptr)
             throw tcu::TestError("mapBufferRange returned null");
 
-        deMemcpy(feedbackValues, mapPtr, sizeof(feedbackValues));
+        std::memcpy(feedbackValues, mapPtr, sizeof(feedbackValues));
 
         if (gl.unmapBuffer(GL_TRANSFORM_FEEDBACK_BUFFER) != GL_TRUE)
             throw tcu::TestError("unmapBuffer did not return TRUE");

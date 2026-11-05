@@ -53,6 +53,7 @@
 #include "deRandom.hpp"
 
 #include <limits>
+#include <cstring>
 
 namespace deqp
 {
@@ -194,7 +195,7 @@ void generateDefaultCompressedData(tcu::CompressedTexture &dst, const tcu::Compr
 
         DE_ASSERT(blockByteSize == BLOCK_SIZE);
         for (int ndx = 0; ndx < numTotalBlocks; ++ndx)
-            deMemcpy((uint8_t *)dst.getData() + ndx * BLOCK_SIZE, block, BLOCK_SIZE);
+            std::memcpy((uint8_t *)dst.getData() + ndx * BLOCK_SIZE, block, BLOCK_SIZE);
     }
     else
     {

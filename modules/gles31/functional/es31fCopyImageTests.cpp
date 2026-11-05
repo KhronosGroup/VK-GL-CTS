@@ -58,6 +58,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <cstring>
 
 using namespace deqp::gls::TextureTestUtil;
 using namespace glu::TextureTestUtil;
@@ -819,7 +820,7 @@ void genTexel(de::Random &rng, uint32_t glFormat, int texelBlockSize, const int 
             {
                 const int blockNdx = rng.getInt(0, DE_LENGTH_OF_ARRAY(blocks) - 1);
 
-                deMemcpy(buffer + i * BLOCK_SIZE, blocks[blockNdx], BLOCK_SIZE);
+                std::memcpy(buffer + i * BLOCK_SIZE, blocks[blockNdx], BLOCK_SIZE);
             }
         }
         else
@@ -996,12 +997,12 @@ void genRenderbufferImage(const glw::Functions &gl, de::Random &rng, uint32_t na
             // All zeroes is only bit pattern that fixed point values can be
             // cleared to and that is valid floating point value.
             if (isFloatFormat(moreRestrictiveFormat))
-                deMemset(&texelBlock[0], 0x0, texelBlock.size());
+                std::memset(&texelBlock[0], 0x0, texelBlock.size());
             else
             {
                 // Fixed point values can be only cleared to all 0 or 1.
                 const int32_t fill = rng.getBool() ? 0xFF : 0x0;
-                deMemset(&texelBlock[0], fill, texelBlock.size());
+                std::memset(&texelBlock[0], fill, texelBlock.size());
             }
         }
         else
@@ -1125,7 +1126,7 @@ void copyImageData(vector<ArrayBuffer<uint8_t>> &dstImageData, const ImageInfo &
         dstPos == IVec3(0, 0, 0) && srcPos == IVec3(0, 0, 0))
     {
         // Entire layer copy case
-        deMemcpy(dstLevelData.getPtr(), srcLevelData.getPtr(), srcLevelData.size());
+        std::memcpy(dstLevelData.getPtr(), srcLevelData.getPtr(), srcLevelData.size());
         return;
     }
 
@@ -1147,7 +1148,7 @@ void copyImageData(vector<ArrayBuffer<uint8_t>> &dstImageData, const ImageInfo &
                 dstLevelData.getElementPtr(sumComponents((dstTexelPos + blockPos) * dstTexelBlockStride));
             const int copyLineSize = copyTexelBlockCount.x() * texelBlockSize;
 
-            deMemcpy(dstPtr, srcPtr, copyLineSize);
+            std::memcpy(dstPtr, srcPtr, copyLineSize);
         }
 }
 

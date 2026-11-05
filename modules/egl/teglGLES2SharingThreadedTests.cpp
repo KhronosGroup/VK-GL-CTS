@@ -35,7 +35,6 @@
 
 #include "deClock.h"
 #include "deString.h"
-#include "deMemory.h"
 #include "deMath.h"
 
 #include "gluDefs.hpp"
@@ -52,6 +51,7 @@
 #include <string>
 #include <memory>
 #include <sstream>
+#include <cstring>
 
 using de::SharedPtr;
 using std::string;
@@ -2230,7 +2230,7 @@ GLES2SharingRandomTest::TestConfig::TestConfig(void)
     , useFenceSync(false)
     , useImages(false)
 {
-    deMemset(probabilities, 0, sizeof(probabilities));
+    std::memset(probabilities, 0, sizeof(probabilities));
 }
 
 GLES2SharingRandomTest::GLES2SharingRandomTest(EglTestContext &context, const TestConfig &config, const char *name,

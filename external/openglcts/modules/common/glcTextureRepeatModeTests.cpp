@@ -31,6 +31,7 @@
 #include "glwFunctions.hpp"
 #include "tcuRenderTarget.hpp"
 #include "tcuTestLog.hpp"
+#include <cstring>
 
 using namespace glw;
 
@@ -981,12 +982,12 @@ void TestClampModeForInternalFormat::fillTextureWithColor(GLubyte *texture_data,
     {
         for (i = 0; i < tex_width / 2; i++)
         {
-            deMemcpy(texture_data, red, size);
+            std::memcpy(texture_data, red, size);
             texture_data += size;
         }
         for (; i < tex_width; i++)
         {
-            deMemcpy(texture_data, green, size);
+            std::memcpy(texture_data, green, size);
             texture_data += size;
         }
     }
@@ -994,12 +995,12 @@ void TestClampModeForInternalFormat::fillTextureWithColor(GLubyte *texture_data,
     {
         for (i = 0; i < tex_width / 2; i++)
         {
-            deMemcpy(texture_data, blue, size);
+            std::memcpy(texture_data, blue, size);
             texture_data += size;
         }
         for (; i < tex_width; i++)
         {
-            deMemcpy(texture_data, white, size);
+            std::memcpy(texture_data, white, size);
             texture_data += size;
         }
     }

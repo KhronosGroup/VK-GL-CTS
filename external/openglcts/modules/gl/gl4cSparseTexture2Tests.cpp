@@ -38,7 +38,7 @@
 
 #include <cmath>
 #include <stdio.h>
-#include <string.h>
+#include <cstring>
 #include <vector>
 
 using namespace glw;
@@ -269,8 +269,8 @@ const char *st2_compute_lookupVerify = "#version 450 core\n"
  **/
 void replaceToken(const GLchar *token, const GLchar *text, std::string &string)
 {
-    const size_t text_length  = strlen(text);
-    const size_t token_length = strlen(token);
+    const size_t text_length  = std::strlen(text);
+    const size_t token_length = std::strlen(token);
 
     size_t token_position;
     while ((token_position = string.find(token, 0)) != std::string::npos)
@@ -917,7 +917,7 @@ bool SparseTexture2CommitmentTestCase::writeDataToTexture(const Functions &gl, G
         vecData.resize(texSize);
         GLubyte *data = vecData.data();
 
-        deMemset(data, 255, texSize);
+        std::memset(data, 255, texSize);
 
         if (target != GL_TEXTURE_2D_MULTISAMPLE && target != GL_TEXTURE_2D_MULTISAMPLE_ARRAY)
         {
@@ -1025,8 +1025,8 @@ bool SparseTexture2CommitmentTestCase::verifyTextureData(const Functions &gl, GL
         GLubyte *exp_data = vecExpData.data();
         GLubyte *out_data = vecOutData.data();
 
-        deMemset(exp_data, 255, texSize);
-        deMemset(out_data, 127, texSize);
+        std::memset(exp_data, 255, texSize);
+        std::memset(out_data, 127, texSize);
 
         Texture::GetData(gl, level, target, transferFormat.format, transferFormat.dataType, (GLvoid *)out_data);
         GLU_EXPECT_NO_ERROR(gl.getError(), "Texture::GetData");
@@ -1039,7 +1039,7 @@ bool SparseTexture2CommitmentTestCase::verifyTextureData(const Functions &gl, GL
                     int pixelSize          = mState.format.getPixelSize();
                     GLubyte *dataRegion    = exp_data + ((x + y * width) * pixelSize);
                     GLubyte *outDataRegion = out_data + ((x + y * width) * pixelSize);
-                    if (deMemCmp(dataRegion, outDataRegion, pixelSize) != 0)
+                    if (std::memcmp(dataRegion, outDataRegion, pixelSize) != 0)
                         result = false;
                 }
     }
@@ -1063,7 +1063,7 @@ bool SparseTexture2CommitmentTestCase::verifyTextureData(const Functions &gl, GL
         GLubyte *exp_data = vecExpData.data();
         GLubyte *out_data = vecOutData.data();
 
-        deMemset(exp_data, 255, texSize);
+        std::memset(exp_data, 255, texSize);
 
         for (size_t i = 0; i < subTargets.size(); ++i)
         {
@@ -1071,7 +1071,7 @@ bool SparseTexture2CommitmentTestCase::verifyTextureData(const Functions &gl, GL
 
             mLog << "Verify Subtarget [subtarget: " << subTarget << "] - ";
 
-            deMemset(out_data, 127, texSize);
+            std::memset(out_data, 127, texSize);
 
             Texture::GetData(gl, level, subTarget, transferFormat.format, transferFormat.dataType, (GLvoid *)out_data);
             GLU_EXPECT_NO_ERROR(gl.getError(), "Texture::GetData");
@@ -1084,7 +1084,7 @@ bool SparseTexture2CommitmentTestCase::verifyTextureData(const Functions &gl, GL
                         int pixelSize          = mState.format.getPixelSize();
                         GLubyte *dataRegion    = exp_data + ((x + y * width) * pixelSize);
                         GLubyte *outDataRegion = out_data + ((x + y * width) * pixelSize);
-                        if (deMemCmp(dataRegion, outDataRegion, pixelSize) != 0)
+                        if (std::memcmp(dataRegion, outDataRegion, pixelSize) != 0)
                             result = false;
                     }
 
@@ -1104,7 +1104,7 @@ bool SparseTexture2CommitmentTestCase::verifyTextureData(const Functions &gl, GL
         GLubyte *exp_data = vecExpData.data();
         GLubyte *out_data = vecOutData.data();
 
-        deMemset(exp_data, 255, texSize);
+        std::memset(exp_data, 255, texSize);
 
         // Create verifying texture
         GLint verifyTarget;
@@ -1121,7 +1121,7 @@ bool SparseTexture2CommitmentTestCase::verifyTextureData(const Functions &gl, GL
 
         for (int sample = 0; sample < mState.samples; ++sample)
         {
-            deMemset(out_data, 0, texSize);
+            std::memset(out_data, 0, texSize);
 
             Texture::Bind(gl, verifyTexture, verifyTarget);
             Texture::SubImage(gl, verifyTarget, 0, 0, 0, 0, width, height, depth, GL_RED, GL_UNSIGNED_BYTE,
@@ -1600,8 +1600,8 @@ bool UncommittedRegionsAccessTestCase::verifyTextureDataExtended(const Functions
         GLubyte *out_data = vecOutData.data();
 
         // Expected value in this case is 0 because atomic operations result on uncommitted regions are zeros
-        deMemset(exp_data, 0, texSize);
-        deMemset(out_data, 255, texSize);
+        std::memset(exp_data, 0, texSize);
+        std::memset(out_data, 255, texSize);
 
         Texture::GetData(gl, level, target, transferFormat.format, transferFormat.dataType, (GLvoid *)out_data);
         GLU_EXPECT_NO_ERROR(gl.getError(), "Texture::GetData");
@@ -1614,7 +1614,7 @@ bool UncommittedRegionsAccessTestCase::verifyTextureDataExtended(const Functions
                     int pixelSize          = mState.format.getPixelSize();
                     GLubyte *dataRegion    = exp_data + ((x + y * width) * pixelSize);
                     GLubyte *outDataRegion = out_data + ((x + y * width) * pixelSize);
-                    if (deMemCmp(dataRegion, outDataRegion, pixelSize) != 0)
+                    if (std::memcmp(dataRegion, outDataRegion, pixelSize) != 0)
                     {
                         mLog << "Error detected at " << x << "," << y << "," << z << ": expected [ ";
                         for (int e = 0; e < pixelSize; e++)
@@ -1648,7 +1648,7 @@ bool UncommittedRegionsAccessTestCase::verifyTextureDataExtended(const Functions
         GLubyte *exp_data = vecExpData.data();
         GLubyte *out_data = vecOutData.data();
 
-        deMemset(exp_data, 0, texSize);
+        std::memset(exp_data, 0, texSize);
 
         for (size_t i = 0; i < subTargets.size(); ++i)
         {
@@ -1656,7 +1656,7 @@ bool UncommittedRegionsAccessTestCase::verifyTextureDataExtended(const Functions
 
             mLog << "Verify Subtarget [subtarget: " << subTarget << "] - ";
 
-            deMemset(out_data, 255, texSize);
+            std::memset(out_data, 255, texSize);
 
             Texture::GetData(gl, level, subTarget, transferFormat.format, transferFormat.dataType, (GLvoid *)out_data);
             GLU_EXPECT_NO_ERROR(gl.getError(), "Texture::GetData");
@@ -1669,7 +1669,7 @@ bool UncommittedRegionsAccessTestCase::verifyTextureDataExtended(const Functions
                         int pixelSize          = mState.format.getPixelSize();
                         GLubyte *dataRegion    = exp_data + ((x + y * width) * pixelSize);
                         GLubyte *outDataRegion = out_data + ((x + y * width) * pixelSize);
-                        if (deMemCmp(dataRegion, outDataRegion, pixelSize) != 0)
+                        if (std::memcmp(dataRegion, outDataRegion, pixelSize) != 0)
                         {
                             mLog << "Error detected at " << x << "," << y << "," << z << ": expected [ ";
                             for (int e = 0; e < pixelSize; e++)
@@ -1711,7 +1711,7 @@ bool UncommittedRegionsAccessTestCase::verifyTextureDataExtended(const Functions
         GLubyte *out_data = vecOutData.data();
 
         // Expected value in this case is 255 because shader fills output texture with 255 if in texture is filled with zeros
-        deMemset(exp_data, 255, texSize);
+        std::memset(exp_data, 255, texSize);
 
         GLuint verifyTexture;
         Texture::Generate(gl, verifyTexture);
@@ -1721,7 +1721,7 @@ bool UncommittedRegionsAccessTestCase::verifyTextureDataExtended(const Functions
 
         for (GLint sample = 0; sample < mState.samples; ++sample)
         {
-            deMemset(out_data, 0, texSize);
+            std::memset(out_data, 0, texSize);
 
             Texture::Bind(gl, verifyTexture, verifyTarget);
             Texture::SubImage(gl, verifyTarget, 0, 0, 0, 0, width, height, depth, GL_RED, GL_UNSIGNED_BYTE,
@@ -1864,7 +1864,7 @@ bool UncommittedRegionsAccessTestCase::verifyAtomicOperations(const Functions &g
     GLubyte *out_data = vecOutData.data();
 
     // Expected value in this case is 0 because atomic operations result on uncommitted regions are zeros
-    deMemset(exp_data, 0, texSize);
+    std::memset(exp_data, 0, texSize);
 
     GLuint verifyTexture;
     Texture::Generate(gl, verifyTexture);
@@ -1874,7 +1874,7 @@ bool UncommittedRegionsAccessTestCase::verifyAtomicOperations(const Functions &g
 
     for (GLint sample = 0; sample < mState.samples; ++sample)
     {
-        deMemset(out_data, 255, texSize);
+        std::memset(out_data, 255, texSize);
 
         Texture::Bind(gl, verifyTexture, verifyTarget);
         Texture::SubImage(gl, verifyTarget, 0, 0, 0, 0, width, height, depth, GL_RED, GL_UNSIGNED_BYTE,
@@ -2582,7 +2582,7 @@ bool SparseTexture2LookupTestCase::writeDataToTexture(const Functions &gl, GLint
         vecData.resize(texSize);
         GLubyte *data = vecData.data();
 
-        deMemset(data, 255, texSize);
+        std::memset(data, 255, texSize);
 
         for (GLint sample = 0; sample < mState.samples; ++sample)
         {
@@ -2713,7 +2713,7 @@ bool SparseTexture2LookupTestCase::verifyLookupTextureData(const Functions &gl, 
     GLubyte *out_data = vecOutData.data();
 
     // Expected data is 255 because
-    deMemset(exp_data, 255, texSize);
+    std::memset(exp_data, 255, texSize);
 
     // Make token copy to work on
     FunctionToken f = funcToken;
@@ -2733,7 +2733,7 @@ bool SparseTexture2LookupTestCase::verifyLookupTextureData(const Functions &gl, 
 
     for (int sample = 0; sample < mState.samples; ++sample)
     {
-        deMemset(out_data, 0, texSize);
+        std::memset(out_data, 0, texSize);
 
         Texture::Bind(gl, verifyTexture, verifyTarget);
         Texture::SubImage(gl, verifyTarget, 0, 0, 0, 0, width, height, depth, GL_RED, GL_UNSIGNED_BYTE,

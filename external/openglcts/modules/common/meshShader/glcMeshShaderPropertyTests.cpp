@@ -34,6 +34,7 @@
 
 #include <iostream>
 #include <vector>
+#include <cstring>
 
 namespace glc
 {
@@ -530,7 +531,7 @@ tcu::TestNode::IterateResult PayloadShMemSizeCase::iterate()
         uint32_t payloadOK;
     } resultData;
 
-    deMemcpy(&resultData, result1, sizeof(resultData));
+    std::memcpy(&resultData, result1, sizeof(resultData));
 
     gl.unmapBuffer(GL_SHADER_STORAGE_BUFFER);
 

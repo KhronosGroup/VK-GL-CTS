@@ -24,7 +24,6 @@
 #include "es31fDrawTests.hpp"
 #include "deRandom.hpp"
 #include "deStringUtil.hpp"
-#include "deMemory.h"
 #include "tcuRenderTarget.hpp"
 #include "tcuVectorUtil.hpp"
 #include "sglrGLContext.hpp"
@@ -37,6 +36,7 @@
 #include "glwFunctions.hpp"
 
 #include <set>
+#include <cstring>
 
 namespace deqp
 {
@@ -2445,12 +2445,12 @@ BadCommandBufferCase::IterateResult BadCommandBufferCase::iterate(void)
     std::vector<int8_t> drawCommandBuffer;
     drawCommandBuffer.resize(m_bufferSize);
 
-    deMemset(&drawCommandBuffer[0], 0, (int)drawCommandBuffer.size());
+    std::memset(&drawCommandBuffer[0], 0, drawCommandBuffer.size());
 
     if (m_writeCommandToBuffer)
     {
         DE_ASSERT(drawCommandBuffer.size() >= sizeof(drawCommand) + m_alignment);
-        deMemcpy(&drawCommandBuffer[m_alignment], &drawCommand, sizeof(drawCommand));
+        std::memcpy(&drawCommandBuffer[m_alignment], &drawCommand, sizeof(drawCommand));
     }
 
     glu::checkError(gl.getError(), "", __FILE__, __LINE__);

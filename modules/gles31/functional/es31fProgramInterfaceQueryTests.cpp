@@ -43,6 +43,7 @@
 
 #include <set>
 #include <map>
+#include <cstring>
 
 namespace deqp
 {
@@ -444,8 +445,8 @@ ShaderSet::ShaderSet(const SharedPtr &enclosing, glu::GLSLVersion version)
 {
     DE_ASSERT(enclosing->getType() == TYPE_PROGRAM);
 
-    deMemset(m_stagePresent, 0, sizeof(m_stagePresent));
-    deMemset(m_stageReferencing, 0, sizeof(m_stageReferencing));
+    std::memset(m_stagePresent, 0, sizeof(m_stagePresent));
+    std::memset(m_stageReferencing, 0, sizeof(m_stageReferencing));
 }
 
 ShaderSet::ShaderSet(const SharedPtr &enclosing, glu::GLSLVersion version, uint32_t stagesPresentBits,
@@ -1539,7 +1540,7 @@ ResourceNameBufferLimitCase::IterateResult ResourceNameBufferLimitCase::iterate(
             // One byte for guard
             DE_ASSERT((int)sizeof(buffer) > querySizes[ndx].querySize);
 
-            deMemset(buffer, 'x', sizeof(buffer));
+            std::memset(buffer, 'x', sizeof(buffer));
 
             if (querySizes[ndx].querySize)
                 m_testCtx.getLog() << tcu::TestLog::Message << "Querying uniform name to a buffer of size "

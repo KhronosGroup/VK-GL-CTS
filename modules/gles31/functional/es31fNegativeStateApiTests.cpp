@@ -32,10 +32,9 @@
 
 #include "tcuStringTemplate.hpp"
 
-#include "deMemory.h"
-
 #include <string>
 #include <map>
+#include <cstring>
 
 namespace deqp
 {
@@ -394,8 +393,8 @@ void get_shader_precision_format(NegativeTestContext &ctx)
     ctx.getLog() << TestLog::Message << "// GL_SHADER_COMPILER = " << (shaderCompilerSupported ? "GL_TRUE" : "GL_FALSE")
                  << TestLog::EndMessage;
 
-    deMemset(&range[0], 0xcd, sizeof(range));
-    deMemset(&precision[0], 0xcd, sizeof(precision));
+    std::memset(&range[0], 0xcd, sizeof(range));
+    std::memset(&precision[0], 0xcd, sizeof(precision));
 
     ctx.beginSection("GL_INVALID_ENUM is generated if shaderType or precisionType is not an accepted value.");
     ctx.glGetShaderPrecisionFormat(-1, GL_MEDIUM_FLOAT, &range[0], &precision[0]);
@@ -997,7 +996,7 @@ void get_active_uniform_block_name(NegativeTestContext &ctx)
     GLint numActiveBlocks = -1;
     GLchar uniformBlockName[128];
 
-    deMemset(&uniformBlockName[0], 0, sizeof(uniformBlockName));
+    std::memset(&uniformBlockName[0], 0, sizeof(uniformBlockName));
 
     ctx.glGetProgramiv(program.getProgram(), GL_ACTIVE_UNIFORM_BLOCKS, &numActiveBlocks);
     ctx.getLog() << TestLog::Message << "// GL_ACTIVE_UNIFORM_BLOCKS = " << numActiveBlocks << " (expected 1)."
@@ -1038,7 +1037,7 @@ void get_active_attrib(NegativeTestContext &ctx)
     GLenum type               = -1;
     GLchar name[32];
 
-    deMemset(&name[0], 0, sizeof(name));
+    std::memset(&name[0], 0, sizeof(name));
 
     ctx.glGetProgramiv(program.getProgram(), GL_ACTIVE_ATTRIBUTES, &numActiveAttributes);
     ctx.getLog() << TestLog::Message << "// GL_ACTIVE_ATTRIBUTES = " << numActiveAttributes << " (expected 1)."
@@ -1387,7 +1386,7 @@ void get_internalformativ(NegativeTestContext &ctx)
     const bool isES = glu::isContextTypeES(ctx.getRenderContext().getType());
     GLint params[16];
 
-    deMemset(&params[0], 0xcd, sizeof(params));
+    std::memset(&params[0], 0xcd, sizeof(params));
 
     ctx.beginSection("GL_INVALID_VALUE is generated if bufSize is negative.");
     ctx.glGetInternalformativ(GL_RENDERBUFFER, GL_RGBA8, GL_NUM_SAMPLE_COUNTS, -1, &params[0]);
@@ -1488,7 +1487,7 @@ void get_synciv(NegativeTestContext &ctx)
     GLint values[32];
     GLsync sync;
 
-    deMemset(&values[0], 0xcd, sizeof(values));
+    std::memset(&values[0], 0xcd, sizeof(values));
 
     ctx.beginSection("GL_INVALID_VALUE is generated if sync is not the name of a sync object.");
     ctx.glGetSynciv(0, GL_OBJECT_TYPE, 32, &length, &values[0]);

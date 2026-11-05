@@ -35,6 +35,7 @@
 #include "glwEnums.hpp"
 #include "glwFunctions.hpp"
 #include "tcuTestLog.hpp"
+#include <cstring>
 
 using namespace glw;
 using namespace glu;
@@ -489,14 +490,14 @@ tcu::TestNode::IterateResult PostDepthSampleMaskCase::iterate()
 
             //Read data from framebuffer
             GLubyte pixels[4 * 4];
-            deMemset(pixels, 0, 4 * 4);
+            std::memset(pixels, 0, 4 * 4);
 
             gl.readPixels(0, 0, 1, 4, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
             GLU_EXPECT_NO_ERROR(gl.getError(), "glReadPixels");
 
             //Verify the result
             GLboolean compiledMask[4];
-            deMemset(compiledMask, 0, 4);
+            std::memset(compiledMask, 0, 4);
             for (int i = 0; i < 4; ++i)
             {
                 for (int n = 0; n < 4; ++n)

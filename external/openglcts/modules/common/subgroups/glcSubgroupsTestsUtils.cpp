@@ -29,6 +29,7 @@
 #include "tcuStringTemplate.hpp"
 #include "gluContextInfo.hpp"
 #include "gluShaderUtil.hpp"
+#include <cstring>
 
 using namespace deqp;
 using namespace std;
@@ -1186,7 +1187,7 @@ tcu::TestStatus glc::subgroups::makeTessellationEvaluationFrameBufferTest(
             data[ndx + 1][0] = leftHandPosition;
         }
 
-        deMemcpy(bufferPtr, &data[0], data.size() * sizeof(tcu::Vec4));
+        std::memcpy(bufferPtr, &data[0], data.size() * sizeof(tcu::Vec4));
         vertexBuffer.unmapBufferPtr();
     }
 
@@ -1370,7 +1371,7 @@ tcu::TestStatus glc::subgroups::makeGeometryFrameBufferTest(Context &context, Fo
             leftHandPosition += pixelSize;
         }
 
-        deMemcpy(bufferPtr, &data[0], maxWidth * sizeof(tcu::Vec4));
+        std::memcpy(bufferPtr, &data[0], maxWidth * sizeof(tcu::Vec4));
         vertexBuffer.unmapBufferPtr();
     }
 
@@ -1849,7 +1850,7 @@ tcu::TestStatus glc::subgroups::makeVertexFrameBufferTest(Context &context, Form
             leftHandPosition += pixelSize;
         }
 
-        deMemcpy(bufferPtr, &data[0], maxWidth * sizeof(tcu::Vec4));
+        std::memcpy(bufferPtr, &data[0], maxWidth * sizeof(tcu::Vec4));
         vertexBuffer.unmapBufferPtr();
     }
 

@@ -38,12 +38,12 @@
 #include "deInt32.h"
 #include "deRandom.hpp"
 #include "deMath.h"
-#include "deMemory.h"
 #include "deString.h"
 #include "deStringUtil.hpp"
 
 #include <algorithm>
 #include <map>
+#include <cstring>
 
 using std::map;
 using std::string;
@@ -1606,7 +1606,7 @@ void copyBufferVarData(const BufferVarLayoutEntry &dstEntry, const BlockDataPtr 
                                   (intptr_t)srcBlockPtr.size);
                         DE_ASSERT((intptr_t)(dstCompPtr + compSize) - (intptr_t)dstBlockPtr.ptr <=
                                   (intptr_t)dstBlockPtr.size);
-                        deMemcpy(dstCompPtr, srcCompPtr, compSize);
+                        std::memcpy(dstCompPtr, srcCompPtr, compSize);
                     }
                 }
             }
@@ -1616,7 +1616,7 @@ void copyBufferVarData(const BufferVarLayoutEntry &dstEntry, const BlockDataPtr 
                           (intptr_t)srcBlockPtr.size);
                 DE_ASSERT((intptr_t)(dstElemPtr + scalarSize * compSize) - (intptr_t)dstBlockPtr.ptr <=
                           (intptr_t)dstBlockPtr.size);
-                deMemcpy(dstElemPtr, srcElemPtr, scalarSize * compSize);
+                std::memcpy(dstElemPtr, srcElemPtr, scalarSize * compSize);
             }
         }
     }

@@ -40,7 +40,6 @@
 #include "gluStrUtil.hpp"
 #include "deStringUtil.hpp"
 #include "deUniquePtr.hpp"
-#include "deMemory.h"
 
 #include "sglrContext.hpp"
 #include "sglrReferenceContext.hpp"
@@ -52,6 +51,7 @@
 #include "glwFunctions.hpp"
 
 #include <algorithm>
+#include <cstring>
 
 using namespace glw;
 
@@ -6491,7 +6491,7 @@ VertexFeedbackOverflowCase::IterateResult VertexFeedbackOverflowCase::iterate(vo
             throw tcu::TestError("mapBufferRange returned null");
 
         feedback.resize(5 * 4);
-        deMemcpy(&feedback[0], ptr, sizeof(float[4]) * 5);
+        std::memcpy(&feedback[0], ptr, sizeof(float[4]) * 5);
 
         if (gl.unmapBuffer(GL_TRANSFORM_FEEDBACK_BUFFER) != GL_TRUE)
             throw tcu::TestError("unmapBuffer returned false");

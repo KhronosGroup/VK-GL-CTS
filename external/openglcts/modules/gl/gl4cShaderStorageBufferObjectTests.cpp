@@ -28,6 +28,7 @@
 #include <assert.h>
 #include <cmath>
 #include <cstdarg>
+#include <cstring>
 
 namespace gl4cts
 {
@@ -6110,7 +6111,7 @@ class AdvancedWriteTessellation : public ShaderStorageBufferObjectBase
             int pad[3];
             vec4 position;
         } data[6];
-        deMemset((void *)data, 0, sizeof(data));
+        std::memset((void *)data, 0, sizeof(data));
         glGenBuffers(1, &m_storage_buffer);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, m_storage_buffer);
         glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(data), data, GL_DYNAMIC_DRAW);

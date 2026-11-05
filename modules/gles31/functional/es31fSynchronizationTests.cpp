@@ -35,10 +35,10 @@
 #include "glwEnums.hpp"
 #include "deStringUtil.hpp"
 #include "deSharedPtr.hpp"
-#include "deMemory.h"
 #include "deRandom.hpp"
 
 #include <map>
+#include <cstring>
 
 namespace deqp
 {
@@ -407,7 +407,7 @@ bool InterInvocationTestCase::verifyResults(void)
     GLU_EXPECT_NO_ERROR(gl.getError(), "map buffer");
 
     // copy to properly aligned array
-    deMemcpy(&results[0], mapped, m_workWidth * m_workHeight * sizeof(uint32_t));
+    std::memcpy(&results[0], mapped, m_workWidth * m_workHeight * sizeof(uint32_t));
 
     if (gl.unmapBuffer(GL_SHADER_STORAGE_BUFFER) != GL_TRUE)
         throw tcu::TestError("memory map store corrupted");
@@ -1503,7 +1503,7 @@ bool InterCallTestCase::verifyResults(void)
             GLU_EXPECT_NO_ERROR(gl.getError(), "map buffer");
 
             // copy to properly aligned array
-            deMemcpy(&results[0], mapped, m_invocationGridSize * m_invocationGridSize * sizeof(uint32_t));
+            std::memcpy(&results[0], mapped, m_invocationGridSize * m_invocationGridSize * sizeof(uint32_t));
 
             if (gl.unmapBuffer(GL_SHADER_STORAGE_BUFFER) != GL_TRUE)
                 throw tcu::TestError("memory map store corrupted");
