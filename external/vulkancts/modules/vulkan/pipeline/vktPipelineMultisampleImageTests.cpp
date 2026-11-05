@@ -56,6 +56,7 @@
 #include <string>
 #include <vector>
 #include <cmath>
+#include <cstring>
 
 namespace vkt
 {
@@ -1013,7 +1014,7 @@ void renderMultisampledImage(Context &context, const CaseDef &caseDef, const VkI
             bindBuffer(vk, device, allocator, *vertexBuffer, MemoryRequirement::HostVisible));
 
         {
-            deMemcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], static_cast<std::size_t>(vertexBufferSize));
+            std::memcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], static_cast<std::size_t>(vertexBufferSize));
             flushAlloc(vk, device, *vertexBufferAlloc);
         }
 
@@ -1256,7 +1257,7 @@ tcu::TestStatus test(Context &context, const CaseDef caseDef)
             bindBuffer(vk, device, allocator, *vertexBuffer, MemoryRequirement::HostVisible));
 
         {
-            deMemcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], static_cast<std::size_t>(vertexBufferSize));
+            std::memcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], static_cast<std::size_t>(vertexBufferSize));
             flushAlloc(vk, device, *vertexBufferAlloc);
         }
 
@@ -1561,7 +1562,7 @@ tcu::TestStatus test(Context &context, const CaseDef3d caseDef)
         const auto &vertexBufferAlloc = vertexBuffer.getAllocation();
         const auto vertexDataPtr =
             reinterpret_cast<char *>(vertexBufferAlloc.getHostPtr()) + vertexBufferAlloc.getOffset();
-        deMemcpy(vertexDataPtr, de::dataOrNull(vertices), static_cast<size_t>(vertexDataSize));
+        std::memcpy(vertexDataPtr, de::dataOrNull(vertices), static_cast<size_t>(vertexDataSize));
         flushAlloc(vkd, device, vertexBufferAlloc);
     }
 
@@ -2366,7 +2367,7 @@ tcu::TestStatus test(Context &context, const CaseDef caseDef)
             bindBuffer(vk, device, allocator, *vertexBuffer, MemoryRequirement::HostVisible));
 
         {
-            deMemcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], static_cast<std::size_t>(vertexBufferSize));
+            std::memcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], static_cast<std::size_t>(vertexBufferSize));
             flushAlloc(vk, device, *vertexBufferAlloc);
         }
 
@@ -2611,7 +2612,7 @@ tcu::TestStatus test(Context &context, const CaseDef caseDef)
     BufferWithMemory ssboBuffer(vk, device, allocator, ssboInfo, MemoryRequirement::HostVisible);
 
     VkPipelineColorBlendAttachmentState colorBlendAttachmentState;
-    deMemset(&colorBlendAttachmentState, 0x00, sizeof(VkPipelineColorBlendAttachmentState));
+    std::memset(&colorBlendAttachmentState, 0x00, sizeof(VkPipelineColorBlendAttachmentState));
     colorBlendAttachmentState.colorWriteMask = (VkColorComponentFlags)0xFu;
 
     VkPipelineVertexInputStateCreateInfo vertexInputState     = initVulkanStructure();

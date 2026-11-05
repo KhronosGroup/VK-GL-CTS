@@ -41,6 +41,7 @@
 #include "vkObjUtil.hpp"
 
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -2277,8 +2278,8 @@ bool ComputeShaderDerivativeInstance::checkResult(std::vector<AllocationMp> &all
         std::vector<float> exp0(elemCnt);
         for (uint32_t ndx = 0; ndx < elemCnt; ndx += 4)
         {
-            deMemcpy(&exp0[ndx], &Constants::CLR_COLORS[m_params.mipLvl],
-                     getDataAlignedSizeInBytes(DataType::VEC4_FLOAT32));
+            std::memcpy(&exp0[ndx], &Constants::CLR_COLORS[m_params.mipLvl],
+                        getDataAlignedSizeInBytes(DataType::VEC4_FLOAT32));
         }
 
         // Retriving result from GPU

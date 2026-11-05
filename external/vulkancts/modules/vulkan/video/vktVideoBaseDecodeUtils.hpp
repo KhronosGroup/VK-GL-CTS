@@ -46,14 +46,13 @@
 #include <queue>
 #include <vector>
 
-#include "deMemory.h"
-
 #include "vktVideoTestUtils.hpp"
 #include "vkBufferWithMemory.hpp"
 #include "vkImageWithMemory.hpp"
 
 #include "vktVideoFrameBuffer.hpp"
 #include "vktDemuxer.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -383,7 +382,7 @@ private:
         , m_devCtx(devCtx)
         , m_videoSession(VK_NULL_HANDLE)
     {
-        deMemset(&m_createInfo, 0, sizeof(VkVideoSessionCreateInfoKHR));
+        std::memset(&m_createInfo, 0, sizeof(VkVideoSessionCreateInfoKHR));
         m_createInfo.sType = VK_STRUCTURE_TYPE_VIDEO_SESSION_CREATE_INFO_KHR;
 
         for (auto &binding : m_memoryBound)

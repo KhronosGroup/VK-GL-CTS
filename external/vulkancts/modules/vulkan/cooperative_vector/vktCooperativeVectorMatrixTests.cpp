@@ -51,6 +51,7 @@
 #include <sstream>
 #include <set>
 #include <algorithm>
+#include <cstring>
 
 #define COOPERATIVE_VECTOR_EXTENDED_DEBUG 1
 
@@ -830,7 +831,7 @@ tcu::TestStatus CooperativeVectorTypeConversionTestInstance::iterate(void)
         if (ref != output && !(deFloatIsIEEENaN(ref) && deFloatIsIEEENaN(output)))
         {
             uint32_t result = 0;
-            deMemcpy(&result, &dstPtr[i * dstElementSize], dstElementSize);
+            std::memcpy(&result, &dstPtr[i * dstElementSize], dstElementSize);
             //printf("i %04x src %f ref %f output %f ref %04x output %04x\n", i, src, ref, output, temp, result);
             res = QP_TEST_RESULT_FAIL;
         }

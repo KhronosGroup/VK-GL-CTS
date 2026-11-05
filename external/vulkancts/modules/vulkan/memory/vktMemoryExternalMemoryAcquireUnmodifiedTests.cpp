@@ -46,6 +46,7 @@
 #include "vkQueryUtil.hpp"
 #include "vkRefUtil.hpp"
 #include "vkTypeUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -316,7 +317,8 @@ tcu::TestStatus TestInstance::iterate(void)
         const Vec4 minColor(0.9f, 0.2f, 0.1f, 1.0f);
         const Vec4 maxColor(0.3f, 0.4f, 0.5f, 1.0f);
 
-        deMemcpy(m_src2Buffer->getAllocation().getHostPtr(), m_src1Buffer->getAllocation().getHostPtr(), m_bufferSize);
+        std::memcpy(m_src2Buffer->getAllocation().getHostPtr(), m_src1Buffer->getAllocation().getHostPtr(),
+                    m_bufferSize);
         tcu::fillWithComponentGradients2(m_src2UpdateAccess, minColor, maxColor);
         flushAlloc(vkd, device, m_src2Buffer->getAllocation());
     }
@@ -393,7 +395,7 @@ bool TestInstance::testImage(const ImageWithMemory &image)
     VkDevice device            = m_context.getDevice();
 
     vkd.resetCommandPool(device, *m_cmdPool, 0);
-    deMemset(m_resultBuffer->getAllocation().getHostPtr(), 0, m_bufferSize);
+    std::memset(m_resultBuffer->getAllocation().getHostPtr(), 0, m_bufferSize);
     invalidateAlloc(vkd, device, m_resultBuffer->getAllocation());
 
     // Copy the gradient to the image, filling the whole image. Then release ownership of image to foreign queue.

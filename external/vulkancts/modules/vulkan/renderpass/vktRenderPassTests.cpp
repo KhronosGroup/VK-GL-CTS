@@ -95,6 +95,7 @@
 #include <vector>
 #include <memory>
 #include <algorithm>
+#include <cstring>
 
 using namespace vk;
 
@@ -1706,7 +1707,7 @@ void uploadBufferData(const DeviceInterface &vk, VkDevice device, const Allocati
     };
     void *const ptr = memory.getHostPtr();
 
-    deMemcpy(ptr, data, size);
+    std::memcpy(ptr, data, size);
     VK_CHECK(vk.flushMappedMemoryRanges(device, 1, &range));
 }
 

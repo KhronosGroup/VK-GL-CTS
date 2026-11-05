@@ -38,6 +38,7 @@
 #include "tcuTexLookupVerifier.hpp"
 #include "tcuTextureUtil.hpp"
 #include "tcuTestLog.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -201,13 +202,13 @@ bool checkAstc3DfeatureSupport(Context &context)
 {
     // check  whether all of the ASTC HDR compressed texture formats are supported
     VkPhysicalDeviceTextureCompressionASTC3DFeaturesEXT astc_3d_features;
-    deMemset(&astc_3d_features, 0, sizeof(astc_3d_features));
+    std::memset(&astc_3d_features, 0, sizeof(astc_3d_features));
     astc_3d_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TEXTURE_COMPRESSION_ASTC_3D_FEATURES_EXT;
     astc_3d_features.pNext = nullptr;
     astc_3d_features.textureCompressionASTC_3D = VK_FALSE;
 
     VkPhysicalDeviceFeatures2 features2;
-    deMemset(&features2, 0, sizeof(features2));
+    std::memset(&features2, 0, sizeof(features2));
     features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     features2.pNext = &astc_3d_features;
     context.getInstanceInterface().getPhysicalDeviceFeatures2(context.getPhysicalDevice(), &features2);
@@ -647,7 +648,7 @@ void ImageSamplingInstance::setup()
                                      m_vertexBufferAlloc->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), &m_vertices[0], (size_t)vertexBufferSize);
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), &m_vertices[0], (size_t)vertexBufferSize);
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
     }
 

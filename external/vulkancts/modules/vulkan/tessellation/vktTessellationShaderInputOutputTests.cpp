@@ -48,6 +48,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -86,7 +87,7 @@ tcu::TestStatus runTest(Context &context, const int numPrimitives, const int inP
     {
         const Allocation &alloc = vertexBuffer.getAllocation();
 
-        deMemcpy(alloc.getHostPtr(), vertexData, static_cast<std::size_t>(vertexDataSizeBytes));
+        std::memcpy(alloc.getHostPtr(), vertexData, static_cast<std::size_t>(vertexDataSizeBytes));
         flushAlloc(vk, device, alloc);
         // No barrier needed, flushed memory is automatically visible
     }

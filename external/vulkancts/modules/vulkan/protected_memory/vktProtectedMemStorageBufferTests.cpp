@@ -40,6 +40,7 @@
 #include "vktProtectedMemBufferValidator.hpp"
 #include "vktProtectedMemUtils.hpp"
 #include "vktProtectedMemContext.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -402,7 +403,7 @@ tcu::TestStatus StorageBufferTestInstance<T>::executeFragmentTest(void)
 
     // Set the test input uniform data
     {
-        deMemcpy(testUniform->getAllocation().getHostPtr(), &m_testInput, testUniformSize);
+        std::memcpy(testUniform->getAllocation().getHostPtr(), &m_testInput, testUniformSize);
         vk::flushAlloc(vk, device, testUniform->getAllocation());
     }
 
@@ -581,7 +582,7 @@ tcu::TestStatus StorageBufferTestInstance<T>::executeComputeTest(void)
 
     // Set the test input uniform data
     {
-        deMemcpy(testUniform->getAllocation().getHostPtr(), &m_testInput, testUniformSize);
+        std::memcpy(testUniform->getAllocation().getHostPtr(), &m_testInput, testUniformSize);
         vk::flushAlloc(vk, device, testUniform->getAllocation());
     }
 

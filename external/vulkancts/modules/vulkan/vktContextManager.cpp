@@ -31,7 +31,6 @@
 #ifdef CTS_USES_VULKANSC
 #include "vkSafetyCriticalUtil.hpp"
 #include "vkAppParamsUtil.hpp"
-#include "deMemory.h"
 #endif // CTS_USES_VULKANSC
 
 #include <algorithm>
@@ -46,6 +45,7 @@
 #include <typeindex>
 #include <variant>
 #include <vector>
+#include <cstring>
 
 namespace vk
 {
@@ -451,7 +451,7 @@ bool DevCaps::addUpdateFeature(vk::VkStructureType sType, void *pExpected, const
             if (nullptr == pSource)
                 fillFeatureFromInstance(fi, isVkPhysicalDeviceFeatures10);
             else
-                deMemcpy(fi, pSource, size_t(featureSize));
+                std::memcpy(fi, pSource, size_t(featureSize));
         }
         else
         {
@@ -460,7 +460,7 @@ bool DevCaps::addUpdateFeature(vk::VkStructureType sType, void *pExpected, const
             if (nullptr == pSource)
                 fillFeatureFromInstance(pNewFeature, isVkPhysicalDeviceFeatures10);
             else
-                deMemcpy(pNewFeature, pSource, size_t(featureSize));
+                std::memcpy(pNewFeature, pSource, size_t(featureSize));
         }
         return true;
     }

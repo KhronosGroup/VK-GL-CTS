@@ -39,6 +39,7 @@
 #include <sstream>
 #include <vector>
 #include <iostream>
+#include <cstring>
 
 namespace vkt
 {
@@ -472,7 +473,7 @@ tcu::TestStatus RTIRActivityInstance::iterate(void)
     BufferWithMemory outputModesBuffer(vkd, device, alloc, outputModesBufferInfo, MemoryRequirement::HostVisible);
     auto &outputModesBufferAlloc = outputModesBuffer.getAllocation();
     void *outputModesBufferData  = outputModesBufferAlloc.getHostPtr();
-    deMemset(outputModesBufferData, 0x0, static_cast<size_t>(outputModesBufferSize));
+    std::memset(outputModesBufferData, 0x0, static_cast<size_t>(outputModesBufferSize));
     flushAlloc(vkd, device, outputModesBufferAlloc);
 
     // Descriptor set layout.
@@ -593,7 +594,7 @@ tcu::TestStatus RTIRActivityInstance::iterate(void)
     const auto outputModesBufferSizeSz = static_cast<size_t>(outputModesBufferSize);
 
     invalidateAlloc(vkd, device, outputModesBufferAlloc);
-    deMemcpy(outputData.data(), outputModesBufferData, outputModesBufferSizeSz);
+    std::memcpy(outputData.data(), outputModesBufferData, outputModesBufferSizeSz);
 
     bool matchFlag = true;
 

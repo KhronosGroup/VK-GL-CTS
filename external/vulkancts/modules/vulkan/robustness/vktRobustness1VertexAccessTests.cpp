@@ -25,7 +25,6 @@
 
 #include "vktRobustness1VertexAccessTests.hpp"
 #include "deDefs.h"
-#include "deMemory.h"
 #include "gluShaderProgram.hpp"
 #include "gluShaderUtil.hpp"
 #include "image/vktImageLoadStoreUtil.hpp"
@@ -69,6 +68,7 @@
 #include <cmath>
 #include <limits>
 #include "pipeline/vktPipelineImageUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -644,7 +644,7 @@ static TestStatus robustness1TestFn(TestContext &testCtx, Context &context, cons
             auto bufferAlloc =
                 allocator.allocate(getBufferMemoryRequirements(vk, device, *buffer), MemoryRequirement::HostVisible);
             VK_CHECK(vk.bindBufferMemory(device, *buffer, bufferAlloc->getMemory(), bufferAlloc->getOffset()));
-            deMemcpy(bufferAlloc->getHostPtr(), data.data, data.size);
+            std::memcpy(bufferAlloc->getHostPtr(), data.data, data.size);
             flushMappedMemoryRange(vk, device, bufferAlloc->getMemory(), bufferAlloc->getOffset(), VK_WHOLE_SIZE);
             inputVertexBufferPtrs.push_back(*buffer);
             vertexBufferAllocs.emplace_back(bufferAlloc);
@@ -662,7 +662,7 @@ static TestStatus robustness1TestFn(TestContext &testCtx, Context &context, cons
                                                           MemoryRequirement::HostVisible);
             VK_CHECK(vk.bindBufferMemory(device, *indexBuffer, indexBufferAlloc->getMemory(),
                                          indexBufferAlloc->getOffset()));
-            deMemcpy(indexBufferAlloc->getHostPtr(), input.indices.data(), indexDataSize);
+            std::memcpy(indexBufferAlloc->getHostPtr(), input.indices.data(), indexDataSize);
             flushMappedMemoryRange(vk, device, indexBufferAlloc->getMemory(), indexBufferAlloc->getOffset(),
                                    VK_WHOLE_SIZE);
             indexBufferAllocs.emplace_back(indexBufferAlloc);

@@ -39,6 +39,7 @@
 
 #include "tcuTestLog.hpp"
 #include "tcuImageCompare.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -525,7 +526,7 @@ Move<VkBuffer> ExternalMemoryHostRenderImageTestInstance::createBindMemoryInitia
 
     void *const mapPtr = m_vertexBufferAllocation->getHostPtr();
 
-    deMemcpy(mapPtr, triangleData, sizeof(triangleData));
+    std::memcpy(mapPtr, triangleData, sizeof(triangleData));
     flushAlloc(m_vkd, m_device, *m_vertexBufferAllocation);
 
     return buffer;
@@ -873,7 +874,7 @@ tcu::TestStatus ExternalMemoryHostSynchronizationTestInstance::iterate()
     prepareReferenceImage(bufferSurface);
     flushMappedMemoryRange(m_vkd, m_device, *m_deviceMemoryAllocatedFromHostPointer, 0, VK_WHOLE_SIZE);
     //compare memory pointed by both pointers
-    if (deMemCmp(m_hostMemoryAlloc, pointerReturnedByMapMemory, (size_t)dataBufferSize) != 0)
+    if (std::memcmp(m_hostMemoryAlloc, pointerReturnedByMapMemory, (size_t)dataBufferSize) != 0)
         TCU_FAIL("Failed memcmp check.");
     m_vkd.unmapMemory(m_device, *m_deviceMemoryAllocatedFromHostPointer);
 
@@ -1086,15 +1087,15 @@ tcu::TestStatus ExternalMemoryHostBindBufferTestInstance::iterate()
         deviceData[i] = i;
     }
 
-    deMemcpy(sourceBufferAlloc->getHostPtr(), deviceData.data(), (size_t)bufferSize);
+    std::memcpy(sourceBufferAlloc->getHostPtr(), deviceData.data(), (size_t)bufferSize);
     flushAlloc(m_vkd, m_device, *sourceBufferAlloc);
 
     const size_t hostAllocationSize = (size_t)m_allocationSize;
     std::vector<uint8_t> initialContents(hostAllocationSize, 123);
-    deMemcpy(initialContents.data() + bindOffset, hostData.data(), (size_t)bufferSize);
+    std::memcpy(initialContents.data() + bindOffset, hostData.data(), (size_t)bufferSize);
 
     void *mappedPtr = mapMemory(m_vkd, m_device, *m_deviceMemoryAllocatedFromHostPointer, 0u, m_allocationSize, 0u);
-    deMemcpy(mappedPtr, initialContents.data(), hostAllocationSize);
+    std::memcpy(mappedPtr, initialContents.data(), hostAllocationSize);
     flushMappedMemoryRange(m_vkd, m_device, *m_deviceMemoryAllocatedFromHostPointer, 0u, VK_WHOLE_SIZE);
 
     const auto cmdPool   = createCommandPool(m_vkd, m_device, 0u, queueFamilyIndex);
@@ -1129,7 +1130,7 @@ tcu::TestStatus ExternalMemoryHostBindBufferTestInstance::iterate()
     invalidateAlloc(m_vkd, m_device, *resultBufferAlloc);
     invalidateMappedMemoryRange(m_vkd, m_device, *m_deviceMemoryAllocatedFromHostPointer, 0u, VK_WHOLE_SIZE);
 
-    if (deMemCmp(resultBufferAlloc->getHostPtr(), hostData.data(), bufferSize) != 0)
+    if (std::memcmp(resultBufferAlloc->getHostPtr(), hostData.data(), bufferSize) != 0)
     {
         m_log << tcu::TestLog::Message << "Buffer contents read by the device do not match the values written by host"
               << tcu::TestLog::EndMessage;
@@ -1142,13 +1143,13 @@ tcu::TestStatus ExternalMemoryHostBindBufferTestInstance::iterate()
             uint8_t *ptr        = i == 0 ? (uint8_t *)mappedPtr : (uint8_t *)m_hostMemoryAlloc;
             std::string ptrName = i == 0 ? "Mapped pointer memory" : "Imported host pointer memory";
 
-            if (deMemCmp(ptr, initialContents.data(), (size_t)bindOffset) != 0)
+            if (std::memcmp(ptr, initialContents.data(), (size_t)bindOffset) != 0)
             {
                 m_log << tcu::TestLog::Message << ptrName << " 0 to " << bindOffset << "was modified"
                       << tcu::TestLog::EndMessage;
                 return tcu::TestStatus::fail("Fail");
             }
-            if (deMemCmp(ptr + bindOffset, deviceData.data(), bufferSize) != 0)
+            if (std::memcmp(ptr + bindOffset, deviceData.data(), bufferSize) != 0)
             {
                 m_log << tcu::TestLog::Message << ptrName << " " << bindOffset << " to " << bindOffset + bufferSize
                       << " doesn't match" << tcu::TestLog::EndMessage;
@@ -1156,7 +1157,7 @@ tcu::TestStatus ExternalMemoryHostBindBufferTestInstance::iterate()
             }
 
             const size_t exactSize = size_t(bindOffset + bufferMemoryRequirements.size);
-            if (deMemCmp(ptr + exactSize, initialContents.data() + exactSize, hostAllocationSize - exactSize) != 0)
+            if (std::memcmp(ptr + exactSize, initialContents.data() + exactSize, hostAllocationSize - exactSize) != 0)
             {
                 m_log << tcu::TestLog::Message << ptrName << " was modified after bufferMemoryRequirements.size ("
                       << exactSize << ")" << tcu::TestLog::EndMessage;

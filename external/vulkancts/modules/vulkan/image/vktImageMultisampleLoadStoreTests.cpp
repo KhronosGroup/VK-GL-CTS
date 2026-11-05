@@ -49,6 +49,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -320,7 +321,7 @@ tcu::TestStatus test(Context &context, const CaseDef caseDef)
         const Allocation &alloc = constantsBuffer->getAllocation();
         uint8_t *const basePtr  = static_cast<uint8_t *>(alloc.getHostPtr());
 
-        deMemset(alloc.getHostPtr(), 0, static_cast<size_t>(constantsBufferSizeBytes));
+        std::memset(alloc.getHostPtr(), 0, static_cast<size_t>(constantsBufferSizeBytes));
 
         for (int layerNdx = 0; layerNdx < numLayers; ++layerNdx)
         {
@@ -338,7 +339,7 @@ tcu::TestStatus test(Context &context, const CaseDef caseDef)
 
     {
         const Allocation &alloc = resultBuffer->getAllocation();
-        deMemset(alloc.getHostPtr(), 0, static_cast<size_t>(resultBufferSizeBytes));
+        std::memset(alloc.getHostPtr(), 0, static_cast<size_t>(resultBufferSizeBytes));
         flushAlloc(vk, device, alloc);
     }
 

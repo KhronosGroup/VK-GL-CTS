@@ -40,6 +40,7 @@
 #include "tcuImageCompare.hpp"
 
 #include <memory>
+#include <cstring>
 
 namespace vkt
 {
@@ -354,7 +355,7 @@ tcu::TestStatus PrimaryCommandBufferConcurrentTestInstance::iterate(void)
         vk::VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | vk::VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT);
 
     std::vector<vk::VkClearValue> renderPassClearValues(2);
-    deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(vk::VkClearValue));
+    std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(vk::VkClearValue));
 
     for (uint32_t poolNdx = 0u; poolNdx < NUM_QUERY_POOLS; poolNdx++)
     {
@@ -686,8 +687,7 @@ tcu::TestStatus SecondaryCommandBufferConcurrentTestInstance::iterate(void)
             vk::VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | vk::VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT);
 
         std::vector<vk::VkClearValue> renderPassClearValues(2);
-        deMemset(&renderPassClearValues[0], 0,
-                 static_cast<int>(renderPassClearValues.size()) * sizeof(vk::VkClearValue));
+        std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(vk::VkClearValue));
 
         for (uint32_t poolNdx = 0u; poolNdx < NUM_QUERY_POOLS; poolNdx++)
         {

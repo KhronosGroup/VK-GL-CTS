@@ -36,6 +36,7 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <cstring>
 
 namespace vkt
 {
@@ -583,7 +584,7 @@ MultipleSubpassesMultipleCommandBuffersTestInstance::MultipleSubpassesMultipleCo
         VK_CHECK(vk.bindBufferMemory(vkDevice, *m_vertexBuffer, m_vertexBufferAlloc->getMemory(),
                                      m_vertexBufferAlloc->getOffset()));
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), vertexValues.data(), static_cast<size_t>(vertexBufferSize));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), vertexValues.data(), static_cast<size_t>(vertexBufferSize));
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
     }
 

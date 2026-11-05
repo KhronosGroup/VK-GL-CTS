@@ -42,6 +42,7 @@
 #include "tcuMatrix.hpp"
 
 #include "deMath.h"
+#include <cstring>
 
 namespace vkt
 {
@@ -1754,8 +1755,8 @@ SpecConstantsHelper::SpecConstantsHelper() : m_data(), m_mapEntries()
     const size_t offset2 = 1u + sizeof(value1) + 2u; // Offset of 3 bytes plus the size of value1.
 
     m_data.resize(sizeof(value1) + sizeof(value2) + 5u); // Some extra padding at the end too.
-    deMemcpy(&m_data[offset1], &value1, sizeof(value1));
-    deMemcpy(&m_data[offset2], &value2, sizeof(value2));
+    std::memcpy(&m_data[offset1], &value1, sizeof(value1));
+    std::memcpy(&m_data[offset2], &value2, sizeof(value2));
 
     // Map entries.
     m_mapEntries.reserve(2u);
@@ -4152,8 +4153,8 @@ tcu::TestStatus RayTracingIndirectTestInstance::iterate(void)
         new BufferWithMemory(vk, device, allocator, indirectBufferCreateInfo,
                              MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress));
 
-    deMemcpy(indirectBuffer->getAllocation().getHostPtr(), (void *)&buildRangeInfo,
-             sizeof(VkAccelerationStructureBuildRangeInfoKHR));
+    std::memcpy(indirectBuffer->getAllocation().getHostPtr(), &buildRangeInfo,
+                sizeof(VkAccelerationStructureBuildRangeInfoKHR));
     invalidateMappedMemoryRange(vk, device, indirectBuffer->getAllocation().getMemory(),
                                 indirectBuffer->getAllocation().getOffset(), VK_WHOLE_SIZE);
 

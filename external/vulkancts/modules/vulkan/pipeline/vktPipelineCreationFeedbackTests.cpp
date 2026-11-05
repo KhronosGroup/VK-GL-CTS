@@ -40,6 +40,7 @@
 #include <sstream>
 #include <vector>
 #include <memory>
+#include <cstring>
 
 namespace vkt
 {
@@ -601,7 +602,7 @@ GraphicsTestInstance::GraphicsTestInstance(Context &context, const TestParam *pa
         {
             VkPipelineBinaryInfoKHR pipelinePartBinaryInfo[5];
             VkPipelineBinaryInfoKHR *binaryInfoPtr[5];
-            deMemset(binaryInfoPtr, 0, 5 * sizeof(nullptr));
+            std::memset(binaryInfoPtr, 0, 5 * sizeof(nullptr));
 
             // Binaries for the final linked pipeline, which could have more optimized binaries.
             m_binaries[0].createPipelineBinariesFromPipeline(m_pipeline[PIPELINE_NDX_NO_BLOBS]->getPipeline());
@@ -1030,10 +1031,10 @@ tcu::TestStatus GraphicsTestInstance::verifyTestResult(void)
 
 void GraphicsTestInstance::clearFeedbacks(void)
 {
-    deMemset(m_pipelineCreationFeedback, 0,
-             sizeof(VkPipelineCreationFeedbackEXT) * VK_MAX_PIPELINE_PARTS * PIPELINE_NDX_COUNT);
-    deMemset(m_pipelineStageCreationFeedbacks, 0,
-             sizeof(VkPipelineCreationFeedbackEXT) * PIPELINE_NDX_COUNT * VK_MAX_SHADER_STAGES);
+    std::memset(m_pipelineCreationFeedback, 0,
+                sizeof(VkPipelineCreationFeedbackEXT) * VK_MAX_PIPELINE_PARTS * PIPELINE_NDX_COUNT);
+    std::memset(m_pipelineStageCreationFeedbacks, 0,
+                sizeof(VkPipelineCreationFeedbackEXT) * PIPELINE_NDX_COUNT * VK_MAX_SHADER_STAGES);
 }
 
 class ComputeTestCase : public BaseTestCase
@@ -1159,8 +1160,8 @@ void ComputeTestInstance::buildPipeline(const TestParam *param, uint32_t ndx)
     const VkDevice vkDevice             = m_context.getDevice();
     const VkBool32 zeroOutFeedbackCount = param->isZeroOutFeedbackCount();
 
-    deMemset(&m_pipelineCreationFeedback[ndx], 0, sizeof(VkPipelineCreationFeedbackEXT));
-    deMemset(&m_pipelineStageCreationFeedback[ndx], 0, sizeof(VkPipelineCreationFeedbackEXT));
+    std::memset(&m_pipelineCreationFeedback[ndx], 0, sizeof(VkPipelineCreationFeedbackEXT));
+    std::memset(&m_pipelineStageCreationFeedback[ndx], 0, sizeof(VkPipelineCreationFeedbackEXT));
 
     VkPipelineCreateFlags2CreateInfoKHR pipelineFlags2CreateInfo = initVulkanStructure();
     pipelineFlags2CreateInfo.flags                               = VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR;

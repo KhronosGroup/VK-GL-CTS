@@ -22,6 +22,7 @@
 #include "vktExternalMemoryUtil.hpp"
 
 #include "vkQueryUtil.hpp"
+#include <cstring>
 
 #ifndef CTS_USES_VULKANSC
 
@@ -1272,7 +1273,7 @@ vk::VkPhysicalDeviceExternalMemoryHostPropertiesEXT getPhysicalDeviceExternalMem
     };
 
     vk::VkPhysicalDeviceProperties2 props2;
-    deMemset(&props2, 0, sizeof(props2));
+    std::memset(&props2, 0, sizeof(props2));
     props2.sType = vk::VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     props2.pNext = &externalProps;
 

@@ -33,6 +33,7 @@
 #include "tcuTestLog.hpp"
 #include "tcuImageCompare.hpp"
 #include "tcuTextureUtil.hpp"
+#include <cstring>
 
 namespace vkt::Draw
 {
@@ -180,7 +181,7 @@ DrawTest::DrawTest(Context &context, TestSpec testSpec)
             m_vk, m_context.getDevice(), BufferCreateInfo(indirectBufferSize, vk::VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT),
             m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
 
-        deMemset(m_indirectBuffer->getBoundMemory().getHostPtr(), 0, indirectBufferSize);
+        std::memset(m_indirectBuffer->getBoundMemory().getHostPtr(), 0, indirectBufferSize);
         vk::flushMappedMemoryRange(m_vk, m_context.getDevice(), m_indirectBuffer->getBoundMemory().getMemory(),
                                    m_indirectBuffer->getBoundMemory().getOffset(), VK_WHOLE_SIZE);
     }
@@ -194,7 +195,7 @@ DrawTest::DrawTest(Context &context, TestSpec testSpec)
                                                                    m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
         uint32_t *indices                 = static_cast<uint32_t *>(m_indexBuffer->getBoundMemory().getHostPtr());
 
-        deMemset(indices, 0, indexBufferSize);
+        std::memset(indices, 0, indexBufferSize);
 
         for (int i = 0; i < NUM_VERTICES; i++)
         {
@@ -216,7 +217,7 @@ void DrawTest::setIndirectCommand(const T (&pCmdData)[N])
 
     const std::size_t dataSize = N * sizeof(T);
 
-    deMemcpy(m_indirectBuffer->getBoundMemory().getHostPtr(), pCmdData, dataSize);
+    std::memcpy(m_indirectBuffer->getBoundMemory().getHostPtr(), pCmdData, dataSize);
     vk::flushMappedMemoryRange(m_vk, m_context.getDevice(), m_indirectBuffer->getBoundMemory().getMemory(),
                                m_indirectBuffer->getBoundMemory().getOffset(), VK_WHOLE_SIZE);
 }

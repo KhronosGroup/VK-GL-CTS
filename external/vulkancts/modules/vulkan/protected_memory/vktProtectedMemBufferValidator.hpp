@@ -41,6 +41,7 @@
 
 #include "vktProtectedMemUtils.hpp"
 #include "vktProtectedMemContext.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -200,7 +201,7 @@ bool BufferValidator<T>::validateBuffer(ProtectedContext &ctx, const vk::VkBuffe
 
     // Set the reference uniform data
     {
-        deMemcpy(refUniform->getAllocation().getHostPtr(), getReferenceDataSrc(), refDataSize);
+        std::memcpy(refUniform->getAllocation().getHostPtr(), getReferenceDataSrc(), refDataSize);
         flushAlloc(vk, device, refUniform->getAllocation());
     }
 

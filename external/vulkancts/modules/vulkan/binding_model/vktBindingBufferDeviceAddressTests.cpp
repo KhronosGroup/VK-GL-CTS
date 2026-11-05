@@ -44,6 +44,7 @@
 
 #include <string>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -648,12 +649,12 @@ tcu::TestStatus BufferAddressTestInstance::queuePass(const vkt::QueueData &queue
 #endif
 
     VkPhysicalDeviceProperties2 properties;
-    deMemset(&properties, 0, sizeof(properties));
+    std::memset(&properties, 0, sizeof(properties));
     properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
 
 #if ENABLE_RAYTRACING
     VkPhysicalDeviceRayTracingPropertiesNV rayTracingProperties;
-    deMemset(&rayTracingProperties, 0, sizeof(rayTracingProperties));
+    std::memset(&rayTracingProperties, 0, sizeof(rayTracingProperties));
     rayTracingProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PROPERTIES_NV;
 
     if (m_context.isDeviceFunctionalitySupported("VK_NV_ray_tracing"))
@@ -2341,8 +2342,8 @@ tcu::TestStatus BufferDeviceAddressMiscTestInstance::iterate(void)
     VkDeviceAddress address = vk.getBufferDeviceAddress(device, &bufferDeviceAddressInfo);
 
     uint8_t *storageBufferPtr = reinterpret_cast<uint8_t *>(storageBuffer.getAllocation().getHostPtr());
-    deMemset(storageBufferPtr, 0, static_cast<size_t>(storageBufferSize));
-    deMemcpy(storageBufferPtr + sizeof(uint32_t) * 2, &address, sizeof(VkDeviceAddress));
+    std::memset(storageBufferPtr, 0, static_cast<size_t>(storageBufferSize));
+    std::memcpy(storageBufferPtr + sizeof(uint32_t) * 2, &address, sizeof(VkDeviceAddress));
 
     uint32_t offset = 0;
     if (m_testType == MiscTestType::COPY_STRUCT)

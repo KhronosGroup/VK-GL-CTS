@@ -32,6 +32,7 @@
 
 #include <limits>
 #include <string>
+#include <cstring>
 
 // VK_KHR_shader_integer_dot_product tests
 
@@ -87,7 +88,7 @@ static T dotProduct(vector<LHSOperandT> lhs, vector<RHSOperandT> rhs)
         res += static_cast<uint64_t>(lhs[i]) * static_cast<uint64_t>(rhs[i]);
 
     int64_t signedRes;
-    deMemcpy(&signedRes, &res, sizeof(res));
+    std::memcpy(&signedRes, &res, sizeof(res));
     return static_cast<T>(signedRes);
 }
 

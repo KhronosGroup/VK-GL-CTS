@@ -31,6 +31,7 @@
 #include "vkObjUtil.hpp"
 #include "vkTypeUtil.hpp"
 #include "vkBufferWithMemory.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -67,7 +68,7 @@ struct ConditionalTestSpec
 {
     ConditionalTestSpec()
     {
-        deMemset(this, 0, sizeof(*this));
+        std::memset(this, 0, sizeof(*this));
     }
 
     ConditionalTestSpec(DispatchCommandType command_, int numCalls_, ConditionalData conditionalData_,
@@ -255,7 +256,7 @@ tcu::TestStatus ConditionalDispatchTestInstance::queuePass(const QueueData &queu
         vk::MemoryRequirement::HostVisible);
 
     uint8_t *indirectBufferPtr = reinterpret_cast<uint8_t *>(indirectBuffer.getAllocation().getHostPtr());
-    deMemcpy(indirectBufferPtr, &dispatchCommands[0], sizeof(dispatchCommands));
+    std::memcpy(indirectBufferPtr, &dispatchCommands[0], sizeof(dispatchCommands));
 
     vk::flushAlloc(vk, device, indirectBuffer.getAllocation());
 

@@ -42,6 +42,7 @@
 #include <sstream>
 #include <tuple>
 #include <type_traits>
+#include <cstring>
 
 namespace vkt
 {
@@ -938,7 +939,7 @@ auto BFloat16VertexInstance<FloatTy>::prepareVertexBuffer() const -> de::MovePtr
     de::MovePtr<BufferWithMemory> vertexBuffer;
     bf16::makeMovePtr(vertexBuffer, di, dev, allocator, bci, MemoryRequirement::HostVisible);
 
-    deMemset(vertexBuffer->getAllocation().getHostPtr(), 0, size_t(size));
+    std::memset(vertexBuffer->getAllocation().getHostPtr(), 0, size_t(size));
     flushAlloc(di, dev, vertexBuffer->getAllocation());
 
     return vertexBuffer;
@@ -1081,7 +1082,7 @@ auto BFloat16FragmentInstance<FloatTy>::prepareVertexBuffer() const -> de::MoveP
         }
     }
 
-    deMemcpy(vertexBuffer->getAllocation().getHostPtr(), vertexData.data(), size_t(size));
+    std::memcpy(vertexBuffer->getAllocation().getHostPtr(), vertexData.data(), size_t(size));
     flushAlloc(di, dev, vertexBuffer->getAllocation());
 
     return vertexBuffer;

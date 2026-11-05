@@ -44,6 +44,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -419,7 +420,7 @@ tcu::TestStatus test(Context &context, const CaseDefinition caseDef)
     {
         const Allocation &alloc = vertexBuffer.getAllocation();
 
-        deMemcpy(alloc.getHostPtr(), &attributes[0], static_cast<std::size_t>(vertexDataSizeBytes));
+        std::memcpy(alloc.getHostPtr(), &attributes[0], static_cast<std::size_t>(vertexDataSizeBytes));
         flushAlloc(vk, device, alloc);
         // No barrier needed, flushed memory is automatically visible
     }
@@ -434,7 +435,7 @@ tcu::TestStatus test(Context &context, const CaseDefinition caseDef)
     {
         const Allocation &alloc = resultBuffer.getAllocation();
 
-        deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(resultBufferSizeBytes));
+        std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(resultBufferSizeBytes));
         flushAlloc(vk, device, alloc);
     }
 

@@ -38,6 +38,7 @@
 
 #include "vktProtectedMemUtils.hpp"
 #include "vktProtectedMemContext.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -146,7 +147,7 @@ bool ImageValidator::validateImage(ProtectedContext &ctx, const ValidationData &
                                                               vk::MemoryRequirement::HostVisible));
     // Set the reference uniform data
     {
-        deMemcpy(refUniform->getAllocation().getHostPtr(), &refData, refUniformSize);
+        std::memcpy(refUniform->getAllocation().getHostPtr(), &refData, refUniformSize);
         flushAlloc(vk, device, refUniform->getAllocation());
     }
 

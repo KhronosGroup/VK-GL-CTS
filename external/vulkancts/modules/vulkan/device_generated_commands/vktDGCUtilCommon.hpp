@@ -24,9 +24,9 @@
  * \brief Device Generated Commands Common (NV and EXT) Utility Code
  *//*--------------------------------------------------------------------*/
 #include "vkDefs.hpp"
-#include "deMemory.h"
 
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -49,7 +49,7 @@ void pushBackElement(std::vector<T> &out, const K &element)
     const auto prevSize = out.size();
     out.resize(prevSize + neededItems);
     const auto basePtr = &out.at(prevSize); // Important to take this after resizing, not before.
-    deMemcpy(basePtr, &element, sizeof(element));
+    std::memcpy(basePtr, &element, sizeof(element));
 };
 
 } // namespace DGC

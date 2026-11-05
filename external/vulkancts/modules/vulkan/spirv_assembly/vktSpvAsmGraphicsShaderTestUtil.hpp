@@ -39,6 +39,7 @@
 #include <string>
 #include <utility>
 #include <memory>
+#include <cstring>
 
 namespace vkt
 {
@@ -353,7 +354,7 @@ struct UnusedVariableContext
         , shaderTasks()
         , variableLocation(location)
     {
-        deMemcpy(shaderTasks, tasks, sizeof(tasks));
+        std::memcpy(shaderTasks, tasks, sizeof(tasks));
     }
 };
 

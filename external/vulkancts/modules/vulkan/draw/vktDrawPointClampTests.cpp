@@ -41,6 +41,7 @@
 
 #include "deUniquePtr.hpp"
 #include "deMath.h"
+#include <cstring>
 
 namespace vkt
 {
@@ -357,7 +358,7 @@ tcu::TestStatus renderPointSizeClampTest(Context &context)
     endCommandBuffer(vk, *cmdBuf);
 
     // Upload vertex data
-    deMemcpy(vertexBufferMemory->getHostPtr(), &vertices[0], sizeof(vertices));
+    std::memcpy(vertexBufferMemory->getHostPtr(), &vertices[0], sizeof(vertices));
     flushAlloc(vk, vkDevice, *vertexBufferMemory);
 
     // Submit & wait for completion

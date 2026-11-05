@@ -45,6 +45,7 @@
 
 #include "vkMd5Sum.hpp"
 #include "deFilePath.hpp"
+#include <cstring>
 
 #ifdef DE_BUILD_VIDEO
 #include "video_generator.h"
@@ -89,9 +90,9 @@ static VkExtensionProperties makeExtensionProperties(const char *extensionName, 
     const uint32_t extensionNameLen = static_cast<uint32_t>(strlen(extensionName));
     VkExtensionProperties result;
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
-    deMemcpy(&result.extensionName, extensionName, extensionNameLen);
+    std::memcpy(&result.extensionName, extensionName, extensionNameLen);
 
     result.specVersion = specVersion;
 
@@ -2311,7 +2312,7 @@ std::vector<uint8_t> semiplanarToYV12(const ycbcr::MultiPlaneImageData &multiPla
     YV12Buffer.resize(plane0Size + plane1Size);
 
     // Copy the luma plane.
-    deMemcpy(YV12Buffer.data(), multiPlaneImageData.getPlanePtr(0), plane0Size);
+    std::memcpy(YV12Buffer.data(), multiPlaneImageData.getPlanePtr(0), plane0Size);
 
     // Deinterleave the Cr and Cb plane.
     uint16_t *plane2                    = (uint16_t *)multiPlaneImageData.getPlanePtr(1);
@@ -2836,7 +2837,7 @@ VkResult getVideoDecodeCapabilities(DeviceContext &devCtx, const VkVideoCoreProf
 
     videoDecodeCapabilities = VkVideoDecodeCapabilitiesKHR{VK_STRUCTURE_TYPE_VIDEO_DECODE_CAPABILITIES_KHR, nullptr, 0};
 
-    deMemset(&videoCapabilities, 0, sizeof(VkVideoCapabilitiesKHR));
+    std::memset(&videoCapabilities, 0, sizeof(VkVideoCapabilitiesKHR));
     videoCapabilities.sType = VK_STRUCTURE_TYPE_VIDEO_CAPABILITIES_KHR;
     videoCapabilities.pNext = &videoDecodeCapabilities;
 
@@ -2893,7 +2894,7 @@ VkResult getVideoEncodeCapabilities(DeviceContext &devCtx, const VkVideoCoreProf
     VkVideoEncodeH265CapabilitiesKHR h265EncodeCapabilities{};
     h265EncodeCapabilities.sType = VK_STRUCTURE_TYPE_VIDEO_ENCODE_H265_CAPABILITIES_KHR;
 
-    deMemset(&videoCapabilities, 0, sizeof(VkVideoCapabilitiesKHR));
+    std::memset(&videoCapabilities, 0, sizeof(VkVideoCapabilitiesKHR));
     videoCapabilities.sType = VK_STRUCTURE_TYPE_VIDEO_CAPABILITIES_KHR;
     videoCapabilities.pNext = &videoEncodeCapabilities;
 

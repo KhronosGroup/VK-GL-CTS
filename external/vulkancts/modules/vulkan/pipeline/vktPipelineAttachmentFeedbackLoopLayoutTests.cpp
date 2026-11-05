@@ -45,13 +45,13 @@
 #include "tcuTextureUtil.hpp"
 
 #include "deStringUtil.hpp"
-#include "deMemory.h"
 
 #include <iomanip>
 #include <sstream>
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <cstring>
 
 namespace vkt::pipeline
 {
@@ -892,7 +892,7 @@ void AttachmentFeedbackLoopLayoutImageSamplingInstance::setup(void)
                                      m_vertexBufferAlloc->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), &m_vertices[0], (size_t)vertexBufferSize);
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), &m_vertices[0], (size_t)vertexBufferSize);
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
     }
 
@@ -1540,7 +1540,7 @@ void AttachmentFeedbackLoopLayoutDepthStencilImageSamplingInstance::setup(void)
                                      m_vertexBufferAlloc->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), &m_vertices[0], (size_t)vertexBufferSize);
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), &m_vertices[0], (size_t)vertexBufferSize);
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
     }
 
@@ -2613,7 +2613,7 @@ tcu::TestStatus noColorAttachmentTest(Context &context)
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vbAlloc);
 
     // Index buffer.
@@ -2624,7 +2624,7 @@ tcu::TestStatus noColorAttachmentTest(Context &context)
     void *ibData        = ibAlloc.getHostPtr();
     const auto ibOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(ibData, de::dataOrNull(indices), de::dataSize(indices));
+    std::memcpy(ibData, de::dataOrNull(indices), de::dataSize(indices));
     flushAlloc(ctx.vkd, ctx.device, ibAlloc);
 
     // Data buffer for the second fragment shader.
@@ -2635,7 +2635,7 @@ tcu::TestStatus noColorAttachmentTest(Context &context)
     void *dbData        = dbAlloc.getHostPtr();
     const auto dbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemset(dbData, 0, sizeof(uint32_t));
+    std::memset(dbData, 0, sizeof(uint32_t));
     flushAlloc(ctx.vkd, ctx.device, dbAlloc);
 
     // Descriptor pool, set, layout, etc.
@@ -2814,7 +2814,7 @@ tcu::TestStatus noColorAttachmentTest(Context &context)
         uint32_t outputVal;
         const auto expectedVal = vkExtent.width * vkExtent.height;
 
-        deMemcpy(&outputVal, dbData, sizeof(outputVal));
+        std::memcpy(&outputVal, dbData, sizeof(outputVal));
         if (outputVal != expectedVal)
             TCU_FAIL("Unexpected data buffer value: expected " + std::to_string(expectedVal) + " and found " +
                      std::to_string(outputVal));

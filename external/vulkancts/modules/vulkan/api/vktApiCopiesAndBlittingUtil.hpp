@@ -150,7 +150,7 @@ class BinaryCompare
 public:
     bool operator()(const Type &a, const Type &b) const
     {
-        return deMemCmp(&a, &b, sizeof(Type)) < 0;
+        return std::memcmp(&a, &b, sizeof(Type)) < 0;
     }
 };
 

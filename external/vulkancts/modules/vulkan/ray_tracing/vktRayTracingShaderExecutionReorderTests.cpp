@@ -43,6 +43,7 @@
 #include <cmath>
 #include <limits>
 #include <iostream>
+#include <cstring>
 
 namespace vkt
 {
@@ -1705,7 +1706,7 @@ void RayTracingSERTestInstance::initMotionBuffer()
         vk::Allocation &bufAlloc = m_motionBuffer->getAllocation();
 
         uint8_t *vertexData = (uint8_t *)bufAlloc.getHostPtr();
-        deMemcpy(vertexData, motionData.data(), 6u * sizeof(tcu::Vec3));
+        std::memcpy(vertexData, motionData.data(), 6u * sizeof(tcu::Vec3));
         flushMappedMemoryRange(vkd, device, bufAlloc.getMemory(), bufAlloc.getOffset(), VK_WHOLE_SIZE);
     }
 }
@@ -1925,7 +1926,7 @@ de::MovePtr<BufferWithMemory> RayTracingSERTestInstance::runTest()
     const VkDescriptorBufferInfo storageBufferInfo = makeDescriptorBufferInfo(**storageBuffer, 0, storageBufferSize);
     {
         uint32_t *storageBufferPtr = static_cast<uint32_t *>(storageBuffer->getAllocation().getHostPtr());
-        deMemset(storageBufferPtr, 0, storageBufferSize);
+        std::memset(storageBufferPtr, 0, storageBufferSize);
         flushMappedMemoryRange(vkd, device, storageBuffer->getAllocation().getMemory(),
                                storageBuffer->getAllocation().getOffset(), storageBufferSize);
     }

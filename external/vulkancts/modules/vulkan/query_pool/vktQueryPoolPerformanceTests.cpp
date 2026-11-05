@@ -48,6 +48,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <cstring>
 
 namespace vkt
 {
@@ -408,7 +409,7 @@ BufferWithMemoryPtr QueryTestBase::createResultsBuffer(const ResultsVec &results
     auto &bufferAlloc = resultBuffer->getAllocation();
     void *bufferData  = bufferAlloc.getHostPtr();
 
-    deMemcpy(bufferData, resultsVector.data(), de::dataSize(resultsVector));
+    std::memcpy(bufferData, resultsVector.data(), de::dataSize(resultsVector));
     flushAlloc(vkd, device, bufferAlloc);
 
     return resultBuffer;
@@ -452,11 +453,11 @@ void QueryTestBase::verifyQueryResults(uint32_t qfIndex, VkQueue queue, VkQueryP
 
     // Check that the buffer was modified without analyzing result semantics.
     ResultsVec resultsVector(initialVector.size());
-    deMemcpy(de::dataOrNull(resultsVector), resultsBufferData, hostBufferSize);
+    std::memcpy(de::dataOrNull(resultsVector), resultsBufferData, hostBufferSize);
 
     for (size_t i = 0u; i < initialVector.size(); ++i)
     {
-        if (deMemCmp(&initialVector[i], &resultsVector[i], sizeof(resultsVector[i])) == 0)
+        if (std::memcmp(&initialVector[i], &resultsVector[i], sizeof(resultsVector[i])) == 0)
         {
             std::ostringstream msg;
             msg << "Result " << i << " was not modified by the implementation";
@@ -629,7 +630,7 @@ void GraphicQueryTestBase::initStateObjects(void)
                                    m_context.getDefaultAllocator(), MemoryRequirement::HostVisible);
 
         tcu::Vec4 *ptr = reinterpret_cast<tcu::Vec4 *>(m_vertexBuffer->getBoundMemory().getHostPtr());
-        deMemcpy(ptr, &vertices[0], kBufferSize);
+        std::memcpy(ptr, &vertices[0], kBufferSize);
 
         flushAlloc(vkd, device, m_vertexBuffer->getBoundMemory());
     }
@@ -699,7 +700,7 @@ tcu::TestStatus GraphicQueryTest::iterate(void)
 
         // begin render pass
         VkClearValue renderPassClearValue;
-        deMemset(&renderPassClearValue, 0, sizeof(VkClearValue));
+        std::memset(&renderPassClearValue, 0, sizeof(VkClearValue));
 
         // perform query during triangle draw
         vkd.cmdBeginQuery(*cmdBuffer, *queryPool, 0, 0u);
@@ -825,7 +826,7 @@ tcu::TestStatus GraphicMultiplePoolsTest::iterate(void)
 
         // begin render pass
         VkClearValue renderPassClearValue;
-        deMemset(&renderPassClearValue, 0, sizeof(VkClearValue));
+        std::memset(&renderPassClearValue, 0, sizeof(VkClearValue));
 
         VkBuffer vertexBuffer                 = m_vertexBuffer->object();
         const VkDeviceSize vertexBufferOffset = 0;
@@ -995,7 +996,7 @@ void ComputeQueryTestBase::initStateObjects(void)
     const Allocation &allocation = m_buffer->getBoundMemory();
     void *allocationData         = allocation.getHostPtr();
     invalidateAlloc(vkd, device, allocation);
-    deMemcpy(allocationData, &data[0], (size_t)bufferSize);
+    std::memcpy(allocationData, &data[0], (size_t)bufferSize);
 
     const VkBufferMemoryBarrier barrier = {
         VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,                // sType

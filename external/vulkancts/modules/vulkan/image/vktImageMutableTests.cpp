@@ -46,6 +46,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 using namespace vk;
 using namespace tcu;
@@ -1384,7 +1385,7 @@ void UploadDownloadExecutor::uploadDraw(Context &context)
         m_uDraw.vertexBuffer = makeBuffer(m_vk, m_device, vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
         m_uDraw.vertexBufferAlloc =
             bindBuffer(m_vk, m_device, m_allocator, *m_uDraw.vertexBuffer, MemoryRequirement::HostVisible);
-        deMemcpy(m_uDraw.vertexBufferAlloc->getHostPtr(), &vertices[0], static_cast<std::size_t>(vertexBufferSize));
+        std::memcpy(m_uDraw.vertexBufferAlloc->getHostPtr(), &vertices[0], static_cast<std::size_t>(vertexBufferSize));
         flushAlloc(m_vk, m_device, *(m_uDraw.vertexBufferAlloc));
     }
 
@@ -1760,7 +1761,7 @@ tcu::TestStatus testMutable(Context &context, const CaseDef caseDef)
     const Unique<VkBuffer> colorBuffer(makeBuffer(vk, device, colorBufferSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT));
     const UniquePtr<Allocation> colorBufferAlloc(
         bindBuffer(vk, device, allocator, *colorBuffer, MemoryRequirement::HostVisible));
-    deMemset(colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
+    std::memset(colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
     flushAlloc(vk, device, *colorBufferAlloc);
 
     // Execute the test
@@ -2111,7 +2112,7 @@ static CustomDevice createDeviceWithWsi(const InstanceWrapper &instance, VkPhysi
                                                    (VkDeviceQueueCreateFlags)0, queueFamilyIndex,
                                                    DE_LENGTH_OF_ARRAY(queuePriorities), &queuePriorities[0]}};
     VkPhysicalDeviceFeatures features;
-    deMemset(&features, 0x0, sizeof(features));
+    std::memset(&features, 0x0, sizeof(features));
 
     const char *const extensions[] = {"VK_KHR_swapchain", "VK_KHR_swapchain_mutable_format"};
 
@@ -2350,7 +2351,7 @@ tcu::TestStatus testSwapchainMutable(Context &context, CaseDef caseDef)
     const Unique<VkBuffer> colorBuffer(makeBuffer(vk, device, colorBufferSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT));
     const UniquePtr<Allocation> colorBufferAlloc(
         bindBuffer(vk, device, allocator, *colorBuffer, MemoryRequirement::HostVisible));
-    deMemset(colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
+    std::memset(colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
     flushAlloc(vk, device, *colorBufferAlloc);
 
     // Execute the test

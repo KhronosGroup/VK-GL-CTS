@@ -53,6 +53,7 @@
 #include "deArrayUtil.hpp"
 
 #include <iostream>
+#include <cstring>
 
 namespace vkt::BindingModel
 {
@@ -1405,15 +1406,15 @@ vk::Move<vk::VkBuffer> BufferRenderInstance::createSourceBuffer(const vk::Device
 
     // guard with interesting values
     for (size_t preGuardOffset = 0; preGuardOffset + sizeof(float) <= (size_t)offset; preGuardOffset += sizeof(float))
-        deMemcpy((uint8_t *)mapPtr + preGuardOffset, &preGuardValue, sizeof(float));
+        std::memcpy((uint8_t *)mapPtr + preGuardOffset, &preGuardValue, sizeof(float));
 
-    deMemcpy((uint8_t *)mapPtr + offset, &s_colors[8 * (setNdx % 2)], sizeof(s_colors) / 2);
+    std::memcpy((uint8_t *)mapPtr + offset, &s_colors[8 * (setNdx % 2)], sizeof(s_colors) / 2);
     for (size_t postGuardOffset = (size_t)offset + sizeof(s_colors) / 2;
          postGuardOffset + sizeof(float) <= (size_t)bufferSize; postGuardOffset += sizeof(float))
-        deMemcpy((uint8_t *)mapPtr + postGuardOffset, &postGuardValue, sizeof(float));
-    deMemset((uint8_t *)mapPtr + offset + sizeof(s_colors) / 2, 0x5A,
-             (size_t)bufferSize - (size_t)offset -
-                 sizeof(s_colors) / 2); // fill with interesting pattern that produces valid floats
+        std::memcpy((uint8_t *)mapPtr + postGuardOffset, &postGuardValue, sizeof(float));
+    std::memset((uint8_t *)mapPtr + offset + sizeof(s_colors) / 2, 0x5A,
+                (size_t)bufferSize - (size_t)offset -
+                    sizeof(s_colors) / 2); // fill with interesting pattern that produces valid floats
 
     flushAlloc(vki, device, *bufferMemory);
 
@@ -1971,7 +1972,7 @@ ComputeInstanceResultBuffer::ComputeInstanceResultBuffer(const vk::DeviceInterfa
 void ComputeInstanceResultBuffer::readResultContentsTo(tcu::Vec4 (*results)[4]) const
 {
     invalidateAlloc(m_vki, m_device, *m_bufferMem);
-    deMemcpy(*results, m_bufferMem->getHostPtr(), sizeof(*results));
+    std::memcpy(*results, m_bufferMem->getHostPtr(), sizeof(*results));
 }
 
 vk::Move<vk::VkBuffer> ComputeInstanceResultBuffer::createResultBuffer(const vk::DeviceInterface &vki,
@@ -1995,7 +1996,7 @@ vk::Move<vk::VkBuffer> ComputeInstanceResultBuffer::createResultBuffer(const vk:
     void *mapPtr           = allocation->getHostPtr();
 
     for (size_t offset = 0; offset < DATA_SIZE; offset += sizeof(float))
-        deMemcpy(((uint8_t *)mapPtr) + offset, &clearValue, sizeof(float));
+        std::memcpy(((uint8_t *)mapPtr) + offset, &clearValue, sizeof(float));
 
     flushAlloc(vki, device, *allocation);
 
@@ -2425,11 +2426,11 @@ vk::Move<vk::VkBuffer> BufferComputeInstance::createColorDataBuffer(uint32_t off
     void *mapPtr = allocation->getHostPtr();
 
     if (offset)
-        deMemset(mapPtr, 0x5A, (size_t)offset);
-    deMemcpy((uint8_t *)mapPtr + offset, value1.getPtr(), sizeof(tcu::Vec4));
-    deMemcpy((uint8_t *)mapPtr + offset + sizeof(tcu::Vec4), value2.getPtr(), sizeof(tcu::Vec4));
-    deMemset((uint8_t *)mapPtr + offset + 2 * sizeof(tcu::Vec4), 0x5A,
-             (size_t)bufferSize - (size_t)offset - 2 * sizeof(tcu::Vec4));
+        std::memset(mapPtr, 0x5A, (size_t)offset);
+    std::memcpy((uint8_t *)mapPtr + offset, value1.getPtr(), sizeof(tcu::Vec4));
+    std::memcpy((uint8_t *)mapPtr + offset + sizeof(tcu::Vec4), value2.getPtr(), sizeof(tcu::Vec4));
+    std::memset((uint8_t *)mapPtr + offset + 2 * sizeof(tcu::Vec4), 0x5A,
+                (size_t)bufferSize - (size_t)offset - 2 * sizeof(tcu::Vec4));
 
     flushAlloc(m_vki, m_device, *allocation);
 
@@ -8026,11 +8027,11 @@ uint32_t TexelBufferInstanceBuffers::getViewOffset(vkt::Context &context, bool h
         return (uint32_t)context.getDeviceProperties().limits.minTexelBufferOffsetAlignment;
 
     vk::VkPhysicalDeviceTexelBufferAlignmentPropertiesEXT alignmentProperties;
-    deMemset(&alignmentProperties, 0, sizeof(alignmentProperties));
+    std::memset(&alignmentProperties, 0, sizeof(alignmentProperties));
     alignmentProperties.sType = vk::VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TEXEL_BUFFER_ALIGNMENT_PROPERTIES_EXT;
 
     vk::VkPhysicalDeviceProperties2 properties2;
-    deMemset(&properties2, 0, sizeof(properties2));
+    std::memset(&properties2, 0, sizeof(properties2));
     properties2.sType = vk::VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     properties2.pNext = &alignmentProperties;
 
@@ -8241,7 +8242,7 @@ void TexelBufferInstanceBuffers::populateSourceBuffer(const tcu::PixelBufferAcce
 void TexelBufferInstanceBuffers::uploadData(const vk::DeviceInterface &vki, vk::VkDevice device,
                                             const vk::Allocation &memory, const de::ArrayBuffer<uint8_t> &data)
 {
-    deMemcpy(memory.getHostPtr(), data.getPtr(), data.size());
+    std::memcpy(memory.getHostPtr(), data.getPtr(), data.size());
     flushAlloc(vki, device, memory);
 }
 

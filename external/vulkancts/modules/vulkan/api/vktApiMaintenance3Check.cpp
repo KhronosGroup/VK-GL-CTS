@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include <cstring>
 
 using namespace vk;
 
@@ -424,7 +425,7 @@ public:
         };
 
         DevProp2 prop2;
-        deMemset(&prop2, 0, sizeof(prop2)); // zero the structure
+        std::memset(&prop2, 0, sizeof(prop2)); // zero the structure
         prop2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
         prop2.pNext = &maintProp3;
 

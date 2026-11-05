@@ -39,6 +39,7 @@
 #include "tcuTestLog.hpp"
 #include "vkSpirVProgram.hpp"
 #include "vkImageUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -588,7 +589,7 @@ tcu::TestStatus AmberTestInstance::iterate(void)
          */
         std::vector<uint32_t> data;
         data.resize(len >> 2);
-        deMemcpy(data.data(), prog.getBinary(), len);
+        std::memcpy(data.data(), prog.getBinary(), len);
 
         shaderMap[shader.shader_name] = data;
     }

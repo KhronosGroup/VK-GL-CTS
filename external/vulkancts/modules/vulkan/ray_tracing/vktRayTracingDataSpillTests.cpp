@@ -45,6 +45,7 @@
 #include <vector>
 #include <array>
 #include <utility>
+#include <cstring>
 
 using namespace vk;
 
@@ -1469,54 +1470,54 @@ using v4f16 = tcu::Vector<tcu::Float16, 4>;
 using a5f16 = std::array<tcu::Float16, 5>;
 
 // Scalar types get filled with value 37, matching the value that will be substracted in the shader.
-#define GEN_SCALAR_FILL(DATA_TYPE)                                        \
-    do                                                                    \
-    {                                                                     \
-        const auto inputBufferValue = static_cast<DATA_TYPE>(37.0);       \
-        deMemcpy(bufferPtr, &inputBufferValue, sizeof(inputBufferValue)); \
+#define GEN_SCALAR_FILL(DATA_TYPE)                                           \
+    do                                                                       \
+    {                                                                        \
+        const auto inputBufferValue = static_cast<DATA_TYPE>(37.0);          \
+        std::memcpy(bufferPtr, &inputBufferValue, sizeof(inputBufferValue)); \
     } while (0)
 
 // Vector types get filled with values that add up to 37, matching the value that will be substracted in the shader.
-#define GEN_V2_FILL(DATA_TYPE)                                            \
-    do                                                                    \
-    {                                                                     \
-        DATA_TYPE inputBufferValue;                                       \
-        inputBufferValue.x() = static_cast<DATA_TYPE::Element>(21.0);     \
-        inputBufferValue.y() = static_cast<DATA_TYPE::Element>(16.0);     \
-        deMemcpy(bufferPtr, &inputBufferValue, sizeof(inputBufferValue)); \
+#define GEN_V2_FILL(DATA_TYPE)                                               \
+    do                                                                       \
+    {                                                                        \
+        DATA_TYPE inputBufferValue;                                          \
+        inputBufferValue.x() = static_cast<DATA_TYPE::Element>(21.0);        \
+        inputBufferValue.y() = static_cast<DATA_TYPE::Element>(16.0);        \
+        std::memcpy(bufferPtr, &inputBufferValue, sizeof(inputBufferValue)); \
     } while (0)
 
-#define GEN_V3_FILL(DATA_TYPE)                                            \
-    do                                                                    \
-    {                                                                     \
-        DATA_TYPE inputBufferValue;                                       \
-        inputBufferValue.x() = static_cast<DATA_TYPE::Element>(11.0);     \
-        inputBufferValue.y() = static_cast<DATA_TYPE::Element>(19.0);     \
-        inputBufferValue.z() = static_cast<DATA_TYPE::Element>(7.0);      \
-        deMemcpy(bufferPtr, &inputBufferValue, sizeof(inputBufferValue)); \
+#define GEN_V3_FILL(DATA_TYPE)                                               \
+    do                                                                       \
+    {                                                                        \
+        DATA_TYPE inputBufferValue;                                          \
+        inputBufferValue.x() = static_cast<DATA_TYPE::Element>(11.0);        \
+        inputBufferValue.y() = static_cast<DATA_TYPE::Element>(19.0);        \
+        inputBufferValue.z() = static_cast<DATA_TYPE::Element>(7.0);         \
+        std::memcpy(bufferPtr, &inputBufferValue, sizeof(inputBufferValue)); \
     } while (0)
 
-#define GEN_V4_FILL(DATA_TYPE)                                            \
-    do                                                                    \
-    {                                                                     \
-        DATA_TYPE inputBufferValue;                                       \
-        inputBufferValue.x() = static_cast<DATA_TYPE::Element>(9.0);      \
-        inputBufferValue.y() = static_cast<DATA_TYPE::Element>(11.0);     \
-        inputBufferValue.z() = static_cast<DATA_TYPE::Element>(3.0);      \
-        inputBufferValue.w() = static_cast<DATA_TYPE::Element>(14.0);     \
-        deMemcpy(bufferPtr, &inputBufferValue, sizeof(inputBufferValue)); \
+#define GEN_V4_FILL(DATA_TYPE)                                               \
+    do                                                                       \
+    {                                                                        \
+        DATA_TYPE inputBufferValue;                                          \
+        inputBufferValue.x() = static_cast<DATA_TYPE::Element>(9.0);         \
+        inputBufferValue.y() = static_cast<DATA_TYPE::Element>(11.0);        \
+        inputBufferValue.z() = static_cast<DATA_TYPE::Element>(3.0);         \
+        inputBufferValue.w() = static_cast<DATA_TYPE::Element>(14.0);        \
+        std::memcpy(bufferPtr, &inputBufferValue, sizeof(inputBufferValue)); \
     } while (0)
 
-#define GEN_A5_FILL(DATA_TYPE)                                                        \
-    do                                                                                \
-    {                                                                                 \
-        DATA_TYPE inputBufferValue;                                                   \
-        inputBufferValue[0] = static_cast<DATA_TYPE::value_type>(13.0);               \
-        inputBufferValue[1] = static_cast<DATA_TYPE::value_type>(6.0);                \
-        inputBufferValue[2] = static_cast<DATA_TYPE::value_type>(2.0);                \
-        inputBufferValue[3] = static_cast<DATA_TYPE::value_type>(5.0);                \
-        inputBufferValue[4] = static_cast<DATA_TYPE::value_type>(11.0);               \
-        deMemcpy(bufferPtr, inputBufferValue.data(), de::dataSize(inputBufferValue)); \
+#define GEN_A5_FILL(DATA_TYPE)                                                           \
+    do                                                                                   \
+    {                                                                                    \
+        DATA_TYPE inputBufferValue;                                                      \
+        inputBufferValue[0] = static_cast<DATA_TYPE::value_type>(13.0);                  \
+        inputBufferValue[1] = static_cast<DATA_TYPE::value_type>(6.0);                   \
+        inputBufferValue[2] = static_cast<DATA_TYPE::value_type>(2.0);                   \
+        inputBufferValue[3] = static_cast<DATA_TYPE::value_type>(5.0);                   \
+        inputBufferValue[4] = static_cast<DATA_TYPE::value_type>(11.0);                  \
+        std::memcpy(bufferPtr, inputBufferValue.data(), de::dataSize(inputBufferValue)); \
     } while (0)
 
 void fillInputBuffer(DataType dataType, VectorType vectorType, void *bufferPtr)
@@ -1548,7 +1549,7 @@ void fillInputBuffer(DataType dataType, VectorType vectorType, void *bufferPtr)
         else if (dataType == DataType::STRUCT)
         {
             InputStruct data = {12u, 25.0f};
-            deMemcpy(bufferPtr, &data, sizeof(data));
+            std::memcpy(bufferPtr, &data, sizeof(data));
         }
         else if (dataType == DataType::OP_NULL)
             GEN_SCALAR_FILL(uint32_t);
@@ -1720,13 +1721,13 @@ tcu::TestStatus DataSpillTestInstance::iterate(void)
     auto &inputBufferAlloc  = inputBuffer.getAllocation();
     auto *inputBufferPtr    = inputBufferAlloc.getHostPtr();
 
-    deMemset(calleeBufferPtr, 0, static_cast<size_t>(calleeBufferSize));
-    deMemset(outputBufferPtr, 0, static_cast<size_t>(outputBufferSize));
+    std::memset(calleeBufferPtr, 0, static_cast<size_t>(calleeBufferSize));
+    std::memset(outputBufferPtr, 0, static_cast<size_t>(outputBufferSize));
 
     if (samplersNeeded(m_params.dataType) || storageImageNeeded(m_params.dataType))
     {
         // The input buffer for these cases will be filled with zeros (sampling coordinates), and the input textures will contain the interesting input value.
-        deMemset(inputBufferPtr, 0, static_cast<size_t>(inputBufferSize));
+        std::memset(inputBufferPtr, 0, static_cast<size_t>(inputBufferSize));
     }
     else
     {
@@ -2117,7 +2118,7 @@ tcu::TestStatus DataSpillTestInstance::iterate(void)
         const auto &bufferPtr  = ptr.second;
 
         uint32_t outputVal;
-        deMemcpy(&outputVal, bufferPtr, sizeof(outputVal));
+        std::memcpy(&outputVal, bufferPtr, sizeof(outputVal));
 
         if (outputVal != 1u)
             return tcu::TestStatus::fail("Unexpected value found in " + bufferName +
@@ -2550,7 +2551,7 @@ void createSBTWithShaderRecord(const DeviceInterface &vkd, VkDevice device, vk::
     auto *dataPtr  = reinterpret_cast<uint8_t *>(sbtAlloc.getHostPtr()) + shaderGroupHandleSize;
 
     DE_STATIC_ASSERT(sizeof(shaderRecordData) == static_cast<size_t>(kShaderRecordSize));
-    deMemcpy(dataPtr, &shaderRecordData, sizeof(shaderRecordData));
+    std::memcpy(dataPtr, &shaderRecordData, sizeof(shaderRecordData));
 }
 
 tcu::TestStatus DataSpillPipelineInterfaceTestInstance::iterate(void)
@@ -2580,7 +2581,7 @@ tcu::TestStatus DataSpillPipelineInterfaceTestInstance::iterate(void)
     // Zero-out buffer.
     auto &storageBufferAlloc = storageBuffer.getAllocation();
     auto *storageBufferPtr   = storageBufferAlloc.getHostPtr();
-    deMemset(storageBufferPtr, 0, storageBufferSize);
+    std::memset(storageBufferPtr, 0, storageBufferSize);
     flushAlloc(vkd, device, storageBufferAlloc);
 
     // Acceleration structures.
@@ -2810,7 +2811,7 @@ tcu::TestStatus DataSpillPipelineInterfaceTestInstance::iterate(void)
 
     // Verify storage buffer.
     invalidateAlloc(vkd, device, storageBufferAlloc);
-    deMemcpy(storageBufferData.data(), storageBufferPtr, storageBufferSize);
+    std::memcpy(storageBufferData.data(), storageBufferPtr, storageBufferSize);
 
     // These values must match what the shaders store.
     std::vector<uint32_t> expectedData;

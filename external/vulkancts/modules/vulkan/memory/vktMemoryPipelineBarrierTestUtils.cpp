@@ -22,6 +22,7 @@
  *//*--------------------------------------------------------------------*/
 
 #include "vktMemoryPipelineBarrierTestUtils.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -939,7 +940,7 @@ void HostMemoryAccess::execute(ExecuteContext &context)
         uint8_t *const ptr = (uint8_t *)context.getMapping();
         if (m_size >= ONE_MEGABYTE)
         {
-            deMemcpy(&m_readData[0], ptr, m_size);
+            std::memcpy(&m_readData[0], ptr, m_size);
             for (size_t pos = 0; pos < m_size; ++pos)
             {
                 ptr[pos] = m_readData[pos] ^ rng.getUint8();
@@ -962,7 +963,7 @@ void HostMemoryAccess::execute(ExecuteContext &context)
         const uint8_t *const ptr = (uint8_t *)context.getMapping();
         if (m_size >= ONE_MEGABYTE)
         {
-            deMemcpy(&m_readData[0], ptr, m_size);
+            std::memcpy(&m_readData[0], ptr, m_size);
         }
         else
         {
@@ -4293,9 +4294,10 @@ void CacheState::barrier(vk::VkPipelineStageFlags srcStages, vk::VkAccessFlags s
         vk::VkAccessFlags oldUnavailableWriteOperations[PIPELINESTAGE_LAST][PIPELINESTAGE_LAST][ACCESS_LAST];
         bool oldUnavailableLayoutTransition[PIPELINESTAGE_LAST];
 
-        deMemcpy(oldIncompleteOperations, m_incompleteOperations, sizeof(oldIncompleteOperations));
-        deMemcpy(oldUnavailableWriteOperations, m_unavailableWriteOperations, sizeof(oldUnavailableWriteOperations));
-        deMemcpy(oldUnavailableLayoutTransition, m_unavailableLayoutTransition, sizeof(oldUnavailableLayoutTransition));
+        std::memcpy(oldIncompleteOperations, m_incompleteOperations, sizeof(oldIncompleteOperations));
+        std::memcpy(oldUnavailableWriteOperations, m_unavailableWriteOperations, sizeof(oldUnavailableWriteOperations));
+        std::memcpy(oldUnavailableLayoutTransition, m_unavailableLayoutTransition,
+                    sizeof(oldUnavailableLayoutTransition));
 
         for (vk::VkPipelineStageFlags srcStage_ = 1; srcStage_ <= srcStages; srcStage_ <<= 1)
         {

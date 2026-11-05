@@ -43,6 +43,7 @@
 
 #include <vector>
 #include <cassert>
+#include <cstring>
 
 using namespace vk;
 
@@ -82,17 +83,17 @@ void checkSupportWithParams(Context &context, const CheckSupportParams &params)
                                   params.computePipelineConstructionType);
 
     VkPhysicalDeviceWorkgroupMemoryExplicitLayoutFeaturesKHR layout_features;
-    deMemset(&layout_features, 0, sizeof(layout_features));
+    std::memset(&layout_features, 0, sizeof(layout_features));
     layout_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_WORKGROUP_MEMORY_EXPLICIT_LAYOUT_FEATURES_KHR;
     layout_features.pNext = nullptr;
 
     VkPhysicalDeviceShaderFloat16Int8Features f16_i8_features;
-    deMemset(&f16_i8_features, 0, sizeof(f16_i8_features));
+    std::memset(&f16_i8_features, 0, sizeof(f16_i8_features));
     f16_i8_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES;
     f16_i8_features.pNext = &layout_features;
 
     VkPhysicalDeviceFeatures2 features2;
-    deMemset(&features2, 0, sizeof(features2));
+    std::memset(&features2, 0, sizeof(features2));
     features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     features2.pNext = &f16_i8_features;
     context.getInstanceInterface().getPhysicalDeviceFeatures2(context.getPhysicalDevice(), &features2);
@@ -163,7 +164,7 @@ tcu::TestStatus runCompute(Context &context, uint32_t workgroupSize,
 
     uint32_t *ptr = (uint32_t *)buffer->getAllocation().getHostPtr();
 
-    deMemset(ptr, 0xFF, static_cast<std::size_t>(size));
+    std::memset(ptr, 0xFF, static_cast<std::size_t>(size));
 
     DescriptorSetLayoutBuilder layoutBuilder;
     layoutBuilder.addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_COMPUTE_BIT);
@@ -409,7 +410,7 @@ private:
 void AliasTest::checkSupport(Context &context) const
 {
     CheckSupportParams p;
-    deMemset(&p, 0, sizeof(p));
+    std::memset(&p, 0, sizeof(p));
 
     p.needsScalar                     = m_caseDef.layout == LayoutScalar;
     p.needsInt8                       = m_caseDef.requirements & RequirementInt8;
@@ -740,7 +741,7 @@ private:
 void ZeroTest::checkSupport(Context &context) const
 {
     CheckSupportParams p;
-    deMemset(&p, 0, sizeof(p));
+    std::memset(&p, 0, sizeof(p));
 
     DE_ASSERT(!glu::isDataTypeFloat16OrVec(m_caseDef.zeroElementType));
 
@@ -1007,7 +1008,7 @@ private:
 void PaddingTest::checkSupport(Context &context) const
 {
     CheckSupportParams p;
-    deMemset(&p, 0, sizeof(p));
+    std::memset(&p, 0, sizeof(p));
 
     for (uint32_t i = 0; i < m_caseDef.types.size(); ++i)
         p.useType(m_caseDef.types[i]);

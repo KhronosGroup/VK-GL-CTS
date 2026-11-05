@@ -49,6 +49,7 @@
 #include <sstream>
 #include <limits>
 #include <string>
+#include <cstring>
 
 using namespace vk;
 
@@ -286,25 +287,25 @@ void fillWithRandomBytes(de::Random &rnd, void *location, VkDeviceSize length)
         if (remaining >= 8)
         {
             const auto data = rnd.getUint64();
-            deMemcpy(bytePtr, &data, sizeof(data));
+            std::memcpy(bytePtr, &data, sizeof(data));
             bytePtr += sizeof(data);
         }
         else if (remaining >= 4)
         {
             const auto data = rnd.getUint32();
-            deMemcpy(bytePtr, &data, sizeof(data));
+            std::memcpy(bytePtr, &data, sizeof(data));
             bytePtr += sizeof(data);
         }
         else if (remaining >= 2)
         {
             const auto data = rnd.getUint16();
-            deMemcpy(bytePtr, &data, sizeof(data));
+            std::memcpy(bytePtr, &data, sizeof(data));
             bytePtr += sizeof(data);
         }
         else
         {
             const auto data = rnd.getUint8();
-            deMemcpy(bytePtr, &data, sizeof(data));
+            std::memcpy(bytePtr, &data, sizeof(data));
             bytePtr += sizeof(data);
         }
     }
@@ -323,7 +324,7 @@ void fillWithRandomData24In32(de::Random &rnd, void *location, VkDeviceSize leng
     {
         auto data = rnd.getUint32();
         data &= 0xFFFFFFu; // Remove the higher 8 bits.
-        deMemcpy(dataPtr, &data, blockSize);
+        std::memcpy(dataPtr, &data, blockSize);
         dataPtr += blockSize;
     }
 }
@@ -379,7 +380,7 @@ void fillWithRandomFloatingPoint(de::Random &rnd, void *location, VkDeviceSize l
     for (VkDeviceSize i = 0; i < numElements; ++i)
     {
         elem = getNormalFPValue<T>(rnd);
-        deMemcpy(elemPtr, &elem, typeSize);
+        std::memcpy(elemPtr, &elem, typeSize);
         elemPtr += typeSize;
     }
 }
@@ -674,9 +675,9 @@ tcu::TestStatus ImageSubresourceLayoutInstance::iterateAspect(VkImageAspectFlagB
                         {
                             DE_ASSERT(pixelSize == sizeof(uint32_t));
                             uint32_t pixelValue;
-                            deMemcpy(&pixelValue, imagePixelPtr, pixelSizeSz);
+                            std::memcpy(&pixelValue, imagePixelPtr, pixelSizeSz);
                             pixelValue &= 0xFFFFFFu; // Discard the 8 MSB.
-                            pixelMatch = (deMemCmp(bufferPixelPtr, &pixelValue, pixelSizeSz) == 0);
+                            pixelMatch = (std::memcmp(bufferPixelPtr, &pixelValue, pixelSizeSz) == 0);
                         }
                         else if (useX6Masking || useX4Masking)
                         {
@@ -693,7 +694,7 @@ tcu::TestStatus ImageSubresourceLayoutInstance::iterateAspect(VkImageAspectFlagB
                             }
                         }
                         else
-                            pixelMatch = (deMemCmp(bufferPixelPtr, imagePixelPtr, pixelSizeSz) == 0);
+                            pixelMatch = (std::memcmp(bufferPixelPtr, imagePixelPtr, pixelSizeSz) == 0);
 
                         if (!pixelMatch)
                         {
@@ -790,7 +791,7 @@ tcu::TestStatus ImageSubresourceLayoutInvarianceInstance::iterate(void)
         vk.getDeviceImageSubresourceLayout(device, &imageSubresourceInfo, &subresourceLayout2);
 
         const auto size = sizeof(VkSubresourceLayout);
-        if (deMemCmp(&subresourceLayout1, &(subresourceLayout2.subresourceLayout), size))
+        if (std::memcmp(&subresourceLayout1, &(subresourceLayout2.subresourceLayout), size))
             return tcu::TestStatus::fail("Fail (vkGetDeviceImageSubresourceLayoutKHR)");
 
         if (m_context.isDeviceFunctionalitySupported("VK_EXT_image_compression_control"))
@@ -798,7 +799,7 @@ tcu::TestStatus ImageSubresourceLayoutInvarianceInstance::iterate(void)
             VkSubresourceLayout2EXT subresourceLayout3 = initVulkanStructure();
             vk.getImageSubresourceLayout2(device, *image, &imageSubresource2, &subresourceLayout3);
 
-            if (deMemCmp(&subresourceLayout1, &(subresourceLayout3.subresourceLayout), size))
+            if (std::memcmp(&subresourceLayout1, &(subresourceLayout3.subresourceLayout), size))
                 return tcu::TestStatus::fail("Fail (vkGetImageSubresourceLayout2KHR)");
         }
     }

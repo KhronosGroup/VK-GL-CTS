@@ -18,13 +18,13 @@
  * limitations under the License.
  *
  */
-#include "deMemory.h"
 
 #include "vktVideoTestUtils.hpp"
 #include "vktDemuxer.hpp"
 
 #include <algorithm>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -165,7 +165,7 @@ void DuckIVFDemuxer::readHeader()
     reader->readChecked((uint8_t *)&m_hdr, sizeof(DuckIVFDemuxer::Header), "invalid Duck IVF header");
 
     static uint8_t kDuckIVFSignature[4] = {'D', 'K', 'I', 'F'};
-    if (deMemCmp(&m_hdr.signature, kDuckIVFSignature, sizeof(kDuckIVFSignature)) != 0)
+    if (std::memcmp(&m_hdr.signature, kDuckIVFSignature, sizeof(kDuckIVFSignature)) != 0)
         TCU_THROW(InternalError, "invalid Duck IVF signature");
 
     m_numFrames = m_hdr.framesInFile;

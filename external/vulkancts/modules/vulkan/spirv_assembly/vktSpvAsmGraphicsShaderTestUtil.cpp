@@ -39,6 +39,7 @@
 #include "deRandom.hpp"
 
 #include <cmath>
+#include <cstring>
 
 namespace vkt
 {
@@ -3633,7 +3634,7 @@ TestStatus runAndVerifyDefaultPipeline(Context &context, InstanceContextPtr inst
                     vector<uint8_t> resourceBytes;
                     resource.buffer->getBytes(resourceBytes);
 
-                    deMemcpy(resourceMemory->getHostPtr(), &resourceBytes.front(), resourceBytes.size());
+                    std::memcpy(resourceMemory->getHostPtr(), &resourceBytes.front(), resourceBytes.size());
                     flushAlloc(vk, device, *resourceMemory);
                 }
 
@@ -3655,7 +3656,7 @@ TestStatus runAndVerifyDefaultPipeline(Context &context, InstanceContextPtr inst
                     vector<uint8_t> resourceBytes;
                     resource.buffer->getBytes(resourceBytes);
 
-                    deMemcpy(resourceMemory->getHostPtr(), &resourceBytes.front(), resourceBytes.size());
+                    std::memcpy(resourceMemory->getHostPtr(), &resourceBytes.front(), resourceBytes.size());
                     flushAlloc(vk, device, *resourceMemory);
                 }
 
@@ -3707,7 +3708,7 @@ TestStatus runAndVerifyDefaultPipeline(Context &context, InstanceContextPtr inst
 
             // Fill memory with all ones.
             resource.buffer->getBytes(resourceBytes);
-            deMemset((uint8_t *)resourceMemory->getHostPtr(), 0xff, resourceBytes.size());
+            std::memset((uint8_t *)resourceMemory->getHostPtr(), 0xff, resourceBytes.size());
             flushAlloc(vk, device, *resourceMemory);
 
             outResourceMemories.push_back(AllocationSp(resourceMemory.release()));
@@ -4512,7 +4513,7 @@ TestStatus runAndVerifyDefaultPipeline(Context &context, InstanceContextPtr inst
                 // Upload vertex data
                 {
                     void *vertexBufPtr = vertexBufferMemory->getHostPtr();
-                    deMemcpy(vertexBufPtr, &vertexData[0], vertexDataSize);
+                    std::memcpy(vertexBufPtr, &vertexData[0], vertexDataSize);
                     flushAlloc(vk, device, *vertexBufferMemory);
                 }
 
@@ -4541,7 +4542,7 @@ TestStatus runAndVerifyDefaultPipeline(Context &context, InstanceContextPtr inst
                             for (uint32_t byteNdx = 0; byteNdx < typNumBytes; ++byteNdx)
                                 data.push_back(provided[offset + byteNdx]);
 
-                    deMemcpy(vertexInputMemory->getHostPtr(), data.data(), data.size());
+                    std::memcpy(vertexInputMemory->getHostPtr(), data.data(), data.size());
 
                     flushAlloc(vk, device, *vertexInputMemory);
                 }
@@ -4729,7 +4730,7 @@ TestStatus runAndVerifyDefaultPipeline(Context &context, InstanceContextPtr inst
             vector<uint8_t> expectedBytes;
             instance.resources.outputs[outputNdx].buffer->getBytes(expectedBytes);
 
-            if (deMemCmp(&expectedBytes.front(), outResourceMemories[outputNdx]->getHostPtr(), expectedBytes.size()))
+            if (std::memcmp(&expectedBytes.front(), outResourceMemories[outputNdx]->getHostPtr(), expectedBytes.size()))
             {
                 const size_t numExpectedEntries = expectedBytes.size() / sizeof(float);
                 float *expectedFloats           = reinterpret_cast<float *>(&expectedBytes.front());

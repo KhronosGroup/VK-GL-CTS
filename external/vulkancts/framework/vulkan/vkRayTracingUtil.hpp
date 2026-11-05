@@ -47,6 +47,7 @@
 #include <map>
 #include <limits>
 #include <stdexcept>
+#include <cstring>
 
 namespace vk
 {
@@ -843,12 +844,12 @@ void RaytracedGeometry<V, I>::addNativeVertex(const V &vertex)
     {
         // Reserve new block, copy vertex at the beginning of the new block.
         m_vertices.resize(oldSize + blockSize, uint8_t{0});
-        deMemcpy(&m_vertices[oldSize], &vertex, kVertexSize);
+        std::memcpy(&m_vertices[oldSize], &vertex, kVertexSize);
     }
     else if (isSpheresType())
     {
         m_vertices.resize(oldSize + blockSize, uint8_t{0});
-        deMemcpy(&m_vertices[oldSize], &vertex, kVertexSize);
+        std::memcpy(&m_vertices[oldSize], &vertex, kVertexSize);
     }
     else // AABB
     {
@@ -856,7 +857,7 @@ void RaytracedGeometry<V, I>::addNativeVertex(const V &vertex)
         {
             // New block needed.
             m_vertices.resize(oldSize + blockSize, uint8_t{0});
-            deMemcpy(&m_vertices[oldSize], &vertex, kVertexSize);
+            std::memcpy(&m_vertices[oldSize], &vertex, kVertexSize);
         }
         else
         {
@@ -872,7 +873,7 @@ void RaytracedGeometry<V, I>::addNativeVertex(const V &vertex)
             //    +-------------------------------------------------------------------+
             //                            Old Size
             //
-            deMemcpy(&m_vertices[oldSize - blockSize + kVertexSize], &vertex, kVertexSize);
+            std::memcpy(&m_vertices[oldSize - blockSize + kVertexSize], &vertex, kVertexSize);
         }
     }
 
@@ -1721,7 +1722,7 @@ static inline VkDeviceOrHostAddressConstKHR makeDeviceOrHostAddressConstKHR(cons
     // VS2015: Cannot create as a const due to cannot assign hostAddress due to it is a second field. Only assigning of first field supported.
     VkDeviceOrHostAddressConstKHR result;
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.hostAddress = hostAddress;
 
@@ -1733,7 +1734,7 @@ static inline VkDeviceOrHostAddressKHR makeDeviceOrHostAddressKHR(void *hostAddr
     // VS2015: Cannot create as a const due to cannot assign hostAddress due to it is a second field. Only assigning of first field supported.
     VkDeviceOrHostAddressKHR result;
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.hostAddress = hostAddress;
 
@@ -1747,7 +1748,7 @@ static inline VkDeviceOrHostAddressConstKHR makeDeviceOrHostAddressConstKHR(cons
     // VS2015: Cannot create as a const due to cannot assign hostAddress due to it is a second field. Only assigning of first field supported.
     VkDeviceOrHostAddressConstKHR result;
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     VkBufferDeviceAddressInfo bufferDeviceAddressInfo = {
         VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO_KHR, // VkStructureType  sType;
@@ -1765,7 +1766,7 @@ static inline VkDeviceOrHostAddressKHR makeDeviceOrHostAddressKHR(const DeviceIn
     // VS2015: Cannot create as a const due to cannot assign hostAddress due to it is a second field. Only assigning of first field supported.
     VkDeviceOrHostAddressKHR result;
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     VkBufferDeviceAddressInfo bufferDeviceAddressInfo = {
         VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO_KHR, // VkStructureType  sType;
@@ -2746,7 +2747,7 @@ static std::vector<T> rayQueryGraphicsTestSetup(const DeviceInterface &vkd, cons
     VK_CHECK(vkd.bindBufferMemory(device, *vertexBuffer, vertexAlloc->getMemory(), vertexAlloc->getOffset()));
 
     // Upload vertex data
-    deMemcpy(vertexAlloc->getHostPtr(), vertices.data(), vertices.size() * sizeof(tcu::Vec3));
+    std::memcpy(vertexAlloc->getHostPtr(), vertices.data(), vertices.size() * sizeof(tcu::Vec3));
     flushAlloc(vkd, device, *vertexAlloc);
 
     RayQueryTestState state(vkd, device, instanceInterface, physDevice, queueFamilyIndex);

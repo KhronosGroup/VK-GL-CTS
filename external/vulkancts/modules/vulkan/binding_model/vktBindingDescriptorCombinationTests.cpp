@@ -23,7 +23,6 @@
 
 #include "deSharedPtr.hpp"
 #include "deUniquePtr.hpp"
-#include "deMemory.h"
 #include "vktBindingDescriptorCombinationTests.hpp"
 #include "vktTestGroupUtil.hpp"
 #include "vkBarrierUtil.hpp"
@@ -38,6 +37,7 @@
 #include "tcuVectorUtil.hpp"
 #include <utility>
 #include <array>
+#include <cstring>
 
 namespace vkt::BindingModel
 {
@@ -305,7 +305,7 @@ tcu::TestStatus DescriptorCombinationTestInstance::iterate()
         invalidateAlloc(vk, device, allocation);
 
         int *bufferPtr = static_cast<int *>(allocation.getHostPtr());
-        if (deMemCmp(bufferPtr, expectedValues.data(), bufferSize) != 0)
+        if (std::memcmp(bufferPtr, expectedValues.data(), bufferSize) != 0)
             return tcu::TestStatus::fail("Fail");
     }
 

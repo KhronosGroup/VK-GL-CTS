@@ -48,6 +48,7 @@
 #include "vktDrawImageObjectUtil.hpp"
 #include "vktDrawBufferObjectUtil.hpp"
 #include "vkPrograms.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -340,7 +341,7 @@ protected:
                                                 m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
 
         uint8_t *ptr = reinterpret_cast<unsigned char *>(m_vertexBuffer->getBoundMemory().getHostPtr());
-        deMemcpy(ptr, &m_data[0], (size_t)dataSize);
+        std::memcpy(ptr, &m_data[0], (size_t)dataSize);
 
         vk::flushAlloc(m_vk, device, m_vertexBuffer->getBoundMemory());
 
@@ -793,7 +794,7 @@ tcu::TestStatus DepthBoundsTestInstance::iterate(void)
                                m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
 
     uint8_t *ptr = reinterpret_cast<unsigned char *>(stageBuffer->getBoundMemory().getHostPtr());
-    deMemcpy(ptr, depthData.getLevel(0).getDataPtr(), (size_t)dataSize);
+    std::memcpy(ptr, depthData.getLevel(0).getDataPtr(), (size_t)dataSize);
 
     vk::flushAlloc(m_vk, device, stageBuffer->getBoundMemory());
 

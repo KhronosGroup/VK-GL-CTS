@@ -41,6 +41,7 @@
 
 #include <stdexcept>
 #include <algorithm>
+#include <cstring>
 
 namespace vk
 {
@@ -556,7 +557,7 @@ public:
         // \todo [2016-08-03 pyry] In some cases leaving data unintialized would help valgrind analysis,
         //                           but currently it mostly hinders it.
         if (m_memory)
-            deMemset(m_memory, 0xcd, (size_t)pAllocInfo->allocationSize);
+            std::memset(m_memory, 0xcd, (size_t)pAllocInfo->allocationSize);
     }
     virtual ~PrivateDeviceMemory(void)
     {
@@ -602,7 +603,7 @@ AHardwareBuffer *findOrCreateHwBuffer(const VkMemoryAllocateInfo *pAllocInfo)
              (exportInfo->handleTypes & VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID) != 0)
     {
         AHardwareBuffer_Desc hwbufferDesc;
-        deMemset(&hwbufferDesc, 0, sizeof(hwbufferDesc));
+        std::memset(&hwbufferDesc, 0, sizeof(hwbufferDesc));
 
         if (image)
         {
@@ -1181,13 +1182,13 @@ extern "C"
 
     VKAPI_ATTR void VKAPI_CALL getPhysicalDeviceProperties(VkPhysicalDevice, VkPhysicalDeviceProperties *props)
     {
-        deMemset(props, 0, sizeof(VkPhysicalDeviceProperties));
+        std::memset(props, 0, sizeof(VkPhysicalDeviceProperties));
 
         props->apiVersion    = VK_API_VERSION_1_1;
         props->driverVersion = 1u;
         props->deviceType    = VK_PHYSICAL_DEVICE_TYPE_OTHER;
 
-        deMemcpy(props->deviceName, "null", 5);
+        std::memcpy(props->deviceName, "null", 5);
 
         // Spec minmax
         props->limits.maxImageDimension1D                             = 4096;
@@ -1311,7 +1312,7 @@ extern "C"
     {
         if (props && *count >= 1u)
         {
-            deMemset(props, 0, sizeof(VkQueueFamilyProperties));
+            std::memset(props, 0, sizeof(VkQueueFamilyProperties));
 
             props->queueCount         = 4u;
             props->queueFlags         = VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT;
@@ -1324,7 +1325,7 @@ extern "C"
     VKAPI_ATTR void VKAPI_CALL getPhysicalDeviceMemoryProperties(VkPhysicalDevice,
                                                                  VkPhysicalDeviceMemoryProperties *props)
     {
-        deMemset(props, 0, sizeof(VkPhysicalDeviceMemoryProperties));
+        std::memset(props, 0, sizeof(VkPhysicalDeviceMemoryProperties));
 
         props->memoryTypeCount              = 1u;
         props->memoryTypes[0].heapIndex     = 0u;

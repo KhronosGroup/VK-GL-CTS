@@ -47,6 +47,7 @@
 #include <string>
 #include <vector>
 #include <set>
+#include <cstring>
 
 namespace vkt
 {
@@ -703,7 +704,7 @@ BaseTestInstance::DrawResult BaseTestInstance::draw(const uint32_t vertexCount,
     {
         const Allocation &alloc = m_resultBuffer.getAllocation();
 
-        deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(m_resultBufferSizeBytes));
+        std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(m_resultBufferSizeBytes));
         flushAlloc(vk, device, alloc);
     }
 
@@ -768,7 +769,7 @@ void BaseTestInstance::uploadVertexAttributes(const std::vector<float> &vertexDa
 
     const Allocation &alloc = m_vertexBuffer.getAllocation();
 
-    deMemcpy(alloc.getHostPtr(), &vertexData[0], sizeInBytes(vertexData));
+    std::memcpy(alloc.getHostPtr(), &vertexData[0], sizeInBytes(vertexData));
     flushAlloc(vk, device, alloc);
 }
 
@@ -1632,7 +1633,7 @@ tcu::TestStatus InvarianceTestInstance::iterate(void)
 
                 const Allocation &alloc = vertexBuffer.getAllocation();
 
-                deMemcpy(alloc.getHostPtr(), data, sizeof(data));
+                std::memcpy(alloc.getHostPtr(), data, sizeof(data));
                 flushAlloc(vk, device, alloc);
             }
 
@@ -1663,7 +1664,7 @@ tcu::TestStatus InvarianceTestInstance::iterate(void)
                 {
                     const Allocation &alloc = resultBuffer.getAllocation();
 
-                    deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(resultBufferSizeBytes));
+                    std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(resultBufferSizeBytes));
                     flushAlloc(vk, device, alloc);
                 }
 
@@ -2374,13 +2375,13 @@ tcu::TestStatus test(Context &context, const CaseDefinition caseDef)
         {
             const Allocation &alloc = vertexBuffer.getAllocation();
 
-            deMemcpy(alloc.getHostPtr(), &tessLevelCases[tessLevelCaseNdx], sizeof(TessLevels));
+            std::memcpy(alloc.getHostPtr(), &tessLevelCases[tessLevelCaseNdx], sizeof(TessLevels));
             flushAlloc(vk, device, alloc);
         }
         {
             const Allocation &alloc = resultBuffer.getAllocation();
 
-            deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(resultBufferSizeBytes));
+            std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(resultBufferSizeBytes));
             flushAlloc(vk, device, alloc);
         }
 

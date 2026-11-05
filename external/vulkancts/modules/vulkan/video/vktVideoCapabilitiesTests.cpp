@@ -33,6 +33,7 @@
 #include "ycbcr/vktYCbCrUtil.hpp"
 
 #include <unordered_map>
+#include <cstring>
 
 namespace vkt
 {
@@ -82,8 +83,8 @@ struct CaseDef
     bool extendedFlags;
 };
 
-#define VALIDATE_FIELD_EQUAL(A, B, X)           \
-    if (deMemCmp(&A.X, &B.X, sizeof(A.X)) != 0) \
+#define VALIDATE_FIELD_EQUAL(A, B, X)              \
+    if (std::memcmp(&A.X, &B.X, sizeof(A.X)) != 0) \
     TCU_FAIL("Unequal " #A "." #X)
 
 class VideoQueueQueryTestInstance : public VideoBaseTestInstance
@@ -753,9 +754,9 @@ tcu::TestStatus VideoCapabilitiesQueryH264DecodeTestInstance::iterate(void)
     {
         const uint8_t filling = (ndx == 0) ? 0x00 : 0xFF;
 
-        deMemset(&videoCapabilites[ndx], filling, sizeof(videoCapabilites[ndx]));
-        deMemset(&videoDecodeCapabilities[ndx], filling, sizeof(videoDecodeCapabilities[ndx]));
-        deMemset(&videoDecodeH264Capabilities[ndx], filling, sizeof(videoDecodeH264Capabilities[ndx]));
+        std::memset(&videoCapabilites[ndx], filling, sizeof(videoCapabilites[ndx]));
+        std::memset(&videoDecodeCapabilities[ndx], filling, sizeof(videoDecodeCapabilities[ndx]));
+        std::memset(&videoDecodeH264Capabilities[ndx], filling, sizeof(videoDecodeH264Capabilities[ndx]));
 
         videoCapabilites[ndx].sType            = VK_STRUCTURE_TYPE_VIDEO_CAPABILITIES_KHR;
         videoCapabilites[ndx].pNext            = &videoDecodeCapabilities[ndx];
@@ -846,10 +847,10 @@ tcu::TestStatus VideoCapabilitiesQueryH264EncodeTestInstance::iterate(void)
     {
         const uint8_t filling = (ndx == 0) ? 0x00 : 0xFF;
 
-        deMemset(&videoCapabilites[ndx], filling, sizeof(videoCapabilites[ndx]));
-        deMemset(&videoEncodeCapabilities[ndx], filling, sizeof(videoEncodeCapabilities[ndx]));
-        deMemset(&videoEncodeH264Capabilities[ndx], filling, sizeof(videoEncodeH264Capabilities[ndx]));
-        deMemset(&intraRefreshCapabilities[ndx], filling, sizeof(intraRefreshCapabilities[ndx]));
+        std::memset(&videoCapabilites[ndx], filling, sizeof(videoCapabilites[ndx]));
+        std::memset(&videoEncodeCapabilities[ndx], filling, sizeof(videoEncodeCapabilities[ndx]));
+        std::memset(&videoEncodeH264Capabilities[ndx], filling, sizeof(videoEncodeH264Capabilities[ndx]));
+        std::memset(&intraRefreshCapabilities[ndx], filling, sizeof(intraRefreshCapabilities[ndx]));
 
         videoCapabilites[ndx].sType            = VK_STRUCTURE_TYPE_VIDEO_CAPABILITIES_KHR;
         videoCapabilites[ndx].pNext            = &videoEncodeCapabilities[ndx];
@@ -981,9 +982,9 @@ tcu::TestStatus VideoCapabilitiesQueryH265DecodeTestInstance::iterate(void)
     {
         const uint8_t filling = (ndx == 0) ? 0x00 : 0xFF;
 
-        deMemset(&videoCapabilites[ndx], filling, sizeof(videoCapabilites[ndx]));
-        deMemset(&videoDecodeCapabilities[ndx], filling, sizeof(videoDecodeCapabilities[ndx]));
-        deMemset(&videoDecodeH265Capabilities[ndx], filling, sizeof(videoDecodeH265Capabilities[ndx]));
+        std::memset(&videoCapabilites[ndx], filling, sizeof(videoCapabilites[ndx]));
+        std::memset(&videoDecodeCapabilities[ndx], filling, sizeof(videoDecodeCapabilities[ndx]));
+        std::memset(&videoDecodeH265Capabilities[ndx], filling, sizeof(videoDecodeH265Capabilities[ndx]));
 
         videoCapabilites[ndx].sType            = VK_STRUCTURE_TYPE_VIDEO_CAPABILITIES_KHR;
         videoCapabilites[ndx].pNext            = &videoDecodeCapabilities[ndx];
@@ -1074,9 +1075,9 @@ tcu::TestStatus VideoCapabilitiesQueryAV1DecodeTestInstance::iterate(void)
     {
         const uint8_t filling = (ndx == 0) ? 0x00 : 0xFF;
 
-        deMemset(&videoCapabilites[ndx], filling, sizeof(videoCapabilites[ndx]));
-        deMemset(&videoDecodeCapabilities[ndx], filling, sizeof(videoDecodeCapabilities[ndx]));
-        deMemset(&videoDecodeAV1Capabilities[ndx], filling, sizeof(videoDecodeAV1Capabilities[ndx]));
+        std::memset(&videoCapabilites[ndx], filling, sizeof(videoCapabilites[ndx]));
+        std::memset(&videoDecodeCapabilities[ndx], filling, sizeof(videoDecodeCapabilities[ndx]));
+        std::memset(&videoDecodeAV1Capabilities[ndx], filling, sizeof(videoDecodeAV1Capabilities[ndx]));
 
         videoCapabilites[ndx].sType           = VK_STRUCTURE_TYPE_VIDEO_CAPABILITIES_KHR;
         videoCapabilites[ndx].pNext           = &videoDecodeCapabilities[ndx];
@@ -1166,9 +1167,9 @@ tcu::TestStatus VideoCapabilitiesQueryVP9DecodeTestInstance::iterate(void)
     {
         const uint8_t filling = (ndx == 0) ? 0x00 : 0xFF;
 
-        deMemset(&videoCapabilites[ndx], filling, sizeof(videoCapabilites[ndx]));
-        deMemset(&videoDecodeCapabilities[ndx], filling, sizeof(videoDecodeCapabilities[ndx]));
-        deMemset(&videoDecodeVP9Capabilities[ndx], filling, sizeof(videoDecodeVP9Capabilities[ndx]));
+        std::memset(&videoCapabilites[ndx], filling, sizeof(videoCapabilites[ndx]));
+        std::memset(&videoDecodeCapabilities[ndx], filling, sizeof(videoDecodeCapabilities[ndx]));
+        std::memset(&videoDecodeVP9Capabilities[ndx], filling, sizeof(videoDecodeVP9Capabilities[ndx]));
 
         videoCapabilites[ndx].sType           = VK_STRUCTURE_TYPE_VIDEO_CAPABILITIES_KHR;
         videoCapabilites[ndx].pNext           = &videoDecodeCapabilities[ndx];
@@ -1258,10 +1259,10 @@ tcu::TestStatus VideoCapabilitiesQueryAV1EncodeTestInstance::iterate(void)
     {
         const uint8_t filling = (ndx == 0) ? 0x00 : 0xFF;
 
-        deMemset(&videoCapabilites[ndx], filling, sizeof(videoCapabilites[ndx]));
-        deMemset(&videoEncodeCapabilities[ndx], filling, sizeof(videoEncodeCapabilities[ndx]));
-        deMemset(&videoEncodeAV1Capabilities[ndx], filling, sizeof(videoEncodeAV1Capabilities[ndx]));
-        deMemset(&intraRefreshCapabilities[ndx], filling, sizeof(intraRefreshCapabilities[ndx]));
+        std::memset(&videoCapabilites[ndx], filling, sizeof(videoCapabilites[ndx]));
+        std::memset(&videoEncodeCapabilities[ndx], filling, sizeof(videoEncodeCapabilities[ndx]));
+        std::memset(&videoEncodeAV1Capabilities[ndx], filling, sizeof(videoEncodeAV1Capabilities[ndx]));
+        std::memset(&intraRefreshCapabilities[ndx], filling, sizeof(intraRefreshCapabilities[ndx]));
 
         videoCapabilites[ndx].sType           = VK_STRUCTURE_TYPE_VIDEO_CAPABILITIES_KHR;
         videoCapabilites[ndx].pNext           = &videoEncodeCapabilities[ndx];
@@ -1399,10 +1400,10 @@ tcu::TestStatus VideoCapabilitiesQueryH265EncodeTestInstance::iterate(void)
     {
         const uint8_t filling = (ndx == 0) ? 0x00 : 0xFF;
 
-        deMemset(&videoCapabilites[ndx], filling, sizeof(videoCapabilites[ndx]));
-        deMemset(&videoEncodeCapabilities[ndx], filling, sizeof(videoEncodeCapabilities[ndx]));
-        deMemset(&videoEncodeH265Capabilities[ndx], filling, sizeof(videoEncodeH265Capabilities[ndx]));
-        deMemset(&intraRefreshCapabilities[ndx], filling, sizeof(intraRefreshCapabilities[ndx]));
+        std::memset(&videoCapabilites[ndx], filling, sizeof(videoCapabilites[ndx]));
+        std::memset(&videoEncodeCapabilities[ndx], filling, sizeof(videoEncodeCapabilities[ndx]));
+        std::memset(&videoEncodeH265Capabilities[ndx], filling, sizeof(videoEncodeH265Capabilities[ndx]));
+        std::memset(&intraRefreshCapabilities[ndx], filling, sizeof(intraRefreshCapabilities[ndx]));
 
         videoCapabilites[ndx].sType            = VK_STRUCTURE_TYPE_VIDEO_CAPABILITIES_KHR;
         videoCapabilites[ndx].pNext            = &videoEncodeCapabilities[ndx];
@@ -1597,10 +1598,10 @@ tcu::TestStatus VideoCapabilitiesIntraRefreshH264EncodeTestInstance::iterate(voi
     VkVideoCapabilitiesKHR videoCapabilities;
     VkVideoEncodeIntraRefreshCapabilitiesKHR intraRefreshCapabilities;
 
-    deMemset(&videoCapabilities, 0x00, sizeof(videoCapabilities));
-    deMemset(&videoEncodeCapabilities, 0x00, sizeof(videoEncodeCapabilities));
-    deMemset(&videoEncodeH264Capabilities, 0x00, sizeof(videoEncodeH264Capabilities));
-    deMemset(&intraRefreshCapabilities, 0x00, sizeof(intraRefreshCapabilities));
+    std::memset(&videoCapabilities, 0x00, sizeof(videoCapabilities));
+    std::memset(&videoEncodeCapabilities, 0x00, sizeof(videoEncodeCapabilities));
+    std::memset(&videoEncodeH264Capabilities, 0x00, sizeof(videoEncodeH264Capabilities));
+    std::memset(&intraRefreshCapabilities, 0x00, sizeof(intraRefreshCapabilities));
 
     videoCapabilities.sType           = VK_STRUCTURE_TYPE_VIDEO_CAPABILITIES_KHR;
     videoCapabilities.pNext           = &videoEncodeCapabilities;
@@ -1676,10 +1677,10 @@ tcu::TestStatus VideoCapabilitiesIntraRefreshH265EncodeTestInstance::iterate(voi
     VkVideoCapabilitiesKHR videoCapabilities;
     VkVideoEncodeIntraRefreshCapabilitiesKHR intraRefreshCapabilities;
 
-    deMemset(&videoCapabilities, 0x00, sizeof(videoCapabilities));
-    deMemset(&videoEncodeCapabilities, 0x00, sizeof(videoEncodeCapabilities));
-    deMemset(&videoEncodeH265Capabilities, 0x00, sizeof(videoEncodeH265Capabilities));
-    deMemset(&intraRefreshCapabilities, 0x00, sizeof(intraRefreshCapabilities));
+    std::memset(&videoCapabilities, 0x00, sizeof(videoCapabilities));
+    std::memset(&videoEncodeCapabilities, 0x00, sizeof(videoEncodeCapabilities));
+    std::memset(&videoEncodeH265Capabilities, 0x00, sizeof(videoEncodeH265Capabilities));
+    std::memset(&intraRefreshCapabilities, 0x00, sizeof(intraRefreshCapabilities));
 
     videoCapabilities.sType           = VK_STRUCTURE_TYPE_VIDEO_CAPABILITIES_KHR;
     videoCapabilities.pNext           = &videoEncodeCapabilities;
@@ -1755,10 +1756,10 @@ tcu::TestStatus VideoCapabilitiesIntraRefreshAV1EncodeTestInstance::iterate(void
     VkVideoCapabilitiesKHR videoCapabilities;
     VkVideoEncodeIntraRefreshCapabilitiesKHR intraRefreshCapabilities;
 
-    deMemset(&videoCapabilities, 0x00, sizeof(videoCapabilities));
-    deMemset(&videoEncodeCapabilities, 0x00, sizeof(videoEncodeCapabilities));
-    deMemset(&videoEncodeAV1Capabilities, 0x00, sizeof(videoEncodeAV1Capabilities));
-    deMemset(&intraRefreshCapabilities, 0x00, sizeof(intraRefreshCapabilities));
+    std::memset(&videoCapabilities, 0x00, sizeof(videoCapabilities));
+    std::memset(&videoEncodeCapabilities, 0x00, sizeof(videoEncodeCapabilities));
+    std::memset(&videoEncodeAV1Capabilities, 0x00, sizeof(videoEncodeAV1Capabilities));
+    std::memset(&intraRefreshCapabilities, 0x00, sizeof(intraRefreshCapabilities));
 
     videoCapabilities.sType          = VK_STRUCTURE_TYPE_VIDEO_CAPABILITIES_KHR;
     videoCapabilities.pNext          = &videoEncodeCapabilities;

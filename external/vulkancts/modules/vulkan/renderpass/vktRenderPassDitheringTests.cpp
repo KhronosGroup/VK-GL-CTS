@@ -34,6 +34,7 @@
 #include "vkImageUtil.hpp"
 #include "tcuImageCompare.hpp"
 #include "tcuTestHierarchyUtil.hpp"
+#include <cstring>
 
 namespace vkt::renderpass
 {
@@ -697,7 +698,7 @@ void DitheringTestInstance::createCommonResources(void)
                                      m_vertexBufferAlloc->getOffset()));
 
         // Upload vertex data.
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), vertices.data(), vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), vertices.data(), vertices.size() * sizeof(Vertex4RGBA));
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
     }
 

@@ -46,6 +46,7 @@
 #include "deArrayUtil.hpp"
 #include "tcuVectorUtil.hpp"
 #include "../image/vktImageTestsUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -395,7 +396,7 @@ BufferViewTestInstance::BufferViewTestInstance(Context &context, BufferViewCaseP
                                                    m_vertexBufferAlloc);
 
             // Load vertices into vertex buffer
-            deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), (size_t)vertexDataSize);
+            std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), (size_t)vertexDataSize);
             flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
         }
     }
@@ -783,7 +784,7 @@ tcu::TestStatus BufferViewTestInstance::queuePass(const QueueData &queueData)
     int8_t factor                  = 1;
 
     generateBuffer(uniformData, m_testCase.bufferSize, factor);
-    deMemcpy(m_uniformBufferAlloc->getHostPtr(), uniformData.data(), (size_t)uniformSize);
+    std::memcpy(m_uniformBufferAlloc->getHostPtr(), uniformData.data(), (size_t)uniformSize);
     flushAlloc(vk, vkDevice, *m_uniformBufferAlloc);
 
     submitCommandsAndWait(vk, vkDevice, queueData.handle, *cmdBuffer);
@@ -797,7 +798,7 @@ tcu::TestStatus BufferViewTestInstance::queuePass(const QueueData &queueData)
     factor = 2;
 
     generateBuffer(uniformData, m_testCase.bufferSize, factor);
-    deMemcpy(m_uniformBufferAlloc->getHostPtr(), uniformData.data(), (size_t)uniformSize);
+    std::memcpy(m_uniformBufferAlloc->getHostPtr(), uniformData.data(), (size_t)uniformSize);
     flushAlloc(vk, vkDevice, *m_uniformBufferAlloc);
 
     submitCommandsAndWait(vk, vkDevice, queueData.handle, *cmdBuffer);
@@ -1026,7 +1027,7 @@ BufferViewAllFormatsTestInstance::BufferViewAllFormatsTestInstance(Context &cont
         BufferSuballocation().createTestBuffer(vk, vkDevice, sourceBuffer.size(), testCase.createUsage, m_context,
                                                memAlloc, m_uniformBuffer, MemoryRequirement::HostVisible,
                                                m_uniformBufferAlloc);
-        deMemcpy(m_uniformBufferAlloc->getHostPtr(), sourceBuffer.getPtr(), sourceBuffer.size());
+        std::memcpy(m_uniformBufferAlloc->getHostPtr(), sourceBuffer.getPtr(), sourceBuffer.size());
         flushAlloc(vk, vkDevice, *m_uniformBufferAlloc);
 
         VkBufferViewCreateInfo viewInfo = {
@@ -1205,7 +1206,7 @@ tcu::TestStatus BufferViewAllFormatsTestInstance::checkResult()
 
     tcu::UVec4 results[4];
     invalidateAlloc(vk, vkDevice, *m_resultBufferAlloc);
-    deMemcpy(results, m_resultBufferAlloc->getHostPtr(), sizeof(tcu::UVec4[4]));
+    std::memcpy(results, m_resultBufferAlloc->getHostPtr(), sizeof(tcu::UVec4[4]));
 
     // verify
     for (int resultNdx = 0; resultNdx < 4; ++resultNdx)
@@ -1239,7 +1240,7 @@ tcu::TestStatus BufferViewAllFormatsTestInstance::checkResultFloat()
 
     tcu::Vec4 results[4];
     invalidateAlloc(vk, vkDevice, *m_resultBufferAlloc);
-    deMemcpy(results, m_resultBufferAlloc->getHostPtr(), sizeof(tcu::Vec4[4]));
+    std::memcpy(results, m_resultBufferAlloc->getHostPtr(), sizeof(tcu::Vec4[4]));
 
     // verify
     for (int resultNdx = 0; resultNdx < 4; ++resultNdx)

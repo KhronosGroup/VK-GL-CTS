@@ -52,6 +52,7 @@
 #include <set>
 #include <sstream>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -716,7 +717,7 @@ struct Resource
                 auto &bufferAlloc = stagingBuffer.getAllocation();
                 void *bufferData  = bufferAlloc.getHostPtr();
 
-                deMemcpy(bufferData, &initialValue, sizeof(initialValue));
+                std::memcpy(bufferData, &initialValue, sizeof(initialValue));
                 flushAlloc(vkd, device, bufferAlloc);
 
                 beginCommandBuffer(vkd, cmdBuffer);
@@ -757,7 +758,7 @@ struct Resource
                 void *bufferData  = bufferAlloc.getHostPtr();
 
                 const std::vector<uint32_t> bufferValues(numElements, initialValue);
-                deMemcpy(bufferData, bufferValues.data(), de::dataSize(bufferValues));
+                std::memcpy(bufferData, bufferValues.data(), de::dataSize(bufferValues));
                 flushAlloc(vkd, device, bufferAlloc);
 
                 beginCommandBuffer(vkd, cmdBuffer);
@@ -909,7 +910,7 @@ struct Resource
 
                 // Get value from staging buffer.
                 invalidateAlloc(vkd, device, bufferAlloc);
-                deMemcpy(&result, bufferData, sizeof(result));
+                std::memcpy(&result, bufferData, sizeof(result));
                 return tcu::just(result);
             }
 
@@ -930,7 +931,7 @@ struct Resource
                 submitCommandsAndWait(vkd, device, queue, cmdBuffer);
 
                 invalidateAlloc(vkd, device, bufferAlloc);
-                deMemcpy(&result, bufferData + sizeof(uint32_t) * static_cast<size_t>(position), sizeof(result));
+                std::memcpy(&result, bufferData + sizeof(uint32_t) * static_cast<size_t>(position), sizeof(result));
                 return tcu::just(result);
             }
         }

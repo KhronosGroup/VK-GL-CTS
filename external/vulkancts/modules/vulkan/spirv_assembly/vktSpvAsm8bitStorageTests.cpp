@@ -56,6 +56,7 @@
 #include <string>
 #include <sstream>
 #include <utility>
+#include <cstring>
 
 namespace vkt
 {
@@ -157,7 +158,7 @@ bool computeCheckBuffers(const std::vector<Resource> &originalInts, const vector
 {
     std::vector<uint8_t> result;
     originalInts.front().buffer->getBytes(result);
-    return deMemCmp(&result[0], outputAllocs.front()->getHostPtr(), result.size()) == 0;
+    return std::memcmp(&result[0], outputAllocs.front()->getHostPtr(), result.size()) == 0;
 }
 
 void addInfo(vector<bool> &info, int &ndx, const int count, const bool isData)

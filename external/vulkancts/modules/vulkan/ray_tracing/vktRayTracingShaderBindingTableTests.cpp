@@ -42,6 +42,7 @@
 #include "tcuImageCompare.hpp"
 
 #include "vkRayTracingUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -296,7 +297,7 @@ de::MovePtr<BufferWithMemory> CheckerboardConfiguration::initUniformBuffer(Conte
     default:
         TCU_THROW(InternalError, "Wrong shader test type");
     }
-    deMemcpy(uniformBuffer->getAllocation().getHostPtr(), &uniformValue, sizeof(tcu::UVec4));
+    std::memcpy(uniformBuffer->getAllocation().getHostPtr(), &uniformValue, sizeof(tcu::UVec4));
     flushMappedMemoryRange(vkd, device, uniformBuffer->getAllocation().getMemory(),
                            uniformBuffer->getAllocation().getOffset(), VK_WHOLE_SIZE);
 
@@ -520,7 +521,7 @@ void CheckerboardConfiguration::initShaderBindingTables(
                 uint8_t *shaderRecordAddress =
                     hitAddressBegin + idx * shaderRecordAlignedSize + size_t(shaderGroupHandleSize);
                 tcu::UVec4 shaderRecord(uint32_t(idx), 0, 0, 0);
-                deMemcpy(shaderRecordAddress, &shaderRecord, sizeof(tcu::UVec4));
+                std::memcpy(shaderRecordAddress, &shaderRecord, sizeof(tcu::UVec4));
             }
 
             flushMappedMemoryRange(vkd, device, hitShaderBindingTable->getAllocation().getMemory(),
@@ -569,7 +570,7 @@ void CheckerboardConfiguration::initShaderBindingTables(
                 uint8_t *shaderRecordAddress =
                     missAddressBegin + idx * shaderRecordAlignedSize + size_t(shaderGroupHandleSize);
                 tcu::UVec4 shaderRecord(uint32_t(idx), 0, 0, 0);
-                deMemcpy(shaderRecordAddress, &shaderRecord, sizeof(tcu::UVec4));
+                std::memcpy(shaderRecordAddress, &shaderRecord, sizeof(tcu::UVec4));
             }
 
             flushMappedMemoryRange(vkd, device, missShaderBindingTable->getAllocation().getMemory(),
@@ -626,7 +627,7 @@ void CheckerboardConfiguration::initShaderBindingTables(
                 uint8_t *shaderRecordAddress =
                     callAddressBegin + idx * shaderRecordAlignedSize + size_t(shaderGroupHandleSize);
                 tcu::UVec4 shaderRecord(uint32_t(idx), 0, 0, 0);
-                deMemcpy(shaderRecordAddress, &shaderRecord, sizeof(tcu::UVec4));
+                std::memcpy(shaderRecordAddress, &shaderRecord, sizeof(tcu::UVec4));
             }
             flushMappedMemoryRange(vkd, device, callableShaderBindingTable->getAllocation().getMemory(),
                                    callableShaderBindingTable->getAllocation().getOffset(), VK_WHOLE_SIZE);
@@ -1475,7 +1476,7 @@ tcu::TestStatus ShaderGroupHandleAlignmentInstance::iterate(void)
     auto &ssboAlloc = ssbo.getAllocation();
     void *ssboData  = ssboAlloc.getHostPtr();
 
-    deMemset(ssboData, 0, static_cast<size_t>(ssboSize));
+    std::memset(ssboData, 0, static_cast<size_t>(ssboSize));
 
     // Descriptor set layout and pipeline layout.
     DescriptorSetLayoutBuilder setLayoutBuilder;

@@ -39,6 +39,7 @@
 #include <memory>
 #include <vector>
 #include <array>
+#include <cstring>
 
 namespace vkt
 {
@@ -235,19 +236,19 @@ BytesVec buildVertexBufferData(const VertexVec &origVertices, const TestParams &
                 0,
                 127,
             };
-            deMemcpy(nextVertexPtr, &packedVertex, sizeof(packedVertex));
+            std::memcpy(nextVertexPtr, &packedVertex, sizeof(packedVertex));
             nextVertexPtr += sizeof(packedVertex);
         }
         else
         {
             // Copy vertex.
-            deMemcpy(nextVertexPtr, &vertices.at(vertexIdx), srcVertexSize);
+            std::memcpy(nextVertexPtr, &vertices.at(vertexIdx), srcVertexSize);
             nextVertexPtr += srcVertexSize;
 
             // Copy extra ZW values if needed.
             if (needsZW)
             {
-                deMemcpy(nextVertexPtr, &zw, zwSize);
+                std::memcpy(nextVertexPtr, &zw, zwSize);
                 nextVertexPtr += zwSize;
             }
         }
@@ -457,14 +458,15 @@ tcu::TestStatus InputAttributeOffsetInstance::iterate(void)
             MemoryRequirement::HostVisible));
         {
             auto &alloc1 = vertexBuffer1Ptr->getAllocation();
-            deMemcpy(alloc1.getHostPtr(), de::dataOrNull(vertexBufferData), firstHalfSize);
+            std::memcpy(alloc1.getHostPtr(), de::dataOrNull(vertexBufferData), firstHalfSize);
             flushAlloc(ctx.vkd, ctx.device, alloc1);
         }
         {
             auto &alloc2 = vertexBuffer2Ptr->getAllocation();
             uint8_t *ptr = reinterpret_cast<uint8_t *>(alloc2.getHostPtr());
-            deMemset(ptr, 0, halfVertexCount * stride);
-            deMemcpy(ptr + halfVertexCount * stride, de::dataOrNull(vertexBufferData) + firstHalfSize, secondHalfSize);
+            std::memset(ptr, 0, halfVertexCount * stride);
+            std::memcpy(ptr + halfVertexCount * stride, de::dataOrNull(vertexBufferData) + firstHalfSize,
+                        secondHalfSize);
             flushAlloc(ctx.vkd, ctx.device, alloc2);
         }
     }
@@ -489,7 +491,7 @@ tcu::TestStatus InputAttributeOffsetInstance::iterate(void)
         // Copy vertices to vertex buffer.
         const auto dstPtr = reinterpret_cast<char *>(vertexBufferAlloc->getHostPtr()) +
                             memoryOffset; // Need to add offset manually here.
-        deMemcpy(dstPtr, de::dataOrNull(vertexBufferData), de::dataSize(vertexBufferData));
+        std::memcpy(dstPtr, de::dataOrNull(vertexBufferData), de::dataSize(vertexBufferData));
         flushAlloc(ctx.vkd, ctx.device, *vertexBufferAlloc);
 
         // Vertex input values according to test parameters.

@@ -55,6 +55,7 @@
 #include <sstream>
 #include <algorithm>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -843,8 +844,9 @@ void generateLayout(Layout &layout, const CaseDef &caseDef)
         else
         {
             layout.refData.resize(16);
-            deMemcpy(layout.refData.data(),
-                     formatIsFloat(caseDef.format) ? (const void *)frefData : (const void *)urefData, sizeof(frefData));
+            std::memcpy(layout.refData.data(),
+                        formatIsFloat(caseDef.format) ? (const void *)frefData : (const void *)urefData,
+                        sizeof(frefData));
         }
     }
     else
@@ -2452,20 +2454,20 @@ tcu::TestStatus RobustnessExtsTestInstance::iterate(void)
                                                              MemoryRequirement::HostVisible));
         bufferPtr = (uint8_t *)buffer->getAllocation().getHostPtr();
 
-        deMemset(bufferPtr, 0x3f, (size_t)size);
+        std::memset(bufferPtr, 0x3f, (size_t)size);
 
-        deMemset(bufferPtr, 0, m_data.bufferLen);
+        std::memset(bufferPtr, 0, m_data.bufferLen);
         if (m_data.descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER ||
             m_data.descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
         {
-            deMemset(
+            std::memset(
                 bufferPtr, 0,
                 deIntRoundToPow2(m_data.bufferLen, (int)robustness2Properties.robustUniformBufferAccessSizeAlignment));
         }
         else if (m_data.descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER ||
                  m_data.descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC)
         {
-            deMemset(
+            std::memset(
                 bufferPtr, 0,
                 deIntRoundToPow2(m_data.bufferLen, (int)robustness2Properties.robustStorageBufferAccessSizeAlignment));
         }
@@ -2640,7 +2642,7 @@ tcu::TestStatus RobustnessExtsTestInstance::iterate(void)
     if (m_data.descriptorType == VERTEX_ATTRIBUTE_FETCH)
     {
         uint32_t *ptr = (uint32_t *)bufferPtr;
-        deMemcpy(ptr, layout.refData.data(), layout.refData.size());
+        std::memcpy(ptr, layout.refData.data(), layout.refData.size());
     }
 
     BufferWithMemoryPtr bufferImageR64;
@@ -2706,14 +2708,14 @@ tcu::TestStatus RobustnessExtsTestInstance::iterate(void)
         case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC:
         {
             uint32_t *ptr = (uint32_t *)bufferPtr;
-            deMemcpy(ptr, layout.refData.data(), layout.refData.size());
+            std::memcpy(ptr, layout.refData.data(), layout.refData.size());
         }
         break;
         case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER:
         case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER:
         {
             uint32_t *ptr = (uint32_t *)bufferPtr;
-            deMemcpy(ptr, layout.refData.data(), layout.refData.size());
+            std::memcpy(ptr, layout.refData.data(), layout.refData.size());
 
             const vk::VkBufferViewCreateInfo viewCreateInfo = {
                 vk::VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO,
@@ -2790,15 +2792,15 @@ tcu::TestStatus RobustnessExtsTestInstance::iterate(void)
                 {
                     if (formatIsFloat(m_data.format))
                     {
-                        deMemcpy(&clearValue.float32[0], layout.refData.data(), layout.refData.size());
+                        std::memcpy(&clearValue.float32[0], layout.refData.data(), layout.refData.size());
                     }
                     else if (formatIsSignedInt(m_data.format))
                     {
-                        deMemcpy(&clearValue.int32[0], layout.refData.data(), layout.refData.size());
+                        std::memcpy(&clearValue.int32[0], layout.refData.data(), layout.refData.size());
                     }
                     else
                     {
-                        deMemcpy(&clearValue.uint32[0], layout.refData.data(), layout.refData.size());
+                        std::memcpy(&clearValue.uint32[0], layout.refData.data(), layout.refData.size());
                     }
                 }
                 postImageBarrier.image = img;
@@ -3065,7 +3067,7 @@ tcu::TestStatus RobustnessExtsTestInstance::iterate(void)
 
         // Make zeros have at least one element so &zeros[0] works
         vector<uint32_t> zeros(de::max(1, numDynamic));
-        deMemset(&zeros[0], 0, numDynamic * sizeof(uint32_t));
+        std::memset(&zeros[0], 0, numDynamic * sizeof(uint32_t));
 
         // Randomly select between vkUpdateDescriptorSets and vkUpdateDescriptorSetWithTemplate
         if (m_data.useTemplate)
@@ -3979,7 +3981,7 @@ tcu::TestStatus OutOfBoundsStrideInstance::iterate(void)
     auto &vertexBufferAlloc = vertexBuffer.getAllocation();
     void *vertexBufferPtr   = vertexBufferAlloc.getHostPtr();
 
-    deMemcpy(vertexBufferPtr, de::dataOrNull(vertexBufferData), static_cast<size_t>(vertexBufferSize));
+    std::memcpy(vertexBufferPtr, de::dataOrNull(vertexBufferData), static_cast<size_t>(vertexBufferSize));
     flushAlloc(vkd, device, vertexBufferAlloc);
 
     // Create the pipeline.

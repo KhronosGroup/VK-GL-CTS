@@ -60,6 +60,7 @@
 #include "vkTypeUtil.hpp"
 #include "vktRasterizationTests.hpp"
 #include "vktTestCase.hpp"
+#include <cstring>
 
 using namespace vk;
 using de::MovePtr;
@@ -1586,7 +1587,7 @@ void ShaderTileImageTestInstance::generateVertexBuffer()
     }
 
     /* Load vertices into vertex buffer */
-    deMemcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), vbo.data(), dataSize);
+    std::memcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), vbo.data(), dataSize);
     flushAlloc(m_vk, device, m_vertexBuffer->getBoundMemory());
 }
 void ShaderTileImageTestInstance::generateCmdBuffer()

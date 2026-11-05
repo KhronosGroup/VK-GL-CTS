@@ -41,6 +41,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -372,7 +373,7 @@ tcu::TestStatus NonUniformASIndexingInstance::iterate()
     const auto selectorsBufferInfo = makeBufferCreateInfo(selectorsBufferSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     BufferWithMemory selectorsBuffer(vkd, device, alloc, selectorsBufferInfo, MemoryRequirement::HostVisible);
     auto &selectorsBufferAlloc = selectorsBuffer.getAllocation();
-    deMemcpy(selectorsBufferAlloc.getHostPtr(), selectors.data(), static_cast<size_t>(selectorsBufferSize));
+    std::memcpy(selectorsBufferAlloc.getHostPtr(), selectors.data(), static_cast<size_t>(selectorsBufferSize));
     flushAlloc(vkd, device, selectorsBufferAlloc);
 
     const auto resultsBufferSize = static_cast<VkDeviceSize>(sizeof(tcu::UVec4) * RayCount * TlasCount);
@@ -380,7 +381,7 @@ tcu::TestStatus NonUniformASIndexingInstance::iterate()
     BufferWithMemory resultsBuffer(vkd, device, alloc, resultsBufferInfo, MemoryRequirement::HostVisible);
     auto &resultsBufferAlloc = resultsBuffer.getAllocation();
     void *resultsBufferData  = resultsBufferAlloc.getHostPtr();
-    deMemset(resultsBufferData, 0, static_cast<size_t>(resultsBufferSize));
+    std::memset(resultsBufferData, 0, static_cast<size_t>(resultsBufferSize));
     flushAlloc(vkd, device, resultsBufferAlloc);
 
     DescriptorSetLayoutBuilder dsLayoutBuilder;
@@ -499,7 +500,7 @@ tcu::TestStatus NonUniformASIndexingInstance::iterate()
 
     invalidateAlloc(vkd, device, resultsBufferAlloc);
     std::vector<tcu::UVec4> results(RayCount * TlasCount);
-    deMemcpy(results.data(), resultsBufferData, static_cast<size_t>(resultsBufferSize));
+    std::memcpy(results.data(), resultsBufferData, static_cast<size_t>(resultsBufferSize));
 
     auto &log                  = m_context.getTestContext().getLog();
     const uint32_t maxLogged   = 16u;

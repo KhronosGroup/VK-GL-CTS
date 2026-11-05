@@ -23,6 +23,7 @@
 #include "vktApiComputeInstanceResultBuffer.hpp"
 #include "vktApiBufferComputeInstance.hpp"
 #include "vkRefUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -44,13 +45,13 @@ ComputeInstanceResultBuffer::ComputeInstanceResultBuffer(const DeviceInterface &
 void ComputeInstanceResultBuffer::readResultContentsTo(tcu::Vec4 (*results)[4]) const
 {
     invalidateAlloc(m_vki, m_device, *m_bufferMem);
-    deMemcpy(*results, m_bufferMem->getHostPtr(), sizeof(*results));
+    std::memcpy(*results, m_bufferMem->getHostPtr(), sizeof(*results));
 }
 
 void ComputeInstanceResultBuffer::readResultContentsTo(uint32_t *result) const
 {
     invalidateAlloc(m_vki, m_device, *m_bufferMem);
-    deMemcpy(result, m_bufferMem->getHostPtr(), sizeof(*result));
+    std::memcpy(result, m_bufferMem->getHostPtr(), sizeof(*result));
 }
 
 Move<VkBuffer> ComputeInstanceResultBuffer::createResultBuffer(const DeviceInterface &vki, VkDevice device,
@@ -79,7 +80,7 @@ Move<VkBuffer> ComputeInstanceResultBuffer::createResultBuffer(const DeviceInter
     void *mapPtr           = allocation->getHostPtr();
 
     for (size_t offset = 0; offset < DATA_SIZE; offset += sizeof(float))
-        deMemcpy(((uint8_t *)mapPtr) + offset, &clearValue, sizeof(float));
+        std::memcpy(((uint8_t *)mapPtr) + offset, &clearValue, sizeof(float));
 
     flushAlloc(vki, device, *allocation);
 

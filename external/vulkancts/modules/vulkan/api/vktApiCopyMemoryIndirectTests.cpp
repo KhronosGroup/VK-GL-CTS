@@ -25,6 +25,7 @@
 #include "vktApiCopyImageToBufferTests.hpp"
 #include "vktApiUseAfterCopyTests.hpp"
 #include "tcuResource.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -157,7 +158,7 @@ tcu::TestStatus CopyMipmappedImageToBuffer::iterate(void)
                                   mipLevelToCheck.getDepth() * mipLevelToCheck.getFormat().getPixelSize();
 
             // Clear the buffer to zero before copying into it as a precaution.
-            deMemset(m_destination->getAllocation().getHostPtr(), 0, bufferSize);
+            std::memset(m_destination->getAllocation().getHostPtr(), 0, bufferSize);
             flushAlloc(vk, vkDevice, m_destination->getAllocation());
 
             // Barrier to get the source image's selected mip-level / layer in the right format for transfer.
@@ -234,7 +235,7 @@ tcu::TestStatus CopyMipmappedImageToBuffer::iterate(void)
             // Read and compare buffer data.
             const uint8_t *referenceData = (uint8_t *)mipLevelToCheck.getDataPtr();
             const uint8_t *resultData    = (uint8_t *)m_destination->getAllocation().getHostPtr();
-            int result                   = deMemCmp(referenceData, resultData, bufferSize);
+            int result                   = std::memcmp(referenceData, resultData, bufferSize);
             if (result != 0)
             {
                 std::ostringstream msg;
@@ -657,7 +658,7 @@ tcu::TestStatus CopyMemoryToImageIndirect::iterate(void)
     const Allocation &bufferAllocation = indirectBuffer.getAllocation();
     invalidateAlloc(vk, vkDevice, bufferAllocation);
     uint8_t *hostPtr = (uint8_t *)bufferAllocation.getHostPtr();
-    deMemcpy(hostPtr, indirectCommands.data(), (uint32_t)indirectBufferSize);
+    std::memcpy(hostPtr, indirectCommands.data(), static_cast<size_t>(indirectBufferSize));
     flushAlloc(vk, vkDevice, bufferAllocation);
 
     std::vector<VkImageSubresourceLayers> imageSubresourceLayers;

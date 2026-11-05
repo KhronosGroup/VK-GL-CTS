@@ -50,6 +50,7 @@
 
 #include <map>
 #include <set>
+#include <cstring>
 
 namespace vkt
 {
@@ -2165,8 +2166,8 @@ tcu::TestStatus UniformBlockCaseInstance::iterate(void)
             data.resize(totalSize);
             for (int blockNdx = 0; blockNdx < numBlocks; blockNdx++)
             {
-                deMemcpy(&data[offsets[blockNdx]], m_blockPointers.find(blockNdx)->second,
-                         m_layout.blocks[blockNdx].size);
+                std::memcpy(&data[offsets[blockNdx]], m_blockPointers.find(blockNdx)->second,
+                            m_layout.blocks[blockNdx].size);
             }
 
             vk::VkBuffer buffer = addUniformData(totalSize, &data[0]).buffer;
@@ -2237,10 +2238,10 @@ tcu::TestStatus UniformBlockCaseInstance::iterate(void)
 
         // Upload attrbiutes data
         {
-            deMemcpy(positionsAlloc->getHostPtr(), positions, sizeof(positions));
+            std::memcpy(positionsAlloc->getHostPtr(), positions, sizeof(positions));
             flushAlloc(vk, device, *positionsAlloc);
 
-            deMemcpy(indicesAlloc->getHostPtr(), indices, sizeof(indices));
+            std::memcpy(indicesAlloc->getHostPtr(), indices, sizeof(indices));
             flushAlloc(vk, device, *indicesAlloc);
         }
 
@@ -2411,7 +2412,7 @@ vk::VkDescriptorBufferInfo UniformBlockCaseInstance::addUniformData(uint32_t siz
     Move<VkBuffer> buffer         = createBuffer(m_context, size, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
     de::MovePtr<Allocation> alloc = allocateAndBindMemory(m_context, *buffer, vk::MemoryRequirement::HostVisible);
 
-    deMemcpy(alloc->getHostPtr(), dataPtr, size);
+    std::memcpy(alloc->getHostPtr(), dataPtr, size);
     flushAlloc(vk, vkDevice, *alloc);
 
     const VkDescriptorBufferInfo descriptor = {

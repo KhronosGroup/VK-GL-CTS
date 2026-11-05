@@ -41,6 +41,7 @@
 #include "tcuCommandLine.hpp"
 
 #include <cmath>
+#include <cstring>
 
 namespace vkt
 {
@@ -1259,7 +1260,7 @@ BlendOperationAdvancedTestInstance::BlendOperationAdvancedTestInstance(Context &
 
         m_vertexBuffer = createBufferAndBindMemory(m_context, m_vertices.size() * sizeof(Vec4),
                                                    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, &m_vertexBufferMemory);
-        deMemcpy(m_vertexBufferMemory->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vec4));
+        std::memcpy(m_vertexBufferMemory->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vec4));
         flushAlloc(vk, vkDevice, *m_vertexBufferMemory);
     }
 
@@ -1975,7 +1976,7 @@ BlendOperationAdvancedTestCoherentInstance::BlendOperationAdvancedTestCoherentIn
         m_vertexBuffer = createBufferAndBindMemory(m_context, m_vertices.size() * sizeof(Vec4),
                                                    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, &m_vertexBufferMemory);
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferMemory->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vec4));
+        std::memcpy(m_vertexBufferMemory->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vec4));
         flushAlloc(vk, vkDevice, *m_vertexBufferMemory);
     }
 
@@ -2208,7 +2209,7 @@ tcu::TestStatus BlendOperationAdvancedTestMsaaInstance::iterate()
     de::MovePtr<Allocation> vertexBufferAlloc;
     const auto vertexBuffer = createBufferAndBindMemory(m_context, vertices.size() * sizeof(Vec4),
                                                         VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, &vertexBufferAlloc);
-    deMemcpy(vertexBufferAlloc->getHostPtr(), vertices.data(), vertices.size() * sizeof(Vec4));
+    std::memcpy(vertexBufferAlloc->getHostPtr(), vertices.data(), vertices.size() * sizeof(Vec4));
     flushAlloc(vk, device, *vertexBufferAlloc);
 
     de::MovePtr<Allocation> msaaImageAlloc;

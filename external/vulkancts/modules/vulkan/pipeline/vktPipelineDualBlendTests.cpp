@@ -47,6 +47,7 @@
 #include <sstream>
 #include <type_traits>
 #include <unordered_set>
+#include <cstring>
 
 namespace vkt
 {
@@ -442,7 +443,7 @@ public:
                 makeBufferCreateInfo(vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, queueFamilyIndices);
             m_vertexBuffer = std::make_shared<BufferWithMemory>(m_vkd, *m_device, m_allocator, vertexBufferInfo,
                                                                 bufferMemoryRequirements);
-            deMemcpy(m_vertexBuffer->getAllocation().getHostPtr(), vertices, (size_t)vertexBufferSize);
+            std::memcpy(m_vertexBuffer->getAllocation().getHostPtr(), vertices, (size_t)vertexBufferSize);
             flushAlloc(m_vkd, *m_device, m_vertexBuffer->getAllocation());
 
             m_commandPool =
@@ -577,20 +578,20 @@ private:
     {
         for (uint32_t i = 0; i < ATTACHMENT_COUNT; ++i)
         {
-            deMemset(m_destAttachments[i]->getAllocation().getHostPtr(), 0,
-                     (size_t)m_destAttachments[i]->getBufferSize());
+            std::memset(m_destAttachments[i]->getAllocation().getHostPtr(), 0,
+                        (size_t)m_destAttachments[i]->getBufferSize());
             flushAlloc(m_vkd, *m_device, m_destAttachments[i]->getAllocation());
 
-            deMemset(m_genericAttachments[i]->getAllocation().getHostPtr(), 0,
-                     (size_t)m_genericAttachments[i]->getBufferSize());
+            std::memset(m_genericAttachments[i]->getAllocation().getHostPtr(), 0,
+                        (size_t)m_genericAttachments[i]->getBufferSize());
             flushAlloc(m_vkd, *m_device, m_genericAttachments[i]->getAllocation());
 
-            deMemset(m_dualAttachments[i]->getAllocation().getHostPtr(), 0,
-                     (size_t)m_dualAttachments[i]->getBufferSize());
+            std::memset(m_dualAttachments[i]->getAllocation().getHostPtr(), 0,
+                        (size_t)m_dualAttachments[i]->getBufferSize());
             flushAlloc(m_vkd, *m_device, m_dualAttachments[i]->getAllocation());
 
-            deMemset(m_sourceAttachments[i]->getAllocation().getHostPtr(), 0,
-                     (size_t)m_sourceAttachments[i]->getBufferSize());
+            std::memset(m_sourceAttachments[i]->getAllocation().getHostPtr(), 0,
+                        (size_t)m_sourceAttachments[i]->getBufferSize());
             flushAlloc(m_vkd, *m_device, m_sourceAttachments[i]->getAllocation());
         }
     }

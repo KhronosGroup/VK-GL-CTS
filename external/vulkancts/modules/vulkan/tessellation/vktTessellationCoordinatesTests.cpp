@@ -46,6 +46,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -777,7 +778,7 @@ tcu::TestStatus TessCoordTestInstance::iterate(void)
         {
             const Allocation &alloc = resultBuffer.getAllocation();
 
-            deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(resultBufferSizeBytes));
+            std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(resultBufferSizeBytes));
             flushAlloc(vk, device, alloc);
         }
 

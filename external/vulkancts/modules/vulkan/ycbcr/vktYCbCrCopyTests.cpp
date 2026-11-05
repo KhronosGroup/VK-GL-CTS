@@ -45,6 +45,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <cstring>
 
 using tcu::TestLog;
 using tcu::UVec2;
@@ -711,8 +712,8 @@ tcu::TestStatus imageCopyTest(Context &context, const TestConfig config)
                 const uint32_t srcPos = tcu::dot(srcBlockPitch, UVec2(srcBlockOffset.x(), srcBlockOffset.y() + y));
                 const uint32_t dstPos = tcu::dot(dstBlockPitch, UVec2(dstBlockOffset.x(), dstBlockOffset.y() + y));
 
-                deMemcpy(((uint8_t *)reference.getPlanePtr(dstPlaneNdx)) + dstPos,
-                         ((const uint8_t *)srcData.getPlanePtr(srcPlaneNdx)) + srcPos, size);
+                std::memcpy(((uint8_t *)reference.getPlanePtr(dstPlaneNdx)) + dstPos,
+                            ((const uint8_t *)srcData.getPlanePtr(srcPlaneNdx)) + srcPos, size);
             }
         }
 

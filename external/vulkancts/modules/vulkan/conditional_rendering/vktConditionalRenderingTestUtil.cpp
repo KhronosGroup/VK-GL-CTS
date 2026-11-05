@@ -26,6 +26,7 @@
 #include "vktDrawCreateInfoUtil.hpp"
 #include "vkCmdUtil.hpp"
 #include "vkTypeUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -93,8 +94,8 @@ de::SharedPtr<Draw::Buffer> createConditionalRenderingBuffer(vkt::Context &conte
 
     // Copy data to host buffer.
     uint8_t *conditionBufferPtr = reinterpret_cast<uint8_t *>(hostBuffer->getHostPtr());
-    deMemset(conditionBufferPtr, 1, static_cast<size_t>(bufferSize));
-    deMemcpy(conditionBufferPtr + dataOffset, &data.conditionValue, sizeof(data.conditionValue));
+    std::memset(conditionBufferPtr, 1, static_cast<size_t>(bufferSize));
+    std::memcpy(conditionBufferPtr + dataOffset, &data.conditionValue, sizeof(data.conditionValue));
     vk::flushAlloc(vk, context.getDevice(), hostBuffer->getBoundMemory());
 
     // Return host buffer if appropriate.

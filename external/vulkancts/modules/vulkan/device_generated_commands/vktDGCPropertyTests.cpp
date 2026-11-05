@@ -39,6 +39,7 @@
 #include <vector>
 #include <sstream>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -125,7 +126,7 @@ tcu::TestStatus maxIndirectCommandsTokenCountRun(Context &context)
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -199,7 +200,7 @@ tcu::TestStatus maxIndirectCommandsTokenCountRun(Context &context)
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Preprocess buffer for 1 sequence.
@@ -245,7 +246,7 @@ tcu::TestStatus maxIndirectCommandsTokenCountRun(Context &context)
     // Verify results.
     uint32_t outputValue = 0u;
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(&outputValue, outputBufferData, sizeof(outputValue));
+    std::memcpy(&outputValue, outputBufferData, sizeof(outputValue));
 
     if (outputValue != pcCmdsCount)
     {
@@ -272,7 +273,7 @@ tcu::TestStatus maxIndirectCommandsStreamCountRun(Context &context)
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -377,7 +378,7 @@ tcu::TestStatus maxIndirectCommandsStreamCountRun(Context &context)
             VK_CHECK(ctx.vkd.bindBufferMemory(ctx.device, genCmdsBuffers.at(i).get(), pcStreamBuffersAlloc->getMemory(),
                                               pcStreamBuffersAlloc->getOffset() + allocOffset));
 
-            deMemcpy(pcData + allocOffset, &genCmdsData.at(i), pcSize);
+            std::memcpy(pcData + allocOffset, &genCmdsData.at(i), pcSize);
         }
 
         flushAlloc(ctx.vkd, ctx.device, *pcStreamBuffersAlloc);
@@ -398,7 +399,7 @@ tcu::TestStatus maxIndirectCommandsStreamCountRun(Context &context)
 
         // The last 3 uints would be the indirect dispatch arguments.
         void *dispatchBufferData = dispatchBufferAlloc->getHostPtr();
-        deMemcpy(dispatchBufferData, &genCmdsData.at(pcCmdsCount), sizeof(VkDispatchIndirectCommand));
+        std::memcpy(dispatchBufferData, &genCmdsData.at(pcCmdsCount), sizeof(VkDispatchIndirectCommand));
         flushAlloc(ctx.vkd, ctx.device, *dispatchBufferAlloc);
     }
 
@@ -449,7 +450,7 @@ tcu::TestStatus maxIndirectCommandsStreamCountRun(Context &context)
     // Verify results.
     uint32_t outputValue = 0u;
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(&outputValue, outputBufferData, sizeof(outputValue));
+    std::memcpy(&outputValue, outputBufferData, sizeof(outputValue));
 
     if (outputValue != pcCmdsCount)
     {
@@ -476,7 +477,7 @@ tcu::TestStatus maxIndirectCommandsTokenOffsetRun(Context &context)
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -553,8 +554,8 @@ tcu::TestStatus maxIndirectCommandsTokenOffsetRun(Context &context)
     // Generated indirect commands buffer contents.
     std::vector<uint8_t> genCmdsData(streamStride, 0);
     const VkDispatchIndirectCommand dispatchCmd{1u, 1u, 1u};
-    deMemcpy(de::dataOrNull(genCmdsData), &dispatchCmd, sizeof(dispatchCmd));
-    deMemcpy(de::dataOrNull(genCmdsData) + pcTokenOffset, &pcValue, sizeof(pcValue));
+    std::memcpy(de::dataOrNull(genCmdsData), &dispatchCmd, sizeof(dispatchCmd));
+    std::memcpy(de::dataOrNull(genCmdsData) + pcTokenOffset, &pcValue, sizeof(pcValue));
 
     // Generated indirect commands buffer.
     const auto genCmdsBufferSize       = de::dataSize(genCmdsData);
@@ -564,7 +565,7 @@ tcu::TestStatus maxIndirectCommandsTokenOffsetRun(Context &context)
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Preprocess buffer for 1 sequence.
@@ -610,7 +611,7 @@ tcu::TestStatus maxIndirectCommandsTokenOffsetRun(Context &context)
     // Verify results.
     uint32_t outputValue = 0u;
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(&outputValue, outputBufferData, sizeof(outputValue));
+    std::memcpy(&outputValue, outputBufferData, sizeof(outputValue));
 
     if (outputValue != pcValue)
     {
@@ -656,7 +657,7 @@ tcu::TestStatus maxIndirectCommandsStreamStrideRun(Context &context)
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemcpy(outputBufferData, de::dataOrNull(outputBufferValues), de::dataSize(outputBufferValues));
+    std::memcpy(outputBufferData, de::dataOrNull(outputBufferValues), de::dataSize(outputBufferValues));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -719,8 +720,8 @@ tcu::TestStatus maxIndirectCommandsStreamStrideRun(Context &context)
     for (size_t i = 0u; i < pcValues.size(); ++i)
     {
         const auto offset = i * chosenStride;
-        deMemcpy(de::dataOrNull(genCmdsData) + offset, &pcValues.at(i), pcSize);
-        deMemcpy(de::dataOrNull(genCmdsData) + offset + pcSize, &dispatchCmd, sizeof(dispatchCmd));
+        std::memcpy(de::dataOrNull(genCmdsData) + offset, &pcValues.at(i), pcSize);
+        std::memcpy(de::dataOrNull(genCmdsData) + offset + pcSize, &dispatchCmd, sizeof(dispatchCmd));
     }
 
     // Generated indirect commands buffer.
@@ -731,7 +732,7 @@ tcu::TestStatus maxIndirectCommandsStreamStrideRun(Context &context)
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Preprocess buffer.
@@ -778,7 +779,7 @@ tcu::TestStatus maxIndirectCommandsStreamStrideRun(Context &context)
 
     // Verify results.
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(de::dataOrNull(outputBufferValues), outputBufferData, de::dataSize(outputBufferValues));
+    std::memcpy(de::dataOrNull(outputBufferValues), outputBufferData, de::dataSize(outputBufferValues));
 
     bool fail = false;
     for (size_t i = 0u; i < outputBufferValues.size(); ++i)
@@ -835,7 +836,7 @@ tcu::TestStatus minIndirectCommandsBufferOffsetAlignmentRun(Context &context, ui
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -895,7 +896,7 @@ tcu::TestStatus minIndirectCommandsBufferOffsetAlignmentRun(Context &context, ui
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Preprocess buffer for 1 sequence.
@@ -941,7 +942,7 @@ tcu::TestStatus minIndirectCommandsBufferOffsetAlignmentRun(Context &context, ui
     // Verify results.
     uint32_t outputValue = 0u;
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(&outputValue, outputBufferData, sizeof(outputValue));
+    std::memcpy(&outputValue, outputBufferData, sizeof(outputValue));
 
     if (outputValue != pcValue)
     {
@@ -1000,7 +1001,7 @@ tcu::TestStatus minSequencesOffsetAlignmentsRun(Context &context, AlignmentType 
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemcpy(outputBufferData, de::dataOrNull(outputBufferValues), de::dataSize(outputBufferValues));
+    std::memcpy(outputBufferData, de::dataOrNull(outputBufferValues), de::dataSize(outputBufferValues));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -1057,7 +1058,7 @@ tcu::TestStatus minSequencesOffsetAlignmentsRun(Context &context, AlignmentType 
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Preprocess buffer.
@@ -1090,7 +1091,7 @@ tcu::TestStatus minSequencesOffsetAlignmentsRun(Context &context, AlignmentType 
         auto &countBufferAlloc   = countBuffer->getAllocation();
         char *countBufferDataPtr = reinterpret_cast<char *>(countBufferAlloc.getHostPtr());
 
-        deMemcpy(countBufferDataPtr + offset, &countInBuffer, sizeof(countInBuffer));
+        std::memcpy(countBufferDataPtr + offset, &countInBuffer, sizeof(countInBuffer));
         flushAlloc(ctx.vkd, ctx.device, countBufferAlloc);
     }
 
@@ -1125,7 +1126,7 @@ tcu::TestStatus minSequencesOffsetAlignmentsRun(Context &context, AlignmentType 
         auto &indicesBufferAlloc   = indicesBuffer->getAllocation();
         char *indicesBufferDataPtr = reinterpret_cast<char *>(indicesBufferAlloc.getHostPtr());
 
-        deMemcpy(indicesBufferDataPtr + offset, de::dataOrNull(indices), de::dataSize(indices));
+        std::memcpy(indicesBufferDataPtr + offset, de::dataOrNull(indices), de::dataSize(indices));
         flushAlloc(ctx.vkd, ctx.device, indicesBufferAlloc);
     }
 
@@ -1168,7 +1169,7 @@ tcu::TestStatus minSequencesOffsetAlignmentsRun(Context &context, AlignmentType 
 
     // Verify results.
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(de::dataOrNull(outputBufferValues), outputBufferData, de::dataSize(outputBufferValues));
+    std::memcpy(de::dataOrNull(outputBufferValues), outputBufferData, de::dataSize(outputBufferValues));
 
     bool fail = false;
     for (size_t i = 0u; i < outputBufferValues.size(); ++i)

@@ -53,6 +53,7 @@
 #include <set>
 #include <memory>
 #include <map>
+#include <cstring>
 
 namespace vkt
 {
@@ -494,7 +495,7 @@ tcu::TestStatus MeshTriangleRenderer::iterate()
     auto &vertexBufferAlloc   = vertexBuffer.getAllocation();
     void *vertexBufferDataPtr = vertexBufferAlloc.getHostPtr();
 
-    deMemcpy(vertexBufferDataPtr, m_params.vertexCoords.data(), static_cast<size_t>(vertexBufferSize));
+    std::memcpy(vertexBufferDataPtr, m_params.vertexCoords.data(), static_cast<size_t>(vertexBufferSize));
     flushAlloc(vkd, device, vertexBufferAlloc);
 
     // Index buffer.
@@ -503,7 +504,7 @@ tcu::TestStatus MeshTriangleRenderer::iterate()
     auto &indexBufferAlloc   = indexBuffer.getAllocation();
     void *indexBufferDataPtr = indexBufferAlloc.getHostPtr();
 
-    deMemcpy(indexBufferDataPtr, m_params.vertexIndices.data(), static_cast<size_t>(indexBufferSize));
+    std::memcpy(indexBufferDataPtr, m_params.vertexIndices.data(), static_cast<size_t>(indexBufferSize));
     flushAlloc(vkd, device, indexBufferAlloc);
 
     // Color buffer.
@@ -1278,7 +1279,7 @@ tcu::TestStatus PartialUsageInstance::iterate()
                 const auto yCoord  = pixelToFBCoords(y, PartialUsageCase::kHeight) + offset.y();
                 trianglePerPixel.emplace_back(xCoord, yCoord);
             }
-    deMemcpy(vertexBufferFrontData, trianglePerPixel.data(), de::dataSize(trianglePerPixel));
+    std::memcpy(vertexBufferFrontData, trianglePerPixel.data(), de::dataSize(trianglePerPixel));
 
     // For the front triangles we will select some pixels randomly.
     using IndexAndColor = PartialUsageCase::IndexAndColor;
@@ -1308,7 +1309,7 @@ tcu::TestStatus PartialUsageInstance::iterate()
     BufferWithMemory primDataBufferFront(vkd, device, alloc, primDataBufferFrontInfo, MemoryRequirement::HostVisible);
     auto &primDataBufferFrontAlloc = primDataBufferFront.getAllocation();
     void *primDataBufferFrontData  = primDataBufferFrontAlloc.getHostPtr();
-    deMemcpy(primDataBufferFrontData, indicesAndColors.data(), de::dataSize(indicesAndColors));
+    std::memcpy(primDataBufferFrontData, indicesAndColors.data(), de::dataSize(indicesAndColors));
 
     // Generate reference image based on the previous data.
     tcu::TextureLevel referenceLevel(colorTcuFormat, iExtent.x(), iExtent.y(), iExtent.z());
@@ -1339,14 +1340,14 @@ tcu::TestStatus PartialUsageInstance::iterate()
     BufferWithMemory vertexBufferBack(vkd, device, alloc, vertexBufferBackInfo, MemoryRequirement::HostVisible);
     auto &vertexBufferBackAlloc = vertexBufferBack.getAllocation();
     void *vertexBufferBackData  = vertexBufferBackAlloc.getHostPtr();
-    deMemcpy(vertexBufferBackData, backgroundTriangle.data(), de::dataSize(backgroundTriangle));
+    std::memcpy(vertexBufferBackData, backgroundTriangle.data(), de::dataSize(backgroundTriangle));
 
     const auto primDataBufferBackSize = static_cast<VkDeviceSize>(sizeof(backgroundTriangleData));
     const auto primDataBufferBackInfo = makeBufferCreateInfo(primDataBufferBackSize, bufferUsage);
     BufferWithMemory primDataBufferBack(vkd, device, alloc, primDataBufferBackInfo, MemoryRequirement::HostVisible);
     auto &primDataBufferBackAlloc = primDataBufferBack.getAllocation();
     void *primDataBufferBackData  = primDataBufferBackAlloc.getHostPtr();
-    deMemcpy(primDataBufferBackData, &backgroundTriangleData, sizeof(backgroundTriangleData));
+    std::memcpy(primDataBufferBackData, &backgroundTriangleData, sizeof(backgroundTriangleData));
 
     // Descriptor pool and descriptor sets.
     DescriptorPoolBuilder poolBuilder;

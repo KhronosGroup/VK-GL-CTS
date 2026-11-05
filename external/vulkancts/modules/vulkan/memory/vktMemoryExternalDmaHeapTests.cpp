@@ -40,9 +40,9 @@
 #include "vkBufferWithMemory.hpp"
 
 #include "deUniquePtr.hpp"
-#include "deMemory.h"
 
 #include <string>
+#include <cstring>
 
 namespace vkt
 {
@@ -208,7 +208,7 @@ tcu::TestStatus testDmaHeapMemoryShaderAccess(Context &context, const TestDmaHea
 
     const std::vector<BufferElementType> inputPattern(bufferElementCount, 42);
     DE_ASSERT(inputPattern.size() * sizeof(inputPattern[0]) == bufferSize);
-    deMemcpy(hostVisibleBuffer.getAllocation().getHostPtr(), inputPattern.data(), bufferSize);
+    std::memcpy(hostVisibleBuffer.getAllocation().getHostPtr(), inputPattern.data(), bufferSize);
     vk::flushAlloc(vk, device, hostVisibleBuffer.getAllocation());
 
     // Create descriptor set
@@ -332,7 +332,7 @@ tcu::TestStatus testDmaHeapMemoryShaderAccess(Context &context, const TestDmaHea
 
     {
         std::vector<BufferElementType> outputPattern(bufferElementCount);
-        deMemcpy(outputPattern.data(), hostVisibleBuffer.getAllocation().getHostPtr(), bufferSize);
+        std::memcpy(outputPattern.data(), hostVisibleBuffer.getAllocation().getHostPtr(), bufferSize);
 
         for (size_t i = 0; i < bufferElementCount; ++i)
         {

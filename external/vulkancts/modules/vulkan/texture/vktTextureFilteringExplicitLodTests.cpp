@@ -56,6 +56,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -339,7 +340,7 @@ void initializeImage(Context &ctx, VkImage im, const ConstPixelBufferAccess *pba
         const std::size_t copySize = getPixelSize(mapVkFormat(imParams.format)) * curLevelSize[0] * curLevelSize[1] *
                                      curLevelSize[2] * imParams.arrayLayers;
 
-        deMemcpy(bufCurPtr, pba[level].getDataPtr(), copySize);
+        std::memcpy(bufCurPtr, pba[level].getDataPtr(), copySize);
 
         const VkImageSubresourceLayers curSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, (uint32_t)level, 0,
                                                          (uint32_t)imParams.arrayLayers};

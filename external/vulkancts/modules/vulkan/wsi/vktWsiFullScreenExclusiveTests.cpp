@@ -37,6 +37,7 @@
 #include "tcuPlatform.hpp"
 
 #include <limits>
+#include <cstring>
 
 #if (DE_OS == DE_OS_WIN32)
 #define NOMINMAX
@@ -82,7 +83,7 @@ CustomInstance createInstanceWithWsi(Context &context, const Extensions &support
 VkPhysicalDeviceFeatures getDeviceFeaturesForWsi(void)
 {
     VkPhysicalDeviceFeatures features;
-    deMemset(&features, 0, sizeof(features));
+    std::memset(&features, 0, sizeof(features));
     return features;
 }
 

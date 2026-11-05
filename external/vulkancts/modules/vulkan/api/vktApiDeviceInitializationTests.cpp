@@ -47,6 +47,7 @@
 #include <limits>
 #include <numeric>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -1659,7 +1660,7 @@ void checkFeatures(const InstanceWrapper &instance, const VkPhysicalDevice physi
             continue;
 
         StructType structCopy;
-        deMemset(&structCopy, 0, sizeof(StructType));
+        std::memset(&structCopy, 0, sizeof(StructType));
 
         auto *structBase              = reinterpret_cast<StructureBase *>(&structCopy);
         VkStructureType structureType = reinterpret_cast<const StructureBase *>(supportedFeatures)->sType;
@@ -2088,7 +2089,7 @@ static CustomDevice createProtectedDeviceWithQueueConfig(Context &context, const
     };
 
     VkPhysicalDeviceFeatures2 features2;
-    deMemset(&features2, 0, sizeof(features2));
+    std::memset(&features2, 0, sizeof(features2));
     features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     features2.pNext = &protectedMemoryFeature;
 

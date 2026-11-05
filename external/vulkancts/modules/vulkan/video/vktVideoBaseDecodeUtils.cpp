@@ -54,6 +54,7 @@
 #include <VulkanH265Decoder.h>
 #include <VulkanAV1Decoder.h>
 #include <VulkanVP9Decoder.h>
+#include <cstring>
 
 namespace vkt
 {
@@ -1789,7 +1790,7 @@ int32_t VideoBaseDecoder::DecodePictureWithParameters(MovePtr<CachedDecodeParame
 
     cachedParameters->currentDpbPictureResourceInfo    = VulkanVideoFrameBuffer::PictureResourceInfo();
     cachedParameters->currentOutputPictureResourceInfo = VulkanVideoFrameBuffer::PictureResourceInfo();
-    deMemset(&cachedParameters->currentOutputPictureResource, 0, sizeof(VkVideoPictureResourceInfoKHR));
+    std::memset(&cachedParameters->currentOutputPictureResource, 0, sizeof(VkVideoPictureResourceInfoKHR));
     cachedParameters->currentOutputPictureResource.sType = VK_STRUCTURE_TYPE_VIDEO_PICTURE_RESOURCE_INFO_KHR;
 
     auto *pOutputPictureResource     = cachedParameters->pOutputPictureResource;
@@ -1903,9 +1904,9 @@ int32_t VideoBaseDecoder::DecodePictureWithParameters(MovePtr<CachedDecodeParame
         cachedParameters->imageBarriers.push_back(dpbBarrier);
     }
 
-    deMemset(cachedParameters->pictureResourcesInfo, 0,
-             DE_LENGTH_OF_ARRAY(cachedParameters->pictureResourcesInfo) *
-                 sizeof(cachedParameters->pictureResourcesInfo[0]));
+    std::memset(cachedParameters->pictureResourcesInfo, 0,
+                DE_LENGTH_OF_ARRAY(cachedParameters->pictureResourcesInfo) *
+                    sizeof(cachedParameters->pictureResourcesInfo[0]));
     const int8_t *pGopReferenceImagesIndexes = pPicParams->pGopReferenceImagesIndexes;
     if (pPicParams->numGopReferenceSlots)
     {

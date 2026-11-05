@@ -50,6 +50,7 @@
 #include "tcuVectorUtil.hpp"
 #include <sstream>
 #include <numeric>
+#include <cstring>
 
 namespace vkt::api
 {
@@ -367,8 +368,8 @@ bool comparePixelToColorClearValue(const ConstPixelBufferAccess &access, int x, 
     {
         uint64_t packed[2]{0ull, 0ull};
 
-        deMemcpy(packed + 0, ref.uint32 + 0, sizeof(uint64_t));
-        deMemcpy(packed + 1, ref.uint32 + 2, sizeof(uint64_t));
+        std::memcpy(packed + 0, ref.uint32 + 0, sizeof(uint64_t));
+        std::memcpy(packed + 1, ref.uint32 + 2, sizeof(uint64_t));
 
         const U64Vec4 resColor(access.getPixelUint64(x, y, z));
         const U64Vec4 refColor((is64Bit ? packed[0] : static_cast<uint64_t>(ref.uint32[0])),
@@ -393,8 +394,8 @@ bool comparePixelToColorClearValue(const ConstPixelBufferAccess &access, int x, 
     {
         int64_t packed[2]{0ll, 0ll};
 
-        deMemcpy(packed + 0, ref.int32 + 0, sizeof(int64_t));
-        deMemcpy(packed + 1, ref.int32 + 2, sizeof(int64_t));
+        std::memcpy(packed + 0, ref.int32 + 0, sizeof(int64_t));
+        std::memcpy(packed + 1, ref.int32 + 2, sizeof(int64_t));
 
         const I64Vec4 resColor(access.getPixelInt64(x, y, z));
         const I64Vec4 refColor((is64Bit ? packed[0] : static_cast<int64_t>(ref.int32[0])),
@@ -2198,8 +2199,8 @@ void makeClearColorValue64(uint32_t level, ClearColor64BitCase case64, VkClearVa
             ((static_cast<uint64_t>(msb[1]) << 32u) | static_cast<uint64_t>(lsb[1])),
         };
 
-        deMemcpy(&(clear->color.uint32[0]), &(colors[0]), sizeof(uint64_t));
-        deMemcpy(&(clear->color.uint32[2]), &(colors[1]), sizeof(uint64_t));
+        std::memcpy(&(clear->color.uint32[0]), &(colors[0]), sizeof(uint64_t));
+        std::memcpy(&(clear->color.uint32[2]), &(colors[1]), sizeof(uint64_t));
 
         if (expected)
         {
@@ -2208,7 +2209,7 @@ void makeClearColorValue64(uint32_t level, ClearColor64BitCase case64, VkClearVa
     }
     else if (case64 == ClearColor64BitCase::INIT)
     {
-        deMemset(clear, 0, sizeof(*clear));
+        std::memset(clear, 0, sizeof(*clear));
         if (expected)
             *expected = *clear;
     }
@@ -2774,14 +2775,14 @@ TestCaseGroup *createImageClearingTestsCommon(TestContext &testCtx, tcu::TestCas
 
                                 {
                                     VkClearValue initValue;
-                                    deMemset(&initValue, 0, sizeof(initValue));
+                                    std::memset(&initValue, 0, sizeof(initValue));
                                     makeClearColorValue64(0u, ClearColor64BitCase::INIT, &initValue);
 
                                     VkClearValue clearColors[2];
                                     VkClearValue expectedColors[2];
 
-                                    deMemset(clearColors, 0, sizeof(clearColors));
-                                    deMemset(expectedColors, 0, sizeof(expectedColors));
+                                    std::memset(clearColors, 0, sizeof(clearColors));
+                                    std::memset(expectedColors, 0, sizeof(expectedColors));
 
                                     for (size_t i = 0; i < de::arrayLength(clearColors); ++i)
                                         makeClearColorValue64(static_cast<uint32_t>(i), ClearColor64BitCase::PACK,

@@ -43,11 +43,11 @@
 #include "vkObjUtil.hpp"
 #include "vkDeviceUtil.hpp"
 #include "tcuImageCompare.hpp"
-#include "deMemory.h"
 #include "deUniquePtr.hpp"
 #include "tcuTestLog.hpp"
 #include "tcuCommandLine.hpp"
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -141,7 +141,7 @@ static CustomDevice createDeviceWithPushDescriptor(const Context &context, const
                                                &queuePriority};
 
     VkPhysicalDeviceFeatures features;
-    deMemset(&features, 0, sizeof(features));
+    std::memset(&features, 0, sizeof(features));
 
     VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT graphicsPipelineLibraryFeaturesEXT = initVulkanStructure();
     VkPhysicalDeviceDynamicRenderingFeaturesKHR dynamicRenderingFeaturesKHR               = initVulkanStructure();
@@ -482,8 +482,8 @@ void PushDescriptorBufferGraphicsTestInstance::init(void)
             VK_CHECK(m_vkd.bindBufferMemory(*m_device, **m_buffers[bufIdx], m_bufferAllocs[bufIdx]->getMemory(),
                                             m_bufferAllocs[bufIdx]->getOffset()));
 
-            deMemcpy(m_bufferAllocs[bufIdx]->getHostPtr(), &defaultTestColors[bufIdx],
-                     static_cast<size_t>(kSizeofVec4));
+            std::memcpy(m_bufferAllocs[bufIdx]->getHostPtr(), &defaultTestColors[bufIdx],
+                        static_cast<size_t>(kSizeofVec4));
             flushAlloc(m_vkd, *m_device, *m_bufferAllocs[bufIdx]);
         }
     }
@@ -566,7 +566,7 @@ void PushDescriptorBufferGraphicsTestInstance::init(void)
                                         m_vertexBufferAlloc->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
         flushAlloc(m_vkd, *m_device, *m_vertexBufferAlloc);
     }
 
@@ -893,8 +893,8 @@ tcu::TestStatus PushDescriptorIncrementalUpdatesComputeTestInstance::iterate(voi
 
     uint32_t *ssboData1 = static_cast<uint32_t *>(ssboAlloc1->getHostPtr());
     uint32_t *ssboData2 = static_cast<uint32_t *>(ssboAlloc2->getHostPtr());
-    deMemset(ssboData1, 0, static_cast<size_t>(bufferParams.size));
-    deMemset(ssboData2, 0, static_cast<size_t>(bufferParams.size));
+    std::memset(ssboData1, 0, static_cast<size_t>(bufferParams.size));
+    std::memset(ssboData2, 0, static_cast<size_t>(bufferParams.size));
     flushAlloc(m_vkd, *m_device, *ssboAlloc1);
     flushAlloc(m_vkd, *m_device, *ssboAlloc2);
 
@@ -1397,7 +1397,7 @@ void PushDescriptorBufferComputeTestInstance::init(void)
             VK_CHECK(m_vkd.bindBufferMemory(*m_device, **m_buffers[bufIdx], m_bufferAllocs[bufIdx]->getMemory(),
                                             m_bufferAllocs[bufIdx]->getOffset()));
 
-            deMemcpy(m_bufferAllocs[bufIdx]->getHostPtr(), &m_testColors[bufIdx], static_cast<size_t>(kSizeofVec4));
+            std::memcpy(m_bufferAllocs[bufIdx]->getHostPtr(), &m_testColors[bufIdx], static_cast<size_t>(kSizeofVec4));
             flushAlloc(m_vkd, *m_device, *m_bufferAllocs[bufIdx]);
         }
     }
@@ -1539,7 +1539,7 @@ tcu::TestStatus PushDescriptorBufferComputeTestInstance::verifyOutput(void)
     auto bufferPtr = reinterpret_cast<const char *>(m_outputBufferAlloc->getHostPtr());
     for (uint32_t i = 0; i < m_params.numCalls; ++i)
     {
-        if (deMemCmp(&m_testColors[i], bufferPtr + (i * m_itemSize), static_cast<size_t>(kSizeofVec4)) != 0)
+        if (std::memcmp(&m_testColors[i], bufferPtr + (i * m_itemSize), static_cast<size_t>(kSizeofVec4)) != 0)
             TCU_FAIL("Output mismatch at output item " + de::toString(i));
     }
 
@@ -2144,7 +2144,7 @@ void PushDescriptorImageGraphicsTestInstance::init(void)
                                         m_vertexBufferAlloc->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4Tex4));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4Tex4));
         flushAlloc(m_vkd, *m_device, *m_vertexBufferAlloc);
     }
 
@@ -3093,13 +3093,13 @@ tcu::TestStatus PushDescriptorImageComputeTestInstance::verifyOutput(void)
         const auto bufferOffset =
             m_itemSize * dispatchNdx; // Each dispatch uses m_itemSize bytes in the buffer to meet alignment reqs.
 
-        if (deMemCmp(&ref[refIdx], bufferDataPtr + bufferOffset, blockSize) != 0)
+        if (std::memcmp(&ref[refIdx], bufferDataPtr + bufferOffset, blockSize) != 0)
         {
             std::vector<float> buffferValues(floatsPerDispatch);
             std::vector<float> refValues(floatsPerDispatch);
 
-            deMemcpy(refValues.data(), &ref[refIdx], blockSize);
-            deMemcpy(buffferValues.data(), bufferDataPtr + bufferOffset, blockSize);
+            std::memcpy(refValues.data(), &ref[refIdx], blockSize);
+            std::memcpy(buffferValues.data(), bufferDataPtr + bufferOffset, blockSize);
 
             std::ostringstream msg;
             msg << "Output mismatch at dispatch " << dispatchNdx << ": Reference ";
@@ -3404,7 +3404,7 @@ void PushDescriptorTexelBufferGraphicsTestInstance::init(void)
         VK_CHECK(m_vkd.bindBufferMemory(*m_device, **m_buffers[bufIdx], m_bufferAllocs[bufIdx]->getMemory(),
                                         m_bufferAllocs[bufIdx]->getOffset()));
 
-        deMemcpy(m_bufferAllocs[bufIdx]->getHostPtr(), &defaultTestColors[bufIdx], static_cast<size_t>(kSizeofVec4));
+        std::memcpy(m_bufferAllocs[bufIdx]->getHostPtr(), &defaultTestColors[bufIdx], static_cast<size_t>(kSizeofVec4));
         flushAlloc(m_vkd, *m_device, *m_bufferAllocs[bufIdx]);
     }
 
@@ -3564,7 +3564,7 @@ void PushDescriptorTexelBufferGraphicsTestInstance::init(void)
                                         m_vertexBufferAlloc->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
         flushAlloc(m_vkd, *m_device, *m_vertexBufferAlloc);
     }
 
@@ -3825,7 +3825,7 @@ void PushDescriptorTexelBufferComputeTestInstance::init(void)
         VK_CHECK(m_vkd.bindBufferMemory(*m_device, **m_buffers[bufIdx], m_bufferAllocs[bufIdx]->getMemory(),
                                         m_bufferAllocs[bufIdx]->getOffset()));
 
-        deMemcpy(m_bufferAllocs[bufIdx]->getHostPtr(), &defaultTestColors[bufIdx], static_cast<size_t>(kSizeofVec4));
+        std::memcpy(m_bufferAllocs[bufIdx]->getHostPtr(), &defaultTestColors[bufIdx], static_cast<size_t>(kSizeofVec4));
         flushAlloc(m_vkd, *m_device, *m_bufferAllocs[bufIdx]);
     }
 
@@ -4032,7 +4032,7 @@ tcu::TestStatus PushDescriptorTexelBufferComputeTestInstance::verifyOutput(void)
     for (uint32_t i = 0; i < m_params.numCalls; ++i)
     {
         tcu::Vec4 bufferColor;
-        deMemcpy(&bufferColor, bufferPtr + (i * m_itemSize), static_cast<size_t>(kSizeofVec4));
+        std::memcpy(&bufferColor, bufferPtr + (i * m_itemSize), static_cast<size_t>(kSizeofVec4));
 
         if (bufferColor != ref[i])
         {
@@ -4600,7 +4600,7 @@ void PushDescriptorInputAttachmentGraphicsTestInstance::init(void)
                                         m_vertexBufferAlloc->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4Tex4));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4Tex4));
         flushAlloc(m_vkd, *m_device, *m_vertexBufferAlloc);
     }
 

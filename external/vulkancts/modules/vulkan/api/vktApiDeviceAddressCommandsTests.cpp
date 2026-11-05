@@ -31,6 +31,7 @@
 #include "vkMemUtil.hpp"
 #include "vkObjUtil.hpp"
 #include "vktTestCase.hpp"
+#include <cstring>
 
 namespace vkt::api
 {
@@ -166,9 +167,9 @@ tcu::TestStatus BufferAddressCommandFlagsTestInstance::iterate()
     const uint8_t testValue = 253;
     Allocation &srcAlloc    = useSparseSrc ? stagingBuffer.getAllocation() : *m_srcBufferAllocVect[0];
     Allocation &dstAlloc    = useSparseDst ? stagingBuffer.getAllocation() : *m_dstBufferAllocVect[0];
-    deMemset(srcAlloc.getHostPtr(), testValue, static_cast<std::size_t>(size));
+    std::memset(srcAlloc.getHostPtr(), testValue, static_cast<std::size_t>(size));
     flushAlloc(vk, device, srcAlloc);
-    deMemset(dstAlloc.getHostPtr(), 0, static_cast<std::size_t>(size));
+    std::memset(dstAlloc.getHostPtr(), 0, static_cast<std::size_t>(size));
     flushAlloc(vk, device, dstAlloc);
 
     VkDeviceAddress srcBufferDeviceAddress = getBufferDeviceAddress(vk, device, *srcBuffer);

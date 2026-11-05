@@ -64,6 +64,7 @@
 
 #include <vector>
 #include <string>
+#include <cstring>
 
 namespace vkt
 {
@@ -372,7 +373,7 @@ tcu::TestStatus NonUniformOffsetInstance::iterate(void)
     BufferWithMemory texBuffer(ctx.vkd, ctx.device, ctx.allocator, texBufferCreateInfo, MemoryRequirement::HostVisible);
     {
         auto &alloc = texBuffer.getAllocation();
-        deMemcpy(alloc.getHostPtr(), hostTexAccess.getDataPtr(), static_cast<size_t>(texBufferSize));
+        std::memcpy(alloc.getHostPtr(), hostTexAccess.getDataPtr(), static_cast<size_t>(texBufferSize));
         flushAlloc(ctx.vkd, ctx.device, alloc);
     }
 
@@ -448,7 +449,7 @@ tcu::TestStatus NonUniformOffsetInstance::iterate(void)
                                                         MemoryRequirement::HostVisible));
         {
             auto &alloc = vertexBuffer->getAllocation();
-            deMemcpy(alloc.getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
+            std::memcpy(alloc.getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
             flushAlloc(ctx.vkd, ctx.device, alloc);
         }
     }
@@ -473,7 +474,7 @@ tcu::TestStatus NonUniformOffsetInstance::iterate(void)
                                    MemoryRequirement::HostVisible);
     {
         auto &alloc = offsetsBuffer.getAllocation();
-        deMemcpy(alloc.getHostPtr(), de::dataOrNull(offsets), de::dataSize(offsets));
+        std::memcpy(alloc.getHostPtr(), de::dataOrNull(offsets), de::dataSize(offsets));
         flushAlloc(ctx.vkd, ctx.device, alloc);
     }
 

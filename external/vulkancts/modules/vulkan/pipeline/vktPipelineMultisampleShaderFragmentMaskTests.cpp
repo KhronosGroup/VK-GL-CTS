@@ -56,6 +56,7 @@
 #include <string>
 #include <vector>
 #include <set>
+#include <cstring>
 
 namespace vkt
 {
@@ -80,12 +81,12 @@ struct PositionColor
 
     PositionColor(const tcu::Vec4 &pos, const tcu::UVec4 &col) : position(pos)
     {
-        deMemcpy(color.uint32, col.getPtr(), sizeof(color.uint32));
+        std::memcpy(color.uint32, col.getPtr(), sizeof(color.uint32));
     }
 
     PositionColor(const tcu::Vec4 &pos, const tcu::Vec4 &col) : position(pos)
     {
-        deMemcpy(color.float32, col.getPtr(), sizeof(color.float32));
+        std::memcpy(color.float32, col.getPtr(), sizeof(color.float32));
     }
 
     PositionColor(const PositionColor &rhs) : position(rhs.position), color(rhs.color)
@@ -855,7 +856,7 @@ void drawAndSampleInputAttachment(Context &context, const TestParams &params, Wo
                                            params.pipelineConstructionType);
     {
         VkPipelineVertexInputStateCreateInfo vertexInputStateInfo;
-        deMemset(&vertexInputStateInfo, 0, sizeof(vertexInputStateInfo));
+        std::memset(&vertexInputStateInfo, 0, sizeof(vertexInputStateInfo));
         vertexInputStateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
 
         multisampleStateInfo.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
@@ -1261,7 +1262,7 @@ tcu::TestStatus test(Context &context, const TestParams params)
         wd.colorBuffer      = makeBuffer(vk, device, wd.colorBufferSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
         wd.colorBufferAlloc = bindBuffer(vk, device, *allocator, *wd.colorBuffer, MemoryRequirement::HostVisible);
 
-        deMemset(wd.colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(wd.colorBufferSize));
+        std::memset(wd.colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(wd.colorBufferSize));
         flushMappedMemoryRange(vk, device, wd.colorBufferAlloc->getMemory(), wd.colorBufferAlloc->getOffset(),
                                VK_WHOLE_SIZE);
 
@@ -1272,8 +1273,8 @@ tcu::TestStatus test(Context &context, const TestParams params)
         wd.vertexBuffer      = makeBuffer(vk, device, vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
         wd.vertexBufferAlloc = bindBuffer(vk, device, *allocator, *wd.vertexBuffer, MemoryRequirement::HostVisible);
 
-        deMemcpy(wd.vertexBufferAlloc->getHostPtr(), dataOrNullPtr(vertices),
-                 static_cast<std::size_t>(vertexBufferSize));
+        std::memcpy(wd.vertexBufferAlloc->getHostPtr(), dataOrNullPtr(vertices),
+                    static_cast<std::size_t>(vertexBufferSize));
         flushMappedMemoryRange(vk, device, wd.vertexBufferAlloc->getMemory(), wd.vertexBufferAlloc->getOffset(),
                                VK_WHOLE_SIZE);
     }
@@ -1292,11 +1293,11 @@ tcu::TestStatus test(Context &context, const TestParams params)
 
     // Copy the result
     std::vector<uint8_t> fmaskFetchColorBuffer(static_cast<uint32_t>(wd.colorBufferSize));
-    deMemcpy(&fmaskFetchColorBuffer[0], wd.colorBufferAlloc->getHostPtr(),
-             static_cast<std::size_t>(wd.colorBufferSize));
+    std::memcpy(&fmaskFetchColorBuffer[0], wd.colorBufferAlloc->getHostPtr(),
+                static_cast<std::size_t>(wd.colorBufferSize));
 
     // Clear the color buffer, just to be sure we're getting the new data
-    deMemset(wd.colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(wd.colorBufferSize));
+    std::memset(wd.colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(wd.colorBufferSize));
     flushMappedMemoryRange(vk, device, wd.colorBufferAlloc->getMemory(), wd.colorBufferAlloc->getOffset(),
                            VK_WHOLE_SIZE);
 

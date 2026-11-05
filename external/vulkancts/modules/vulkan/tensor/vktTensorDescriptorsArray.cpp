@@ -44,8 +44,6 @@
 #include "vkBufferWithMemory.hpp"
 #include "vkTensorUtil.hpp"
 
-#include "deMemory.h"
-
 #include "tcuDefs.hpp"
 #include "tcuTestCase.hpp"
 #include "tcuFunctionLibrary.hpp"
@@ -59,6 +57,7 @@
 #include <limits>
 #include <numeric>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -258,8 +257,8 @@ tcu::TestStatus DescriptorsArrayTestInstance<T>::iterate()
     {
         const Allocation &uBufferAllocation = uBuffer.getAllocation();
         auto *ptr                           = uBuffer.getAllocation().getHostPtr();
-        deMemset(ptr, 0u, static_cast<size_t>(uBufferSize));
-        deMemcpy(ptr, tensorDescriptorIndices.data(), uBufferSize);
+        std::memset(ptr, 0u, static_cast<size_t>(uBufferSize));
+        std::memcpy(ptr, tensorDescriptorIndices.data(), uBufferSize);
         flushAlloc(vk, device, uBufferAllocation);
     }
 

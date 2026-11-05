@@ -46,6 +46,7 @@
 #include "deUniquePtr.hpp"
 
 #include <vector>
+#include <cstring>
 
 namespace vkt::synchronization
 {
@@ -476,7 +477,7 @@ void NoneStageTestInstance::buildVertexBuffer()
     };
     m_vertexBuffer.create(m_context, m_alloc, sizeof(float) * vertices.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
 
-    deMemcpy(m_vertexBuffer.memory->getHostPtr(), vertices.data(), vertices.size() * sizeof(float));
+    std::memcpy(m_vertexBuffer.memory->getHostPtr(), vertices.data(), vertices.size() * sizeof(float));
     flushAlloc(vk, device, *m_vertexBuffer.memory);
 }
 
@@ -802,7 +803,7 @@ tcu::TestStatus NoneStageTestInstance::computeQueuePass(const vkt::QueueData &qu
 
     BufferWrapper srcBuffer;
     srcBuffer.create(m_context, m_alloc, imageSizeInBytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
-    deMemcpy(srcBuffer.memory->getHostPtr(), referenceData.data(), static_cast<size_t>(imageSizeInBytes));
+    std::memcpy(srcBuffer.memory->getHostPtr(), referenceData.data(), static_cast<size_t>(imageSizeInBytes));
     flushAlloc(vk, device, *srcBuffer.memory);
 
     BufferWrapper dstBuffer;
@@ -1000,7 +1001,7 @@ tcu::TestStatus NoneStageTestInstance::queuePass(const vkt::QueueData &queueData
     PixelBufferAccess referencePBA(referenceFormat, m_imageExtent.width, m_imageExtent.height, m_imageExtent.depth,
                                    referenceData.data());
     fillWithComponentGradients(referencePBA, tcu::Vec4(0.0f), tcu::Vec4(1.0f));
-    deMemcpy(srcBuffer.memory->getHostPtr(), referenceData.data(), static_cast<size_t>(imageSizeInBytes));
+    std::memcpy(srcBuffer.memory->getHostPtr(), referenceData.data(), static_cast<size_t>(imageSizeInBytes));
     flushAlloc(vk, device, *srcBuffer.memory);
 
     // create buffer for result transfer

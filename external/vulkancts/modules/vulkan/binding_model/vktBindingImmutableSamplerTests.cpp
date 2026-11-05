@@ -45,6 +45,7 @@
 #include <cmath>
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -226,7 +227,7 @@ std::vector<tcu::Vec4> ImmutableSamplerTestInstance::execute(VkImageView view, V
     BufferWithMemory resultsBuffer(vkd, device, allocator,
                                    makeBufferCreateInfo(bufferSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT),
                                    MemoryRequirement::HostVisible);
-    deMemset(resultsBuffer.getAllocation().getHostPtr(), 0, static_cast<size_t>(bufferSize));
+    std::memset(resultsBuffer.getAllocation().getHostPtr(), 0, static_cast<size_t>(bufferSize));
     flushAlloc(vkd, device, resultsBuffer.getAllocation());
 
     DescriptorSetLayoutBuilder layoutBuilder;
@@ -273,7 +274,7 @@ std::vector<tcu::Vec4> ImmutableSamplerTestInstance::execute(VkImageView view, V
     invalidateAlloc(vkd, device, resultsBuffer.getAllocation());
 
     std::vector<tcu::Vec4> results(resultCount);
-    deMemcpy(results.data(), resultsBuffer.getAllocation().getHostPtr(), static_cast<size_t>(bufferSize));
+    std::memcpy(results.data(), resultsBuffer.getAllocation().getHostPtr(), static_cast<size_t>(bufferSize));
 
     return results;
 }

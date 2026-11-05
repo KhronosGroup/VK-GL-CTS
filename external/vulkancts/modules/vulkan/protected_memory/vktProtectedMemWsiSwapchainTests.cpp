@@ -1207,7 +1207,7 @@ TriangleRenderer::TriangleRenderer(ProtectedContext &context, const vk::BinaryCo
                                       tcu::Vec4(0.0f, +0.5f, 0.0f, 1.0f)};
         DE_STATIC_ASSERT(sizeof(vertices) == sizeof(float) * 4 * 3);
 
-        deMemcpy(m_vertexBuffer->getAllocation().getHostPtr(), &vertices[0], sizeof(vertices));
+        std::memcpy(m_vertexBuffer->getAllocation().getHostPtr(), &vertices[0], sizeof(vertices));
         flushAlloc(m_vkd, context.getDevice(), m_vertexBuffer->getAllocation());
     }
 }

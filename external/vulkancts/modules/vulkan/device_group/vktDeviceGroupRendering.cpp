@@ -56,6 +56,7 @@
 #include "rrRenderer.hpp"
 
 #include <sstream>
+#include <cstring>
 
 namespace vkt::DeviceGroup
 {
@@ -440,7 +441,7 @@ tcu::TestStatus DeviceGroupTestInstance::iterate(void)
                                          stagingVertexBufferMemory->getOffset()));
 
             void *vertexBufPtr = stagingVertexBufferMemory->getHostPtr();
-            deMemcpy(vertexBufPtr, &vertices[0], verticesSize);
+            std::memcpy(vertexBufPtr, &vertices[0], verticesSize);
             flushAlloc(vk, *m_deviceGroup, *stagingVertexBufferMemory);
         }
 
@@ -510,7 +511,7 @@ tcu::TestStatus DeviceGroupTestInstance::iterate(void)
                                          stagingIndexBufferMemory->getOffset()));
 
             void *indexBufPtr = stagingIndexBufferMemory->getHostPtr();
-            deMemcpy(indexBufPtr, &indices[0], indicesSize);
+            std::memcpy(indexBufPtr, &indices[0], indicesSize);
             flushAlloc(vk, *m_deviceGroup, *stagingIndexBufferMemory);
         }
 
@@ -580,7 +581,7 @@ tcu::TestStatus DeviceGroupTestInstance::iterate(void)
                                          stagingUniformBufferMemory->getOffset()));
 
             void *uniformBufPtr = stagingUniformBufferMemory->getHostPtr();
-            deMemcpy(uniformBufPtr, &drawColor[0], sizeof(drawColor));
+            std::memcpy(uniformBufPtr, &drawColor[0], sizeof(drawColor));
             flushAlloc(vk, *m_deviceGroup, *stagingUniformBufferMemory);
         }
 
@@ -649,7 +650,7 @@ tcu::TestStatus DeviceGroupTestInstance::iterate(void)
                                          stagingSboBufferMemory->getOffset()));
 
             void *sboBufPtr = stagingSboBufferMemory->getHostPtr();
-            deMemcpy(sboBufPtr, &tessLevel, sizeof(tessLevel));
+            std::memcpy(sboBufPtr, &tessLevel, sizeof(tessLevel));
             flushAlloc(vk, *m_deviceGroup, *stagingSboBufferMemory);
         }
 
@@ -2086,7 +2087,7 @@ tcu::TestStatus DeviceGroupComputeTestInstance::iterate(void)
                                          stagingUniformBufferMemory->getOffset()));
 
             void *uniformBufPtr = stagingUniformBufferMemory->getHostPtr();
-            deMemcpy(uniformBufPtr, &drawColor[0], sizeof(drawColor));
+            std::memcpy(uniformBufPtr, &drawColor[0], sizeof(drawColor));
             flushAlloc(vk, *m_deviceGroup, *stagingUniformBufferMemory);
         }
 
@@ -2818,7 +2819,7 @@ tcu::TestStatus DeviceGroupTransferTestInstance::iterate(void)
             VK_CHECK(vk.bindBufferMemory(*m_deviceGroup, *srcBuffer, srcBufferMemory->getMemory(),
                                          srcBufferMemory->getOffset()));
 
-            deMemcpy(srcBufferMemory->getHostPtr(), referenceData.data(), (size_t)bufferSize);
+            std::memcpy(srcBufferMemory->getHostPtr(), referenceData.data(), (size_t)bufferSize);
             flushAlloc(vk, *m_deviceGroup, *srcBufferMemory);
         }
 
@@ -2949,7 +2950,7 @@ tcu::TestStatus DeviceGroupTransferTestInstance::iterate(void)
 
         invalidateAlloc(vk, *m_deviceGroup, *readBufferMemory);
 
-        if (deMemCmp(readBufferMemory->getHostPtr(), referenceData.data(), (size_t)bufferSize) != 0)
+        if (std::memcmp(readBufferMemory->getHostPtr(), referenceData.data(), (size_t)bufferSize) != 0)
             return tcu::TestStatus::fail("Buffer copy comparison failed");
     }
 

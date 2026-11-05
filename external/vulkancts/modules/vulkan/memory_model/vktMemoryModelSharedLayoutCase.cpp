@@ -38,6 +38,7 @@
 
 #include "vktMemoryModelSharedLayoutCase.hpp"
 #include "util/vktTypeComparisonUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -383,7 +384,7 @@ tcu::TestStatus SharedLayoutCaseInstance::iterate(void)
     de::MovePtr<vk::Allocation> bufferAlloc(allocator.allocate(requirements, vk::MemoryRequirement::HostVisible));
     VK_CHECK(vk.bindBufferMemory(device, *buffer, bufferAlloc->getMemory(), bufferAlloc->getOffset()));
 
-    deMemset(bufferAlloc->getHostPtr(), 0, bufferSize);
+    std::memset(bufferAlloc->getHostPtr(), 0, bufferSize);
     flushMappedMemoryRange(vk, device, bufferAlloc->getMemory(), bufferAlloc->getOffset(), requirements.size);
 
     vk::DescriptorSetLayoutBuilder setLayoutBuilder;

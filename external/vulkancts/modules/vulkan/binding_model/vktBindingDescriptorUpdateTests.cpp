@@ -52,6 +52,7 @@
 #include <utility>
 #include <memory>
 #include <math.h>
+#include <cstring>
 
 namespace vkt
 {
@@ -540,7 +541,7 @@ tcu::TestStatus SamplerlessDescriptorWriteTestInstance::queuePass(const QueueDat
         // Copy data to vertex buffer.
         const auto &vertexAlloc  = vertexBuffer.getAllocation();
         const auto vertexDataPtr = reinterpret_cast<char *>(vertexAlloc.getHostPtr()) + vertexAlloc.getOffset();
-        deMemcpy(vertexDataPtr, fullScreenQuad.data(), static_cast<size_t>(vertexBufferSize));
+        std::memcpy(vertexDataPtr, fullScreenQuad.data(), static_cast<size_t>(vertexBufferSize));
         vk::flushAlloc(vkd, device, vertexAlloc);
 
         // Descriptor set layouts.
@@ -1100,7 +1101,7 @@ tcu::TestStatus RandomDescriptorUpdateTestInstance::queuePass(const QueueData &q
     // Everythin else is left as zero.
     for (uint32_t b = 0; b < kNumBuffers; b++)
     {
-        deMemset(bufferContents[b], 0, bufferSize);
+        std::memset(bufferContents[b], 0, bufferSize);
 
         for (uint32_t o = 0; o < kNumOffsets; o++)
         {
@@ -1153,7 +1154,7 @@ tcu::TestStatus RandomDescriptorUpdateTestInstance::queuePass(const QueueData &q
                                                                     vk::MemoryRequirement::HostVisible));
         const auto &bufferAlloc = buffers.back()->getAllocation();
         const auto bufferPtr    = reinterpret_cast<char *>(bufferAlloc.getHostPtr()) + bufferAlloc.getOffset();
-        deMemcpy(bufferPtr, contents, bufferSize);
+        std::memcpy(bufferPtr, contents, bufferSize);
         vk::flushAlloc(vkd, device, bufferAlloc);
     }
 
@@ -1215,7 +1216,7 @@ tcu::TestStatus RandomDescriptorUpdateTestInstance::queuePass(const QueueData &q
         // Copy data to vertex buffer.
         const auto &vertexAlloc  = vertexBuffer.getAllocation();
         const auto vertexDataPtr = reinterpret_cast<char *>(vertexAlloc.getHostPtr()) + vertexAlloc.getOffset();
-        deMemcpy(vertexDataPtr, fullScreenQuad.data(), static_cast<size_t>(vertexBufferSize));
+        std::memcpy(vertexDataPtr, fullScreenQuad.data(), static_cast<size_t>(vertexBufferSize));
         vk::flushAlloc(vkd, device, vertexAlloc);
 
         // Shader modules.

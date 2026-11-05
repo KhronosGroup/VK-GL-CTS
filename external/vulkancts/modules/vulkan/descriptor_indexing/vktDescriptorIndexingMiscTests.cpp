@@ -52,6 +52,7 @@
 #include <iterator>
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -361,7 +362,7 @@ TestStatus CommonNonUniformDescriptorIndexTestInstance::iterate(void)
     {
         std::vector<uint8_t> randomData(static_cast<uint32_t>(outBuffSizeBytes), 0xFF);
         const auto &outBufferAlloc = outBuffer.getAllocation();
-        deMemcpy(outBufferAlloc.getHostPtr(), randomData.data(), static_cast<uint32_t>(outBuffSizeBytes));
+        std::memcpy(outBufferAlloc.getHostPtr(), randomData.data(), static_cast<size_t>(outBuffSizeBytes));
         flushAlloc(vkd, device, outBufferAlloc);
     }
 
@@ -575,7 +576,7 @@ TestStatus CommonNonUniformDescriptorIndexTestInstance::iterate(void)
         const UVec4 ref = total[dataIdx];
         const UVec4 res = outBufferPtr[dataIdx];
 
-        if (deMemCmp(&ref, &res, sizeof(UVec4)) != 0)
+        if (std::memcmp(&ref, &res, sizeof(UVec4)) != 0)
             return TestStatus::fail("Fail");
     }
 
@@ -647,7 +648,7 @@ TestStatus MiscVariableCountTestInstance::iterate(void)
         makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u);
 
     BufferWithMemory srcBuffer(vkd, device, allocator, textureBufferCreateInfo, MemoryRequirement::HostVisible);
-    deMemcpy(srcBuffer.getAllocation().getHostPtr(), colorData, sizeof(colorData));
+    std::memcpy(srcBuffer.getAllocation().getHostPtr(), colorData, sizeof(colorData));
     flushAlloc(vkd, device, srcBuffer.getAllocation());
 
     ImageWithMemory texture1(vkd, device, allocator, textureCreateInfo, MemoryRequirement::Any);

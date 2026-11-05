@@ -33,6 +33,7 @@
 #include "vkCmdUtil.hpp"
 
 #include <string>
+#include <cstring>
 
 namespace vkt
 {
@@ -183,7 +184,7 @@ tcu::TestStatus SSBOCornerCaseInstance::queuePass(const vkt::QueueData &queueDat
     de::UniquePtr<vk::Allocation> acBufferAlloc(
         allocateAndBindMemory(m_context, *acBuffer, vk::MemoryRequirement::HostVisible, &acMemorySize));
 
-    deMemset(acBufferAlloc->getHostPtr(), 0, acBufferSize);
+    std::memset(acBufferAlloc->getHostPtr(), 0, acBufferSize);
     flushMappedMemoryRange(vk, device, acBufferAlloc->getMemory(), acBufferAlloc->getOffset(), acMemorySize);
 
     vk::DescriptorSetLayoutBuilder setLayoutBuilder;

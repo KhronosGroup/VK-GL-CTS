@@ -31,6 +31,7 @@
 #include "deStringUtil.hpp"
 #include "tcuCommandLine.hpp"
 #include "vkQueryUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -114,11 +115,11 @@ static ComputeShaderSpec getComputeShaderSpec(Context &ctx, const std::string &t
 VkBool32 getFloatControlsProperty(Context &context, const int fpWideness, const std::string &featureName)
 {
     VkPhysicalDeviceFloatControlsProperties floatControlsProperties;
-    deMemset(&floatControlsProperties, 0, sizeof(floatControlsProperties));
+    std::memset(&floatControlsProperties, 0, sizeof(floatControlsProperties));
     floatControlsProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FLOAT_CONTROLS_PROPERTIES;
 
     VkPhysicalDeviceProperties2 properties;
-    deMemset(&properties, 0, sizeof(properties));
+    std::memset(&properties, 0, sizeof(properties));
     properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     properties.pNext = &floatControlsProperties;
 

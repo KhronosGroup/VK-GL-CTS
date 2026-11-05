@@ -43,6 +43,7 @@
 #include "deUniquePtr.hpp"
 #include "deStringUtil.hpp"
 #include "deRandom.hpp"
+#include <cstring>
 
 using tcu::Maybe;
 using tcu::TestLog;
@@ -207,7 +208,7 @@ void BaseAllocateTestInstance::createTestDevice(bool enable_descriptor_buffer)
 #endif // CTS_USES_VULKANSC
 
     VkPhysicalDeviceFeatures features;
-    deMemset(&features, 0, sizeof(vk::VkPhysicalDeviceFeatures));
+    std::memset(&features, 0, sizeof(vk::VkPhysicalDeviceFeatures));
 
     VkPhysicalDeviceFeatures2 features2 = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, // VkStructureType                    sType

@@ -28,7 +28,7 @@
 #include "vkSafetyCriticalUtil.hpp"
 #endif // CTS_USES_VULKANSC
 
-#include "deMemory.h"
+#include <cstring>
 
 namespace vk
 {
@@ -143,7 +143,7 @@ DeviceDriver::DeviceDriver(const PlatformInterface &platformInterface, VkInstanc
 {
     DE_UNREF(usedApiVersion);
     DE_UNREF(cmdLine);
-    deMemset(&m_vk, 0, sizeof(m_vk));
+    std::memset(&m_vk, 0, sizeof(m_vk));
 
     m_vk.getDeviceProcAddr =
         (GetDeviceProcAddrFunc)platformInterface.getInstanceProcAddr(instance, "vkGetDeviceProcAddr");
@@ -951,7 +951,7 @@ VkResult DeviceDriverSC::mapMemoryHandler(VkDevice device, VkDeviceMemory memory
     {
         // Zero initialize the memory as some tests will blindly use data in the mapping to index into data arrays
         // without bounds checking that could result in crashes
-        deMemset(mapping, 0, static_cast<std::size_t>(size));
+        std::memset(mapping, 0, static_cast<std::size_t>(size));
 
         m_fakeMemoryMapping[memory] = mapping;
         *ppData                     = reinterpret_cast<uint8_t *>(mapping) + offset;

@@ -1428,7 +1428,7 @@ tcu::TestStatus LoadStoreOpNoneTestInstance::iterate(void)
                                      m_vertexBufferAlloc->getOffset()));
 
         // Upload vertex data.
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
     }
 

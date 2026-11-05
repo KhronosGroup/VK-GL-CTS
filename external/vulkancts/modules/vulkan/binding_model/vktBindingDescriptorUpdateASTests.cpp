@@ -43,6 +43,7 @@
 #include "tcuCommandLine.hpp"
 
 #include "vkRayTracingUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -1177,7 +1178,7 @@ void BindingAcceleratioStructureGraphicsTestInstance::initVertexBuffer(void)
         m_vertexBuffer      = createBuffer(vkd, device, &vertexBufferCreateInfo);
         m_vertexBufferAlloc = bindBuffer(vkd, device, allocator, *m_vertexBuffer, vk::MemoryRequirement::HostVisible);
 
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), vertices.data(), (size_t)vertexBufferSize);
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), vertices.data(), (size_t)vertexBufferSize);
         flushAlloc(vkd, device, *m_vertexBufferAlloc);
     }
 }

@@ -55,6 +55,7 @@
 #include "tcuSurface.hpp"
 
 #include <vector>
+#include <cstring>
 
 using namespace vk;
 namespace vkt
@@ -166,12 +167,12 @@ static BinaryCompareResult BinaryCompare(const void *reference, const void *resu
 {
     DE_UNREF(formatForVerify);
 
-    // Compare quickly using deMemCmp
-    if (deMemCmp(reference, result, (size_t)sizeInBytes) == 0)
+    // Compare quickly using std::memcmp
+    if (std::memcmp(reference, result, (size_t)sizeInBytes) == 0)
     {
         return COMPARE_RESULT_OK;
     }
-    // If deMemCmp indicated a mismatch, we can re-check with a manual comparison of
+    // If std::memcmp indicated a mismatch, we can re-check with a manual comparison of
     // the ref and res images that allows for ASTC error colour mismatches if the ASTC
     // comparison mode was selected. This slows down the affected ASTC tests if you
     // didn't pass in the first comparison, but means in the general case the
@@ -583,7 +584,7 @@ void BasicTranscodingTestInstance::generateData(uint8_t *toFill, const size_t si
         sizeToRnd -= sizeof(pattern);
 
         // Direct pattern
-        deMemcpy(start, pattern, sizeof(pattern));
+        std::memcpy(start, pattern, sizeof(pattern));
 
         start += sizeof(pattern);
         sizeToRnd -= sizeof(pattern);
@@ -928,7 +929,7 @@ void BasicComputeTestInstance::copyDataToImage(const VkCommandPool &cmdPool, con
     VkDeviceSize offset = 0ull;
     {
         const Allocation &alloc = imageBuffer.getAllocation();
-        deMemcpy(alloc.getHostPtr(), &m_data[0], m_data.size());
+        std::memcpy(alloc.getHostPtr(), &m_data[0], m_data.size());
         flushAlloc(vk, device, alloc);
     }
 
@@ -1148,8 +1149,8 @@ bool BasicComputeTestInstance::copyResultAndCompare(const VkCommandPool &cmdPool
 
     const Allocation &allocResult = imageBufferResult.getAllocation();
     invalidateAlloc(vk, device, allocResult);
-    if (deMemCmp((const void *)allocResult.getHostPtr(), (const void *)&m_data[static_cast<size_t>(offset)],
-                 static_cast<size_t>(imageResultSize)) == 0ull)
+    if (std::memcmp(allocResult.getHostPtr(), &m_data[static_cast<size_t>(offset)],
+                    static_cast<size_t>(imageResultSize)) == 0ull)
         return true;
     return false;
 }
@@ -1999,7 +2000,7 @@ void GraphicsAttachmentsTestInstance::prepareVertexBuffer()
 
     // Upload vertex data
     const Allocation &vertexBufferAlloc = m_vertexBuffer->getAllocation();
-    deMemcpy(vertexBufferAlloc.getHostPtr(), &vertexArray[0], vertexBufferSizeInBytes);
+    std::memcpy(vertexBufferAlloc.getHostPtr(), &vertexArray[0], vertexBufferSizeInBytes);
     flushAlloc(vk, device, vertexBufferAlloc);
 }
 
@@ -2112,7 +2113,7 @@ void GraphicsAttachmentsTestInstance::transcodeRead(const VkCommandPool &cmdPool
 
             // Upload source image data
             const Allocation &alloc = srcImageBuffer->getAllocation();
-            deMemcpy(alloc.getHostPtr(), &m_srcData[levelNdx][layerNdx]->at(0), srcImageSizeInBytes);
+            std::memcpy(alloc.getHostPtr(), &m_srcData[levelNdx][layerNdx]->at(0), srcImageSizeInBytes);
             flushAlloc(vk, device, alloc);
 
             beginCommandBuffer(vk, *cmdBuffer);
@@ -2174,7 +2175,7 @@ void GraphicsAttachmentsTestInstance::transcodeRead(const VkCommandPool &cmdPool
 
             const Allocation &dstImageBufferAlloc = dstImageBuffer->getAllocation();
             invalidateAlloc(vk, device, dstImageBufferAlloc);
-            deMemcpy(&m_dstData[levelNdx][layerNdx]->at(0), dstImageBufferAlloc.getHostPtr(), dstImageSizeInBytes);
+            std::memcpy(&m_dstData[levelNdx][layerNdx]->at(0), dstImageBufferAlloc.getHostPtr(), dstImageSizeInBytes);
         }
     }
 
@@ -2291,7 +2292,7 @@ void GraphicsAttachmentsTestInstance::transcodeWrite(const VkCommandPool &cmdPoo
 
             // Upload source image data
             const Allocation &alloc = srcImageBuffer->getAllocation();
-            deMemcpy(alloc.getHostPtr(), &m_srcData[levelNdx][layerNdx]->at(0), srcImageSizeInBytes);
+            std::memcpy(alloc.getHostPtr(), &m_srcData[levelNdx][layerNdx]->at(0), srcImageSizeInBytes);
             flushAlloc(vk, device, alloc);
 
             beginCommandBuffer(vk, *cmdBuffer);
@@ -2354,7 +2355,7 @@ void GraphicsAttachmentsTestInstance::transcodeWrite(const VkCommandPool &cmdPoo
 
             const Allocation &dstImageBufferAlloc = dstImageBuffer->getAllocation();
             invalidateAlloc(vk, device, dstImageBufferAlloc);
-            deMemcpy(&m_dstData[levelNdx][layerNdx]->at(0), dstImageBufferAlloc.getHostPtr(), dstImageSizeInBytes);
+            std::memcpy(&m_dstData[levelNdx][layerNdx]->at(0), dstImageBufferAlloc.getHostPtr(), dstImageSizeInBytes);
         }
     }
 
@@ -2581,7 +2582,7 @@ bool GraphicsAttachmentsTestInstance::verifyDecompression(const VkCommandPool &c
     // Upload source image data
     {
         const Allocation &refSrcImageBufferAlloc = refSrcImageBuffer->getAllocation();
-        deMemcpy(refSrcImageBufferAlloc.getHostPtr(), &refCompressedData[0], refCompressedData.size());
+        std::memcpy(refSrcImageBufferAlloc.getHostPtr(), &refCompressedData[0], refCompressedData.size());
         flushAlloc(vk, device, refSrcImageBufferAlloc);
     }
 
@@ -2847,7 +2848,7 @@ void GraphicsTextureTestInstance::transcodeRead(const VkCommandPool &cmdPool)
 
             // Upload source image data
             const Allocation &alloc = srcImageBuffer->getAllocation();
-            deMemcpy(alloc.getHostPtr(), &m_srcData[levelNdx][layerNdx]->at(0), srcImageSizeInBytes);
+            std::memcpy(alloc.getHostPtr(), &m_srcData[levelNdx][layerNdx]->at(0), srcImageSizeInBytes);
             flushAlloc(vk, device, alloc);
 
             beginCommandBuffer(vk, *cmdBuffer);
@@ -2908,7 +2909,7 @@ void GraphicsTextureTestInstance::transcodeRead(const VkCommandPool &cmdPool)
 
             const Allocation &dstImageBufferAlloc = dstImageBuffer->getAllocation();
             invalidateAlloc(vk, device, dstImageBufferAlloc);
-            deMemcpy(&m_dstData[levelNdx][layerNdx]->at(0), dstImageBufferAlloc.getHostPtr(), dstImageSizeInBytes);
+            std::memcpy(&m_dstData[levelNdx][layerNdx]->at(0), dstImageBufferAlloc.getHostPtr(), dstImageSizeInBytes);
         }
     }
 
@@ -3031,7 +3032,7 @@ void GraphicsTextureTestInstance::transcodeWrite(const VkCommandPool &cmdPool)
 
             // Upload source image data
             const Allocation &alloc = srcImageBuffer->getAllocation();
-            deMemcpy(alloc.getHostPtr(), &m_srcData[levelNdx][layerNdx]->at(0), srcImageSizeInBytes);
+            std::memcpy(alloc.getHostPtr(), &m_srcData[levelNdx][layerNdx]->at(0), srcImageSizeInBytes);
             flushAlloc(vk, device, alloc);
 
             beginCommandBuffer(vk, *cmdBuffer);
@@ -3092,7 +3093,7 @@ void GraphicsTextureTestInstance::transcodeWrite(const VkCommandPool &cmdPool)
 
             const Allocation &dstImageBufferAlloc = dstImageBuffer->getAllocation();
             invalidateAlloc(vk, device, dstImageBufferAlloc);
-            deMemcpy(&m_dstData[levelNdx][layerNdx]->at(0), dstImageBufferAlloc.getHostPtr(), dstImageSizeInBytes);
+            std::memcpy(&m_dstData[levelNdx][layerNdx]->at(0), dstImageBufferAlloc.getHostPtr(), dstImageSizeInBytes);
         }
     }
 

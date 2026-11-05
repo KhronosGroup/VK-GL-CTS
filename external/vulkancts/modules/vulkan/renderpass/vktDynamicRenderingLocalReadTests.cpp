@@ -50,6 +50,7 @@
 #include <sstream>
 #include <utility>
 #include <numeric>
+#include <cstring>
 
 namespace vkt::renderpass
 {
@@ -2119,7 +2120,7 @@ tcu::TestStatus MappingWithShaderObjectOrSingleAttachmentTestInstance::iterate()
             if (quarterIndex > 0)
                 colorIndex = colorAttachmentLocations[imageIndex][quarterIndex - 1] + 1;
 
-            testPassed = (deMemCmp(fragment, colors[colorIndex], 4) == 0);
+            testPassed = (std::memcmp(fragment, colors[colorIndex], 4) == 0);
             if (!testPassed)
                 break;
 
@@ -2233,7 +2234,7 @@ tcu::TestStatus FeedbackLoopTestInstance::iterate()
     BufferWithMemory bufferWithMemory(vk, device, alloc, bufferCreateInfo, MemoryRequirement::HostVisible);
     auto &allocation = bufferWithMemory.getAllocation();
     void *inputData  = allocation.getHostPtr();
-    deMemcpy(inputData, proceduralData.data(), de::dataSize(proceduralData));
+    std::memcpy(inputData, proceduralData.data(), de::dataSize(proceduralData));
     flushAlloc(vk, device, allocation);
 
     auto commandPool   = createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_TRANSIENT_BIT, queueFamilyIndex);

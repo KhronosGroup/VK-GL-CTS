@@ -34,6 +34,7 @@
 #include "vkTypeUtil.hpp"
 #include "vkCmdUtil.hpp"
 #include "vkObjUtil.hpp"
+#include <cstring>
 
 using namespace tcu;
 using namespace std;
@@ -2568,7 +2569,7 @@ tcu::TestStatus vkt::subgroups::makeTessellationEvaluationFrameBufferTestRequire
             data[ndx + 1][0] = leftHandPosition;
         }
 
-        deMemcpy(alloc.getHostPtr(), &data[0], data.size() * sizeof(tcu::Vec4));
+        std::memcpy(alloc.getHostPtr(), &data[0], data.size() * sizeof(tcu::Vec4));
         flushAlloc(vk, device, alloc);
     }
 
@@ -2796,7 +2797,7 @@ tcu::TestStatus vkt::subgroups::makeGeometryFrameBufferTestRequiredSubgroupSize(
             leftHandPosition += pixelSize;
         }
 
-        deMemcpy(alloc.getHostPtr(), &data[0], maxWidth * sizeof(tcu::Vec4));
+        std::memcpy(alloc.getHostPtr(), &data[0], maxWidth * sizeof(tcu::Vec4));
         flushAlloc(vk, device, alloc);
     }
 
@@ -3382,7 +3383,7 @@ tcu::TestStatus vkt::subgroups::makeVertexFrameBufferTestRequiredSubgroupSize(
             leftHandPosition += pixelSize;
         }
 
-        deMemcpy(alloc.getHostPtr(), &data[0], maxWidth * sizeof(tcu::Vec4));
+        std::memcpy(alloc.getHostPtr(), &data[0], maxWidth * sizeof(tcu::Vec4));
         flushAlloc(vk, device, alloc);
     }
 

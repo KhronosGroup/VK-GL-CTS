@@ -35,6 +35,7 @@
 #include <numeric>
 #include <iostream>
 #include <fstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -795,7 +796,7 @@ bool BFloat16ComboInstance<FunctionCall>::verifyResult(const BufferWithMemory &i
 
 void BFloat16ComboTestInstance::clearBuffer(BufferWithMemory &buffer) const
 {
-    deMemset(buffer.getAllocation().getHostPtr(), 0, size_t(buffer.getBufferSize()));
+    std::memset(buffer.getAllocation().getHostPtr(), 0, size_t(buffer.getBufferSize()));
 }
 
 tcu::TestStatus BFloat16ComboTestInstance::iterate()

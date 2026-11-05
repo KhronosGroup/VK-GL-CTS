@@ -49,6 +49,7 @@
 
 #include <vector>
 #include <string>
+#include <cstring>
 
 namespace vkt
 {
@@ -843,7 +844,7 @@ void ShaderRenderCaseInstance::setupUniformData(uint32_t bindingLocation, size_t
         m_memAlloc.allocate(getBufferMemoryRequirements(vk, vkDevice, *buffer), MemoryRequirement::HostVisible);
     VK_CHECK(vk.bindBufferMemory(vkDevice, *buffer, alloc->getMemory(), alloc->getOffset()));
 
-    deMemcpy(alloc->getHostPtr(), dataPtr, size);
+    std::memcpy(alloc->getHostPtr(), dataPtr, size);
     flushAlloc(vk, vkDevice, *alloc);
 
     de::MovePtr<BufferUniform> uniformInfo(new BufferUniform());
@@ -921,7 +922,7 @@ void ShaderRenderCaseInstance::addAttribute(uint32_t bindingLocation, vk::VkForm
         m_memAlloc.allocate(getBufferMemoryRequirements(vk, vkDevice, *buffer), MemoryRequirement::HostVisible);
     VK_CHECK(vk.bindBufferMemory(vkDevice, *buffer, alloc->getMemory(), alloc->getOffset()));
 
-    deMemcpy(alloc->getHostPtr(), dataPtr, (size_t)inputSize);
+    std::memcpy(alloc->getHostPtr(), dataPtr, (size_t)inputSize);
     flushAlloc(vk, vkDevice, *alloc);
 
     m_vertexBuffers.push_back(VkBufferSp(new vk::Unique<VkBuffer>(buffer)));
@@ -1189,7 +1190,7 @@ void ShaderRenderCaseInstance::clearImage(const tcu::Sampler &refSampler, uint32
     Move<VkCommandBuffer> cmdBuffer;
 
     VkClearValue clearValue;
-    deMemset(&clearValue, 0, sizeof(clearValue));
+    std::memset(&clearValue, 0, sizeof(clearValue));
 
     // Create command pool
     VkCommandPool activeCmdPool;
@@ -2321,7 +2322,7 @@ void ShaderRenderCaseInstance::render(uint32_t numVertices, uint32_t numIndices,
                                          indexBufferAlloc->getOffset()));
 
             // Load vertice indices into buffer
-            deMemcpy(indexBufferAlloc->getHostPtr(), indices, (size_t)indexBufferSize);
+            std::memcpy(indexBufferAlloc->getHostPtr(), indices, (size_t)indexBufferSize);
             flushAlloc(vk, vkDevice, *indexBufferAlloc);
         }
     }

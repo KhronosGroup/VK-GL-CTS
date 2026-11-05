@@ -49,6 +49,7 @@
 #include "deRandom.hpp"
 #include "deMath.h"
 #include "deStringUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -630,21 +631,21 @@ DeviceProperties::DeviceProperties(const vkt::Context &testContext)
     VkPhysicalDevice device            = testContext.getPhysicalDevice();
     const InstanceInterface &interface = testContext.getInstanceInterface();
 
-    deMemset(&m_descriptorIndexingFeatures, 0, sizeof(m_descriptorIndexingFeatures));
+    std::memset(&m_descriptorIndexingFeatures, 0, sizeof(m_descriptorIndexingFeatures));
     m_descriptorIndexingFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES;
     m_descriptorIndexingFeatures.pNext = nullptr;
 
-    deMemset(&m_features2, 0, sizeof(m_features2));
+    std::memset(&m_features2, 0, sizeof(m_features2));
     m_features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     m_features2.pNext = &m_descriptorIndexingFeatures;
 
     interface.getPhysicalDeviceFeatures2(device, &m_features2);
 
-    deMemset(&m_descriptorIndexingProperties, 0, sizeof(m_descriptorIndexingProperties));
+    std::memset(&m_descriptorIndexingProperties, 0, sizeof(m_descriptorIndexingProperties));
     m_descriptorIndexingProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_PROPERTIES;
     m_descriptorIndexingProperties.pNext = nullptr;
 
-    deMemset(&m_properties2, 0, sizeof(m_properties2));
+    std::memset(&m_properties2, 0, sizeof(m_properties2));
     m_properties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     m_properties2.pNext = &m_descriptorIndexingProperties;
 

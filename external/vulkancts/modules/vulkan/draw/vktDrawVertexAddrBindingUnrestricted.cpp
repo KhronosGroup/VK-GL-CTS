@@ -49,6 +49,7 @@
 
 #include <cstdint>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -548,8 +549,8 @@ TestStatus VertexBindingAddrUnrestrictedBasicTestInstance::iterate(void)
 
         auto &vertexBufferAlloc = vertexBuffers[bindingIdx]->getAllocation();
         void *vertexBufferPtr   = vertexBufferAlloc.getHostPtr();
-        deMemcpy(vertexBufferPtr, de::dataOrNull(m_bindingInfos[bindingIdx].data),
-                 static_cast<size_t>(vertexBufferSize));
+        std::memcpy(vertexBufferPtr, de::dataOrNull(m_bindingInfos[bindingIdx].data),
+                    static_cast<size_t>(vertexBufferSize));
         flushAlloc(vkd, device, vertexBufferAlloc);
     }
 
@@ -584,7 +585,7 @@ TestStatus VertexBindingAddrUnrestrictedBasicTestInstance::iterate(void)
         const auto buffAlloc = colorBuffer.getAllocation();
         std::vector<uint8_t> randomData(colorBufferSize, 0xFF);
 
-        deMemcpy(buffAlloc.getHostPtr(), &randomData[0], colorBufferSize);
+        std::memcpy(buffAlloc.getHostPtr(), &randomData[0], colorBufferSize);
         flushAlloc(vkd, device, buffAlloc);
     }
 

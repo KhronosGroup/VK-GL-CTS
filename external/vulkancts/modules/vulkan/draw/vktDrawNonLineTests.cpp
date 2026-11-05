@@ -34,6 +34,7 @@
 
 #include <memory>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -456,7 +457,7 @@ tcu::TestStatus NonLineDrawInstance::iterate(void)
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
 
     const auto pipelineLayout = makePipelineLayout(ctx.vkd, ctx.device);
     const auto renderPass     = makeRenderPass(ctx.vkd, ctx.device, fbFormat);

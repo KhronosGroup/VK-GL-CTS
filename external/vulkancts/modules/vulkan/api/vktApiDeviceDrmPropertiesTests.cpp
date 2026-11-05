@@ -29,6 +29,7 @@
 #include "deDirectoryIterator.hpp"
 #include "deDynamicLibrary.hpp"
 #include "tcuLibDrm.hpp"
+#include <cstring>
 
 using namespace vk;
 
@@ -85,11 +86,11 @@ static tcu::TestStatus testDeviceDrmProperties(Context &context, const TestType 
     const int memsetPattern = 0xaa;
     VkPhysicalDeviceDrmPropertiesEXT deviceDrmProperties;
 
-    deMemset(&deviceDrmProperties, 0, sizeof(deviceDrmProperties));
+    std::memset(&deviceDrmProperties, 0, sizeof(deviceDrmProperties));
     deviceDrmProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRM_PROPERTIES_EXT;
     deviceDrmProperties.pNext = nullptr;
 
-    deMemset(&deviceProperties2, memsetPattern, sizeof(deviceProperties2));
+    std::memset(&deviceProperties2, memsetPattern, sizeof(deviceProperties2));
     deviceProperties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     deviceProperties2.pNext = &deviceDrmProperties;
 

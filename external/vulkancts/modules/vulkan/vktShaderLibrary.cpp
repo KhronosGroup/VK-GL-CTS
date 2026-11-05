@@ -46,10 +46,10 @@
 
 #include "deStringUtil.hpp"
 #include "deArrayUtil.hpp"
-#include "deMemory.h"
 
 #include <sstream>
 #include <map>
+#include <cstring>
 
 namespace vkt
 {
@@ -779,17 +779,17 @@ void copyToLayout(void *dst, const ValueBufferLayout::Entry &entryLayout, const 
                 const uint32_t data =
                     value.elements[arrayNdx * scalarSize + vecNdx * numComps + compNdx].bool32 ? ~0u : 0u;
 
-                deMemcpy((uint8_t *)dst + entryLayout.offset + vecNdx * entryLayout.vecStride +
-                             compNdx * sizeof(uint32_t),
-                         &data, sizeof(uint32_t));
+                std::memcpy((uint8_t *)dst + entryLayout.offset + vecNdx * entryLayout.vecStride +
+                                compNdx * sizeof(uint32_t),
+                            &data, sizeof(uint32_t));
             }
         }
     }
     else
     {
         for (int vecNdx = 0; vecNdx < numVecs; vecNdx++)
-            deMemcpy((uint8_t *)dst + entryLayout.offset + vecNdx * entryLayout.vecStride,
-                     &value.elements[arrayNdx * scalarSize + vecNdx * numComps], numComps * sizeof(uint32_t));
+            std::memcpy((uint8_t *)dst + entryLayout.offset + vecNdx * entryLayout.vecStride,
+                        &value.elements[arrayNdx * scalarSize + vecNdx * numComps], numComps * sizeof(uint32_t));
     }
 }
 
@@ -1491,8 +1491,8 @@ ShaderCaseInstance::ShaderCaseInstance(Context &context, const ShaderCaseSpecifi
         DE_STATIC_ASSERT(sizeof(s_positions) == POSITIONS_SIZE);
         DE_STATIC_ASSERT(sizeof(s_indices) == INDICES_SIZE);
 
-        deMemcpy((uint8_t *)m_posNdxMem->getHostPtr() + POSITIONS_OFFSET, &s_positions[0], sizeof(s_positions));
-        deMemcpy((uint8_t *)m_posNdxMem->getHostPtr() + INDICES_OFFSET, &s_indices[0], sizeof(s_indices));
+        std::memcpy((uint8_t *)m_posNdxMem->getHostPtr() + POSITIONS_OFFSET, &s_positions[0], sizeof(s_positions));
+        std::memcpy((uint8_t *)m_posNdxMem->getHostPtr() + INDICES_OFFSET, &s_indices[0], sizeof(s_indices));
 
         flushAlloc(vkd, device, *m_posNdxMem);
     }
@@ -1928,14 +1928,14 @@ TestStatus ShaderCaseInstance::computePass(const QueueData &queueData)
         if (!m_spec.values.uniforms.empty())
             writeValuesToMem(m_context, *uniformMem, m_uniformLayout, m_spec.values.uniforms, subCaseNdx);
 
-        deMemset(resultMem->getHostPtr(), 0, sizeof(uint32_t));
+        std::memset(resultMem->getHostPtr(), 0, sizeof(uint32_t));
         flushAlloc(vkd, device, *resultMem);
 
         submitCommandsAndWait(vkd, device, queueData.handle, *cmdBuffer);
 
         invalidateAlloc(vkd, device, *resultMem);
         uint32_t result = 0;
-        deMemcpy(&result, resultMem->getHostPtr(), sizeof(uint32_t));
+        std::memcpy(&result, resultMem->getHostPtr(), sizeof(uint32_t));
 
         if (result != 1u)
         {

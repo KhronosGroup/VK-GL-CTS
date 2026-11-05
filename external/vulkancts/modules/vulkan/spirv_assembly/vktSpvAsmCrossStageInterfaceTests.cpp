@@ -46,6 +46,7 @@
 
 #include <map>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -217,7 +218,7 @@ tcu::TestStatus CrossStageTestInstance::iterate(void)
     // Init host buffer data
     VK_CHECK(
         vk.bindBufferMemory(vkDevice, *vertexBuffer, allocationVertex->getMemory(), allocationVertex->getOffset()));
-    deMemcpy(allocationVertex->getHostPtr(), m_data.data(), de::dataSize(m_data));
+    std::memcpy(allocationVertex->getHostPtr(), m_data.data(), de::dataSize(m_data));
     flushAlloc(vk, vkDevice, *allocationVertex);
 
     Move<VkRenderPass> renderPass = makeRenderPass(vk, vkDevice, m_colorFormat);
@@ -574,7 +575,7 @@ bool CrossStageTestInstance::checkImage(VkImage image, VkCommandPool cmdPool, Vk
                                                                MemoryRequirement::HostVisible);
         VK_CHECK(vk.bindBufferMemory(vkDevice, *buffer, bufferAlloc->getMemory(), bufferAlloc->getOffset()));
 
-        deMemset(bufferAlloc->getHostPtr(), 0, static_cast<size_t>(pixelDataSize));
+        std::memset(bufferAlloc->getHostPtr(), 0, static_cast<size_t>(pixelDataSize));
         flushAlloc(vk, vkDevice, *bufferAlloc);
     }
 
@@ -609,8 +610,8 @@ void CrossStageTestInstance::interpolationFill(tcu::Texture2DArray &referenceFra
 
     for (uint32_t y = 0u; y < m_extent.height; ++y)
     {
-        deMemcpy(referenceFrame.getLevel(0).getPixelPtr(0, y), referenceFrame.getLevel(0).getPixelPtr(0, 0),
-                 m_extent.width * m_extent.depth * referenceFrame.getFormat().getPixelSize());
+        std::memcpy(referenceFrame.getLevel(0).getPixelPtr(0, y), referenceFrame.getLevel(0).getPixelPtr(0, 0),
+                    m_extent.width * m_extent.depth * referenceFrame.getFormat().getPixelSize());
     }
 }
 
@@ -634,8 +635,8 @@ void CrossStageTestInstance::perspectiveFill(tcu::Texture2DArray &referenceFrame
 
     for (uint32_t y = 0u; y < m_extent.height; ++y)
     {
-        deMemcpy(referenceFrame.getLevel(0).getPixelPtr(0, y), referenceFrame.getLevel(0).getPixelPtr(0, 0),
-                 m_extent.width * m_extent.depth * referenceFrame.getFormat().getPixelSize());
+        std::memcpy(referenceFrame.getLevel(0).getPixelPtr(0, y), referenceFrame.getLevel(0).getPixelPtr(0, 0),
+                    m_extent.width * m_extent.depth * referenceFrame.getFormat().getPixelSize());
     }
 }
 
@@ -645,8 +646,8 @@ void CrossStageTestInstance::redFill(tcu::Texture2DArray &referenceFrame)
         referenceFrame.getLevel(0).setPixel(m_colorRed, x, 0);
 
     for (uint32_t y = 0u; y < m_extent.height; ++y)
-        deMemcpy(referenceFrame.getLevel(0).getPixelPtr(0, y), referenceFrame.getLevel(0).getPixelPtr(0, 0),
-                 m_extent.width * m_extent.depth * referenceFrame.getFormat().getPixelSize());
+        std::memcpy(referenceFrame.getLevel(0).getPixelPtr(0, y), referenceFrame.getLevel(0).getPixelPtr(0, 0),
+                    m_extent.width * m_extent.depth * referenceFrame.getFormat().getPixelSize());
 }
 
 struct Decorations

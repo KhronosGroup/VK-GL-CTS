@@ -23,6 +23,7 @@
 
 #include "vktCooperativeVectorUtils.hpp"
 #include "deMath.h"
+#include <cstring>
 
 using namespace vk;
 
@@ -234,7 +235,7 @@ void setDataFloat(void *base, VkComponentTypeKHR dt, uint32_t i, float value)
         {
             result = sign;
         }
-        deMemcpy(&((uint8_t *)base)[i * byteSize], &result, byteSize);
+        std::memcpy(&((uint8_t *)base)[i * byteSize], &result, byteSize);
     }
     break;
     default:
@@ -256,7 +257,7 @@ float getDataFloat(void *base, VkComponentTypeKHR dt, uint32_t i)
         uint32_t expBits = 0, manBits = 0, byteSize = 0;
         GetFloatExpManBits(dt, expBits, manBits, byteSize);
         uint32_t intVal = 0;
-        deMemcpy(&intVal, &((uint8_t *)base)[i * byteSize], byteSize);
+        std::memcpy(&intVal, &((uint8_t *)base)[i * byteSize], byteSize);
 
         uint32_t signBit  = manBits + expBits;
         uint32_t signMask = 1 << signBit;

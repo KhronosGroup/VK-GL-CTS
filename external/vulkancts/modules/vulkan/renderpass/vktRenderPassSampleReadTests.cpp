@@ -43,6 +43,7 @@
 #include "tcuResultCollector.hpp"
 
 #include "deUniquePtr.hpp"
+#include <cstring>
 
 using namespace vk;
 
@@ -837,7 +838,7 @@ void SampleReadTestInstance::createRenderPipeline()
     };
 
     VkPipelineColorBlendAttachmentState colorBlendAttachmentState;
-    deMemset(&colorBlendAttachmentState, 0x00, sizeof(VkPipelineColorBlendAttachmentState));
+    std::memset(&colorBlendAttachmentState, 0x00, sizeof(VkPipelineColorBlendAttachmentState));
     colorBlendAttachmentState.colorWriteMask = 0xF;
 
     const std::vector<VkPipelineColorBlendAttachmentState> colorBlendAttachmentStates(
@@ -901,7 +902,7 @@ void SampleReadTestInstance::createSubpassPipeline()
     };
 
     VkPipelineColorBlendAttachmentState colorBlendAttachmentState;
-    deMemset(&colorBlendAttachmentState, 0x00, sizeof(VkPipelineColorBlendAttachmentState));
+    std::memset(&colorBlendAttachmentState, 0x00, sizeof(VkPipelineColorBlendAttachmentState));
     colorBlendAttachmentState.colorWriteMask = 0xF;
 
     const std::vector<VkPipelineColorBlendAttachmentState> colorBlendAttachmentStates(

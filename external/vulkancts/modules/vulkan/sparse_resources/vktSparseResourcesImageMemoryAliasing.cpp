@@ -53,6 +53,7 @@
 #include <deMath.h>
 #include <string>
 #include <vector>
+#include <cstring>
 
 using namespace vk;
 
@@ -572,10 +573,10 @@ tcu::TestStatus ImageSparseMemoryAliasingInstance::iterate(void)
                 const uint32_t bufferOffset = static_cast<uint32_t>(
                     bufferImageCopy[planeNdx * imageSparseInfo.mipLevels + mipmapNdx].bufferOffset);
 
-                deMemset(&referenceData[bufferOffset], mipmapNdx + 1u, mipLevelSizeInBytes);
+                std::memset(&referenceData[bufferOffset], mipmapNdx + 1u, mipLevelSizeInBytes);
             }
 
-        deMemcpy(inputBufferAlloc->getHostPtr(), referenceData.data(), imageSizeInBytes);
+        std::memcpy(inputBufferAlloc->getHostPtr(), referenceData.data(), imageSizeInBytes);
 
         flushAlloc(deviceInterface, getDevice(), *inputBufferAlloc);
 
@@ -920,7 +921,7 @@ tcu::TestStatus ImageSparseMemoryAliasingInstance::iterate(void)
                 const uint32_t bufferOffset = static_cast<uint32_t>(
                     bufferImageCopy[planeNdx * imageSparseInfo.mipLevels + mipmapNdx].bufferOffset);
 
-                if (deMemCmp(outputData + bufferOffset, &referenceData[bufferOffset], mipLevelSizeInBytes) != 0)
+                if (std::memcmp(outputData + bufferOffset, &referenceData[bufferOffset], mipLevelSizeInBytes) != 0)
                     return tcu::TestStatus::fail("Failed");
             }
         }

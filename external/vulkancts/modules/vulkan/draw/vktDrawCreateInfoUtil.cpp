@@ -25,6 +25,7 @@
 #include "vktDrawCreateInfoUtil.hpp"
 
 #include "vkImageUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -727,7 +728,7 @@ PipelineCreateInfo::ViewportState::ViewportState(uint32_t _viewportCount, std::v
     if (!_viewports.size())
     {
         m_viewports.resize(viewportCount);
-        deMemset(&m_viewports[0], 0, sizeof(m_viewports[0]) * m_viewports.size());
+        std::memset(&m_viewports[0], 0, sizeof(m_viewports[0]) * m_viewports.size());
     }
     else
     {
@@ -737,7 +738,7 @@ PipelineCreateInfo::ViewportState::ViewportState(uint32_t _viewportCount, std::v
     if (!_scissors.size())
     {
         m_scissors.resize(scissorCount);
-        deMemset(&m_scissors[0], 0, sizeof(m_scissors[0]) * m_scissors.size());
+        std::memset(&m_scissors[0], 0, sizeof(m_scissors[0]) * m_scissors.size());
     }
     else
     {
@@ -869,7 +870,7 @@ PipelineCreateInfo::ColorBlendState::ColorBlendState(
     logicOp         = _logicOp;
     attachmentCount = static_cast<uint32_t>(m_attachments.size());
     pAttachments    = &m_attachments[0];
-    deMemset(blendConstants, 0, sizeof(blendConstants));
+    std::memset(blendConstants, 0, sizeof(blendConstants));
 }
 
 PipelineCreateInfo::ColorBlendState::ColorBlendState(uint32_t _attachmentCount,
@@ -884,7 +885,7 @@ PipelineCreateInfo::ColorBlendState::ColorBlendState(uint32_t _attachmentCount,
     logicOp         = _logicOp;
     attachmentCount = static_cast<uint32_t>(m_attachments.size());
     pAttachments    = &m_attachments[0];
-    deMemset(blendConstants, 0, sizeof(blendConstants));
+    std::memset(blendConstants, 0, sizeof(blendConstants));
 }
 
 PipelineCreateInfo::ColorBlendState::ColorBlendState(const vk::VkPipelineColorBlendStateCreateInfo &createInfo)
@@ -897,7 +898,7 @@ PipelineCreateInfo::ColorBlendState::ColorBlendState(const vk::VkPipelineColorBl
     logicOp         = createInfo.logicOp;
     attachmentCount = static_cast<uint32_t>(m_attachments.size());
     pAttachments    = &m_attachments[0];
-    deMemset(blendConstants, 0, sizeof(blendConstants));
+    std::memset(blendConstants, 0, sizeof(blendConstants));
 }
 
 PipelineCreateInfo::ColorBlendState::ColorBlendState(const ColorBlendState &createInfo,
@@ -912,7 +913,7 @@ PipelineCreateInfo::ColorBlendState::ColorBlendState(const ColorBlendState &crea
     logicOp         = createInfo.logicOp;
     attachmentCount = static_cast<uint32_t>(m_attachments.size());
     pAttachments    = &m_attachments[0];
-    deMemcpy(blendConstants, &_blendConstants[0], 4 * sizeof(float));
+    std::memcpy(blendConstants, &_blendConstants[0], 4 * sizeof(float));
 }
 
 PipelineCreateInfo::ColorBlendState::Attachment::Attachment(
@@ -1026,7 +1027,7 @@ PipelineCreateInfo::DynamicState &PipelineCreateInfo::DynamicState::operator=(co
 PipelineCreateInfo::PipelineCreateInfo(vk::VkPipelineLayout _layout, vk::VkRenderPass _renderPass, int _subpass,
                                        vk::VkPipelineCreateFlags _flags)
 {
-    deMemset(static_cast<vk::VkGraphicsPipelineCreateInfo *>(this), 0, sizeof(vk::VkGraphicsPipelineCreateInfo));
+    std::memset(static_cast<vk::VkGraphicsPipelineCreateInfo *>(this), 0, sizeof(vk::VkGraphicsPipelineCreateInfo));
 
     sType              = vk::VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
     pNext              = nullptr;

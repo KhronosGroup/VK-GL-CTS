@@ -22,6 +22,7 @@
  *//*--------------------------------------------------------------------*/
 
 #include "vktApiCopiesAndBlittingDynamicStateMetaOpsTests.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -358,7 +359,7 @@ void DynamicStateMetaOpsInstance::initDraw()
         const auto &vertexBufferAlloc = m_vertexBuffer->getAllocation();
         const auto vertexDataPtr =
             reinterpret_cast<char *>(vertexBufferAlloc.getHostPtr()) + vertexBufferAlloc.getOffset();
-        deMemcpy(vertexDataPtr, de::dataOrNull(m_vertices), static_cast<size_t>(vertexDataSize));
+        std::memcpy(vertexDataPtr, de::dataOrNull(m_vertices), static_cast<size_t>(vertexDataSize));
         flushAlloc(vkd, device, vertexBufferAlloc);
     }
 
@@ -872,8 +873,8 @@ tcu::TestStatus DynamicStateMetaOpsInstance::verifyDraws()
     invalidateAlloc(vkd, device, bufferAlloc2);
     std::vector<tcu::Vec4> outputFlags(bufferCount, tcu::Vec4(0.0f));
     std::vector<tcu::Vec4> expectedFlags(bufferCount, tcu::Vec4(0.0f));
-    deMemcpy(outputFlags.data(), bufferData, static_cast<size_t>(bufferSize));
-    deMemcpy(expectedFlags.data(), bufferData2, static_cast<size_t>(bufferSize));
+    std::memcpy(outputFlags.data(), bufferData, static_cast<size_t>(bufferSize));
+    std::memcpy(expectedFlags.data(), bufferData2, static_cast<size_t>(bufferSize));
 
     auto &log = m_context.getTestContext().getLog();
     log << tcu::TestLog::Message << "Verifying multisample dynamic state results" << tcu::TestLog::EndMessage;

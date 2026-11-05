@@ -46,6 +46,7 @@
 #include <vector>
 #include <set>
 #include "tcuCommandLine.hpp"
+#include <cstring>
 
 using tcu::TestLog;
 
@@ -2195,7 +2196,7 @@ GraphicsBackend::GraphicsBackend(Context &context, vk::VkSampleCountFlagBits sam
                                       m_vertexIndexBufferMemory->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexIndexBufferMemory->getHostPtr(), s_vertexIndices, s_vertexIndexBufferSize);
+        std::memcpy(m_vertexIndexBufferMemory->getHostPtr(), s_vertexIndices, s_vertexIndexBufferSize);
         flushMappedMemoryRange(vkd, vkDevice, m_vertexIndexBufferMemory->getMemory(),
                                m_vertexIndexBufferMemory->getOffset(), VK_WHOLE_SIZE);
     }
@@ -2438,9 +2439,9 @@ void GraphicsBackend::createFrameResources(uint32_t numComps, Program progSpec, 
                                       m_vertexBufferMemory.get()->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferMemory.get()->getHostPtr(), positions, positionDataSize);
-        deMemcpy(reinterpret_cast<uint8_t *>(m_vertexBufferMemory.get()->getHostPtr()) + positionDataSize, texCoord,
-                 textureCoordDataSize);
+        std::memcpy(m_vertexBufferMemory.get()->getHostPtr(), positions, positionDataSize);
+        std::memcpy(reinterpret_cast<uint8_t *>(m_vertexBufferMemory.get()->getHostPtr()) + positionDataSize, texCoord,
+                    textureCoordDataSize);
         flushMappedMemoryRange(vkd, vkDevice, m_vertexBufferMemory.get()->getMemory(),
                                m_vertexBufferMemory.get()->getOffset(), VK_WHOLE_SIZE);
     }
@@ -2451,7 +2452,7 @@ void GraphicsBackend::uploadUniforms(ShaderParameters shaderParams)
     const DeviceInterface &vkd = getDeviceInterface();
     const VkDevice vkDevice    = getDevice();
 
-    deMemcpy(m_uniformBufferMemory->getHostPtr(), &shaderParams, sizeof(shaderParams));
+    std::memcpy(m_uniformBufferMemory->getHostPtr(), &shaderParams, sizeof(shaderParams));
     flushMappedMemoryRange(vkd, vkDevice, m_uniformBufferMemory->getMemory(), m_uniformBufferMemory->getOffset(),
                            VK_WHOLE_SIZE);
 }
@@ -2737,7 +2738,7 @@ void ComputeBackend::uploadUniforms(ShaderParameters shaderParams)
 
     shaderParams.padding = tcu::Vec2(m_viewportWidth, m_viewportHeight);
 
-    deMemcpy(m_uniformBufferMemory->getHostPtr(), &shaderParams, sizeof(shaderParams));
+    std::memcpy(m_uniformBufferMemory->getHostPtr(), &shaderParams, sizeof(shaderParams));
     flushMappedMemoryRange(vkd, vkDevice, m_uniformBufferMemory->getMemory(), m_uniformBufferMemory->getOffset(),
                            VK_WHOLE_SIZE);
 }

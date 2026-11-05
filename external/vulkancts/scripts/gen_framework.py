@@ -2324,11 +2324,11 @@ class DeviceFeatures2Generator(CTSGenerator):
             self.write('    if (!' + flagName + ')')
             self.write('        return tcu::TestStatus::pass("Querying not supported");\n')
             self.write('    for (int ndx = 0; ndx < count; ++ndx)\n    {')
-            self.write('        deMemset(&' + instanceName + '[ndx], 0xFF * ndx, sizeof(' + structureName + '));')
+            self.write('        std::memset(&' + instanceName + '[ndx], 0xFF * ndx, sizeof(' + structureName + '));')
             self.write('        ' + instanceName + '[ndx].sType = ' + structure.sType + ';')
             self.write('        ' + instanceName + '[ndx].pNext = nullptr;\n')
             self.write(
-                    '        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));\n'
+                    '        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));\n'
                     '        extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;\n'
                     '        extFeatures.pNext = &' + instanceName + '[ndx];\n\n'
                     '        vki.getPhysicalDeviceFeatures2(physicalDevice, &extFeatures);')
@@ -2804,7 +2804,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTest{4} (Context& context)
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();

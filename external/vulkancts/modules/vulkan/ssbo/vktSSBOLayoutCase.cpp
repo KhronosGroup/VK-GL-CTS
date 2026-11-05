@@ -26,7 +26,6 @@
 #include "tcuFloat.hpp"
 #include "deInt32.h"
 #include "deMath.h"
-#include "deMemory.h"
 #include "deRandom.hpp"
 #include "deSharedPtr.hpp"
 #include "deString.h"
@@ -49,6 +48,7 @@
 #include "vkCmdUtil.hpp"
 
 #include "util/vktTypeComparisonUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -1702,7 +1702,7 @@ void copyBufferVarData(const BufferVarLayoutEntry &dstEntry, const BlockDataPtr 
                                   (intptr_t)srcBlockPtr.size);
                         DE_ASSERT((intptr_t)(dstCompPtr + compSize) - (intptr_t)dstBlockPtr.ptr <=
                                   (intptr_t)dstBlockPtr.size);
-                        deMemcpy(dstCompPtr, srcCompPtr, compSize);
+                        std::memcpy(dstCompPtr, srcCompPtr, compSize);
                     }
                 }
             }
@@ -1712,7 +1712,7 @@ void copyBufferVarData(const BufferVarLayoutEntry &dstEntry, const BlockDataPtr 
                           (intptr_t)srcBlockPtr.size);
                 DE_ASSERT((intptr_t)(dstElemPtr + scalarSize * compSize) - (intptr_t)dstBlockPtr.ptr <=
                           (intptr_t)dstBlockPtr.size);
-                deMemcpy(dstElemPtr, srcElemPtr, scalarSize * compSize);
+                std::memcpy(dstElemPtr, srcElemPtr, scalarSize * compSize);
             }
         }
     }
@@ -1849,17 +1849,17 @@ bool compareComponents(glu::DataType scalarType, const void *ref, const void *re
     }
     else if (scalarType == glu::TYPE_INT8 || scalarType == glu::TYPE_UINT8)
     {
-        return deMemCmp(ref, res, numComps * sizeof(uint8_t)) == 0;
+        return std::memcmp(ref, res, numComps * sizeof(uint8_t)) == 0;
     }
     else if (scalarType == glu::TYPE_INT16 || scalarType == glu::TYPE_UINT16 || scalarType == glu::TYPE_FLOAT16)
     {
-        return deMemCmp(ref, res, numComps * sizeof(uint16_t)) == 0;
+        return std::memcmp(ref, res, numComps * sizeof(uint16_t)) == 0;
     }
     else
     {
         DE_ASSERT(scalarType == glu::TYPE_INT || scalarType == glu::TYPE_UINT);
 
-        return deMemCmp(ref, res, numComps * sizeof(uint32_t)) == 0;
+        return std::memcmp(ref, res, numComps * sizeof(uint32_t)) == 0;
     }
 
     return true;
@@ -2332,7 +2332,7 @@ tcu::TestStatus SSBOLayoutCaseInstance::queuePassImpl(const vkt::QueueData &queu
     de::UniquePtr<vk::Allocation> acBufferAlloc(
         allocateAndBindMemory(m_context, *acBuffer, vk::MemoryRequirement::HostVisible));
 
-    deMemset(acBufferAlloc->getHostPtr(), 0, acBufferSize);
+    std::memset(acBufferAlloc->getHostPtr(), 0, acBufferSize);
     flushMappedMemoryRange(vk, device, acBufferAlloc->getMemory(), acBufferAlloc->getOffset(), acBufferSize);
 
     vk::DescriptorSetLayoutBuilder setLayoutBuilder;

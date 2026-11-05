@@ -39,6 +39,7 @@
 #include <memory>
 #include <map>
 #include <utility>
+#include <cstring>
 
 namespace vkt
 {
@@ -279,7 +280,7 @@ tcu::TestStatus SmokeTestInstance::iterate(void)
     auto &resultsBufferAlloc = resultsBuffer.getAllocation();
     void *resultsBufferData  = resultsBufferAlloc.getHostPtr();
 
-    deMemcpy(resultsBufferData, de::dataOrNull(results), de::dataSize(results));
+    std::memcpy(resultsBufferData, de::dataOrNull(results), de::dataSize(results));
     flushAlloc(ctx.vkd, ctx.device, resultsBufferAlloc);
 
     // Pseudorandomly generate indirect dispatch commands.
@@ -358,7 +359,7 @@ tcu::TestStatus SmokeTestInstance::iterate(void)
     VkBuffer indirectCmdsBufferHandle = firstCmdsBuffer.get();
 
     // Copy indirect commands to the first commands buffer.
-    deMemcpy(firstCmdsBufferData, de::dataOrNull(indirectCommands), de::dataSize(indirectCommands));
+    std::memcpy(firstCmdsBufferData, de::dataOrNull(indirectCommands), de::dataSize(indirectCommands));
     flushAlloc(ctx.vkd, ctx.device, firstCmdsBufferAlloc);
 
     // If needed, create a second buffer to hold indirect commands.
@@ -494,7 +495,7 @@ tcu::TestStatus SmokeTestInstance::iterate(void)
     submitCommandsAndWait(ctx.vkd, ctx.device, queue, cmdBuffer);
 
     invalidateAlloc(ctx.vkd, ctx.device, resultsBufferAlloc);
-    deMemcpy(de::dataOrNull(results), resultsBufferData, de::dataSize(results));
+    std::memcpy(de::dataOrNull(results), resultsBufferData, de::dataSize(results));
 
     // How many commands have a particular work group count. E.g. if the pseudorandom work group counts generated above are 21, 43,
     // 21 and 15, the map will end up containing:

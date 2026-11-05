@@ -44,7 +44,7 @@
 
 #include "deUniquePtr.hpp"
 #include "deStringUtil.hpp"
-#include "deMemory.h"
+#include <cstring>
 
 namespace vk
 {
@@ -559,7 +559,7 @@ tcu::TestStatus querySurfaceCapabilities2Test(Context &context, Type wsiType)
                 getPhysicalDeviceSurfaceCapabilities(instHelper.vki, physicalDevices[deviceNdx], *surface);
             VkSurfaceCapabilities2KHR extCapabilities;
 
-            deMemset(&extCapabilities, 0xcd, sizeof(VkSurfaceCapabilities2KHR));
+            std::memset(&extCapabilities, 0xcd, sizeof(VkSurfaceCapabilities2KHR));
             extCapabilities.sType = VK_STRUCTURE_TYPE_SURFACE_CAPABILITIES_2_KHR;
             extCapabilities.pNext = nullptr;
 
@@ -568,7 +568,7 @@ tcu::TestStatus querySurfaceCapabilities2Test(Context &context, Type wsiType)
                     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SURFACE_INFO_2_KHR, nullptr, *surface};
                 VkPhysicalDeviceSurfaceInfo2KHR infoCopy;
 
-                deMemcpy(&infoCopy, &surfaceInfo, sizeof(VkPhysicalDeviceSurfaceInfo2KHR));
+                std::memcpy(&infoCopy, &surfaceInfo, sizeof(VkPhysicalDeviceSurfaceInfo2KHR));
 
                 VK_CHECK(instHelper.vki.getPhysicalDeviceSurfaceCapabilities2KHR(physicalDevices[deviceNdx],
                                                                                  &surfaceInfo, &extCapabilities));
@@ -623,7 +623,7 @@ tcu::TestStatus querySurfaceCapabilities2ExtendedFlagsTest(Context &context, Typ
                 (VkImageUsageFlags2KHR)0u,
             };
             VkSurfaceCapabilities2KHR extCapabilities;
-            deMemset(&extCapabilities, 0xcd, sizeof(VkSurfaceCapabilities2KHR));
+            std::memset(&extCapabilities, 0xcd, sizeof(VkSurfaceCapabilities2KHR));
             extCapabilities.sType = VK_STRUCTURE_TYPE_SURFACE_CAPABILITIES_2_KHR;
             extCapabilities.pNext = &usageFlags2Info;
 
@@ -632,7 +632,7 @@ tcu::TestStatus querySurfaceCapabilities2ExtendedFlagsTest(Context &context, Typ
                     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SURFACE_INFO_2_KHR, nullptr, *surface};
                 VkPhysicalDeviceSurfaceInfo2KHR infoCopy;
 
-                deMemcpy(&infoCopy, &surfaceInfo, sizeof(VkPhysicalDeviceSurfaceInfo2KHR));
+                std::memcpy(&infoCopy, &surfaceInfo, sizeof(VkPhysicalDeviceSurfaceInfo2KHR));
 
                 VK_CHECK(instHelper.vki.getPhysicalDeviceSurfaceCapabilities2KHR(physicalDevices[deviceNdx],
                                                                                  &surfaceInfo, &extCapabilities));
@@ -696,11 +696,11 @@ tcu::TestStatus querySurfaceProtectedCapabilitiesTest(Context &context, Type wsi
             VkSurfaceCapabilities2KHR extCapabilities;
             VkSurfaceProtectedCapabilitiesKHR extProtectedCapabilities;
 
-            deMemset(&extProtectedCapabilities, 0xcd, sizeof(VkSurfaceProtectedCapabilitiesKHR));
+            std::memset(&extProtectedCapabilities, 0xcd, sizeof(VkSurfaceProtectedCapabilitiesKHR));
             extProtectedCapabilities.sType = VK_STRUCTURE_TYPE_SURFACE_PROTECTED_CAPABILITIES_KHR;
             extProtectedCapabilities.pNext = nullptr;
 
-            deMemset(&extCapabilities, 0xcd, sizeof(VkSurfaceCapabilities2KHR));
+            std::memset(&extCapabilities, 0xcd, sizeof(VkSurfaceCapabilities2KHR));
             extCapabilities.sType = VK_STRUCTURE_TYPE_SURFACE_CAPABILITIES_2_KHR;
             extCapabilities.pNext = &extProtectedCapabilities;
 
@@ -709,7 +709,7 @@ tcu::TestStatus querySurfaceProtectedCapabilitiesTest(Context &context, Type wsi
                 const VkPhysicalDeviceSurfaceInfo2KHR surfaceInfo = {
                     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SURFACE_INFO_2_KHR, nullptr, *surface};
 
-                deMemcpy(&infoCopy, &surfaceInfo, sizeof(VkPhysicalDeviceSurfaceInfo2KHR));
+                std::memcpy(&infoCopy, &surfaceInfo, sizeof(VkPhysicalDeviceSurfaceInfo2KHR));
 
                 VK_CHECK(instHelper.vki.getPhysicalDeviceSurfaceCapabilities2KHR(physicalDevices[deviceNdx],
                                                                                  &surfaceInfo, &extCapabilities));
@@ -1504,7 +1504,7 @@ tcu::TestStatus queryDevGroupSurfacePresentCapabilitiesTest(Context &context, Ty
     const DeviceInterface &vk = deviceGroup.getDriver();
 
     presentCapabilities = reinterpret_cast<VkDeviceGroupPresentCapabilitiesKHR *>(buffer);
-    deMemset(buffer, GUARD_VALUE, sizeof(buffer));
+    std::memset(buffer, GUARD_VALUE, sizeof(buffer));
     presentCapabilities->sType = VK_STRUCTURE_TYPE_DEVICE_GROUP_PRESENT_CAPABILITIES_KHR;
     presentCapabilities->pNext = nullptr;
     VK_CHECK(vk.getDeviceGroupPresentCapabilitiesKHR(deviceGroup, presentCapabilities));
@@ -1612,7 +1612,7 @@ tcu::TestStatus queryDevGroupSurfacePresentModesTest(Context &context, Type wsiT
         deviceGroupProps[devGroupIdx].physicalDevices[deviceIdx], &deviceCreateInfo);
     const DeviceInterface &vk = deviceGroup.getDriver();
     presentModeFlags          = reinterpret_cast<VkDeviceGroupPresentModeFlagsKHR *>(buffer);
-    deMemset(buffer, GUARD_VALUE, sizeof(buffer));
+    std::memset(buffer, GUARD_VALUE, sizeof(buffer));
 
     VK_CHECK(vk.getDeviceGroupSurfacePresentModesKHR(deviceGroup, *surface, presentModeFlags));
 
@@ -1640,7 +1640,7 @@ tcu::TestStatus queryDevGroupSurfacePresentModesTest(Context &context, Type wsiT
                 deviceGroupProps[devGroupIdx].physicalDevices[physDevIdx], *surface, &rectCount, nullptr));
             rectanglesBuffer.resize(sizeof(VkRect2D) * rectCount + GUARD_SIZE);
             presentRectangles = reinterpret_cast<VkRect2D *>(rectanglesBuffer.data());
-            deMemset(rectanglesBuffer.data(), GUARD_VALUE, rectanglesBuffer.size());
+            std::memset(rectanglesBuffer.data(), GUARD_VALUE, rectanglesBuffer.size());
 
             VK_CHECK(instHelper.vki.getPhysicalDevicePresentRectanglesKHR(
                 deviceGroupProps[devGroupIdx].physicalDevices[physDevIdx], *surface, &rectCount, presentRectangles));

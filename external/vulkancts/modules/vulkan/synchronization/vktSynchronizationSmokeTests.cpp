@@ -55,6 +55,7 @@
 #include <limits>
 #include <vector>
 #include <sstream>
+#include <cstring>
 
 namespace vkt::synchronization
 {
@@ -301,10 +302,10 @@ static CustomDevice createTestDevice(Context &context, SemaphoreTestConfig &conf
         throw tcu::NotSupportedError(msg.str());
     }
 
-    deMemset(&queueInfo, 0, sizeof(queueInfo));
-    deMemset(&deviceInfo, 0, sizeof(deviceInfo));
+    std::memset(&queueInfo, 0, sizeof(queueInfo));
+    std::memset(&deviceInfo, 0, sizeof(deviceInfo));
 
-    deMemset(&queueInfo, 0xcd, sizeof(queueInfo));
+    std::memset(&queueInfo, 0xcd, sizeof(queueInfo));
     queueInfo.sType            = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
     queueInfo.pNext            = nullptr;
     queueInfo.flags            = (VkDeviceQueueCreateFlags)0u;
@@ -330,7 +331,7 @@ static CustomDevice createTestDevice(Context &context, SemaphoreTestConfig &conf
 
     void *pNext = !useFeatures2 ? nullptr : &physicalDeviceFeatures2;
 
-    deMemset(&deviceInfo, 0xcd, sizeof(deviceInfo));
+    std::memset(&deviceInfo, 0xcd, sizeof(deviceInfo));
     deviceInfo.sType                   = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     deviceInfo.pNext                   = pNext;
     deviceInfo.flags                   = (VkDeviceCreateFlags)0u;
@@ -370,7 +371,7 @@ void createVulkanBuffer(const DeviceInterface &vkd, VkDevice device, Allocator &
 {
     VkBufferCreateInfo bufferCreateParams;
 
-    deMemset(&bufferCreateParams, 0xcd, sizeof(bufferCreateParams));
+    std::memset(&bufferCreateParams, 0xcd, sizeof(bufferCreateParams));
     bufferCreateParams.sType                 = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
     bufferCreateParams.pNext                 = nullptr;
     bufferCreateParams.flags                 = 0;
@@ -393,10 +394,10 @@ void createVulkanBuffer(const DeviceInterface &vkd, VkDevice device, Allocator &
     {
         VkMemoryBarrier barrier;
 
-        deMemcpy(buffer.allocation->getHostPtr(), bufferParameters.memory, (size_t)bufferParameters.size);
+        std::memcpy(buffer.allocation->getHostPtr(), bufferParameters.memory, (size_t)bufferParameters.size);
         flushAlloc(vkd, device, *buffer.allocation);
 
-        deMemset(&barrier, 0xcd, sizeof(barrier));
+        std::memset(&barrier, 0xcd, sizeof(barrier));
         barrier.sType         = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
         barrier.pNext         = nullptr;
         barrier.srcAccessMask = VK_ACCESS_HOST_WRITE_BIT;
@@ -440,7 +441,7 @@ void createVulkanImage(const DeviceInterface &vkd, VkDevice device, Allocator &a
     VkImageCreateInfo imageCreateParams;
     VkImageMemoryBarrier imageBarrier;
 
-    deMemset(&imageCreateParams, 0xcd, sizeof(imageCreateParams));
+    std::memset(&imageCreateParams, 0xcd, sizeof(imageCreateParams));
     imageCreateParams.sType                 = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     imageCreateParams.pNext                 = nullptr;
     imageCreateParams.flags                 = 0;
@@ -473,7 +474,7 @@ void createVulkanImage(const DeviceInterface &vkd, VkDevice device, Allocator &a
     subresourceRange.baseArrayLayer = 0;
     subresourceRange.layerCount     = 1;
 
-    deMemset(&imageViewCreateInfo, 0xcd, sizeof(imageViewCreateInfo));
+    std::memset(&imageViewCreateInfo, 0xcd, sizeof(imageViewCreateInfo));
     imageViewCreateInfo.sType            = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
     imageViewCreateInfo.pNext            = nullptr;
     imageViewCreateInfo.flags            = 0;
@@ -485,7 +486,7 @@ void createVulkanImage(const DeviceInterface &vkd, VkDevice device, Allocator &a
 
     image.imageView = createImageView(vkd, device, &imageViewCreateInfo);
 
-    deMemset(&imageBarrier, 0xcd, sizeof(imageBarrier));
+    std::memset(&imageBarrier, 0xcd, sizeof(imageBarrier));
     imageBarrier.sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
     imageBarrier.pNext               = nullptr;
     imageBarrier.srcAccessMask       = 0;
@@ -542,7 +543,7 @@ void createColorOnlyRenderPass(const DeviceInterface &vkd, VkDevice device,
     subpassDesc.preserveAttachmentCount = 0;
     subpassDesc.pPreserveAttachments    = nullptr;
 
-    deMemset(&renderPassParams, 0xcd, sizeof(renderPassParams));
+    std::memset(&renderPassParams, 0xcd, sizeof(renderPassParams));
     renderPassParams.sType           = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
     renderPassParams.pNext           = nullptr;
     renderPassParams.flags           = 0;
@@ -595,7 +596,7 @@ void createVertexInfo(const vector<VertexDesc> &vertexDesc, vector<VkVertexInput
         bindingId++;
     }
 
-    deMemset(&vertexInputState, 0xcd, sizeof(vertexInputState));
+    std::memset(&vertexInputState, 0xcd, sizeof(vertexInputState));
     vertexInputState.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vertexInputState.pNext                           = nullptr;
     vertexInputState.flags                           = 0u;
@@ -614,7 +615,7 @@ void createCommandBuffer(const DeviceInterface &deviceInterface, const VkDevice 
 
     commandPool = createCommandPool(deviceInterface, device, 0u, queueFamilyNdx);
 
-    deMemset(&commandBufferInfo, 0xcd, sizeof(commandBufferInfo));
+    std::memset(&commandBufferInfo, 0xcd, sizeof(commandBufferInfo));
     commandBufferInfo.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
     commandBufferInfo.pNext              = nullptr;
     commandBufferInfo.commandPool        = commandPool.get();
@@ -633,7 +634,7 @@ void createFences(const DeviceInterface &deviceInterface, VkDevice device, bool 
     VkFenceCreateInfo fenceState;
     VkFenceCreateFlags signalFlag = signaled ? VK_FENCE_CREATE_SIGNALED_BIT : 0;
 
-    deMemset(&fenceState, 0xcd, sizeof(fenceState));
+    std::memset(&fenceState, 0xcd, sizeof(fenceState));
     fenceState.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
     fenceState.pNext = nullptr;
     fenceState.flags = signalFlag;
@@ -683,7 +684,7 @@ void recordRenderPass(const DeviceInterface &deviceInterface, const RenderInfo &
     deviceInterface.cmdDraw(renderInfo.commandBuffer, renderInfo.vertexBufferSize, 1, 0, 0);
     endRenderPass(deviceInterface, renderInfo.commandBuffer);
 
-    deMemset(&renderBarrier, 0xcd, sizeof(renderBarrier));
+    std::memset(&renderBarrier, 0xcd, sizeof(renderBarrier));
     renderBarrier.sType                           = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
     renderBarrier.pNext                           = nullptr;
     renderBarrier.srcAccessMask                   = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
@@ -735,7 +736,7 @@ void copyToCPU(const DeviceInterface &vkd, TransferInfo *transferInfo)
 
     {
         VkBufferMemoryBarrier bufferBarrier;
-        deMemset(&bufferBarrier, 0xcd, sizeof(bufferBarrier));
+        std::memset(&bufferBarrier, 0xcd, sizeof(bufferBarrier));
         bufferBarrier.sType               = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
         bufferBarrier.pNext               = nullptr;
         bufferBarrier.srcAccessMask       = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -947,7 +948,7 @@ void generateWork(TestContext &testContext)
 
     createVertexInfo(vertexDescList, bindingList, attrList, vertexInputState);
 
-    deMemset(&inputAssemblyState, 0xcd, sizeof(inputAssemblyState));
+    std::memset(&inputAssemblyState, 0xcd, sizeof(inputAssemblyState));
     inputAssemblyState.sType                  = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
     inputAssemblyState.pNext                  = nullptr;
     inputAssemblyState.flags                  = 0u;
@@ -966,7 +967,7 @@ void generateWork(TestContext &testContext)
     scissor.extent.width  = testContext.renderDimension.x();
     scissor.extent.height = testContext.renderDimension.y();
 
-    deMemset(&viewportInfo, 0xcd, sizeof(viewportInfo));
+    std::memset(&viewportInfo, 0xcd, sizeof(viewportInfo));
     viewportInfo.sType         = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
     viewportInfo.pNext         = nullptr;
     viewportInfo.flags         = 0;
@@ -975,7 +976,7 @@ void generateWork(TestContext &testContext)
     viewportInfo.scissorCount  = 1;
     viewportInfo.pScissors     = &scissor;
 
-    deMemset(&rasterState, 0xcd, sizeof(rasterState));
+    std::memset(&rasterState, 0xcd, sizeof(rasterState));
     rasterState.sType                   = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
     rasterState.pNext                   = nullptr;
     rasterState.flags                   = 0;
@@ -987,7 +988,7 @@ void generateWork(TestContext &testContext)
     rasterState.depthBiasEnable         = VK_FALSE;
     rasterState.lineWidth               = 1;
 
-    deMemset(&multisampleState, 0xcd, sizeof(multisampleState));
+    std::memset(&multisampleState, 0xcd, sizeof(multisampleState));
     multisampleState.sType                 = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
     multisampleState.pNext                 = nullptr;
     multisampleState.flags                 = 0;
@@ -997,7 +998,7 @@ void generateWork(TestContext &testContext)
     multisampleState.alphaToCoverageEnable = VK_FALSE;
     multisampleState.alphaToOneEnable      = VK_FALSE;
 
-    deMemset(&depthStencilState, 0xcd, sizeof(depthStencilState));
+    std::memset(&depthStencilState, 0xcd, sizeof(depthStencilState));
     depthStencilState.sType                 = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
     depthStencilState.pNext                 = nullptr;
     depthStencilState.flags                 = 0;
@@ -1015,7 +1016,7 @@ void generateWork(TestContext &testContext)
     depthStencilState.front.reference       = 0u;
     depthStencilState.back                  = depthStencilState.front;
 
-    deMemset(&blendAttachment, 0xcd, sizeof(blendAttachment));
+    std::memset(&blendAttachment, 0xcd, sizeof(blendAttachment));
     blendAttachment.blendEnable         = VK_FALSE;
     blendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_ZERO;
     blendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
@@ -1026,7 +1027,7 @@ void generateWork(TestContext &testContext)
     blendAttachment.colorWriteMask =
         VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
 
-    deMemset(&blendState, 0xcd, sizeof(blendState));
+    std::memset(&blendState, 0xcd, sizeof(blendState));
     blendState.sType           = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
     blendState.pNext           = nullptr;
     blendState.flags           = 0;
@@ -1035,7 +1036,7 @@ void generateWork(TestContext &testContext)
     blendState.attachmentCount = 1;
     blendState.pAttachments    = &blendAttachment;
 
-    deMemset(&pipelineLayoutState, 0xcd, sizeof(pipelineLayoutState));
+    std::memset(&pipelineLayoutState, 0xcd, sizeof(pipelineLayoutState));
     pipelineLayoutState.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     pipelineLayoutState.pNext                  = nullptr;
     pipelineLayoutState.flags                  = 0;
@@ -1045,7 +1046,7 @@ void generateWork(TestContext &testContext)
     pipelineLayoutState.pPushConstantRanges    = nullptr;
     layout = createPipelineLayout(deviceInterface, testContext.device, &pipelineLayoutState, nullptr);
 
-    deMemset(&pipelineState, 0xcd, sizeof(pipelineState));
+    std::memset(&pipelineState, 0xcd, sizeof(pipelineState));
     pipelineState.sType               = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
     pipelineState.pNext               = nullptr;
     pipelineState.flags               = 0;
@@ -1066,7 +1067,7 @@ void generateWork(TestContext &testContext)
     pipelineState.basePipelineHandle  = VK_NULL_HANDLE;
     pipelineState.basePipelineIndex   = 0;
 
-    deMemset(&cacheState, 0xcd, sizeof(cacheState));
+    std::memset(&cacheState, 0xcd, sizeof(cacheState));
     cacheState.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO;
     cacheState.pNext = nullptr;
 #ifndef CTS_USES_VULKANSC
@@ -1083,7 +1084,7 @@ void generateWork(TestContext &testContext)
     testContext.pipeline =
         createGraphicsPipeline(deviceInterface, testContext.device, testContext.pipelineCache.get(), &pipelineState);
 
-    deMemset(&fbState, 0xcd, sizeof(fbState));
+    std::memset(&fbState, 0xcd, sizeof(fbState));
     fbState.sType           = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
     fbState.pNext           = nullptr;
     fbState.flags           = 0;
@@ -1097,7 +1098,7 @@ void generateWork(TestContext &testContext)
     testContext.framebuffer = createFramebuffer(deviceInterface, testContext.device, &fbState);
     testContext.imageView   = image.imageView;
 
-    deMemset(&inheritanceInfo, 0xcd, sizeof(inheritanceInfo));
+    std::memset(&inheritanceInfo, 0xcd, sizeof(inheritanceInfo));
     inheritanceInfo.sType                = VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_INFO;
     inheritanceInfo.pNext                = nullptr;
     inheritanceInfo.renderPass           = testContext.renderPass.get();
@@ -1107,7 +1108,7 @@ void generateWork(TestContext &testContext)
     inheritanceInfo.queryFlags           = 0u;
     inheritanceInfo.pipelineStatistics   = 0u;
 
-    deMemset(&commandBufRecordState, 0xcd, sizeof(commandBufRecordState));
+    std::memset(&commandBufRecordState, 0xcd, sizeof(commandBufRecordState));
     commandBufRecordState.sType            = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     commandBufRecordState.pNext            = nullptr;
     commandBufRecordState.flags            = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;

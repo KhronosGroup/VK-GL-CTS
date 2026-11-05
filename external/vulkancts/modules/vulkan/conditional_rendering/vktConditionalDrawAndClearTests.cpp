@@ -34,6 +34,7 @@
 #include "vkTypeUtil.hpp"
 
 #include <bitset>
+#include <cstring>
 
 namespace vkt::conditional
 {
@@ -407,7 +408,7 @@ void ConditionalRenderingBaseTestInstance::createInitBufferWithPredicate(
     void *conditionalRenderingBufferDataPointer =
         static_cast<char *>(buffer->getBoundMemory().getHostPtr()) + m_conditionalRenderingBufferOffset;
 
-    deMemcpy(conditionalRenderingBufferDataPointer, &predicate, static_cast<size_t>(sizeof(uint32_t)));
+    std::memcpy(conditionalRenderingBufferDataPointer, &predicate, static_cast<size_t>(sizeof(uint32_t)));
     flushMappedMemoryRange(m_vkd, m_device, buffer->getBoundMemory().getMemory(), buffer->getBoundMemory().getOffset(),
                            VK_WHOLE_SIZE);
 
@@ -748,7 +749,7 @@ void ConditionalRenderingBaseTestInstance::createVertexBuffer(void)
 
     void *vertexBufferDataPointer = m_vertexBuffer->getBoundMemory().getHostPtr();
 
-    deMemcpy(vertexBufferDataPointer, triangleData, sizeof(triangleData));
+    std::memcpy(vertexBufferDataPointer, triangleData, sizeof(triangleData));
     flushMappedMemoryRange(m_vkd, m_device, m_vertexBuffer->getBoundMemory().getMemory(),
                            m_vertexBuffer->getBoundMemory().getOffset(), VK_WHOLE_SIZE);
 }

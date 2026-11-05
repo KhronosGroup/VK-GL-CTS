@@ -37,6 +37,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 #if (DE_OS != DE_OS_WIN32)
 #include <unistd.h>
@@ -199,11 +200,11 @@ LibDrm::FdPtr AcquireDrmDisplayTestInstance::getDrmFdPtr(void)
     VkPhysicalDeviceProperties2 deviceProperties2;
     VkPhysicalDeviceDrmPropertiesEXT deviceDrmProperties;
 
-    deMemset(&deviceDrmProperties, 0, sizeof(deviceDrmProperties));
+    std::memset(&deviceDrmProperties, 0, sizeof(deviceDrmProperties));
     deviceDrmProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRM_PROPERTIES_EXT;
     deviceDrmProperties.pNext = nullptr;
 
-    deMemset(&deviceProperties2, 0, sizeof(deviceProperties2));
+    std::memset(&deviceProperties2, 0, sizeof(deviceProperties2));
     deviceProperties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     deviceProperties2.pNext = &deviceDrmProperties;
 

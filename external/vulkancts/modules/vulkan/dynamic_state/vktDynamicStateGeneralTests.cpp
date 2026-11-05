@@ -46,6 +46,7 @@
 #include "vkCmdUtil.hpp"
 #include "vkObjUtil.hpp"
 #include "vkBarrierUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -596,7 +597,7 @@ tcu::TestStatus staticStencilMaskZeroProgramsTest(Context &context,
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<vk::VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vbAlloc); // strictly speaking, not needed.
 
     const std::vector<vk::VkImage> framebufferImages{

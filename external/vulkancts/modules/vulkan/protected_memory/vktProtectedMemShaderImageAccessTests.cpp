@@ -45,6 +45,7 @@
 #include "gluTextureTestUtil.hpp"
 
 #include "deRandom.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -1105,9 +1106,9 @@ tcu::TestStatus ImageAccessTestInstance::executeFragmentTest(void)
         vertexBuffer = makeBuffer(ctx, PROTECTION_DISABLED, queueFamilyIndex, vertexBufferSize,
                                   vk::VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, vk::MemoryRequirement::HostVisible);
 
-        deMemcpy(vertexBuffer->getAllocation().getHostPtr(), positions, positionDataSize);
-        deMemcpy(reinterpret_cast<uint8_t *>(vertexBuffer->getAllocation().getHostPtr()) + positionDataSize,
-                 texCoord.data(), textureCoordDataSize);
+        std::memcpy(vertexBuffer->getAllocation().getHostPtr(), positions, positionDataSize);
+        std::memcpy(reinterpret_cast<uint8_t *>(vertexBuffer->getAllocation().getHostPtr()) + positionDataSize,
+                    texCoord.data(), textureCoordDataSize);
         vk::flushAlloc(vk, device, vertexBuffer->getAllocation());
     }
 

@@ -46,6 +46,7 @@
 #include "tcuTestLog.hpp"
 
 #include <string>
+#include <cstring>
 
 using namespace vk;
 
@@ -261,7 +262,7 @@ tcu::TestStatus SampleDrawnCubeFaceTestInstance::iterate(void)
         bindBuffer(vk, device, allocator, *vertexBuffer, MemoryRequirement::HostVisible);
     const VkDeviceSize vertexBufferOffset = 0ull;
 
-    deMemcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], sizeInBytes(vertices));
+    std::memcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], sizeInBytes(vertices));
     flushAlloc(vk, device, *vertexBufferAlloc);
 
     // Create a cubemap image.
@@ -304,7 +305,7 @@ tcu::TestStatus SampleDrawnCubeFaceTestInstance::iterate(void)
         bindBuffer(vk, device, allocator, *uvBuffer, MemoryRequirement::HostVisible);
     const VkDeviceSize uvBufferOffset = 0ull;
 
-    deMemcpy(uvBufferAlloc->getHostPtr(), &uvCoordinates[0], uvCoordinates.size() * sizeof(Vertex));
+    std::memcpy(uvBufferAlloc->getHostPtr(), &uvCoordinates[0], uvCoordinates.size() * sizeof(Vertex));
     flushAlloc(vk, device, *uvBufferAlloc);
 
     // Sampled values will be written to this image.

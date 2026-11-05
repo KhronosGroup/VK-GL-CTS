@@ -39,6 +39,7 @@
 #include <algorithm>
 #include <numeric>
 #include <random>
+#include <cstring>
 
 typedef de::SharedPtr<vk::Unique<vk::VkImage>> VkImageSp;
 typedef de::SharedPtr<vk::Unique<vk::VkImageView>> VkImageViewSp;
@@ -629,7 +630,7 @@ InputAttachmentSparseFillingTestInstance::InputAttachmentSparseFillingTestInstan
         };
 
         VkPipelineColorBlendAttachmentState colorBlendAttachmentState;
-        deMemset(&colorBlendAttachmentState, 0x00, sizeof(VkPipelineColorBlendAttachmentState));
+        std::memset(&colorBlendAttachmentState, 0x00, sizeof(VkPipelineColorBlendAttachmentState));
         colorBlendAttachmentState.colorWriteMask = 0xF;
 
         uint32_t colorAttachmentsCount =
@@ -706,7 +707,7 @@ InputAttachmentSparseFillingTestInstance::InputAttachmentSparseFillingTestInstan
                                      m_vertexBufferAlloc->getOffset()));
 
         // Upload vertex data
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex));
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
     }
 

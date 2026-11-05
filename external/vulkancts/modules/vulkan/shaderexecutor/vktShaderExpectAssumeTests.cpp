@@ -40,6 +40,7 @@
 
 #include <cassert>
 #include <string>
+#include <cstring>
 
 namespace vkt::shaderexecutor
 {
@@ -196,7 +197,7 @@ private:
         VK_CHECK(vk.bindBufferMemory(device, *m_vertexBuffer, m_vertexAlloc->getMemory(), m_vertexAlloc->getOffset()));
 
         /* Load vertices into vertex buffer */
-        deMemcpy(vertexData, vbo.data(), dataSize);
+        std::memcpy(vertexData, vbo.data(), dataSize);
         flushAlloc(vk, device, *m_vertexAlloc);
     }
 
@@ -591,7 +592,7 @@ private:
                                            MemoryRequirement::HostVisible);
 
         void *outputData = m_outputAlloc->getHostPtr();
-        deMemset(outputData, 0, sizeof(outputBufferSize));
+        std::memset(outputData, 0, sizeof(outputBufferSize));
         flushAlloc(m_vk, device, *m_outputAlloc);
 
         VK_CHECK(

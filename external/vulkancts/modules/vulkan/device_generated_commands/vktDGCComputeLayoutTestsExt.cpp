@@ -40,6 +40,7 @@
 #include <memory>
 #include <vector>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -894,7 +895,7 @@ tcu::TestStatus LayoutTestInstance::iterate(void)
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
     std::vector<uint32_t> outputBufferValues(totalInvocations, 0u);
-    deMemcpy(outputBufferData, de::dataOrNull(outputBufferValues), de::dataSize(outputBufferValues));
+    std::memcpy(outputBufferData, de::dataOrNull(outputBufferValues), de::dataSize(outputBufferValues));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Create the descriptor set layout, descriptor set and update it.
@@ -1014,7 +1015,7 @@ tcu::TestStatus LayoutTestInstance::iterate(void)
     auto &indirectCmdsBufferAlloc = indirectCmdsBuffer.getAllocation();
     void *indirectCmdsBufferData  = indirectCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(indirectCmdsBufferData, de::dataOrNull(indirectCommands), de::dataSize(indirectCommands));
+    std::memcpy(indirectCmdsBufferData, de::dataOrNull(indirectCommands), de::dataSize(indirectCommands));
     flushAlloc(ctx.vkd, ctx.device, indirectCmdsBufferAlloc);
 
     // Create a preprocess buffer. Note we need requireNoPendingWrites=false because we're still missing the update() call.
@@ -1103,7 +1104,7 @@ tcu::TestStatus LayoutTestInstance::iterate(void)
 
     // Retrieve output values.
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(de::dataOrNull(outputBufferValues), outputBufferData, de::dataSize(outputBufferValues));
+    std::memcpy(de::dataOrNull(outputBufferValues), outputBufferData, de::dataSize(outputBufferValues));
 
     // Verify results.
     bool fail           = false;

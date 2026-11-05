@@ -40,6 +40,7 @@
 #include <sstream>
 #include <vector>
 #include <iostream>
+#include <cstring>
 
 namespace vkt
 {
@@ -586,7 +587,7 @@ tcu::TestStatus OpacityMicromapInstance::iterate(void)
     }
 
     const auto originsBufferSizeSz = static_cast<size_t>(originsBufferSize);
-    deMemcpy(originsBufferData, origins.data(), originsBufferSizeSz);
+    std::memcpy(originsBufferData, origins.data(), originsBufferSizeSz);
     flushAlloc(vkd, device, originsBufferAlloc);
 
     // Storage buffer for output modes
@@ -595,7 +596,7 @@ tcu::TestStatus OpacityMicromapInstance::iterate(void)
     BufferWithMemory outputModesBuffer(vkd, device, alloc, outputModesBufferInfo, MemoryRequirement::HostVisible);
     auto &outputModesBufferAlloc = outputModesBuffer.getAllocation();
     void *outputModesBufferData  = outputModesBufferAlloc.getHostPtr();
-    deMemset(outputModesBufferData, 0xFF, static_cast<size_t>(outputModesBufferSize));
+    std::memset(outputModesBufferData, 0xFF, static_cast<size_t>(outputModesBufferSize));
     flushAlloc(vkd, device, outputModesBufferAlloc);
 
     // Descriptor set layout.
@@ -711,7 +712,7 @@ tcu::TestStatus OpacityMicromapInstance::iterate(void)
 
     invalidateAlloc(vkd, device, outputModesBufferAlloc);
     DE_ASSERT(de::dataSize(outputData) == outputModesBufferSizeSz);
-    deMemcpy(outputData.data(), outputModesBufferData, outputModesBufferSizeSz);
+    std::memcpy(outputData.data(), outputModesBufferData, outputModesBufferSizeSz);
 
     bool fail = false;
     auto &log = m_context.getTestContext().getLog();

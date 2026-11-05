@@ -40,7 +40,7 @@
  * will fill a supplied 16-byte array with the digest.
  * --------------------------------------------------------------------*/
 #include "vkMd5Sum.hpp"
-#include <deMemory.h>
+#include <cstring>
 
 namespace vk
 {
@@ -195,10 +195,10 @@ void MD5Update(MD5Context *context, const uint8_t *data, std::size_t len)
         t          = 64 - t;
         if (len < t)
         {
-            deMemcpy(p, buf, len);
+            std::memcpy(p, buf, len);
             return;
         }
-        deMemcpy(p, buf, t);
+        std::memcpy(p, buf, t);
         byteReverse(ctx->in, 16);
         MD5Transform(ctx->buf, (uint32_t *)ctx->in);
         buf += t;
@@ -207,14 +207,14 @@ void MD5Update(MD5Context *context, const uint8_t *data, std::size_t len)
     /* Process data in 64-byte chunks */
     while (len >= 64)
     {
-        deMemcpy(ctx->in, buf, 64);
+        std::memcpy(ctx->in, buf, 64);
         byteReverse(ctx->in, 16);
         MD5Transform(ctx->buf, (uint32_t *)ctx->in);
         buf += 64;
         len -= 64;
     }
     /* Handle any remaining bytes of data. */
-    deMemcpy(ctx->in, buf, len);
+    std::memcpy(ctx->in, buf, len);
 }
 
 /*
@@ -238,16 +238,16 @@ void MD5Final(MD5Digest *digest, MD5Context *context)
     if (count < 8)
     {
         /* Two lots of padding:  Pad the first block to 64 bytes */
-        deMemset(p, 0, count);
+        std::memset(p, 0, count);
         byteReverse(ctx->in, 16);
         MD5Transform(ctx->buf, (uint32_t *)ctx->in);
         /* Now fill the next block with 56 bytes */
-        deMemset(ctx->in, 0, 56);
+        std::memset(ctx->in, 0, 56);
     }
     else
     {
         /* Pad block to 56 bytes */
-        deMemset(p, 0, count - 8);
+        std::memset(p, 0, count - 8);
     }
     byteReverse(ctx->in, 14);
     /* Append length in bits and transform */
@@ -255,8 +255,8 @@ void MD5Final(MD5Digest *digest, MD5Context *context)
     ((uint32_t *)ctx->in)[15] = ctx->bits[1];
     MD5Transform(ctx->buf, (uint32_t *)ctx->in);
     byteReverse((uint8_t *)ctx->buf, 4);
-    deMemcpy(digest->a, ctx->buf, 16);
-    deMemset(ctx, 0, sizeof(*ctx)); /* In case it's sensitive */
+    std::memcpy(digest->a, ctx->buf, 16);
+    std::memset(ctx, 0, sizeof(*ctx)); /* In case it's sensitive */
 }
 
 std::string MD5DigestToBase16(const MD5Digest &digest)

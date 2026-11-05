@@ -35,6 +35,7 @@
 
 #include <iostream>
 #include <vector>
+#include <cstring>
 
 namespace vkt::pipeline
 {
@@ -152,7 +153,7 @@ tcu::TestStatus EmptyFSInstance::iterate(void)
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vbAlloc); // strictly speaking, not needed.
 
     // Pipeline layout
@@ -348,7 +349,7 @@ tcu::TestStatus EmptyFSSelectiveDSUpdateInstance::iterate(void)
     const auto vbInfo = makeBufferCreateInfo(vbSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
     BufferWithMemory vertexBuffer(vk, device, allocator, vbInfo, MemoryRequirement::HostVisible);
     const auto vbAlloc = vertexBuffer.getAllocation();
-    deMemcpy(vbAlloc.getHostPtr(), vertices, vbSize);
+    std::memcpy(vbAlloc.getHostPtr(), vertices, vbSize);
     flushAlloc(vk, device, vbAlloc);
 
     // create index buffer for four triangles, each big enough to fill quarter of framebuffer
@@ -373,7 +374,7 @@ tcu::TestStatus EmptyFSSelectiveDSUpdateInstance::iterate(void)
     const auto ibInfo = makeBufferCreateInfo(ibSize, VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
     BufferWithMemory indexBuffer(vk, device, allocator, ibInfo, MemoryRequirement::HostVisible);
     const auto ibAlloc = indexBuffer.getAllocation();
-    deMemcpy(ibAlloc.getHostPtr(), verticesIndex, ibSize);
+    std::memcpy(ibAlloc.getHostPtr(), verticesIndex, ibSize);
     flushAlloc(vk, device, ibAlloc);
 
     // create ssbo buffer; used only for TestType::MaskedSamples

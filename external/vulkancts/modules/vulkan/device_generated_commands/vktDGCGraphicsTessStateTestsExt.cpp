@@ -40,6 +40,7 @@
 #include "deUniquePtr.hpp"
 
 #include <utility>
+#include <cstring>
 
 namespace vkt
 {
@@ -899,7 +900,7 @@ tcu::TestStatus DynamicPCPInstance::iterate(void)
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vbAlloc); // strictly speaking, not needed.
 
     // Push constants.

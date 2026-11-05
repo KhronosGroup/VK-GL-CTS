@@ -46,7 +46,6 @@
 
 #include "deUniquePtr.hpp"
 #include "deStringUtil.hpp"
-#include "deMemory.h"
 #include "deInt32.h"
 #include "deSTLUtil.hpp"
 
@@ -56,6 +55,7 @@
 #include <sstream>
 #include <cstdio>
 #include <cinttypes>
+#include <cstring>
 
 #if (DE_OS == DE_OS_UNIX) || (DE_OS == DE_OS_ANDROID)
 #include <sys/mman.h>
@@ -261,7 +261,7 @@ public:
 
         // Fill entire range
         const uint8_t fillPattern = 0xAB;
-        deMemset(reservedBase, fillPattern, fileSize);
+        std::memset(reservedBase, fillPattern, fileSize);
 
         if (m_params.testUnmapReserve)
         {
@@ -400,9 +400,9 @@ public:
             if (vk.mapMemory2(device, &reMapInfo, &remappedPtr) == VK_SUCCESS && remappedPtr == placedAddr)
             {
                 const uint32_t verifyPattern = 0xCAFEBABE;
-                deMemcpy(remappedPtr, &verifyPattern, sizeof(verifyPattern));
+                std::memcpy(remappedPtr, &verifyPattern, sizeof(verifyPattern));
                 uint32_t readback = 0;
-                deMemcpy(&readback, remappedPtr, sizeof(readback));
+                std::memcpy(&readback, remappedPtr, sizeof(readback));
                 if (readback != verifyPattern)
                     resultCollector.fail("CPU read/write verification via re-mapped VkDeviceMemory failed");
                 else
@@ -767,7 +767,7 @@ public:
         log << tcu::TestLog::Message << "Normal map: address " << mappedPtr << ", size " << alignedMemSize
             << tcu::TestLog::EndMessage;
 
-        deMemset(mappedPtr, 0xCD, alignedMemSize);
+        std::memset(mappedPtr, 0xCD, alignedMemSize);
 
         const VkMemoryUnmapInfoKHR unmapInfo = {
             VK_STRUCTURE_TYPE_MEMORY_UNMAP_INFO_KHR,

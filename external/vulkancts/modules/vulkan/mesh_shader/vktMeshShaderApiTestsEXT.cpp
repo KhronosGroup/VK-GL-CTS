@@ -46,6 +46,7 @@
 #include <algorithm>
 #include <iterator>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -381,11 +382,11 @@ BufferWithMemoryPtr makeStridedBuffer(const DeviceInterface &vkd, VkDevice devic
     char *itr = bufferDataPtr + offset;
     for (const auto &elem : elements)
     {
-        deMemcpy(itr, &elem, sizeof(elem));
+        std::memcpy(itr, &elem, sizeof(elem));
         itr += actualStride;
     }
     if (endPadding > 0u)
-        deMemset(itr, 0xFF, endPadding);
+        std::memset(itr, 0xFF, endPadding);
 
     flushAlloc(vkd, device, bufferAlloc);
 

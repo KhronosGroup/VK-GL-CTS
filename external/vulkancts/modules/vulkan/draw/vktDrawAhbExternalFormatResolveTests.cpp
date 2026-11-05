@@ -38,6 +38,7 @@
 #include "tcuVector.hpp"
 
 #include "deRandom.hpp"
+#include <cstring>
 
 using namespace vkt::ExternalMemoryUtil;
 using namespace vk;
@@ -319,7 +320,7 @@ void AhbExternalFormatResolveTestInstance::renderToExternalFormat(AndroidHardwar
         // Copy vertices
         vk::Allocation &bufferAlloc = m_resources.m_vertexBuffer->getAllocation();
         void *bufferPtr             = bufferAlloc.getHostPtr();
-        deMemcpy(bufferPtr, vertices, sizeof(vertices));
+        std::memcpy(bufferPtr, vertices, sizeof(vertices));
         vk::flushAlloc(vk, device, bufferAlloc);
     }
 

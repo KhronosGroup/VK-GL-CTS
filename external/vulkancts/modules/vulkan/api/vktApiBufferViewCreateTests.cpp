@@ -31,6 +31,7 @@
 #include "vkRefUtil.hpp"
 #include "vktTestCase.hpp"
 #include "vkQueryUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -262,7 +263,7 @@ tcu::TestStatus BufferDedicatedAllocation::createTestBuffer(VkDeviceSize size, V
         return tcu::TestStatus::fail(errorMsg.str());
     }
 
-    deMemset(&memoryProperties, 0, sizeof(memoryProperties));
+    std::memset(&memoryProperties, 0, sizeof(memoryProperties));
     vkInstance.getPhysicalDeviceMemoryProperties(vkPhysicalDevice, &memoryProperties);
 
     if (memReqs.memoryRequirements.memoryTypeBits == 0)

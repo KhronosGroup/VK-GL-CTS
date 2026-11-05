@@ -44,6 +44,7 @@
 
 #include <vector>
 #include <string>
+#include <cstring>
 
 using namespace vk;
 
@@ -215,7 +216,7 @@ tcu::TestStatus TransferQueueInstance::iterate(void)
     {
         fillRandomNoNaN(&randomGen, generatedData.data(), (uint32_t)generatedData.size(), m_params.imageFormat);
         const Allocation &alloc = srcBuffer.getAllocation();
-        deMemcpy(alloc.getHostPtr(), generatedData.data(), generatedData.size());
+        std::memcpy(alloc.getHostPtr(), generatedData.data(), generatedData.size());
         flushAlloc(vk, device, alloc);
     }
 
@@ -279,7 +280,7 @@ tcu::TestStatus TransferQueueInstance::iterate(void)
         std::vector<uint8_t> resultData(pixelDataSize);
         const Allocation &alloc = dstBuffer.getAllocation();
         invalidateAlloc(vk, device, alloc);
-        deMemcpy(resultData.data(), alloc.getHostPtr(), resultData.size());
+        std::memcpy(resultData.data(), alloc.getHostPtr(), resultData.size());
 
         // The Vulkan Specification states that values read from or written to X components are undefined and therefore
         // cannot be checked for equality. Format-aware access ignores those undefined bits.

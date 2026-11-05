@@ -42,6 +42,7 @@
 #include <numeric>
 #include <limits>
 #include <vector>
+#include <cstring>
 
 namespace vkt::robustness
 {
@@ -188,7 +189,7 @@ tcu::TestStatus DrawIndexedInstance::iterate(void)
     const auto vertexBufferInfo =
         makeBufferCreateInfo(vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | commonUsage);
     BufferWithMemory vertexBuffer(vk, *m_device, memAlloc, vertexBufferInfo, memReq);
-    deMemcpy(vertexBuffer.getAllocation().getHostPtr(), vertices.data(), vertices.size() * sizeof(float));
+    std::memcpy(vertexBuffer.getAllocation().getHostPtr(), vertices.data(), vertices.size() * sizeof(float));
     flushAlloc(vk, *m_device, vertexBuffer.getAllocation());
 
     // number of indices that are reachable through the index buffer binding
@@ -219,7 +220,7 @@ tcu::TestStatus DrawIndexedInstance::iterate(void)
     VkDeviceSize indexBufferSize = static_cast<VkDeviceSize>(indexData.second);
     const auto indexBufferInfo = makeBufferCreateInfo(indexBufferSize, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | commonUsage);
     BufferWithMemory indexBuffer(vk, *m_device, memAlloc, indexBufferInfo, memReq);
-    deMemcpy(indexBuffer.getAllocation().getHostPtr(), indexData.first, indexData.second);
+    std::memcpy(indexBuffer.getAllocation().getHostPtr(), indexData.first, indexData.second);
     flushAlloc(vk, *m_device, indexBuffer.getAllocation());
 
     // create indirect buffer
@@ -236,7 +237,7 @@ tcu::TestStatus DrawIndexedInstance::iterate(void)
     BufferWithMemory indirectBuffer(vk, *m_device, memAlloc, indirectBufferInfo, memReq);
     if ((m_params.mode == TM_DRAW_INDEXED_INDIRECT) || (m_params.mode == TM_DRAW_INDEXED_INDIRECT_COUNT))
     {
-        deMemcpy(indirectBuffer.getAllocation().getHostPtr(), &drawIndirectCommand, sizeof(drawIndirectCommand));
+        std::memcpy(indirectBuffer.getAllocation().getHostPtr(), &drawIndirectCommand, sizeof(drawIndirectCommand));
         flushAlloc(vk, *m_device, indirectBuffer.getAllocation());
     }
 
@@ -953,7 +954,7 @@ tcu::TestStatus BindIndexBuffer2Instance::iterate(void)
     const VkBufferCreateInfo vertexBufferInfo =
         makeBufferCreateInfo(vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | commonUsage);
     BufferWithMemory vertexBuffer(vk, device, allocator, vertexBufferInfo, memReq);
-    deMemcpy(vertexBuffer.getAllocation().getHostPtr(), vertices.data(), (size_t)vertexBufferSize);
+    std::memcpy(vertexBuffer.getAllocation().getHostPtr(), vertices.data(), (size_t)vertexBufferSize);
     flushAlloc(vk, device, vertexBuffer.getAllocation());
 
     const uint32_t startOffset  = (uint32_t)m_params.useStartingIndexOffset;
@@ -993,7 +994,7 @@ tcu::TestStatus BindIndexBuffer2Instance::iterate(void)
     // serialize the logical indices into the tested index type
     std::vector<uint8_t> indexBytes(indices.size() * indexSize, 0u);
     if (m_params.indexType == VK_INDEX_TYPE_UINT32)
-        deMemcpy(indexBytes.data(), indices.data(), indices.size() * sizeof(uint32_t));
+        std::memcpy(indexBytes.data(), indices.data(), indices.size() * sizeof(uint32_t));
     else if (m_params.indexType == VK_INDEX_TYPE_UINT8)
     {
         for (size_t i = 0; i < indices.size(); ++i)
@@ -1004,7 +1005,7 @@ tcu::TestStatus BindIndexBuffer2Instance::iterate(void)
         for (size_t i = 0; i < indices.size(); ++i)
         {
             const uint16_t v = static_cast<uint16_t>(indices[i]);
-            deMemcpy(&indexBytes[i * 2], &v, sizeof(v));
+            std::memcpy(&indexBytes[i * 2], &v, sizeof(v));
         }
     }
 
@@ -1012,7 +1013,7 @@ tcu::TestStatus BindIndexBuffer2Instance::iterate(void)
     const VkBufferCreateInfo indexBufferInfo =
         makeBufferCreateInfo(indexBufferSize, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | commonUsage);
     BufferWithMemory indexBuffer(vk, device, allocator, indexBufferInfo, memReq);
-    deMemcpy(indexBuffer.getAllocation().getHostPtr(), indexBytes.data(), size_t(indexBufferSize));
+    std::memcpy(indexBuffer.getAllocation().getHostPtr(), indexBytes.data(), size_t(indexBufferSize));
     flushAlloc(vk, device, indexBuffer.getAllocation());
 
     // create indirect buffer
@@ -1029,7 +1030,7 @@ tcu::TestStatus BindIndexBuffer2Instance::iterate(void)
     BufferWithMemory indirectBuffer(vk, *m_device, allocator, indirectBufferInfo, memReq);
     if ((m_params.mode == TM_DRAW_INDEXED_INDIRECT) || (m_params.mode == TM_DRAW_INDEXED_INDIRECT_COUNT))
     {
-        deMemcpy(indirectBuffer.getAllocation().getHostPtr(), &drawIndirectCommand, indirectBufferSize);
+        std::memcpy(indirectBuffer.getAllocation().getHostPtr(), &drawIndirectCommand, indirectBufferSize);
         flushAlloc(vk, device, indirectBuffer.getAllocation());
     }
 

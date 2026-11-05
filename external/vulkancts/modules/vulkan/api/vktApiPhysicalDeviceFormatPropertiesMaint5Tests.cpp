@@ -29,6 +29,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstring>
 
 using namespace vk;
 
@@ -138,7 +139,7 @@ template <class StructType>
 StructType makeInvalidVulkanStructure(void *pNext = nullptr)
 {
     StructType s;
-    deMemset(&s, 0xFF, (size_t)(sizeof(s)));
+    std::memset(&s, 0xFF, (size_t)(sizeof(s)));
     s.sType = getStructureType<StructType>();
     s.pNext = pNext;
     return s;

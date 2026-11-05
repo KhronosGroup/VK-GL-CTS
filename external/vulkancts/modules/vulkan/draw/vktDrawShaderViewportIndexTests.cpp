@@ -51,6 +51,7 @@
 
 #include <vector>
 #include <memory>
+#include <cstring>
 
 namespace vkt
 {
@@ -684,8 +685,8 @@ public:
             MemoryRequirement::HostVisible);
 
         {
-            deMemcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), &m_vertices[0],
-                     static_cast<std::size_t>(vertexBufferSize));
+            std::memcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), &m_vertices[0],
+                        static_cast<std::size_t>(vertexBufferSize));
             flushAlloc(vk, device, m_vertexBuffer->getBoundMemory());
         }
 
@@ -880,7 +881,7 @@ protected:
 
             // Copy colors and flush allocation.
             auto &colorsBufferAlloc = m_colorsBuffer->getAllocation();
-            deMemcpy(colorsBufferAlloc.getHostPtr(), m_colors.data(), colorsBufferSize);
+            std::memcpy(colorsBufferAlloc.getHostPtr(), m_colors.data(), colorsBufferSize);
             vk::flushAlloc(vk, device, colorsBufferAlloc);
 
             // Descriptor pool.
@@ -963,7 +964,7 @@ tcu::TestStatus testVertexFragmentShader(Context &context, const TestParams &tes
     // Zero buffer.
     {
         const Allocation alloc = colorBuffer->getBoundMemory();
-        deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
+        std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
         flushAlloc(vk, device, alloc);
     }
 
@@ -1030,7 +1031,7 @@ tcu::TestStatus testTessellationShader(Context &context, const TestParams testPa
     // Zero buffer.
     {
         const Allocation alloc = colorBuffer->getBoundMemory();
-        deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
+        std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
         flushAlloc(vk, device, alloc);
     }
 

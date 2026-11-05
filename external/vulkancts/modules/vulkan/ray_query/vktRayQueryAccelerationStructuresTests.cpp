@@ -47,6 +47,7 @@
 #include "tcuImageCompare.hpp"
 #include "tcuFloat.hpp"
 #include "deModularCounter.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -640,7 +641,7 @@ void GraphicsConfiguration::initConfiguration(Context &context, TestParams &test
     VK_CHECK(vkd.bindBufferMemory(device, *vertexBuffer, vertexAlloc->getMemory(), vertexAlloc->getOffset()));
 
     // Upload vertex data
-    deMemcpy(vertexAlloc->getHostPtr(), vertices.data(), vertices.size() * sizeof(tcu::Vec3));
+    std::memcpy(vertexAlloc->getHostPtr(), vertices.data(), vertices.size() * sizeof(tcu::Vec3));
     flushAlloc(vkd, device, *vertexAlloc);
 }
 
@@ -3396,7 +3397,7 @@ tcu::TestStatus RayQueryASDynamicIndexingTestInstance::iterate(void)
     // clear result buffer
     auto &resultBufferAlloc = resultBuffer->getAllocation();
     void *resultBufferPtr   = resultBufferAlloc.getHostPtr();
-    deMemset(resultBufferPtr, 0, static_cast<size_t>(resultBufferSize));
+    std::memset(resultBufferPtr, 0, static_cast<size_t>(resultBufferSize));
     vk::flushAlloc(vkd, device, resultBufferAlloc);
 
     beginCommandBuffer(vkd, *cmdBuffer, 0u);

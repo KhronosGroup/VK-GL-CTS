@@ -51,6 +51,7 @@
 #include "rrRenderer.hpp"
 
 #include "deUniquePtr.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -540,7 +541,7 @@ tcu::TestStatus renderTriangleTest(Context &context)
     endCommandBuffer(vk, *cmdBuf);
 
     // Upload vertex data
-    deMemcpy((int8_t *)vertexBufferMemory->getHostPtr() + vertexBufferMemoryOffset, &vertices[0], sizeof(vertices));
+    std::memcpy((int8_t *)vertexBufferMemory->getHostPtr() + vertexBufferMemoryOffset, &vertices[0], sizeof(vertices));
     flushAlloc(vk, vkDevice, *vertexBufferMemory);
 
     // Submit & wait for completion
@@ -828,7 +829,7 @@ tcu::TestStatus renderTriangleUnusedResolveAttachmentTest(Context &context)
     endCommandBuffer(vk, *cmdBuf);
 
     // Upload vertex data
-    deMemcpy(vertexBufferMemory->getHostPtr(), &vertices[0], sizeof(vertices));
+    std::memcpy(vertexBufferMemory->getHostPtr(), &vertices[0], sizeof(vertices));
     flushAlloc(vk, vkDevice, *vertexBufferMemory);
 
     // Submit & wait for completion

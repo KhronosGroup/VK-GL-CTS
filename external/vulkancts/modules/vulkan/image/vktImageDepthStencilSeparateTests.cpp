@@ -44,6 +44,7 @@
 #include <cstddef>
 #include <memory>
 #include <map>
+#include <cstring>
 
 namespace vkt
 {
@@ -881,7 +882,7 @@ tcu::TestStatus DepthStencilSeparateInstance::iterate(void)
     auto &vertexBufferAlloc = vertexBuffer.getAllocation();
     void *vertexBufferData  = vertexBufferAlloc.getHostPtr();
 
-    deMemcpy(vertexBufferData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vertexBufferData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vertexBufferAlloc);
 
     const std::vector<VkBuffer> vertexBuffers(1u, *vertexBuffer);
@@ -1118,8 +1119,9 @@ tcu::TestStatus DepthStencilSeparateInstance::iterate(void)
     void *preFillDepthBufferData   = preFillDepthBufferAlloc.getHostPtr();
     void *preFillStencilBufferData = preFillStencilBufferAlloc.getHostPtr();
 
-    deMemcpy(preFillDepthBufferData, preFillDepthAccess.getDataPtr(), static_cast<size_t>(depthCopyBufferSize));
-    deMemcpy(preFillStencilBufferData, preFillStencilAccess.getDataPtr(), static_cast<size_t>(stencilCopyBufferSize));
+    std::memcpy(preFillDepthBufferData, preFillDepthAccess.getDataPtr(), static_cast<size_t>(depthCopyBufferSize));
+    std::memcpy(preFillStencilBufferData, preFillStencilAccess.getDataPtr(),
+                static_cast<size_t>(stencilCopyBufferSize));
 
     flushAlloc(ctx.vkd, ctx.device, preFillDepthBufferAlloc);
     flushAlloc(ctx.vkd, ctx.device, preFillStencilBufferAlloc);

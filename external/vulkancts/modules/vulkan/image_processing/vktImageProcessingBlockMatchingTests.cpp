@@ -52,6 +52,7 @@
 #include <cstddef>
 #include <string>
 #include <vector>
+#include <cstring>
 
 using namespace vk;
 using namespace tcu;
@@ -147,11 +148,11 @@ void ImageProcessingBlockMatchTest::checkSupport(Context &context) const
 
     {
         VkPhysicalDeviceImageProcessingPropertiesQCOM imgProcProperties;
-        deMemset(&imgProcProperties, 0, sizeof(imgProcProperties));
+        std::memset(&imgProcProperties, 0, sizeof(imgProcProperties));
         imgProcProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_PROCESSING_PROPERTIES_QCOM;
 
         VkPhysicalDeviceProperties2 properties2;
-        deMemset(&properties2, 0, sizeof(properties2));
+        std::memset(&properties2, 0, sizeof(properties2));
         properties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
         properties2.pNext = &imgProcProperties;
 
@@ -984,7 +985,7 @@ TestStatus ImageProcessingBlockMatchGraphicsTestInstance::iterate(void)
     {
         const auto &vertexAlloc  = m_vertexBuffer->getAllocation();
         const auto vertexDataPtr = reinterpret_cast<char *>(vertexAlloc.getHostPtr()) + vertexAlloc.getOffset();
-        deMemcpy(vertexDataPtr, m_vertexData.data(), static_cast<size_t>(m_vertexBufferSize));
+        std::memcpy(vertexDataPtr, m_vertexData.data(), static_cast<size_t>(m_vertexBufferSize));
         flushAlloc(vkd, device, vertexAlloc);
     }
 

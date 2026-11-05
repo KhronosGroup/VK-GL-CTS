@@ -47,6 +47,7 @@
 #include <cmath>
 #include <set>
 #include <map>
+#include <cstring>
 
 using namespace vk;
 
@@ -657,8 +658,8 @@ tcu::TestStatus LRZTestInstance::iterate(void)
 
     // store expected results for even and odd rows in compute buffer
     const VkDeviceSize vec4Size = sizeof(tcu::Vec4);
-    deMemcpy(outBufferData, expectedEven.getPtr(), vec4Size);
-    deMemcpy(outBufferData + 4, expectedOdd.getPtr(), vec4Size);
+    std::memcpy(outBufferData, expectedEven.getPtr(), vec4Size);
+    std::memcpy(outBufferData + 4, expectedOdd.getPtr(), vec4Size);
 
     // at the end of compute buffer we store a flag that indicates if test passed;
     // if compute shader writes 1 to this flag, it means that rendered image was incorrect

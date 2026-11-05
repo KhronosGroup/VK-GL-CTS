@@ -43,6 +43,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -418,7 +419,7 @@ std::vector<float> readFloatArray(const int count, const void *memory)
     if (count != 0)
     {
         const float *pFloatData = reinterpret_cast<const float *>(static_cast<const uint8_t *>(memory));
-        deMemcpy(&results[0], pFloatData, sizeof(float) * count);
+        std::memcpy(&results[0], pFloatData, sizeof(float) * count);
     }
 
     return results;
@@ -673,7 +674,7 @@ tcu::TestStatus test(Context &context, TestParams testParams)
         {
             const Allocation &alloc = resultBuffer.getAllocation();
 
-            deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(resultBufferSizeBytes));
+            std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(resultBufferSizeBytes));
             flushAlloc(vk, device, alloc);
         }
 
@@ -681,7 +682,7 @@ tcu::TestStatus test(Context &context, TestParams testParams)
         {
             const Allocation &alloc = counterBuffer.getAllocation();
 
-            deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(counterBufferSizeBytes));
+            std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(counterBufferSizeBytes));
             flushAlloc(vk, device, alloc);
         }
 

@@ -45,6 +45,7 @@
 #include <array>
 #include <sstream>
 #include <memory>
+#include <cstring>
 
 namespace vkt
 {
@@ -168,9 +169,9 @@ public:
         const uint32_t fillValue = ((condValue != 0u) ? 0u : 1u);
         uint8_t *hostPtr         = reinterpret_cast<uint8_t *>(allocation->getHostPtr());
 
-        deMemset(hostPtr, 0, static_cast<size_t>(actualMemReqs.size));
-        deMemcpy(hostPtr + bindOffset, &fillValue, sizeof(fillValue));
-        deMemcpy(hostPtr + bindOffset + condOffset, &condValue, sizeof(condValue));
+        std::memset(hostPtr, 0, static_cast<size_t>(actualMemReqs.size));
+        std::memcpy(hostPtr + bindOffset, &fillValue, sizeof(fillValue));
+        std::memcpy(hostPtr + bindOffset + condOffset, &condValue, sizeof(condValue));
 
         m_buffer     = buffer;
         m_allocation = allocation;
@@ -241,7 +242,7 @@ std::unique_ptr<BufferWithMemory> makeIndirectBuffer(const DeviceInterface &vkd,
     auto &allocation = buffer->getAllocation();
     void *dataPtr    = allocation.getHostPtr();
 
-    deMemcpy(dataPtr, &data, sizeof(data));
+    std::memcpy(dataPtr, &data, sizeof(data));
     flushAlloc(vkd, device, allocation);
 
     return buffer;

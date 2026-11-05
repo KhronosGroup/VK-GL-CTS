@@ -49,6 +49,7 @@
 
 #include <string>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -443,7 +444,7 @@ tcu::TestStatus DrawTestInstance::iterate(void)
                                               m_context.getDefaultAllocator(), MemoryRequirement::HostVisible);
         uint8_t *ptr = reinterpret_cast<uint8_t *>(vertexBuffer->getBoundMemory().getHostPtr());
 
-        deMemcpy(ptr, vertices, static_cast<size_t>(dataSize));
+        std::memcpy(ptr, vertices, static_cast<size_t>(dataSize));
         flushMappedMemoryRange(vk, device, vertexBuffer->getBoundMemory().getMemory(),
                                vertexBuffer->getBoundMemory().getOffset(), VK_WHOLE_SIZE);
     }
@@ -455,7 +456,7 @@ tcu::TestStatus DrawTestInstance::iterate(void)
                                             m_context.getDefaultAllocator(), MemoryRequirement::HostVisible);
         uint8_t *ptr = reinterpret_cast<uint8_t *>(ssboBuffer->getBoundMemory().getHostPtr());
 
-        deMemset(ptr, 0, static_cast<size_t>(dataSize));
+        std::memset(ptr, 0, static_cast<size_t>(dataSize));
         flushMappedMemoryRange(vk, device, ssboBuffer->getBoundMemory().getMemory(),
                                ssboBuffer->getBoundMemory().getOffset(), VK_WHOLE_SIZE);
     }

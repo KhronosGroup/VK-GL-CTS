@@ -46,6 +46,7 @@
 
 #include "deUniquePtr.hpp"
 #include "deSharedPtr.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -821,7 +822,7 @@ tcu::TestStatus UserDefinedIOTestInstance::iterate(void)
     {
         const Allocation &alloc = vertexBuffer.getAllocation();
 
-        deMemcpy(alloc.getHostPtr(), &attributes[0], static_cast<std::size_t>(vertexDataSizeBytes));
+        std::memcpy(alloc.getHostPtr(), &attributes[0], static_cast<std::size_t>(vertexDataSizeBytes));
         flushAlloc(vk, device, alloc);
     }
 
@@ -836,7 +837,7 @@ tcu::TestStatus UserDefinedIOTestInstance::iterate(void)
     {
         const Allocation &alloc = resultBuffer.getAllocation();
 
-        deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(resultBufferSizeBytes));
+        std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(resultBufferSizeBytes));
         flushAlloc(vk, device, alloc);
     }
 

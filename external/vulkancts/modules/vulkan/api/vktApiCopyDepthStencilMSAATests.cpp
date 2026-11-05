@@ -22,6 +22,7 @@
  *//*--------------------------------------------------------------------*/
 
 #include "vktApiCopyDepthStencilMSAATests.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -370,7 +371,7 @@ tcu::TestStatus DepthStencilMSAA::iterate(void)
                                          vertexBufferAlloc->getOffset()));
 
             // Load vertices into vertex buffer.
-            deMemcpy(vertexBufferAlloc->getHostPtr(), vertices.data(), (size_t)vertexDataSize);
+            std::memcpy(vertexBufferAlloc->getHostPtr(), vertices.data(), (size_t)vertexDataSize);
             flushAlloc(vk, vkDevice, *vertexBufferAlloc);
         }
 
@@ -877,7 +878,8 @@ tcu::TestStatus DepthStencilMSAA::checkCopyResults(VkCommandBuffer cmdBuffer,
     const BufferWithMemory vertexBuffer(vkd, device, alloc, vertexBufferInfo, MemoryRequirement::HostVisible);
     const VkDeviceSize vertexBufferOffset = 0ull;
 
-    deMemcpy(vertexBuffer.getAllocation().getHostPtr(), fullScreenQuad.data(), static_cast<size_t>(vertexBufferSize));
+    std::memcpy(vertexBuffer.getAllocation().getHostPtr(), fullScreenQuad.data(),
+                static_cast<size_t>(vertexBufferSize));
     flushAlloc(vkd, device, vertexBuffer.getAllocation());
 
     // Graphics pipeline.
@@ -946,8 +948,8 @@ tcu::TestStatus DepthStencilMSAA::checkCopyResults(VkCommandBuffer cmdBuffer,
     invalidateAlloc(vkd, device, bufferCopiedAlloc);
     std::vector<float> outputOriginal(bufferCount, 0);
     std::vector<float> outputCopied(bufferCount, 0);
-    deMemcpy(outputOriginal.data(), bufferOriginalAlloc.getHostPtr(), static_cast<size_t>(bufferSize));
-    deMemcpy(outputCopied.data(), bufferCopiedAlloc.getHostPtr(), static_cast<size_t>(bufferSize));
+    std::memcpy(outputOriginal.data(), bufferOriginalAlloc.getHostPtr(), static_cast<size_t>(bufferSize));
+    std::memcpy(outputCopied.data(), bufferCopiedAlloc.getHostPtr(), static_cast<size_t>(bufferSize));
 
     auto &log = m_context.getTestContext().getLog();
     log << tcu::TestLog::Message << "Verifying intermediate multisample copy results" << tcu::TestLog::EndMessage;

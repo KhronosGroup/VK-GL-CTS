@@ -50,6 +50,7 @@
 #include <algorithm>
 #include <iterator>
 #include <map>
+#include <cstring>
 
 namespace vkt
 {
@@ -106,11 +107,11 @@ std::vector<ModifierProps> getDrmFormatModifiers(const InstanceInterface &vki, V
                                                  VkFormat format)
 {
     ModifierList modifierProperties;
-    deMemset(&modifierProperties, 0, sizeof(modifierProperties));
+    std::memset(&modifierProperties, 0, sizeof(modifierProperties));
 
     modifierProperties.sType = modifierListSType;
     VkFormatProperties2 formatProperties;
-    deMemset(&formatProperties, 0, sizeof(formatProperties));
+    std::memset(&formatProperties, 0, sizeof(formatProperties));
 
     std::vector<ModifierProps> drmFormatModifiers;
     formatProperties.sType = VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2;
@@ -207,7 +208,7 @@ VkImageDrmFormatModifierPropertiesEXT getDrmFormatModifierProperties(const Devic
                                                                      const VkImage image)
 {
     VkImageDrmFormatModifierPropertiesEXT properties;
-    deMemset(&properties, 0, sizeof(properties));
+    std::memset(&properties, 0, sizeof(properties));
     properties.sType = VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_PROPERTIES_EXT;
 
     VK_CHECK(vkd.getImageDrmFormatModifierPropertiesEXT(device, image, &properties));
@@ -770,7 +771,7 @@ tcu::TestStatus createImageModifierExplicitCase(Context &context, const VkFormat
             VkImageSubresource imageSubresource;
             VkSubresourceLayout subresourceLayout;
 
-            deMemset(&imageSubresource, 0, sizeof(imageSubresource));
+            std::memset(&imageSubresource, 0, sizeof(imageSubresource));
 
             imageSubresource.aspectMask = VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT << i;
 
@@ -984,7 +985,7 @@ bool exportImportMemoryExplicitModifiersCase(Context &context, const QueueData &
         VkImageSubresource imageSubresource;
         VkSubresourceLayout subresourceLayout;
 
-        deMemset(&imageSubresource, 0, sizeof(imageSubresource));
+        std::memset(&imageSubresource, 0, sizeof(imageSubresource));
 
         imageSubresource.aspectMask = VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT << i;
 
@@ -1363,7 +1364,7 @@ bool exportImportMemoryExplicitModifiersWithSuballocationCase(Context &context, 
         VkImageSubresource imageSubresource;
         VkSubresourceLayout subresourceLayout;
 
-        deMemset(&imageSubresource, 0, sizeof(imageSubresource));
+        std::memset(&imageSubresource, 0, sizeof(imageSubresource));
 
         imageSubresource.aspectMask = VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT << i;
 

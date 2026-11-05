@@ -36,6 +36,7 @@
 
 #include <vector>
 #include <iostream>
+#include <cstring>
 
 namespace vkt
 {
@@ -255,7 +256,7 @@ tcu::TestStatus NonUniformArgsInstance::iterate(void)
     auto &outputBufferAlloc = outputBuffer.getAllocation();
 
     // Fill output buffer with an initial invalid value.
-    deMemset(outputBufferAlloc.getHostPtr(), 42, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBufferAlloc.getHostPtr(), 42, static_cast<size_t>(outputBufferSize));
     flushAlloc(vkd, device, outputBufferAlloc);
 
     // Descriptor set layout and pipeline layout.
@@ -334,7 +335,7 @@ tcu::TestStatus NonUniformArgsInstance::iterate(void)
             ((m_params.missCause == MissCause::CULL_MASK) ? kBadCullMask : kGoodCullMask),
         };
 
-        deMemcpy(inputBufferAlloc.getHostPtr(), &argsBufferData, sizeof(argsBufferData));
+        std::memcpy(inputBufferAlloc.getHostPtr(), &argsBufferData, sizeof(argsBufferData));
         flushAlloc(vkd, device, inputBufferAlloc);
     }
 
@@ -355,7 +356,7 @@ tcu::TestStatus NonUniformArgsInstance::iterate(void)
     // Check output value.
     invalidateAlloc(vkd, device, outputBufferAlloc);
     uint32_t outputVal = std::numeric_limits<uint32_t>::max();
-    deMemcpy(&outputVal, outputBufferAlloc.getHostPtr(), sizeof(outputVal));
+    std::memcpy(&outputVal, outputBufferAlloc.getHostPtr(), sizeof(outputVal));
     const auto expectedVal = ((m_params.missCause == MissCause::NONE) ? 1u : 0u);
 
     std::ostringstream msg;

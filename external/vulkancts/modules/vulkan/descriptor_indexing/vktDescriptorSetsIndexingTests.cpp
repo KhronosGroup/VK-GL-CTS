@@ -56,6 +56,7 @@
 #include "deRandom.hpp"
 #include "deMath.h"
 #include "deStringUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -413,7 +414,7 @@ void DescriptorEnumerator::init(const vkt::Context &context, uint32_t vertexCoun
     }
 
     bufferSize = ut::createBufferAndBind(buffer, context, VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT, dataSize);
-    deMemcpy(buffer->alloc->getHostPtr(), data.data(), static_cast<size_t>(dataSize));
+    std::memcpy(buffer->alloc->getHostPtr(), data.data(), static_cast<size_t>(dataSize));
     vk::flushAlloc(context.getDeviceInterface(), context.getDevice(), *buffer->alloc);
 
     const VkBufferViewCreateInfo bufferViewCreateInfo = {
@@ -644,7 +645,7 @@ void CommonDescriptorInstance::createVertexAttributeBuffer(ut::BufferHandleAlloc
 
     VkDeviceSize deviceSize = ut::createBufferAndBind(buffer, m_context, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, dataSize);
 
-    deMemcpy(buffer->alloc->getHostPtr(), data.data(), static_cast<size_t>(deviceSize));
+    std::memcpy(buffer->alloc->getHostPtr(), data.data(), static_cast<size_t>(deviceSize));
 
     vk::flushAlloc(m_vki, m_vkd, *buffer->alloc);
 }
@@ -3013,7 +3014,7 @@ void StorageBufferInstance::createAndPopulateDescriptors(IterateCommonVariables 
         data.cnew                    = vertexStores ? m_clearColor : color;
         data.cold                    = color;
 
-        deMemcpy(buffer + info.offset, &data, sizeof(data));
+        std::memcpy(buffer + info.offset, &data, sizeof(data));
     }
     vk::flushAlloc(m_vki, m_vkd, *variables.descriptorsBuffer->alloc);
 
@@ -3048,7 +3049,7 @@ bool StorageBufferInstance::verifyVertexWriteResults(IterateCommonVariables &var
         const tcu::Vec4 referenceValue(component, component, component, 1.0f);
 
         VkDescriptorBufferInfo &info = variables.descriptorsBufferInfos[primeIdx];
-        deMemcpy(&data, buffer + info.offset, sizeof(data));
+        std::memcpy(&data, buffer + info.offset, sizeof(data));
         const tcu::Vec4 realValue = data.cnew;
 
         const tcu::Vec4 diff = tcu::absDiff(referenceValue, realValue);
@@ -3097,7 +3098,7 @@ void UniformBufferInstance::createAndPopulateDescriptors(IterateCommonVariables 
         const float component        = m_colorScheme[infoIdx % m_schemeSize];
         VkDescriptorBufferInfo &info = variables.descriptorsBufferInfos[infoIdx];
         data.c                       = tcu::Vec4(component, component, component, 1.0f);
-        deMemcpy(buffer + info.offset, &data, sizeof(data));
+        std::memcpy(buffer + info.offset, &data, sizeof(data));
     }
     vk::flushAlloc(m_vki, m_vkd, *variables.descriptorsBuffer->alloc);
 

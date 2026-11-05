@@ -60,6 +60,7 @@
 #include <memory>
 #include <set>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -172,7 +173,7 @@ void maybeMangleShaderModuleId(ShaderModuleId &moduleId, UseModuleCase moduleUse
 {
     if (moduleUse == UseModuleCase::ALL_ZEROS || moduleUse == UseModuleCase::ALL_ONES)
     {
-        deMemset(moduleId.data(), ((moduleUse == UseModuleCase::ALL_ZEROS) ? 0 : 0xFF), de::dataSize(moduleId));
+        std::memset(moduleId.data(), ((moduleUse == UseModuleCase::ALL_ZEROS) ? 0 : 0xFF), de::dataSize(moduleId));
     }
     else if (moduleUse == UseModuleCase::PSEUDORANDOM_ID)
     {
@@ -890,14 +891,14 @@ tcu::TestStatus constantAlgorithmUUIDCase(Context &context)
 
     const auto uuidSize = static_cast<size_t>(VK_UUID_SIZE);
 
-    if (deMemCmp(properties1.shaderModuleIdentifierAlgorithmUUID, properties2.shaderModuleIdentifierAlgorithmUUID,
-                 uuidSize) != 0)
+    if (std::memcmp(properties1.shaderModuleIdentifierAlgorithmUUID, properties2.shaderModuleIdentifierAlgorithmUUID,
+                    uuidSize) != 0)
         return tcu::TestStatus::fail("shaderModuleIdentifierAlgorithmUUID not constant accross calls");
 
     uint8_t nullUUID[uuidSize];
-    deMemset(nullUUID, 0, uuidSize);
+    std::memset(nullUUID, 0, uuidSize);
 
-    if (deMemCmp(properties1.shaderModuleIdentifierAlgorithmUUID, nullUUID, uuidSize) == 0)
+    if (std::memcmp(properties1.shaderModuleIdentifierAlgorithmUUID, nullUUID, uuidSize) == 0)
         return tcu::TestStatus(QP_TEST_RESULT_QUALITY_WARNING, "shaderModuleIdentifierAlgorithmUUID is all zeros");
 
     return tcu::TestStatus::pass("Pass");
@@ -2113,8 +2114,8 @@ tcu::TestStatus CreateAndUseIdsInstance::iterate(void)
     auto &uniformBufferAlloc = uniformBuffer.getAllocation();
     void *uniformBufferData  = uniformBufferAlloc.getHostPtr();
 
-    deMemset(storageBufferData, 0, static_cast<size_t>(storageBufferSize));
-    deMemset(uniformBufferData, 0, static_cast<size_t>(uniformBufferSize));
+    std::memset(storageBufferData, 0, static_cast<size_t>(storageBufferSize));
+    std::memset(uniformBufferData, 0, static_cast<size_t>(uniformBufferSize));
     flushAlloc(vkd, device, storageBufferAlloc);
     flushAlloc(vkd, device, uniformBufferAlloc);
 
@@ -2317,7 +2318,7 @@ tcu::TestStatus CreateAndUseIdsInstance::iterate(void)
         VkPipelineMultisampleStateCreateInfo multisampleState         = initVulkanStructure();
         multisampleState.rasterizationSamples                         = VK_SAMPLE_COUNT_1_BIT;
         VkPipelineColorBlendAttachmentState colorBlendAttachmentState;
-        deMemset(&colorBlendAttachmentState, 0, sizeof(colorBlendAttachmentState));
+        std::memset(&colorBlendAttachmentState, 0, sizeof(colorBlendAttachmentState));
         colorBlendAttachmentState.colorWriteMask =
             (VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT);
         const VkPipelineColorBlendStateCreateInfo colorBlendState = {
@@ -3188,7 +3189,7 @@ tcu::TestStatus CreateAndUseIdsInstance::iterate(void)
     {
         invalidateAlloc(vkd, device, storageBufferAlloc);
         std::vector<uint32_t> outputData(stagesCount, 0u);
-        deMemcpy(outputData.data(), storageBufferData, de::dataSize(outputData));
+        std::memcpy(outputData.data(), storageBufferData, de::dataSize(outputData));
 
         for (size_t stageIdx = 0u; stageIdx < stagesCount; ++stageIdx)
         {
@@ -3553,7 +3554,7 @@ tcu::TestStatus HLSLTessellationInstance::iterate(void)
     VkPipelineMultisampleStateCreateInfo multisampleState         = initVulkanStructure();
     multisampleState.rasterizationSamples                         = VK_SAMPLE_COUNT_1_BIT;
     VkPipelineColorBlendAttachmentState colorBlendAttachmentState;
-    deMemset(&colorBlendAttachmentState, 0, sizeof(colorBlendAttachmentState));
+    std::memset(&colorBlendAttachmentState, 0, sizeof(colorBlendAttachmentState));
     colorBlendAttachmentState.colorWriteMask =
         (VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT);
     const VkPipelineColorBlendStateCreateInfo colorBlendState = {

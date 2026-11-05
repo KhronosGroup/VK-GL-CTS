@@ -51,6 +51,7 @@
 #include <limits>
 #include <memory>
 #include <map>
+#include <cstring>
 
 namespace vkt::TransformFeedback
 {
@@ -790,9 +791,9 @@ void fillBuffer(const DeviceInterface &vk, const VkDevice device, Allocation &bu
 
     DE_ASSERT(bufferSize >= dataSize);
 
-    deMemcpy(&dataVec[0], data, static_cast<uint32_t>(dataSize));
+    std::memcpy(&dataVec[0], data, static_cast<size_t>(dataSize));
 
-    deMemcpy(bufferAlloc.getHostPtr(), &dataVec[0], dataVec.size());
+    std::memcpy(bufferAlloc.getHostPtr(), &dataVec[0], dataVec.size());
     VK_CHECK(vk.flushMappedMemoryRanges(device, 1u, &memRange));
 }
 
@@ -875,8 +876,8 @@ TransformFeedbackTestInstance::TransformFeedbackTestInstance(Context &context, c
 {
     VkPhysicalDeviceProperties2 deviceProperties2;
 
-    deMemset(&deviceProperties2, 0, sizeof(deviceProperties2));
-    deMemset(&m_transformFeedbackProperties, 0, sizeof(m_transformFeedbackProperties));
+    std::memset(&deviceProperties2, 0, sizeof(deviceProperties2));
+    std::memset(&m_transformFeedbackProperties, 0, sizeof(m_transformFeedbackProperties));
 
     deviceProperties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     deviceProperties2.pNext = &m_transformFeedbackProperties;
@@ -2380,7 +2381,7 @@ bool TransformFeedbackStreamsTestInstance::verifyImage(const VkFormat imageForma
                                          y + (referenceImage.getHeight() * 3) / 4 - 1);
     }
 
-    if (deMemCmp(resultData, referenceAccess.getDataPtr(), dataSize) != 0)
+    if (std::memcmp(resultData, referenceAccess.getDataPtr(), dataSize) != 0)
     {
         const tcu::ConstPixelBufferAccess resultImage(textureFormat, size.width, size.height, 1, resultData);
         bool ok;
@@ -2533,7 +2534,7 @@ bool TransformFeedbackIndirectDrawTestInstance::verifyImage(const VkFormat image
     else
         tcu::clear(referenceAccess, white);
 
-    if (deMemCmp(resultData, referenceAccess.getDataPtr(), dataSize) != 0)
+    if (std::memcmp(resultData, referenceAccess.getDataPtr(), dataSize) != 0)
     {
         const tcu::ConstPixelBufferAccess resultImage(textureFormat, size.width, size.height, 1, resultData);
         bool ok;
@@ -2873,7 +2874,7 @@ tcu::TestStatus TransformFeedbackBackwardDependencyTestInstance::iterate(void)
         auto &indirectBufferAlloc = indirectBuffer->getAllocation();
         void *indirectBufferData  = indirectBufferAlloc.getHostPtr();
 
-        deMemcpy(indirectBufferData, de::dataOrNull(indirectCommands), de::dataSize(indirectCommands));
+        std::memcpy(indirectBufferData, de::dataOrNull(indirectCommands), de::dataSize(indirectCommands));
         flushAlloc(vk, device, indirectBufferAlloc);
     }
 
@@ -3165,7 +3166,7 @@ tcu::TestStatus TransformFeedbackQueryTestInstance::iterate(void)
         else
         {
             invalidateAlloc(vk, device, *queryPoolResultsBufferAlloc);
-            deMemcpy(queryData.data(), queryPoolResultsBufferAlloc->getHostPtr(), queryData.size());
+            std::memcpy(queryData.data(), queryPoolResultsBufferAlloc->getHostPtr(), queryData.size());
         }
 
         // Query results not available
@@ -3832,7 +3833,7 @@ tcu::TestStatus TransformFeedbackHolesInstance::iterate(void)
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vbAlloc);
 
     // XFB buffer. When using an extra draw, leave space for a possible second draw (NB: but it should not be recorded, see below).
@@ -3844,7 +3845,7 @@ tcu::TestStatus TransformFeedbackHolesInstance::iterate(void)
     void *xfbBufferData        = xfbBufferAlloc.getHostPtr();
     const auto xfbBufferOffset = static_cast<VkDeviceSize>(0);
 
-    deMemset(xfbBufferData, 0, static_cast<size_t>(xfbBufferSize));
+    std::memset(xfbBufferData, 0, static_cast<size_t>(xfbBufferSize));
     flushAlloc(ctx.vkd, ctx.device, xfbBufferAlloc);
 
     // Push constants.
@@ -3926,7 +3927,7 @@ tcu::TestStatus TransformFeedbackHolesInstance::iterate(void)
         {
             const auto vertexDataPtr = dataPtr + (vertIdx * xfbChunkSize) + (drawIdx * vertices.size() * xfbChunkSize);
             tcu::Vec3 vertValues(0.0f, 0.0f, 0.0f);
-            deMemcpy(&vertValues, vertexDataPtr, sizeof(vertValues));
+            std::memcpy(&vertValues, vertexDataPtr, sizeof(vertValues));
 
             if (vertValues != refValues)
             {
@@ -3983,7 +3984,7 @@ tcu::TestStatus TransformFeedbackMaxOutputComponentsInstance::iterate(void)
     void *xfbBufferData        = xfbBufferAlloc.getHostPtr();
     const auto xfbBufferOffset = static_cast<VkDeviceSize>(0);
 
-    deMemset(xfbBufferData, 0, static_cast<size_t>(xfbBufferSize));
+    std::memset(xfbBufferData, 0, static_cast<size_t>(xfbBufferSize));
     flushAlloc(ctx.vkd, ctx.device, xfbBufferAlloc);
 
     // Vertex buffer
@@ -3994,7 +3995,7 @@ tcu::TestStatus TransformFeedbackMaxOutputComponentsInstance::iterate(void)
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vbAlloc); // strictly speaking, not needed.
 
     const auto pipelineLayout = vk::makePipelineLayout(ctx.vkd, ctx.device);
@@ -4068,7 +4069,7 @@ tcu::TestStatus TransformFeedbackMaxOutputComponentsInstance::iterate(void)
                 const auto bufferOffset = sizeof(float) * valIdx;
 
                 float result = 0.0f;
-                deMemcpy(&result, xfbValues + bufferOffset, sizeof(float));
+                std::memcpy(&result, xfbValues + bufferOffset, sizeof(float));
 
                 if (result != expectedVal)
                 {

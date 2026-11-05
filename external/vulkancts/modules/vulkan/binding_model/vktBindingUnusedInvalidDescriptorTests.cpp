@@ -42,6 +42,7 @@
 
 #include "vkImageWithMemory.hpp"
 #include "vkBufferWithMemory.hpp"
+#include <cstring>
 
 using namespace vk;
 
@@ -539,7 +540,7 @@ public:
         {
             tcu::Vec4 color(0.5f, 0.5f, 0.5f, 0.5f);
 
-            deMemcpy(m_allocation->getHostPtr(), &color, sizeof(color));
+            std::memcpy(m_allocation->getHostPtr(), &color, sizeof(color));
 
             flushAlloc(vk, device, *m_allocation.get());
         }

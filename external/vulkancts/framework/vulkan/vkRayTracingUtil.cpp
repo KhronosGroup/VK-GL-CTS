@@ -41,6 +41,7 @@
 #include <map>
 
 #include "spirv/unified1/spirv.hpp11"
+#include <cstring>
 
 namespace vk
 {
@@ -494,7 +495,7 @@ static inline VkAccelerationStructureGeometryDataKHR makeVkAccelerationStructure
 {
     VkAccelerationStructureGeometryDataKHR result;
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.triangles = triangles;
 
@@ -506,7 +507,7 @@ static inline VkAccelerationStructureGeometryDataKHR makeVkAccelerationStructure
 {
     VkAccelerationStructureGeometryDataKHR result;
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.aabbs = aabbs;
 
@@ -518,7 +519,7 @@ static inline VkAccelerationStructureGeometryDataKHR makeVkAccelerationStructure
 {
     VkAccelerationStructureGeometryDataKHR result;
 
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     result.instances = instances;
 
@@ -792,7 +793,7 @@ uint64_t SerialStorage::getDeserializedSize()
 
     DE_ASSERT(sizeof(result) == DESERIALIZED_SIZE_SIZE);
 
-    deMemcpy(&result, startPtr + DESERIALIZED_SIZE_OFFSET, sizeof(result));
+    std::memcpy(&result, startPtr + DESERIALIZED_SIZE_OFFSET, sizeof(result));
 
     return result;
 }
@@ -1025,7 +1026,7 @@ void updateVertexBuffer(const DeviceInterface &vk, const VkDevice device,
 
         bufferOffset += geometryMinAlign;
 
-        deMemcpy(&bufferStart[bufferOffset], geometryPtr, geometryPtrSize - geometryMinAlign);
+        std::memcpy(&bufferStart[bufferOffset], geometryPtr, geometryPtrSize - geometryMinAlign);
 
         bufferOffset += deAlignSize(geometryPtrSize, geometryVertexAlign);
     }
@@ -1081,13 +1082,13 @@ void updateRadiusBuffer(const DeviceInterface &vk, const VkDevice device,
             if (geometriesData[geometryNdx]->getRadiusFormat() == VK_FORMAT_R32_SFLOAT)
             {
                 const void *radiusPtr = geometriesData[geometryNdx]->getRadiusPointer();
-                deMemcpy(&bufferStart[bufferOffset], radiusPtr, radiusPtrSize);
+                std::memcpy(&bufferStart[bufferOffset], radiusPtr, radiusPtrSize);
             }
             else if (geometriesData[geometryNdx]->getRadiusFormat() == VK_FORMAT_R16_SFLOAT)
             {
                 geometriesData[geometryNdx]->addRadius16();
                 const void *radiusPtr16 = geometriesData[geometryNdx]->getRadiusPointer16();
-                deMemcpy(&bufferStart[bufferOffset], radiusPtr16, radiusPtrSize);
+                std::memcpy(&bufferStart[bufferOffset], radiusPtr16, radiusPtrSize);
             }
 
             bufferOffset += deAlignSize(radiusPtrSize, 8);
@@ -1144,7 +1145,7 @@ void updateIndexBuffer(const DeviceInterface &vk, const VkDevice device,
             const void *indexPtr      = geometriesData[geometryNdx]->getIndexPointer();
             const size_t indexPtrSize = geometriesData[geometryNdx]->getIndexByteSize();
 
-            deMemcpy(&bufferStart[bufferOffset], indexPtr, indexPtrSize);
+            std::memcpy(&bufferStart[bufferOffset], indexPtr, indexPtrSize);
 
             bufferOffset += deAlignSize(indexPtrSize, 8);
         }
@@ -1201,7 +1202,7 @@ void updateTransformBuffer(const DeviceInterface &vk, const VkDevice device,
         {
             const size_t transformPtrSize = geometriesData[geometryNdx]->getTransformByteSize();
 
-            deMemcpy(&bufferStart[bufferOffset], transformPtr, transformPtrSize);
+            std::memcpy(&bufferStart[bufferOffset], transformPtr, transformPtrSize);
 
             bufferOffset += deAlignSize(transformPtrSize, 16);
         }
@@ -3626,10 +3627,10 @@ void updateSingleInstance(const DeviceInterface &vk, const VkDevice device,
         motionInstanceDataNV.type =
             VK_ACCELERATION_STRUCTURE_MOTION_INSTANCE_TYPE_STATIC_NV; // Only supports Static for now
         motionInstanceDataNV.data.staticInstance = accelerationStructureInstanceKHR;
-        deMemcpy(bufferLocation, &motionInstanceDataNV, sizeof(VkAccelerationStructureMotionInstanceNV));
+        std::memcpy(bufferLocation, &motionInstanceDataNV, sizeof(VkAccelerationStructureMotionInstanceNV));
     }
     else
-        deMemcpy(bufferLocation, &accelerationStructureInstanceKHR, sizeof(VkAccelerationStructureInstanceKHR));
+        std::memcpy(bufferLocation, &accelerationStructureInstanceKHR, sizeof(VkAccelerationStructureInstanceKHR));
 }
 
 void updateInstanceBuffer(const DeviceInterface &vk, const VkDevice device,
@@ -4623,8 +4624,8 @@ void TopLevelAccelerationStructureKHR::prepareInstances(
                     currentInstance.deviceAddress = firstInstance.deviceAddress + m_instanceBufferAddressOffset +
                                                     instanceNdx * sizeof(VkAccelerationStructureInstanceKHR);
 
-                    deMemcpy(&bufferStart[bufferOffset], &currentInstance,
-                             sizeof(VkDeviceOrHostAddressConstKHR::deviceAddress));
+                    std::memcpy(&bufferStart[bufferOffset], &currentInstance,
+                                sizeof(VkDeviceOrHostAddressConstKHR::deviceAddress));
                     bufferOffset += sizeof(VkDeviceOrHostAddressConstKHR::deviceAddress);
                 }
                 flushMappedMemoryRange(vk, device, m_instanceAddressBuffer->getAllocation().getMemory(),
@@ -4656,8 +4657,8 @@ void TopLevelAccelerationStructureKHR::prepareInstances(
                                                   instanceNdx * sizeof(VkAccelerationStructureInstanceKHR) +
                                                   m_instanceBufferAddressOffset;
 
-                    deMemcpy(&bufferStart[bufferOffset], &currentInstance,
-                             sizeof(VkDeviceOrHostAddressConstKHR::hostAddress));
+                    std::memcpy(&bufferStart[bufferOffset], &currentInstance,
+                                sizeof(VkDeviceOrHostAddressConstKHR::hostAddress));
                     bufferOffset += sizeof(VkDeviceOrHostAddressConstKHR::hostAddress);
                 }
                 instancesData = makeDeviceOrHostAddressConstKHR(m_instanceAddressBuffer->getAllocation().getHostPtr());
@@ -4766,7 +4767,7 @@ void updateMicromapDataBuffer(const DeviceInterface &vk, const VkDevice device,
     const Allocation &geometryAlloc = micromapDataBuffer->getAllocation();
     uint8_t *data                   = static_cast<uint8_t *>(geometryAlloc.getHostPtr());
 
-    deMemset(data, 0, size_t(micromapDataBuffer->getBufferSize()));
+    std::memset(data, 0, size_t(micromapDataBuffer->getBufferSize()));
 
     VkMicromapUsageKHR mmUsage     = geometriesData->getUsagesPointer()[0];
     uint32_t numSubtriangles       = levelToSubtriangles(mmUsage.subdivisionLevel);
@@ -5545,13 +5546,13 @@ de::MovePtr<BufferWithMemory> RayTracingPipeline::createShaderBindingTable(
     {
         const uint8_t *shaderSrcPos = shaderHandles.data() + idx * shaderGroupHandleSize;
         uint8_t *shaderDstPos       = shaderBegin + idx * totalEntrySize;
-        deMemcpy(shaderDstPos, shaderSrcPos, shaderGroupHandleSize);
+        std::memcpy(shaderDstPos, shaderSrcPos, shaderGroupHandleSize);
 
         if (shaderGroupDataPtrPerGroup != nullptr && shaderGroupDataPtrPerGroup[idx] != nullptr)
         {
             DE_ASSERT(sbtSize >= static_cast<uint32_t>(shaderDstPos - shaderBegin) + shaderGroupHandleSize);
 
-            deMemcpy(shaderDstPos + shaderGroupHandleSize, shaderGroupDataPtrPerGroup[idx], shaderRecordSize);
+            std::memcpy(shaderDstPos + shaderGroupHandleSize, shaderGroupDataPtrPerGroup[idx], shaderRecordSize);
         }
     }
 

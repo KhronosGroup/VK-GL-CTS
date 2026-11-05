@@ -45,6 +45,7 @@
 #include "rrRenderer.hpp"
 
 #include <string>
+#include <cstring>
 
 using namespace vkt::ExternalMemoryUtil;
 using namespace vk;
@@ -451,7 +452,7 @@ tcu::TestStatus AhbTestInstance::iterate(void)
                                m_context.getDefaultAllocator(), MemoryRequirement::HostVisible);
     uint8_t *ptr = reinterpret_cast<uint8_t *>(vertexBuffer->getBoundMemory().getHostPtr());
 
-    deMemcpy(ptr, &(m_data.m_vertices[0]), static_cast<size_t>(dataSize));
+    std::memcpy(ptr, &(m_data.m_vertices[0]), static_cast<size_t>(dataSize));
     flushAlloc(vk, device, vertexBuffer->getBoundMemory());
 
     const CmdPoolCreateInfo cmdPoolCreateInfo(queueFamilyIndex);

@@ -30,6 +30,7 @@
 
 #include <iostream>
 #include <iomanip>
+#include <cstring>
 
 namespace
 {
@@ -76,7 +77,7 @@ tcu::TestStatus test(Context &context, const TestParams params)
     else
     {
         vk::VkFormatProperties4KHR properties4;
-        deMemset(&properties4, 0, sizeof(vk::VkFormatProperties4KHR));
+        std::memset(&properties4, 0, sizeof(vk::VkFormatProperties4KHR));
         properties4.sType = VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_4_KHR;
         properties4.pNext = nullptr;
 

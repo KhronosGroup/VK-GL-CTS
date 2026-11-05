@@ -43,6 +43,7 @@
 #include "rrRenderer.hpp"
 #include "deRandom.hpp"
 #include "deMath.h"
+#include <cstring>
 
 using namespace vk;
 
@@ -1543,7 +1544,7 @@ tcu::TestStatus SubpassDependencyTestInstance::iterateInternal(void)
             // Upload vertex data
             {
                 void *vertexBufPtr = vertexBufferMemory->getHostPtr();
-                deMemcpy(vertexBufPtr, vertexData.data(), vertexDataSize);
+                std::memcpy(vertexBufPtr, vertexData.data(), vertexDataSize);
                 flushAlloc(vkd, m_context.getDevice(), *vertexBufferMemory);
             }
 
@@ -1929,7 +1930,7 @@ tcu::TestStatus SubpassSelfDependencyBackwardsTestInstance::iterateInternal(void
             0u,  // uint32_t    firstInstance
         };
 
-        deMemcpy(indirectBufferMemory->getHostPtr(), (void *)&drawIndirectCommand, sizeof(VkDrawIndirectCommand));
+        std::memcpy(indirectBufferMemory->getHostPtr(), &drawIndirectCommand, sizeof(VkDrawIndirectCommand));
         flushAlloc(vkd, device, *indirectBufferMemory);
     }
 
@@ -2112,7 +2113,7 @@ tcu::TestStatus SubpassSelfDependencyBackwardsTestInstance::iterateInternal(void
         vertexBuffer       = createBuffer(vkd, m_context.getDevice(), &vertexBufferParams);
         vertexBufferMemory = createBufferMemory(vkd, device, m_context.getDefaultAllocator(), *vertexBuffer);
 
-        deMemcpy(vertexBufferMemory->getHostPtr(), vertexData.data(), vertexDataSize);
+        std::memcpy(vertexBufferMemory->getHostPtr(), vertexData.data(), vertexDataSize);
         flushAlloc(vkd, device, *vertexBufferMemory);
     }
 
@@ -2735,7 +2736,7 @@ void SeparateChannelsTestInstance::setup(void)
         m_vertexBuffer       = createBuffer(vkd, m_context.getDevice(), &vertexBufferParams);
         m_vertexBufferMemory = createBufferMemory(vkd, device, m_context.getDefaultAllocator(), *m_vertexBuffer);
 
-        deMemcpy(m_vertexBufferMemory->getHostPtr(), vertexData.data(), vertexDataSize);
+        std::memcpy(m_vertexBufferMemory->getHostPtr(), vertexData.data(), vertexDataSize);
         flushAlloc(vkd, device, *m_vertexBufferMemory);
     }
 }
@@ -3491,7 +3492,7 @@ void SingleAttachmentTestInstance::setup(void)
         m_vertexBuffer       = createBuffer(vkd, m_context.getDevice(), &vertexBufferParams);
         m_vertexBufferMemory = createBufferMemory(vkd, device, m_context.getDefaultAllocator(), *m_vertexBuffer);
 
-        deMemcpy(m_vertexBufferMemory->getHostPtr(), vertexData.data(), vertexDataSize);
+        std::memcpy(m_vertexBufferMemory->getHostPtr(), vertexData.data(), vertexDataSize);
         flushAlloc(vkd, device, *m_vertexBufferMemory);
     }
 }
@@ -4485,8 +4486,8 @@ public:
             alloc.allocate(getBufferMemoryRequirements(vkd, device, *vertexBuffer0), MemoryRequirement::HostVisible);
         VK_CHECK(vkd.bindBufferMemory(device, *vertexBuffer0, vertexBufferAlloc0->getMemory(),
                                       vertexBufferAlloc0->getOffset()));
-        deMemcpy(static_cast<uint8_t *>(vertexBufferAlloc0->getHostPtr()) + vertexBufferAlloc0->getOffset(),
-                 subpass0Vertices, static_cast<size_t>(vertexDataSize));
+        std::memcpy(static_cast<uint8_t *>(vertexBufferAlloc0->getHostPtr()) + vertexBufferAlloc0->getOffset(),
+                    subpass0Vertices, static_cast<size_t>(vertexDataSize));
         flushAlloc(vkd, device, *vertexBufferAlloc0);
 
         // Subpass 1 VB
@@ -4495,8 +4496,8 @@ public:
             alloc.allocate(getBufferMemoryRequirements(vkd, device, *vertexBuffer1), MemoryRequirement::HostVisible);
         VK_CHECK(vkd.bindBufferMemory(device, *vertexBuffer1, vertexBufferAlloc1->getMemory(),
                                       vertexBufferAlloc1->getOffset()));
-        deMemcpy(static_cast<uint8_t *>(vertexBufferAlloc1->getHostPtr()) + vertexBufferAlloc1->getOffset(),
-                 subpass1Vertices, static_cast<size_t>(vertexDataSize));
+        std::memcpy(static_cast<uint8_t *>(vertexBufferAlloc1->getHostPtr()) + vertexBufferAlloc1->getOffset(),
+                    subpass1Vertices, static_cast<size_t>(vertexDataSize));
         flushAlloc(vkd, device, *vertexBufferAlloc1);
 
         // Descriptor Sets

@@ -40,6 +40,7 @@
 
 #include <iterator>
 #include <sstream>
+#include <cstring>
 
 using namespace vk;
 using de::MovePtr;
@@ -198,7 +199,7 @@ uint64_t Buffer::getDeviceAddress(void) const
 
 void Buffer::zero(bool flushAfter)
 {
-    deMemset(getData(), 0, static_cast<size_t>(m_size));
+    std::memset(getData(), 0, static_cast<size_t>(m_size));
     if (flushAfter)
         flush();
 }

@@ -36,6 +36,7 @@
 #include <vector>
 #include <map>
 #include <functional>
+#include <cstring>
 
 using namespace vk;
 
@@ -119,7 +120,7 @@ public:
             size_t inputSize = m_numInputElements * sizeof(int32_t);
 
             bytes.resize(inputSize);
-            deMemcpy(&bytes.front(), &inputInts.front(), inputSize);
+            std::memcpy(&bytes.front(), &inputInts.front(), inputSize);
         }
         // Calculate expected output values
         else if (m_type == BUFFERTYPE_EXPECTED)
@@ -231,7 +232,7 @@ public:
 
                 expectedOutputs[i].buffer->getBytes(expectedBytes);
 
-                if (deMemCmp(&expectedBytes.front(), values, expectedBytes.size()))
+                if (std::memcmp(&expectedBytes.front(), values, expectedBytes.size()))
                 {
                     log << tcu::TestLog::Message << "Wrong contents of buffer after atomic operation"
                         << tcu::TestLog::EndMessage;
@@ -619,14 +620,14 @@ public:
 
         if (m_padding == 0)
         {
-            deMemcpy(&bytes.front(), &m_elements.front(), size);
+            std::memcpy(&bytes.front(), &m_elements.front(), size);
         }
         else
         {
-            deMemset(&bytes.front(), 0xff, size);
+            std::memset(&bytes.front(), 0xff, size);
 
             for (uint32_t elementIdx = 0; elementIdx < count; ++elementIdx)
-                deMemcpy(&bytes[elementIdx * perSegmentSize], &m_elements[elementIdx], sizeof(E));
+                std::memcpy(&bytes[elementIdx * perSegmentSize], &m_elements[elementIdx], sizeof(E));
         }
     }
 
@@ -636,7 +637,7 @@ public:
 
         bytes.resize(size);
 
-        deMemcpy(&bytes.front(), &m_elements.front(), size);
+        std::memcpy(&bytes.front(), &m_elements.front(), size);
     }
 
     size_t getByteSize(void) const

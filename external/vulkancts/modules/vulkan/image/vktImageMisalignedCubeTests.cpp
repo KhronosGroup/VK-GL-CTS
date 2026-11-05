@@ -46,6 +46,7 @@
 #include "deMath.h"
 
 #include <string>
+#include <cstring>
 
 using namespace vk;
 
@@ -96,7 +97,7 @@ void fillBuffer(const DeviceInterface &vk, const VkDevice device, const Allocati
     uint8_t *dst       = &dstBase[offset];
 
     for (uint32_t pixelPos = 0; pixelPos < size; pixelPos += colorPixelSize)
-        deMemcpy(&dst[pixelPos], src, colorPixelSize);
+        std::memcpy(&dst[pixelPos], src, colorPixelSize);
 
     flushMappedMemoryRange(vk, device, alloc.getMemory(), alloc.getOffset() + offset, size);
 }

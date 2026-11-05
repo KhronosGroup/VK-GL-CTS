@@ -37,6 +37,7 @@
 #include "rrRenderer.hpp"
 #include "tcuImageCompare.hpp"
 #include "shader_object/vktShaderObjectCreateUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -151,7 +152,7 @@ de::SharedPtr<Buffer> createAndUploadBuffer(const std::vector<T> data, const vk:
                                context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(buffer->getBoundMemory().getHostPtr());
-    deMemcpy(ptr, &data[0], static_cast<size_t>(dataSize));
+    std::memcpy(ptr, &data[0], static_cast<size_t>(dataSize));
     vk::flushAlloc(vk, context.getDevice(), buffer->getBoundMemory());
 
     return buffer;

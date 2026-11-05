@@ -46,6 +46,7 @@
 #include <ctime>
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -764,7 +765,7 @@ tcu::TestStatus deviceFaultReportBlockingQueryMoreThanAvailableCase(Context &con
     // Check the excess report array elements that should not change
     for (uint32_t idx = faultCounts; idx < increasedFaultCounts; idx++)
     {
-        if (deMemCmp(&faultReports[idx], &emptyReports[idx], sizeof(VkDeviceFaultInfoKHR)) != 0)
+        if (std::memcmp(&faultReports[idx], &emptyReports[idx], sizeof(VkDeviceFaultInfoKHR)) != 0)
             return tcu::TestStatus::fail(
                 "vkGetDeviceFaultReportsKHR shouldn't write more reports than originally reported");
     }

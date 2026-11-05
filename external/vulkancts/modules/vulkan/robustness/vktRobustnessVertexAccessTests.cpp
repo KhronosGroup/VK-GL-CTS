@@ -38,6 +38,7 @@
 #include "deMath.h"
 #include "deUniquePtr.hpp"
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -626,7 +627,7 @@ VertexAccessInstance::VertexAccessInstance(Context &context, InstanceWrapper &&i
 
         VK_CHECK(vk.bindBufferMemory(*m_device, *m_indexBuffer, m_indexBufferAlloc->getMemory(),
                                      m_indexBufferAlloc->getOffset()));
-        deMemcpy(m_indexBufferAlloc->getHostPtr(), indices.data(), (size_t)m_indexBufferSize);
+        std::memcpy(m_indexBufferAlloc->getHostPtr(), indices.data(), (size_t)m_indexBufferSize);
         flushMappedMemoryRange(vk, *m_device, m_indexBufferAlloc->getMemory(), m_indexBufferAlloc->getOffset(),
                                VK_WHOLE_SIZE);
     }
@@ -655,7 +656,7 @@ VertexAccessInstance::VertexAccessInstance(Context &context, InstanceWrapper &&i
 
         VK_CHECK(
             vk.bindBufferMemory(*m_device, *m_outBuffer, m_outBufferAlloc->getMemory(), m_outBufferAlloc->getOffset()));
-        deMemset(m_outBufferAlloc->getHostPtr(), 0xFF, (size_t)m_outBufferSize);
+        std::memset(m_outBufferAlloc->getHostPtr(), 0xFF, (size_t)m_outBufferSize);
         flushMappedMemoryRange(vk, *m_device, m_outBufferAlloc->getMemory(), m_outBufferAlloc->getOffset(),
                                VK_WHOLE_SIZE);
     }
@@ -737,7 +738,7 @@ tcu::TestStatus VertexAccessInstance::iterate(void)
     // Initialize vertex ids
     {
         uint32_t *bufferPtr = reinterpret_cast<uint32_t *>(m_vertexNumBufferAlloc->getHostPtr());
-        deMemset(bufferPtr, 0, (size_t)m_vertexNumBufferSize);
+        std::memset(bufferPtr, 0, (size_t)m_vertexNumBufferSize);
 
         initVertexIds(bufferPtr, (size_t)(m_vertexNumBufferSize / sizeof(uint32_t)));
 

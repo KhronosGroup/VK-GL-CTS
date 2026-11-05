@@ -39,6 +39,7 @@
 
 #include "vkDefs.hpp"
 #include "vkCmdUtil.hpp"
+#include <cstring>
 
 namespace vkt::conditional
 {
@@ -211,7 +212,7 @@ void ConditionalDraw::createAndBindIndexBuffer(vk::VkCommandBuffer cmdBuffer)
         m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
 
     uint8_t *indexBufferPtr = reinterpret_cast<uint8_t *>(m_indexBuffer->getBoundMemory().getHostPtr());
-    deMemcpy(indexBufferPtr, &m_indexes[0], static_cast<size_t>(indexDataSize));
+    std::memcpy(indexBufferPtr, &m_indexes[0], static_cast<size_t>(indexDataSize));
 
     vk::flushAlloc(m_vk, m_context.getDevice(), m_indexBuffer->getBoundMemory());
 
@@ -251,7 +252,7 @@ void ConditionalDraw::createIndirectBuffer(void)
         m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(m_indirectBuffer->getBoundMemory().getHostPtr());
-    deMemcpy(ptr, &drawCommands[0], static_cast<size_t>(drawCommandsSize));
+    std::memcpy(ptr, &drawCommands[0], static_cast<size_t>(drawCommandsSize));
 
     vk::flushAlloc(m_vk, m_context.getDevice(), m_indirectBuffer->getBoundMemory());
 }
@@ -290,7 +291,7 @@ void ConditionalDraw::createIndexedIndirectBuffer(void)
         m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(m_indirectBuffer->getBoundMemory().getHostPtr());
-    deMemcpy(ptr, &drawCommands[0], static_cast<size_t>(drawCommandsSize));
+    std::memcpy(ptr, &drawCommands[0], static_cast<size_t>(drawCommandsSize));
 
     vk::flushAlloc(m_vk, m_context.getDevice(), m_indirectBuffer->getBoundMemory());
 }

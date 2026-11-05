@@ -29,7 +29,6 @@
 #include "vkTypeUtil.hpp"
 #include "vktTestCase.hpp"
 
-#include "deMemory.h"
 #include "deUniquePtr.hpp"
 #include "deSharedPtr.hpp"
 #include "deRandom.hpp"
@@ -37,6 +36,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -228,7 +228,7 @@ public:
         DE_ASSERT(byteSize > 0);
 
         valuesBuffer.resize(valuesBuffer.size() + byteSize);
-        deMemcpy(&valuesBuffer[valuesBuffer.size() - byteSize], buf, byteSize);
+        std::memcpy(&valuesBuffer[valuesBuffer.size() - byteSize], buf, byteSize);
 
         sizesBuffer.push_back(byteSize);
     }
@@ -263,27 +263,27 @@ struct VulkanFeatures
 
     VulkanFeatures(void)
     {
-        deMemset(&coreFeatures, 0, sizeof(coreFeatures));
-        deMemset(&extFloat16Int8, 0, sizeof(vk::VkPhysicalDeviceShaderFloat16Int8Features));
-        deMemset(&ext8BitStorage, 0, sizeof(vk::VkPhysicalDevice8BitStorageFeatures));
-        deMemset(&ext16BitStorage, 0, sizeof(vk::VkPhysicalDevice16BitStorageFeatures));
-        deMemset(&extVariablePointers, 0, sizeof(vk::VkPhysicalDeviceVariablePointersFeatures));
-        deMemset(&extVulkanMemoryModel, 0, sizeof(vk::VkPhysicalDeviceVulkanMemoryModelFeatures));
-        deMemset(&extShaderAtomicInt64, 0, sizeof(vk::VkPhysicalDeviceShaderAtomicInt64Features));
-        deMemset(&extShaderAtomicFloat, 0, sizeof(vk::VkPhysicalDeviceShaderAtomicFloatFeaturesEXT));
+        std::memset(&coreFeatures, 0, sizeof(coreFeatures));
+        std::memset(&extFloat16Int8, 0, sizeof(vk::VkPhysicalDeviceShaderFloat16Int8Features));
+        std::memset(&ext8BitStorage, 0, sizeof(vk::VkPhysicalDevice8BitStorageFeatures));
+        std::memset(&ext16BitStorage, 0, sizeof(vk::VkPhysicalDevice16BitStorageFeatures));
+        std::memset(&extVariablePointers, 0, sizeof(vk::VkPhysicalDeviceVariablePointersFeatures));
+        std::memset(&extVulkanMemoryModel, 0, sizeof(vk::VkPhysicalDeviceVulkanMemoryModelFeatures));
+        std::memset(&extShaderAtomicInt64, 0, sizeof(vk::VkPhysicalDeviceShaderAtomicInt64Features));
+        std::memset(&extShaderAtomicFloat, 0, sizeof(vk::VkPhysicalDeviceShaderAtomicFloatFeaturesEXT));
 #ifndef CTS_USES_VULKANSC
-        deMemset(&extIntegerDotProduct, 0, sizeof(vk::VkPhysicalDeviceShaderIntegerDotProductFeaturesKHR));
-        deMemset(&extWorkgroupMemoryExplicitLayout, 0,
-                 sizeof(vk::VkPhysicalDeviceWorkgroupMemoryExplicitLayoutFeaturesKHR));
-        deMemset(&extShaderAtomicFloat2, 0, sizeof(vk::VkPhysicalDeviceShaderAtomicFloat2FeaturesEXT));
-        deMemset(&extShaderUntypedPointers, 0, sizeof(vk::VkPhysicalDeviceShaderUntypedPointersFeaturesKHR));
-        deMemset(&extFloatControls2, 0, sizeof(vk::VkPhysicalDeviceShaderFloatControls2FeaturesKHR));
-        deMemset(&extCooperativeMatrix, 0, sizeof(vk::VkPhysicalDeviceCooperativeMatrixFeaturesKHR));
-        deMemset(&extMaintenance8, 0, sizeof(vk::VkPhysicalDeviceMaintenance8FeaturesKHR));
-        deMemset(&maint9Features, 0, sizeof(maint9Features));
-        deMemset(&extFma, 0, sizeof(vk::VkPhysicalDeviceShaderFmaFeaturesKHR));
+        std::memset(&extIntegerDotProduct, 0, sizeof(vk::VkPhysicalDeviceShaderIntegerDotProductFeaturesKHR));
+        std::memset(&extWorkgroupMemoryExplicitLayout, 0,
+                    sizeof(vk::VkPhysicalDeviceWorkgroupMemoryExplicitLayoutFeaturesKHR));
+        std::memset(&extShaderAtomicFloat2, 0, sizeof(vk::VkPhysicalDeviceShaderAtomicFloat2FeaturesEXT));
+        std::memset(&extShaderUntypedPointers, 0, sizeof(vk::VkPhysicalDeviceShaderUntypedPointersFeaturesKHR));
+        std::memset(&extFloatControls2, 0, sizeof(vk::VkPhysicalDeviceShaderFloatControls2FeaturesKHR));
+        std::memset(&extCooperativeMatrix, 0, sizeof(vk::VkPhysicalDeviceCooperativeMatrixFeaturesKHR));
+        std::memset(&extMaintenance8, 0, sizeof(vk::VkPhysicalDeviceMaintenance8FeaturesKHR));
+        std::memset(&maint9Features, 0, sizeof(maint9Features));
+        std::memset(&extFma, 0, sizeof(vk::VkPhysicalDeviceShaderFmaFeaturesKHR));
 #endif // CTS_USES_VULKANSC
-        deMemset(&floatControlsProperties, 0, sizeof(vk::VkPhysicalDeviceFloatControlsProperties));
+        std::memset(&floatControlsProperties, 0, sizeof(vk::VkPhysicalDeviceFloatControlsProperties));
         floatControlsProperties.denormBehaviorIndependence = vk::VK_SHADER_FLOAT_CONTROLS_INDEPENDENCE_NONE;
         floatControlsProperties.roundingModeIndependence   = vk::VK_SHADER_FLOAT_CONTROLS_INDEPENDENCE_NONE;
     }
@@ -319,7 +319,7 @@ Dest bitwiseCast(Src source)
 {
     Dest dest;
     DE_STATIC_ASSERT(sizeof(source) == sizeof(dest));
-    deMemcpy(&dest, &source, sizeof(dest));
+    std::memcpy(&dest, &source, sizeof(dest));
     return dest;
 }
 

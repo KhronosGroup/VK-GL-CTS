@@ -39,7 +39,6 @@
 
 #include "deStringUtil.hpp"
 #include "deRandom.hpp"
-#include "deMemory.h"
 
 #include <string>
 #include <sstream>
@@ -48,6 +47,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <cstring>
 
 namespace vkt
 {
@@ -521,7 +521,7 @@ OperationManager::ComparisonError OperationManager::compareResults(void *referen
 
         for (uint32_t compIdx = 0u; compIdx < m_numComponents; ++compIdx)
         {
-            if (deMemCmp(refCompBytes, resCompBytes, m_componentSize) != 0)
+            if (std::memcmp(refCompBytes, resCompBytes, m_componentSize) != 0)
                 return tcu::just(OperationComponent(opIdx, compIdx));
             refCompBytes += m_componentSize;
             resCompBytes += m_componentSize;
@@ -871,9 +871,9 @@ tcu::TestStatus TrinaryMinMaxInstance::iterate(void)
     void *outputBufferPtr    = static_cast<uint8_t *>(outputAlloc.getHostPtr()) + outputAlloc.getOffset();
     void *referenceBufferPtr = referenceBuffer.get();
 
-    deMemset(inputBufferPtr, 0, static_cast<size_t>(kInputBufferSize));
-    deMemset(outputBufferPtr, 0, static_cast<size_t>(kOutputBufferSize));
-    deMemset(referenceBufferPtr, 0, static_cast<size_t>(kOutputBufferSize));
+    std::memset(inputBufferPtr, 0, static_cast<size_t>(kInputBufferSize));
+    std::memset(outputBufferPtr, 0, static_cast<size_t>(kOutputBufferSize));
+    std::memset(referenceBufferPtr, 0, static_cast<size_t>(kOutputBufferSize));
 
     // Generate input buffer and calculate reference results.
     OperationManager opMan{m_params};

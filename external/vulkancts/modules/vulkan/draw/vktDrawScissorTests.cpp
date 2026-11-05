@@ -35,6 +35,7 @@
 #include "tcuImageCompare.hpp"
 
 #include <string>
+#include <cstring>
 
 namespace vkt
 {
@@ -503,7 +504,7 @@ TestStatus ScissorTestInstance::iterate(void)
                                                   m_context.getDefaultAllocator(), MemoryRequirement::HostVisible);
             uint8_t *ptr = reinterpret_cast<uint8_t *>(vertexBuffer->getBoundMemory().getHostPtr());
 
-            deMemcpy(ptr, vertices.data(), static_cast<size_t>(vertexBufferSize));
+            std::memcpy(ptr, vertices.data(), static_cast<size_t>(vertexBufferSize));
             flushMappedMemoryRange(vk, device, vertexBuffer->getBoundMemory().getMemory(),
                                    vertexBuffer->getBoundMemory().getOffset(), VK_WHOLE_SIZE);
         }

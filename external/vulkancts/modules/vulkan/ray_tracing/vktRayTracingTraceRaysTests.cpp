@@ -39,6 +39,7 @@
 
 #include <limits>
 #include <tuple>
+#include <cstring>
 
 namespace vkt
 {
@@ -639,15 +640,15 @@ de::MovePtr<BufferWithMemory> RayTracingTraceRaysIndirectTestInstance::runTest()
                                  VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
         uniformBuffer = de::MovePtr<BufferWithMemory>(
             new BufferWithMemory(vkd, device, allocator, uniformBufferCreateInfo, MemoryRequirement::HostVisible));
-        deMemcpy(uniformBuffer->getAllocation().getHostPtr(), &m_data.traceDimensions,
-                 sizeof(VkTraceRaysIndirectCommandKHR));
+        std::memcpy(uniformBuffer->getAllocation().getHostPtr(), &m_data.traceDimensions,
+                    sizeof(VkTraceRaysIndirectCommandKHR));
         flushMappedMemoryRange(vkd, device, uniformBuffer->getAllocation().getMemory(),
                                uniformBuffer->getAllocation().getOffset(), VK_WHOLE_SIZE);
     }
     else if (m_data.traceType == TraceType::INDIRECT_CPU)
     {
-        deMemcpy(indirectBuffer->getAllocation().getHostPtr(), &m_data.traceDimensions,
-                 sizeof(VkTraceRaysIndirectCommandKHR));
+        std::memcpy(indirectBuffer->getAllocation().getHostPtr(), &m_data.traceDimensions,
+                    sizeof(VkTraceRaysIndirectCommandKHR));
         flushMappedMemoryRange(vkd, device, indirectBuffer->getAllocation().getMemory(),
                                indirectBuffer->getAllocation().getOffset(), VK_WHOLE_SIZE);
     }
@@ -658,15 +659,15 @@ de::MovePtr<BufferWithMemory> RayTracingTraceRaysIndirectTestInstance::runTest()
                                  VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
         uniformBuffer = de::MovePtr<BufferWithMemory>(
             new BufferWithMemory(vkd, device, allocator, uniformBufferCreateInfo, MemoryRequirement::HostVisible));
-        deMemcpy(uniformBuffer->getAllocation().getHostPtr(), &m_data.extendedTraceDimensions,
-                 sizeof(VkTraceRaysIndirectCommand2KHR));
+        std::memcpy(uniformBuffer->getAllocation().getHostPtr(), &m_data.extendedTraceDimensions,
+                    sizeof(VkTraceRaysIndirectCommand2KHR));
         flushMappedMemoryRange(vkd, device, uniformBuffer->getAllocation().getMemory(),
                                uniformBuffer->getAllocation().getOffset(), VK_WHOLE_SIZE);
     }
     else if (m_data.traceType == TraceType::INDIRECT2_CPU)
     {
-        deMemcpy(indirectBuffer->getAllocation().getHostPtr(), &m_data.extendedTraceDimensions,
-                 sizeof(VkTraceRaysIndirectCommand2KHR));
+        std::memcpy(indirectBuffer->getAllocation().getHostPtr(), &m_data.extendedTraceDimensions,
+                    sizeof(VkTraceRaysIndirectCommand2KHR));
         flushMappedMemoryRange(vkd, device, indirectBuffer->getAllocation().getMemory(),
                                indirectBuffer->getAllocation().getOffset(), VK_WHOLE_SIZE);
     }
@@ -1115,7 +1116,7 @@ void TraceRaysIndirect2Instance::makeIndirectStructAndFlush(BufferWithMemory &bu
     data.height = m_params.traceDimensions.height;
     data.depth  = m_params.traceDimensions.depth;
 
-    deMemcpy(alloc.getHostPtr(), &data, sizeof(data));
+    std::memcpy(alloc.getHostPtr(), &data, sizeof(data));
     flushMappedMemoryRange(vkd, device, alloc.getMemory(), alloc.getOffset(), VK_WHOLE_SIZE);
 }
 

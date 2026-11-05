@@ -25,7 +25,6 @@
 #include "vkQueryUtil.hpp"
 #include "vkApiVersion.hpp"
 
-#include "deMemory.h"
 #include "deString.h"
 #include "deSTLUtil.hpp"
 
@@ -33,6 +32,7 @@
 #include <sstream>
 #include <memory>
 #include <map>
+#include <cstring>
 
 namespace vk
 {
@@ -137,7 +137,7 @@ VkPhysicalDeviceFeatures getPhysicalDeviceFeatures(const InstanceInterface &vk, 
 {
     VkPhysicalDeviceFeatures features;
 
-    deMemset(&features, 0, sizeof(features));
+    std::memset(&features, 0, sizeof(features));
 
     vk.getPhysicalDeviceFeatures(physicalDevice, &features);
     return features;
@@ -147,7 +147,7 @@ VkPhysicalDeviceFeatures2 getPhysicalDeviceFeatures2(const InstanceInterface &vk
 {
     VkPhysicalDeviceFeatures2 features;
 
-    deMemset(&features, 0, sizeof(features));
+    std::memset(&features, 0, sizeof(features));
     features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
 
     vk.getPhysicalDeviceFeatures2(physicalDevice, &features);
@@ -160,10 +160,10 @@ VkPhysicalDeviceVulkan11Features getPhysicalDeviceVulkan11Features(const Instanc
     VkPhysicalDeviceFeatures2 features;
     VkPhysicalDeviceVulkan11Features vulkan_11_features;
 
-    deMemset(&features, 0, sizeof(features));
+    std::memset(&features, 0, sizeof(features));
     features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
 
-    deMemset(&vulkan_11_features, 0, sizeof(vulkan_11_features));
+    std::memset(&vulkan_11_features, 0, sizeof(vulkan_11_features));
     vulkan_11_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES;
 
     features.pNext = &vulkan_11_features;
@@ -178,10 +178,10 @@ VkPhysicalDeviceVulkan12Features getPhysicalDeviceVulkan12Features(const Instanc
     VkPhysicalDeviceFeatures2 features;
     VkPhysicalDeviceVulkan12Features vulkan_12_features;
 
-    deMemset(&features, 0, sizeof(features));
+    std::memset(&features, 0, sizeof(features));
     features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
 
-    deMemset(&vulkan_12_features, 0, sizeof(vulkan_12_features));
+    std::memset(&vulkan_12_features, 0, sizeof(vulkan_12_features));
     vulkan_12_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
 
     features.pNext = &vulkan_12_features;
@@ -219,10 +219,10 @@ VkPhysicalDeviceVulkanSC10Features getPhysicalDeviceVulkanSC10Features(const Ins
     VkPhysicalDeviceFeatures2 features;
     VkPhysicalDeviceVulkanSC10Features vulkanSC10Features;
 
-    deMemset(&features, 0, sizeof(features));
+    std::memset(&features, 0, sizeof(features));
     features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
 
-    deMemset(&vulkanSC10Features, 0, sizeof(vulkanSC10Features));
+    std::memset(&vulkanSC10Features, 0, sizeof(vulkanSC10Features));
     vulkanSC10Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_SC_1_0_FEATURES;
 
     features.pNext = &vulkanSC10Features;
@@ -247,7 +247,7 @@ VkPhysicalDeviceProperties getPhysicalDeviceProperties(const InstanceInterface &
 {
     VkPhysicalDeviceProperties properties;
 
-    deMemset(&properties, 0, sizeof(properties));
+    std::memset(&properties, 0, sizeof(properties));
 
     vk.getPhysicalDeviceProperties(physicalDevice, &properties);
     return properties;
@@ -258,7 +258,7 @@ VkPhysicalDeviceMemoryProperties getPhysicalDeviceMemoryProperties(const Instanc
 {
     VkPhysicalDeviceMemoryProperties properties;
 
-    deMemset(&properties, 0, sizeof(properties));
+    std::memset(&properties, 0, sizeof(properties));
 
     vk.getPhysicalDeviceMemoryProperties(physicalDevice, &properties);
 
@@ -286,7 +286,7 @@ VkFormatProperties getPhysicalDeviceFormatProperties(const InstanceInterface &vk
 {
     VkFormatProperties properties;
 
-    deMemset(&properties, 0, sizeof(properties));
+    std::memset(&properties, 0, sizeof(properties));
 
     vk.getPhysicalDeviceFormatProperties(physicalDevice, format, &properties);
     return properties;
@@ -299,7 +299,7 @@ VkImageFormatProperties getPhysicalDeviceImageFormatProperties(const InstanceInt
 {
     VkImageFormatProperties properties;
 
-    deMemset(&properties, 0, sizeof(properties));
+    std::memset(&properties, 0, sizeof(properties));
 
     VK_CHECK(
         vk.getPhysicalDeviceImageFormatProperties(physicalDevice, format, type, tiling, usage, flags, &properties));
@@ -412,8 +412,8 @@ VkMemoryRequirements getTensorMemoryRequirements(const DeviceInterface &vk, VkDe
     VkTensorMemoryRequirementsInfoARM memInfo;
     VkMemoryRequirements2 reqs;
 
-    deMemset(&memInfo, 0, sizeof(memInfo));
-    deMemset(&reqs, 0, sizeof(reqs));
+    std::memset(&memInfo, 0, sizeof(memInfo));
+    std::memset(&reqs, 0, sizeof(reqs));
 
     memInfo.sType  = VK_STRUCTURE_TYPE_TENSOR_MEMORY_REQUIREMENTS_INFO_ARM;
     memInfo.tensor = tensor;
@@ -465,9 +465,9 @@ VkMemoryRequirements getImagePlaneMemoryRequirements(const DeviceInterface &vkd,
     VkImagePlaneMemoryRequirementsInfo planeInfo;
     VkMemoryRequirements2 reqs;
 
-    deMemset(&coreInfo, 0, sizeof(coreInfo));
-    deMemset(&planeInfo, 0, sizeof(planeInfo));
-    deMemset(&reqs, 0, sizeof(reqs));
+    std::memset(&coreInfo, 0, sizeof(coreInfo));
+    std::memset(&planeInfo, 0, sizeof(planeInfo));
+    std::memset(&reqs, 0, sizeof(reqs));
 
     coreInfo.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_REQUIREMENTS_INFO_2;
     coreInfo.pNext = &planeInfo;

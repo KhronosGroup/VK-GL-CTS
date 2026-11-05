@@ -40,6 +40,7 @@
 #include "vkTypeUtil.hpp"
 #include "vkBufferWithMemory.hpp"
 #include "vkFormatLists.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -326,7 +327,7 @@ tcu::TestStatus DiscardTestInstance::iterate(void)
                                   MemoryRequirement::HostVisible);
 
     uint32_t *ptr = (uint32_t *)buffer.getAllocation().getHostPtr();
-    deMemset(ptr, 0u, static_cast<std::size_t>(size));
+    std::memset(ptr, 0u, static_cast<std::size_t>(size));
 
     {
         const vk::VkDescriptorBufferInfo bufferInfo    = makeDescriptorBufferInfo(*buffer, 0, size);

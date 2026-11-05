@@ -28,6 +28,7 @@
 #include "vkQueryUtil.hpp"
 #include "vkTypeUtil.hpp"
 #include "vkKnownDriverIds.inl"
+#include <cstring>
 
 using namespace vk;
 
@@ -125,11 +126,11 @@ tcu::TestStatus testQueryProperties(Context &context, const TestType testType)
     VkPhysicalDeviceProperties2 deviceProperties2;
     VkPhysicalDeviceDriverProperties deviceDriverProperties;
 
-    deMemset(&deviceDriverProperties, memsetPattern, sizeof(deviceDriverProperties));
+    std::memset(&deviceDriverProperties, memsetPattern, sizeof(deviceDriverProperties));
     deviceDriverProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES;
     deviceDriverProperties.pNext = nullptr;
 
-    deMemset(&deviceProperties2, memsetPattern, sizeof(deviceProperties2));
+    std::memset(&deviceProperties2, memsetPattern, sizeof(deviceProperties2));
     deviceProperties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     deviceProperties2.pNext = &deviceDriverProperties;
 

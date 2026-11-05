@@ -40,6 +40,7 @@
 #include <vector>
 #include <memory>
 #include <utility>
+#include <cstring>
 
 namespace vkt
 {
@@ -170,7 +171,7 @@ tcu::TestStatus sampleShadingWithDynamicSampleCount(Context &context, PipelineCo
         auto &counterBufferAlloc = counterBuffer->getAllocation();
         void *counterBufferPtr   = counterBufferAlloc.getHostPtr();
 
-        deMemset(counterBufferPtr, 0, static_cast<size_t>(counterBufferSize));
+        std::memset(counterBufferPtr, 0, static_cast<size_t>(counterBufferSize));
         flushAlloc(ctx.vkd, ctx.device, counterBufferAlloc);
 
         counterBuffers.emplace_back(std::move(counterBuffer));
@@ -376,7 +377,7 @@ tcu::TestStatus sampleShadingWithDynamicSampleCount(Context &context, PipelineCo
         {
             const auto &bufferAlloc = counterBuffers.at(drawIdx)->getAllocation();
             invalidateAlloc(ctx.vkd, ctx.device, bufferAlloc);
-            deMemcpy(&counterResults.at(drawIdx), bufferAlloc.getHostPtr(), sizeof(counterResults.at(drawIdx)));
+            std::memcpy(&counterResults.at(drawIdx), bufferAlloc.getHostPtr(), sizeof(counterResults.at(drawIdx)));
             log << tcu::TestLog::Message << "Draw " << drawIdx << ": " << counterResults.at(drawIdx) << " invocations"
                 << tcu::TestLog::EndMessage;
         }
@@ -540,7 +541,7 @@ tcu::TestStatus dynamicSampleShadingTest(Context &context, DSS::Params params)
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vbAlloc);
 
     // Sampled texture.
@@ -596,7 +597,7 @@ tcu::TestStatus dynamicSampleShadingTest(Context &context, DSS::Params params)
     void *dbData        = dbAlloc.getHostPtr();
     const auto dbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemset(dbData, 0, static_cast<size_t>(dbSize));
+    std::memset(dbData, 0, static_cast<size_t>(dbSize));
     flushAlloc(ctx.vkd, ctx.device, dbAlloc);
 
     // Descriptor pool, set, layout, etc.
@@ -776,7 +777,7 @@ tcu::TestStatus dynamicSampleShadingTest(Context &context, DSS::Params params)
     uint32_t resultCount            = 0u;
 
     invalidateAlloc(ctx.vkd, ctx.device, dbAlloc);
-    deMemcpy(&resultCount, dbData, sizeof(resultCount));
+    std::memcpy(&resultCount, dbData, sizeof(resultCount));
 
     if (resultCount < minExpectedCount)
     {

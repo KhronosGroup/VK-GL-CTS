@@ -65,6 +65,7 @@
 #include <initializer_list>
 
 #include <iostream>
+#include <cstring>
 
 // #define INCLUDE_GRAPHICS_TESTS
 
@@ -590,11 +591,11 @@ std::pair<vk::VkPhysicalDeviceSubgroupProperties, vk::VkPhysicalDeviceProperties
     vkt::Context &context)
 {
     vk::VkPhysicalDeviceSubgroupProperties subgroupProperties;
-    deMemset(&subgroupProperties, 0, sizeof(subgroupProperties));
+    std::memset(&subgroupProperties, 0, sizeof(subgroupProperties));
     subgroupProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES;
 
     vk::VkPhysicalDeviceProperties2 properties2;
-    deMemset(&properties2, 0, sizeof(properties2));
+    std::memset(&properties2, 0, sizeof(properties2));
     properties2.sType = vk::VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     properties2.pNext = &subgroupProperties;
 
@@ -3312,7 +3313,7 @@ public:
     virtual uint32_t simulate(bool countOnly, uint32_t subgroupSize, add_ref<std::vector<uint64_t>> ref) override
     {
         SubgroupState stateStack[10];
-        deMemset(&stateStack, 0, sizeof(stateStack));
+        std::memset(&stateStack, 0, sizeof(stateStack));
 
         // Per-invocation output location counters
         std::vector<uint32_t> outLoc(invocationStride, 0u);
@@ -3665,7 +3666,7 @@ public:
     virtual uint32_t simulate(bool countOnly, uint32_t subgroupSize, add_ref<std::vector<uint64_t>> ref) override
     {
         SubgroupState stateStack[10];
-        deMemset(&stateStack, 0, sizeof(stateStack));
+        std::memset(&stateStack, 0, sizeof(stateStack));
 
         // Per-invocation output location counters
         std::vector<uint32_t> outLoc(invocationStride, 0u);
@@ -5159,8 +5160,8 @@ tcu::TestStatus ReconvergenceTestComputeInstance::iterate(void)
     {
         ((uint32_t *)ptrs[0])[i] = i;
     }
-    deMemset(ptrs[1], 0, (size_t)sizes[1]);
-    deMemset(ptrs[2], 0, (size_t)sizes[2]);
+    std::memset(ptrs[1], 0, (size_t)sizes[1]);
+    std::memset(ptrs[2], 0, (size_t)sizes[2]);
 
     vk::DescriptorSetLayoutBuilder layoutBuilder;
 
@@ -5278,10 +5279,10 @@ tcu::TestStatus ReconvergenceTestComputeInstance::iterate(void)
     }
 
     // Clear any writes to buffer[1] during the counting pass
-    deMemset(ptrs[1], 0, (size_t)sizes[1]);
+    std::memset(ptrs[1], 0, (size_t)sizes[1]);
     flushAlloc(vk, device, buffers[1]->getAllocation());
     // Clear any writes to buffer[2] during the counting pass
-    deMemset(ptrs[2], 0, (size_t)sizes[2]);
+    std::memset(ptrs[2], 0, (size_t)sizes[2]);
     flushAlloc(vk, device, buffers[2]->getAllocation());
 
     // change invocationStride value in shader
@@ -5366,7 +5367,7 @@ qpTestResult_e ReconvergenceTestComputeInstance::calculateAndLogResult(const tcu
         // For very large buffers, first do a quick memcmp to detect any difference
         // This is much faster than element-by-element comparison when data matches
         const size_t bufferSize = maxLoc * sizeof(tcu::UVec4);
-        bool hasMismatch        = (deMemCmp(resultPtr, refPtr, bufferSize) != 0);
+        bool hasMismatch        = (std::memcmp(resultPtr, refPtr, bufferSize) != 0);
 
         if (hasMismatch)
         {
@@ -6217,9 +6218,9 @@ tcu::TestStatus ReconvergenceTestFragmentInstance::iterate(void)
             makeStdBeginEnd<uint32_t>(ptrs[InputA], static_cast<uint32_t>(sizes[InputA] / sizeof(uint32_t)));
         std::iota(rangeBufferA.first, rangeBufferA.second, 0u);
     }
-    deMemset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
-    deMemset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
-    deMemset(ptrs[OutputPriMap], 0, (size_t)sizes[OutputPriMap]);
+    std::memset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
+    std::memset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
+    std::memset(ptrs[OutputPriMap], 0, (size_t)sizes[OutputPriMap]);
 
     // (...) and flush them to the GPU
     for (uint32_t i = 0; i < bufferCount; ++i)
@@ -6364,11 +6365,11 @@ tcu::TestStatus ReconvergenceTestFragmentInstance::iterate(void)
 
     // Clear any writes to ballots/stores OutputB::b[] aka buffer[OutputBallots] during the counting pass
     // Note that its size would may change since the first memory allocation
-    deMemset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
+    std::memset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
     // Clear any writes to counting OutputC::loc[] aka buffer[OutputCounts] during the counting pass
-    deMemset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
+    std::memset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
     // Clear any writes to counting OutputP::p[] aka buffer[OutputPriMap] during the counting pass
-    deMemset(ptrs[OutputPriMap], 0, (size_t)sizes[OutputPriMap]);
+    std::memset(ptrs[OutputPriMap], 0, (size_t)sizes[OutputPriMap]);
 
     // flush them all to the GPU
     flushAlloc(vk, device, buffers[OutputBallots]->getAllocation());
@@ -6551,9 +6552,9 @@ tcu::TestStatus ReconvergenceTestVertexInstance::iterate(void)
         auto rangeBufferA = makeStdBeginEnd<uint32_t>(ptrs[InputA], counts[InputA]);
         std::iota(rangeBufferA.first, rangeBufferA.second, 0u);
     }
-    deMemset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
-    deMemset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
-    deMemset(ptrs[OutputPrimitives], 0, (size_t)sizes[OutputPrimitives]);
+    std::memset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
+    std::memset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
+    std::memset(ptrs[OutputPrimitives], 0, (size_t)sizes[OutputPrimitives]);
 
     // (...) and flush them to the GPU
     for (uint32_t i = 0; i < bufferCount; ++i)
@@ -6695,9 +6696,9 @@ tcu::TestStatus ReconvergenceTestVertexInstance::iterate(void)
 
     // Clear any writes to ballots/stores OutputB::b[] aka buffer[1] during the counting pass
     // Note that its size would may change since the first memory allocation
-    deMemset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
-    deMemset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
-    deMemset(ptrs[OutputPrimitives], 0, (size_t)sizes[OutputPrimitives]);
+    std::memset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
+    std::memset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
+    std::memset(ptrs[OutputPrimitives], 0, (size_t)sizes[OutputPrimitives]);
 
     // flush them all to the GPU
     flushAlloc(vk, device, buffers[OutputBallots]->getAllocation());
@@ -6831,7 +6832,7 @@ tcu::TestStatus ReconvergenceTestTessCtrlInstance::iterate(void)
     deRandom_init(&rnd, m_data.seed);
 
     vk::VkPhysicalDeviceProperties2 properties2;
-    deMemset(&properties2, 0, sizeof(properties2));
+    std::memset(&properties2, 0, sizeof(properties2));
     properties2.sType = vk::VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     m_context.getInstanceInterface().getPhysicalDeviceProperties2(m_context.getPhysicalDevice(), &properties2);
     const VkPhysicalDeviceLimits &limits = properties2.properties.limits;
@@ -6924,8 +6925,8 @@ tcu::TestStatus ReconvergenceTestTessCtrlInstance::iterate(void)
         auto rangeBufferA = makeStdBeginEnd<uint32_t>(ptrs[InputA], invocationStride);
         std::iota(rangeBufferA.first, rangeBufferA.second, 0u);
     }
-    deMemset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
-    deMemset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
+    std::memset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
+    std::memset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
 
     // (...) and flush them to the GPU
     for (uint32_t i = 0; i < bufferCount; ++i)
@@ -7072,9 +7073,9 @@ tcu::TestStatus ReconvergenceTestTessCtrlInstance::iterate(void)
 
     // Clear any writes to ballots/stores OutputB::b[] aka buffer[1] during the counting pass
     // Note that its size would may change since the first memory allocation
-    deMemset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
+    std::memset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
     // Clear any writes to counting OutputC::loc[] aka buffer[2] during the counting pass
-    deMemset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
+    std::memset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
 
     // flush them all to the GPU
     flushAlloc(vk, device, buffers[OutputBallots]->getAllocation());
@@ -7160,7 +7161,7 @@ tcu::TestStatus ReconvergenceTestTessEvalInstance::iterate(void)
     deRandom_init(&rnd, m_data.seed);
 
     vk::VkPhysicalDeviceProperties2 properties2;
-    deMemset(&properties2, 0, sizeof(properties2));
+    std::memset(&properties2, 0, sizeof(properties2));
     properties2.sType = vk::VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     m_context.getInstanceInterface().getPhysicalDeviceProperties2(m_context.getPhysicalDevice(), &properties2);
     const VkPhysicalDeviceLimits &limits = properties2.properties.limits;
@@ -7250,8 +7251,8 @@ tcu::TestStatus ReconvergenceTestTessEvalInstance::iterate(void)
         auto rangeBufferA = makeStdBeginEnd<uint32_t>(ptrs[InputA], invocationStride);
         std::iota(rangeBufferA.first, rangeBufferA.second, 0u);
     }
-    deMemset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
-    deMemset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
+    std::memset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
+    std::memset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
 
     // (...) and flush them to the GPU
     for (uint32_t i = 0; i < bufferCount; ++i)
@@ -7397,9 +7398,9 @@ tcu::TestStatus ReconvergenceTestTessEvalInstance::iterate(void)
 
     // Clear any writes to ballots/stores OutputB::b[] aka buffer[1] during the counting pass
     // Note that its size would may change since the first memory allocation
-    deMemset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
+    std::memset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
     // Clear any writes to counting OutputC::loc[] aka buffer[2] during the counting pass
-    deMemset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
+    std::memset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
 
     // flush them all to the GPU
     flushAlloc(vk, device, buffers[OutputBallots]->getAllocation());
@@ -7583,9 +7584,9 @@ tcu::TestStatus ReconvergenceTestGeometryInstance::iterate(void)
         auto rangeBufferA = makeStdBeginEnd<uint32_t>(ptrs[InputA], counts[InputA]);
         std::iota(rangeBufferA.first, rangeBufferA.second, 0u);
     }
-    deMemset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
-    deMemset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
-    deMemset(ptrs[OutputPrimitives], 0, (size_t)sizes[OutputPrimitives]);
+    std::memset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
+    std::memset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
+    std::memset(ptrs[OutputPrimitives], 0, (size_t)sizes[OutputPrimitives]);
 
     // (...) and flush them to the GPU
     for (uint32_t i = 0; i < bufferCount; ++i)
@@ -7731,9 +7732,9 @@ tcu::TestStatus ReconvergenceTestGeometryInstance::iterate(void)
 
     // Clear any writes to ballots/stores OutputB::b[] aka buffer[1] during the counting pass
     // Note that its size would may change since the first memory allocation
-    deMemset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
-    deMemset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
-    deMemset(ptrs[OutputPrimitives], 0, (size_t)sizes[OutputPrimitives]);
+    std::memset(ptrs[OutputBallots], 0, (size_t)sizes[OutputBallots]);
+    std::memset(ptrs[OutputCounts], 0, (size_t)sizes[OutputCounts]);
+    std::memset(ptrs[OutputPrimitives], 0, (size_t)sizes[OutputPrimitives]);
 
     // flush them all to the GPU
     flushAlloc(vk, device, buffers[OutputBallots]->getAllocation());

@@ -42,6 +42,7 @@
 #include "tcuVectorUtil.hpp"
 #include "deUniquePtr.hpp"
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -136,7 +137,7 @@ tcu::TestStatus DrawWithQuadControlInstanceBase::iterate(void)
     const VkBufferCreateInfo vertexBufferInfo = makeBufferCreateInfo(
         m_vertices.size() * sizeof(float), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
     BufferWithMemory vertexBuffer(vk, device, alloc, vertexBufferInfo, MemoryRequirement::HostVisible);
-    deMemcpy(vertexBuffer.getAllocation().getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(float));
+    std::memcpy(vertexBuffer.getAllocation().getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(float));
     flushAlloc(vk, device, vertexBuffer.getAllocation());
 
     // create output buffer that will be used to read rendered image

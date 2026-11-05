@@ -34,10 +34,10 @@
 
 #include "deUniquePtr.hpp"
 #include "deRandom.hpp"
-#include "deMemory.h"
 #include "deSTLUtil.hpp"
 
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -163,7 +163,7 @@ uint8_t getRandomStencil(de::Random &rnd, VkFormat src, VkFormat dst)
     {
         uint8_t rawValue;
         auto value = static_cast<int8_t>(rnd.getInt(-127, 127));
-        deMemcpy(&rawValue, &value, sizeof(rawValue));
+        std::memcpy(&rawValue, &value, sizeof(rawValue));
         return rawValue;
     }
     else
@@ -233,7 +233,7 @@ std::vector<uint8_t> getRandomSrcValues(de::Random &rnd, const FormatPair &forma
         for (int i = 0; i < valueCount; ++i)
             values.push_back(getRandomDepth16(rnd, formatPair.srcFormat, formatPair.dstFormat));
         bytes.resize(de::dataSize(values), 0u);
-        deMemcpy(de::dataOrNull(bytes), de::dataOrNull(values), de::dataSize(values));
+        std::memcpy(de::dataOrNull(bytes), de::dataOrNull(values), de::dataSize(values));
         break;
     }
     case 24u:
@@ -243,7 +243,7 @@ std::vector<uint8_t> getRandomSrcValues(de::Random &rnd, const FormatPair &forma
         for (int i = 0; i < valueCount; ++i)
             values.push_back(getRandomDepth24(rnd));
         bytes.resize(de::dataSize(values), 0u);
-        deMemcpy(de::dataOrNull(bytes), de::dataOrNull(values), de::dataSize(values));
+        std::memcpy(de::dataOrNull(bytes), de::dataOrNull(values), de::dataSize(values));
         break;
     }
     case 32u:
@@ -253,7 +253,7 @@ std::vector<uint8_t> getRandomSrcValues(de::Random &rnd, const FormatPair &forma
         for (int i = 0; i < valueCount; ++i)
             values.push_back(getRandomDepth32(rnd, unrestrict));
         bytes.resize(de::dataSize(values), 0u);
-        deMemcpy(de::dataOrNull(bytes), de::dataOrNull(values), de::dataSize(values));
+        std::memcpy(de::dataOrNull(bytes), de::dataOrNull(values), de::dataSize(values));
         break;
     }
     default:
@@ -522,16 +522,16 @@ struct PixelValue
     PixelValue(const void *pixelPtr, uint32_t bitCount_) : bitCount(bitCount_)
     {
         if (bitCount == 8u)
-            deMemcpy(&bits8, pixelPtr, 1u);
+            std::memcpy(&bits8, pixelPtr, 1u);
         else if (bitCount == 16u)
-            deMemcpy(&bits16, pixelPtr, 2u);
+            std::memcpy(&bits16, pixelPtr, 2u);
         else if (bitCount == 24u)
         {
-            deMemcpy(&bits32, pixelPtr, 4u);
+            std::memcpy(&bits32, pixelPtr, 4u);
             bits32 &= kDepth24Mask;
         }
         else if (bitCount == 32u)
-            deMemcpy(&bits32, pixelPtr, 4u);
+            std::memcpy(&bits32, pixelPtr, 4u);
         else
             DE_ASSERT(false);
     }
@@ -667,7 +667,7 @@ tcu::TestStatus DSColorCopyInstance::iterate(void)
 
     // Copy source values to the source buffer.
     const auto srcValues = getRandomSrcValues(rnd, m_params.formatPair, pixelCount, m_params.unrestricted);
-    deMemcpy(srcBuffer.getAllocation().getHostPtr(), de::dataOrNull(srcValues), de::dataSize(srcValues));
+    std::memcpy(srcBuffer.getAllocation().getHostPtr(), de::dataOrNull(srcValues), de::dataSize(srcValues));
 
     flushAlloc(ctx.vkd, ctx.device, srcBuffer.getAllocation());
 

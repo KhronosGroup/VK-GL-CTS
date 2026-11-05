@@ -43,6 +43,7 @@
 #include "vktTestCaseUtil.hpp"
 #include "tcuImageCompare.hpp"
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -3954,7 +3955,7 @@ vector<float> TextureQueryLodInstance::computeQuadTexCoord(void) const
     res.resize(4 * texCoordComps);
 
     for (int ndx = 0; ndx < 4; ndx++)
-        deMemcpy(&res[ndx * texCoordComps], coords[ndx].getPtr(), texCoordComps * sizeof(float));
+        std::memcpy(&res[ndx * texCoordComps], coords[ndx].getPtr(), texCoordComps * sizeof(float));
 
     return res;
 }
@@ -4309,7 +4310,7 @@ tcu::TestStatus textureSizeOOBTest(Context &context)
 
     // write data to input buffer
     auto &inAlloc = inBuffer.getAllocation();
-    deMemcpy(inAlloc.getHostPtr(), testedLods, sizeof(int) * DE_LENGTH_OF_ARRAY(testedLods));
+    std::memcpy(inAlloc.getHostPtr(), testedLods, sizeof(int) * DE_LENGTH_OF_ARRAY(testedLods));
     flushAlloc(vk, device, inAlloc);
 
     // create image, we do not need to fill it with data for this test
@@ -4508,7 +4509,7 @@ tcu::TestStatus loopUnrollHoistingTest(Context &context)
     const auto uboInfo         = makeBufferCreateInfo(uboSize, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
     BufferWithMemory uboBuffer(vk, device, memAlloc, uboInfo, MemoryRequirement::HostVisible);
     uint8_t *uboPtr = static_cast<uint8_t *>(uboBuffer.getAllocation().getHostPtr());
-    deMemset(uboPtr, 0, static_cast<size_t>(uboSize));
+    std::memset(uboPtr, 0, static_cast<size_t>(uboSize));
     *reinterpret_cast<int32_t *>(uboPtr) = 10;
     flushAlloc(vk, device, uboBuffer.getAllocation());
 

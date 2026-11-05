@@ -39,6 +39,7 @@
 #include "vkBuilderUtil.hpp"
 
 #include <iostream>
+#include <cstring>
 
 namespace vkt::imageless
 {
@@ -885,7 +886,7 @@ void fillBuffer(const DeviceInterface &vk, const VkDevice device, Allocation &bu
     };
     const uint32_t dataSize32 = static_cast<uint32_t>(dataSize);
 
-    deMemcpy(bufferAlloc.getHostPtr(), data, dataSize32);
+    std::memcpy(bufferAlloc.getHostPtr(), data, dataSize32);
     VK_CHECK(vk.flushMappedMemoryRanges(device, 1u, &memRange));
 }
 
@@ -1135,7 +1136,7 @@ bool ColorImagelessTestInstance::verifyBufferInternal(const void *resultData, co
     const int dataSize(m_imageExtent2D.width * m_imageExtent2D.height * textureFormat.getPixelSize());
     const tcu::ConstPixelBufferAccess referenceAccess(referenceImage.getAccess());
 
-    if (deMemCmp(resultData, referenceAccess.getDataPtr(), dataSize) != 0)
+    if (std::memcmp(resultData, referenceAccess.getDataPtr(), dataSize) != 0)
     {
         const tcu::ConstPixelBufferAccess resultImage(textureFormat, m_imageExtent2D.width, m_imageExtent2D.height, 1u,
                                                       resultData);
@@ -2876,7 +2877,7 @@ void BaseTestCase::checkImageFormatProperties(Context &context, const VkFormat f
     VkImageFormatProperties imageFormatProperties;
     VkResult result;
 
-    deMemset(&imageFormatProperties, 0, sizeof(imageFormatProperties));
+    std::memset(&imageFormatProperties, 0, sizeof(imageFormatProperties));
 
     result = vki.getPhysicalDeviceImageFormatProperties(physDevice, format, imageType, imageTiling, imageUsageFlags,
                                                         imageCreateFlags, &imageFormatProperties);

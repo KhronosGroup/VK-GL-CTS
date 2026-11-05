@@ -23,6 +23,7 @@
 
 #include "vktApiCopyDepthStencilToBufferTests.hpp"
 #include "vktApiCopiesAndBlittingUtil.hpp"
+#include <cstring>
 
 namespace vkt::api
 {
@@ -247,7 +248,7 @@ tcu::TestStatus CopyDepthStencilToBuffer::iterate(void)
                       tcu::getEffectiveDepthStencilAccess(bufferAccess, tcu::Sampler::MODE_DEPTH));
             srcPtr = (char *)depthTexture.getAccess().getDataPtr();
             // Copy packed depth-only data to output buffer
-            deMemcpy(dstPtr, srcPtr, bufferSize);
+            std::memcpy(dstPtr, srcPtr, bufferSize);
             depthLoaded = true;
             depthOffset = bufferOffset;
             dstPtr += bufferSize;
@@ -265,7 +266,7 @@ tcu::TestStatus CopyDepthStencilToBuffer::iterate(void)
                       tcu::getEffectiveDepthStencilAccess(bufferAccess, tcu::Sampler::MODE_STENCIL));
             srcPtr = (char *)stencilTexture.getAccess().getDataPtr();
             // Copy packed stencil-only data to output buffer
-            deMemcpy(dstPtr, srcPtr, bufferSize);
+            std::memcpy(dstPtr, srcPtr, bufferSize);
             stencilLoaded = true;
             stencilOffset = bufferOffset;
             dstPtr += bufferSize;

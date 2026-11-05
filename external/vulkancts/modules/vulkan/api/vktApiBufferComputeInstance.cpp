@@ -25,6 +25,7 @@
 #include "vkRefUtil.hpp"
 #include "vkBuilderUtil.hpp"
 #include "vkTypeUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -63,10 +64,11 @@ Move<VkBuffer> createDataBuffer(vkt::Context &context, uint32_t offset, uint32_t
     void *const mapPtr = allocation->getHostPtr();
 
     if (offset)
-        deMemset(mapPtr, uninitData, (size_t)offset);
+        std::memset(mapPtr, uninitData, (size_t)offset);
 
-    deMemset((uint8_t *)mapPtr + offset, initData, initDataSize);
-    deMemset((uint8_t *)mapPtr + offset + initDataSize, uninitData, (size_t)bufferSize - (size_t)offset - initDataSize);
+    std::memset((uint8_t *)mapPtr + offset, initData, initDataSize);
+    std::memset((uint8_t *)mapPtr + offset + initDataSize, uninitData,
+                (size_t)bufferSize - (size_t)offset - initDataSize);
 
     flushAlloc(vki, device, *allocation);
 
@@ -105,12 +107,12 @@ Move<VkBuffer> createColorDataBuffer(uint32_t offset, uint32_t bufferSize, const
     void *mapPtr = allocation->getHostPtr();
 
     if (offset)
-        deMemset(mapPtr, 0x5A, (size_t)offset);
+        std::memset(mapPtr, 0x5A, (size_t)offset);
 
-    deMemcpy((uint8_t *)mapPtr + offset, color1.getPtr(), sizeof(tcu::Vec4));
-    deMemcpy((uint8_t *)mapPtr + offset + sizeof(tcu::Vec4), color2.getPtr(), sizeof(tcu::Vec4));
-    deMemset((uint8_t *)mapPtr + offset + 2 * sizeof(tcu::Vec4), 0x5A,
-             (size_t)bufferSize - (size_t)offset - 2 * sizeof(tcu::Vec4));
+    std::memcpy((uint8_t *)mapPtr + offset, color1.getPtr(), sizeof(tcu::Vec4));
+    std::memcpy((uint8_t *)mapPtr + offset + sizeof(tcu::Vec4), color2.getPtr(), sizeof(tcu::Vec4));
+    std::memset((uint8_t *)mapPtr + offset + 2 * sizeof(tcu::Vec4), 0x5A,
+                (size_t)bufferSize - (size_t)offset - 2 * sizeof(tcu::Vec4));
 
     flushAlloc(vki, device, *allocation);
 

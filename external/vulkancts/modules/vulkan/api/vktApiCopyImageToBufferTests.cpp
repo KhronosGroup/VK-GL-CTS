@@ -22,6 +22,7 @@
  *//*--------------------------------------------------------------------*/
 
 #include "vktApiCopyImageToBufferTests.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -548,7 +549,7 @@ tcu::TestStatus CopyCompressedImageToBuffer::iterate(void)
             uint32_t bufferSize = compressedMipLevelToCheck.getDataSize();
 
             // Clear the buffer to zero before copying into it as a precaution.
-            deMemset(m_destination->getAllocation().getHostPtr(), 0, bufferSize);
+            std::memset(m_destination->getAllocation().getHostPtr(), 0, bufferSize);
             flushAlloc(vk, vkDevice, m_destination->getAllocation());
 
             const bool useMemoryBarrier = m_params.useGeneralLayout;
@@ -631,7 +632,7 @@ tcu::TestStatus CopyCompressedImageToBuffer::iterate(void)
             // Read and compare buffer data.
             const uint8_t *referenceData = (uint8_t *)compressedMipLevelToCheck.getData();
             const uint8_t *resultData    = (uint8_t *)m_destination->getAllocation().getHostPtr();
-            int retcode                  = deMemCmp(referenceData, resultData, bufferSize);
+            int retcode                  = std::memcmp(referenceData, resultData, bufferSize);
 
             const bool fail = (retcode != 0);
             auto &log       = m_context.getTestContext().getLog();
@@ -931,7 +932,7 @@ tcu::TestStatus CopyMipmappedImageToBuffer::iterate(void)
                                   mipLevelToCheck.getDepth() * mipLevelToCheck.getFormat().getPixelSize();
 
             // Clear the buffer to zero before copying into it as a precaution.
-            deMemset(m_destination->getAllocation().getHostPtr(), 0, bufferSize);
+            std::memset(m_destination->getAllocation().getHostPtr(), 0, bufferSize);
             flushAlloc(vk, vkDevice, m_destination->getAllocation());
 
             // Barrier to get the source image's selected mip-level / layer in the right format for transfer.
@@ -1008,7 +1009,7 @@ tcu::TestStatus CopyMipmappedImageToBuffer::iterate(void)
             // Read and compare buffer data.
             const uint8_t *referenceData = (uint8_t *)mipLevelToCheck.getDataPtr();
             const uint8_t *resultData    = (uint8_t *)m_destination->getAllocation().getHostPtr();
-            int result                   = deMemCmp(referenceData, resultData, bufferSize);
+            int result                   = std::memcmp(referenceData, resultData, bufferSize);
             if (result != 0)
             {
                 std::ostringstream msg;

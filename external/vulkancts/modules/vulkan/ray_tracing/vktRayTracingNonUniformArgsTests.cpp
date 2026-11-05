@@ -36,6 +36,7 @@
 
 #include <vector>
 #include <iostream>
+#include <cstring>
 
 namespace vkt
 {
@@ -316,7 +317,7 @@ tcu::TestStatus NonUniformArgsInstance::iterate(void)
     auto &outputBufferAlloc = outputBuffer.getAllocation();
 
     // Fill output buffer with an initial value.
-    deMemset(outputBufferAlloc.getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBufferAlloc.getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
     flushAlloc(vkd, device, outputBufferAlloc);
 
     // Descriptor set layout and pipeline layout.
@@ -475,7 +476,7 @@ tcu::TestStatus NonUniformArgsInstance::iterate(void)
             m_params.missParams.missIndex,
         };
 
-        deMemcpy(inputBufferAlloc.getHostPtr(), &argsBufferData, sizeof(argsBufferData));
+        std::memcpy(inputBufferAlloc.getHostPtr(), &argsBufferData, sizeof(argsBufferData));
         flushAlloc(vkd, device, inputBufferAlloc);
     }
 
@@ -496,7 +497,7 @@ tcu::TestStatus NonUniformArgsInstance::iterate(void)
     // Check output value.
     invalidateAlloc(vkd, device, outputBufferAlloc);
     uint32_t outputVal = std::numeric_limits<uint32_t>::max();
-    deMemcpy(&outputVal, outputBufferAlloc.getHostPtr(), sizeof(outputVal));
+    std::memcpy(&outputVal, outputBufferAlloc.getHostPtr(), sizeof(outputVal));
     const auto expectedVal = (m_params.miss ? makeMissId(m_params.missParams.missIndex) :
                                               makeChitId(m_params.hitParams.rayTypeCount + m_params.hitParams.rayType));
 

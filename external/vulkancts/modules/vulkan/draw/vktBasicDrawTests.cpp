@@ -44,6 +44,7 @@
 
 #include <string>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -507,7 +508,7 @@ void DrawTestInstanceBase::initialize(const DrawParamsBase &data)
                                             vk::MemoryRequirement::HostVisible);
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(m_vertexBuffer->getBoundMemory().getHostPtr());
-    deMemcpy(ptr, &(m_data.vertices[0]), static_cast<size_t>(dataSize));
+    std::memcpy(ptr, &(m_data.vertices[0]), static_cast<size_t>(dataSize));
 
     vk::flushAlloc(m_vk, device, m_vertexBuffer->getBoundMemory());
 
@@ -1128,7 +1129,7 @@ tcu::TestStatus DrawTestInstance<DrawIndexedParams>::iterate(void)
         allocator.allocate(getBufferMemoryRequirements(vk, vkDevice, *indexBuffer), vk::MemoryRequirement::HostVisible);
     VK_CHECK(vk.bindBufferMemory(vkDevice, *indexBuffer, indexAlloc->getMemory(), indexAlloc->getOffset()));
 
-    deMemcpy(indexAlloc->getHostPtr(), &(m_data.indexes[0]), bufferSize);
+    std::memcpy(indexAlloc->getHostPtr(), &(m_data.indexes[0]), bufferSize);
 
     vk::flushAlloc(m_vk, vkDevice, *indexAlloc);
 
@@ -1325,7 +1326,7 @@ tcu::TestStatus DrawTestInstance<DrawIndirectParams>::iterate(void)
         VK_CHECK(
             vk.bindBufferMemory(vkDevice, *indirectBuffer, indirectAlloc->getMemory(), indirectAlloc->getOffset()));
 
-        deMemcpy(indirectAlloc->getHostPtr(), &(m_data.commands[0]), (size_t)indirectInfoSize);
+        std::memcpy(indirectAlloc->getHostPtr(), &(m_data.commands[0]), (size_t)indirectInfoSize);
 
         vk::flushAlloc(m_vk, vkDevice, *indirectAlloc);
     }
@@ -1556,7 +1557,7 @@ tcu::TestStatus DrawTestInstance<DrawIndexedIndirectParams>::iterate(void)
         VK_CHECK(
             vk.bindBufferMemory(vkDevice, *indirectBuffer, indirectAlloc->getMemory(), indirectAlloc->getOffset()));
 
-        deMemcpy(indirectAlloc->getHostPtr(), &(m_data.commands[0]), (size_t)indirectInfoSize);
+        std::memcpy(indirectAlloc->getHostPtr(), &(m_data.commands[0]), (size_t)indirectInfoSize);
 
         vk::flushAlloc(m_vk, vkDevice, *indirectAlloc);
     }
@@ -1594,7 +1595,7 @@ tcu::TestStatus DrawTestInstance<DrawIndexedIndirectParams>::iterate(void)
         allocator.allocate(getBufferMemoryRequirements(vk, vkDevice, *indexBuffer), vk::MemoryRequirement::HostVisible);
     VK_CHECK(vk.bindBufferMemory(vkDevice, *indexBuffer, indexAlloc->getMemory(), indexAlloc->getOffset()));
 
-    deMemcpy(indexAlloc->getHostPtr(), &(m_data.indexes[0]), bufferSize);
+    std::memcpy(indexAlloc->getHostPtr(), &(m_data.indexes[0]), bufferSize);
 
     vk::flushAlloc(m_vk, vkDevice, *indexAlloc);
 

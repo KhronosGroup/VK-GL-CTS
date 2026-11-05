@@ -41,6 +41,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <cstring>
 
 #define DE_ENUM_COUNT(enumClass) static_cast<uint32_t>((enumClass::_ENUM_COUNT))
 #define DE_ENUM_INDEX(enumVal) static_cast<uint32_t>((enumVal))
@@ -11288,7 +11289,7 @@ void addStructAsTypeTests(tcu::TestCaseGroup *testGroup, MEMORY_MODEL_TYPE memMo
             NestedStruct nested;
         } outputStruct;
 
-        deMemcpy(static_cast<void *>(&outputStruct), &inputStruct, sizeof(inputStruct));
+        std::memcpy(static_cast<void *>(&outputStruct), &inputStruct, sizeof(inputStruct));
 
         Resource inputResource =
             Resource(BufferSp(new Buffer<InputStruct>(std::vector<InputStruct>(1, inputStruct), 0)),
@@ -12112,7 +12113,7 @@ tcu::TestStatus CooperativeMatrixInteractionTestInstance::iterate(void)
     {
         const Allocation &alloc = inputBuffer.getAllocation();
 
-        deMemcpy(alloc.getHostPtr(), expectedBytes.data(), expectedBytes.size());
+        std::memcpy(alloc.getHostPtr(), expectedBytes.data(), expectedBytes.size());
         flushAlloc(vk, device, alloc);
         // No barrier needed, flushed memory is automatically visible
     }

@@ -41,6 +41,7 @@
 #include <map>
 #include <string>
 #include <iostream>
+#include <cstring>
 
 namespace vkt
 {
@@ -890,7 +891,8 @@ void DynamicRenderingTestInstance::initialize(void)
         const VkBufferCreateInfo bufferInfo = makeBufferCreateInfo(bufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
 
         m_vertexBuffer = Buffer::createAndAlloc(vk, device, bufferInfo, allocator, MemoryRequirement::HostVisible);
-        deMemcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), vertices.data(), static_cast<std::size_t>(bufferSize));
+        std::memcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), vertices.data(),
+                    static_cast<std::size_t>(bufferSize));
         flushAlloc(vk, device, m_vertexBuffer->getBoundMemory());
     }
 
@@ -915,7 +917,7 @@ void DynamicRenderingTestInstance::initialize(void)
                                                        m_parameters.imageFormat, imageSubresource);
 
             const Allocation alloc = m_imageBuffer[ndx]->getBoundMemory();
-            deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(imageBufferSize));
+            std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(imageBufferSize));
             flushAlloc(vk, device, alloc);
         }
     }
@@ -953,11 +955,11 @@ void DynamicRenderingTestInstance::initialize(void)
                                                      m_formatStencilDepthImage, imageStencilSubresource);
 
         const Allocation alloc = m_imageStencilBuffer->getBoundMemory();
-        deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(imageBufferStencilSize));
+        std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(imageBufferStencilSize));
         flushAlloc(vk, device, alloc);
 
         const Allocation allocDepth = m_imageDepthBuffer->getBoundMemory();
-        deMemset(allocDepth.getHostPtr(), 0, static_cast<std::size_t>(imageBufferDepthSize));
+        std::memset(allocDepth.getHostPtr(), 0, static_cast<std::size_t>(imageBufferDepthSize));
         flushAlloc(vk, device, allocDepth);
     }
 

@@ -59,6 +59,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <cstring>
 
 using namespace vk;
 
@@ -919,11 +920,11 @@ uint32_t BaseTestInstance::getViewOffset(Context &context, const VkFormat format
             return (uint32_t)context.getDeviceProperties().limits.minTexelBufferOffsetAlignment;
 
         VkPhysicalDeviceTexelBufferAlignmentPropertiesEXT alignmentProperties;
-        deMemset(&alignmentProperties, 0, sizeof(alignmentProperties));
+        std::memset(&alignmentProperties, 0, sizeof(alignmentProperties));
         alignmentProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TEXEL_BUFFER_ALIGNMENT_PROPERTIES_EXT;
 
         VkPhysicalDeviceProperties2 properties2;
-        deMemset(&properties2, 0, sizeof(properties2));
+        std::memset(&properties2, 0, sizeof(properties2));
         properties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
         properties2.pNext = &alignmentProperties;
 
@@ -1045,7 +1046,7 @@ ImageStoreTestInstance::ImageStoreTestInstance(Context &context, const Texture &
         const Allocation &alloc = m_constantsBuffer->getAllocation();
         uint8_t *const basePtr  = static_cast<uint8_t *>(alloc.getHostPtr());
 
-        deMemset(alloc.getHostPtr(), 0, static_cast<size_t>(constantsBufferSizeBytes));
+        std::memset(alloc.getHostPtr(), 0, static_cast<size_t>(constantsBufferSizeBytes));
 
         for (int layerNdx = 0; layerNdx < numLayers; ++layerNdx)
         {
@@ -1768,8 +1769,8 @@ LoadStoreTestInstance::LoadStoreTestInstance(Context &context, const Texture &te
     // Copy reference data to buffer for subsequent upload to image.
 
     const Allocation &alloc = m_imageBuffer->getAllocation();
-    deMemcpy((char *)alloc.getHostPtr() + m_srcViewOffset, m_referenceImage.getAccess().getDataPtr(),
-             static_cast<size_t>(m_imageSizeBytes));
+    std::memcpy((char *)alloc.getHostPtr() + m_srcViewOffset, m_referenceImage.getAccess().getDataPtr(),
+                static_cast<size_t>(m_imageSizeBytes));
     flushAlloc(vk, device, alloc);
 }
 
@@ -1965,7 +1966,8 @@ void ImageLoadStoreTestInstance::commandBeforeCompute(const VkCommandBuffer cmdB
     {
         const VkDevice device   = m_context.getDevice();
         const Allocation &alloc = m_imageBuffer->getAllocation();
-        deMemcpy(alloc.getHostPtr(), m_referenceImage.getAccess().getDataPtr(), static_cast<size_t>(m_imageSizeBytes));
+        std::memcpy(alloc.getHostPtr(), m_referenceImage.getAccess().getDataPtr(),
+                    static_cast<size_t>(m_imageSizeBytes));
         flushAlloc(vk, device, alloc);
     }
 
@@ -2103,9 +2105,9 @@ ImageLoadStoreLodAMDTestInstance::ImageLoadStoreLodAMDTestInstance(Context &cont
         VkDeviceSize bufferOffset = 0u;
         for (int32_t levelNdx = 0; levelNdx < m_texture.numMipmapLevels(); levelNdx++)
         {
-            deMemcpy((char *)alloc.getHostPtr() + m_srcViewOffset + bufferOffset,
-                     m_referenceImages[levelNdx].getAccess().getDataPtr(),
-                     static_cast<size_t>(getMipmapLevelImageSizeBytes(m_texture, m_imageFormat, levelNdx)));
+            std::memcpy((char *)alloc.getHostPtr() + m_srcViewOffset + bufferOffset,
+                        m_referenceImages[levelNdx].getAccess().getDataPtr(),
+                        static_cast<size_t>(getMipmapLevelImageSizeBytes(m_texture, m_imageFormat, levelNdx)));
             bufferOffset += getMipmapLevelImageSizeBytes(m_texture, m_imageFormat, levelNdx);
         }
         flushAlloc(vk, device, alloc);
@@ -2283,8 +2285,8 @@ void ImageLoadStoreLodAMDTestInstance::commandBeforeCompute(const VkCommandBuffe
         VkDeviceSize bufferOffset = 0;
         for (int32_t levelNdx = 0; levelNdx < m_texture.numMipmapLevels(); levelNdx++)
         {
-            deMemcpy((char *)alloc.getHostPtr() + bufferOffset, m_referenceImages[levelNdx].getAccess().getDataPtr(),
-                     static_cast<size_t>(getMipmapLevelImageSizeBytes(m_texture, m_imageFormat, levelNdx)));
+            std::memcpy((char *)alloc.getHostPtr() + bufferOffset, m_referenceImages[levelNdx].getAccess().getDataPtr(),
+                        static_cast<size_t>(getMipmapLevelImageSizeBytes(m_texture, m_imageFormat, levelNdx)));
             bufferOffset += getMipmapLevelImageSizeBytes(m_texture, m_imageFormat, levelNdx);
         }
         flushAlloc(vk, device, alloc);
@@ -2572,7 +2574,7 @@ ImageExtendOperandTestInstance::ImageExtendOperandTestInstance(Context &context,
         MemoryRequirement::HostVisible));
 
     const Allocation &alloc = m_buffer->getAllocation();
-    deMemcpy(alloc.getHostPtr(), m_inputImageData.getAccess().getDataPtr(), static_cast<size_t>(m_imageSrcSize));
+    std::memcpy(alloc.getHostPtr(), m_inputImageData.getAccess().getDataPtr(), static_cast<size_t>(m_imageSrcSize));
     flushAlloc(vk, device, alloc);
 }
 
@@ -2640,7 +2642,7 @@ void ImageExtendOperandTestInstance::commandBeforeCompute(const VkCommandBuffer 
     {
         const VkDevice device   = m_context.getDevice();
         const Allocation &alloc = m_buffer->getAllocation();
-        deMemcpy(alloc.getHostPtr(), m_inputImageData.getAccess().getDataPtr(), static_cast<size_t>(m_imageSrcSize));
+        std::memcpy(alloc.getHostPtr(), m_inputImageData.getAccess().getDataPtr(), static_cast<size_t>(m_imageSrcSize));
         flushAlloc(vk, device, alloc);
     }
 

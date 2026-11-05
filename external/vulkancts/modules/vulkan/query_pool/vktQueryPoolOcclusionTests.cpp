@@ -41,6 +41,7 @@
 
 #include <vector>
 #include <memory>
+#include <cstring>
 
 namespace vkt::QueryPool
 {
@@ -498,7 +499,7 @@ tcu::TestStatus BasicOcclusionQueryTestInstance::iterate(void)
         VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT);
 
     std::vector<VkClearValue> renderPassClearValues(2);
-    deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+    std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
     if (m_testVector.queryResultsMode != RESULTS_MODE_GET_RESET)
         vk.cmdResetQueryPool(*cmdBuffer, *m_queryPool, 0, NUM_QUERIES_IN_POOL);
@@ -1057,7 +1058,7 @@ Move<VkCommandBuffer> OcclusionQueryTestInstance::recordRender(VkCommandPool cmd
         VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT);
 
     std::vector<VkClearValue> renderPassClearValues(2);
-    deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+    std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
     if (!hasSeparateResetCmdBuf() && m_testVector.queryResultsMode != RESULTS_MODE_GET_RESET &&
         m_testVector.queryResultsMode != RESULTS_MODE_GET_CREATE_RESET)
@@ -1247,7 +1248,7 @@ void OcclusionQueryTestInstance::captureResults(uint64_t *retResults, uint64_t *
 
         invalidateAlloc(vk, device, allocation);
 
-        deMemcpy(&resultsBuffer[0], &allocationData[indexData], resultsBuffer.size());
+        std::memcpy(&resultsBuffer[0], &allocationData[indexData], resultsBuffer.size());
     }
 
     for (int queryNdx = 0; queryNdx < NUM_QUERIES_IN_POOL; queryNdx++)
@@ -1610,7 +1611,7 @@ tcu::TestStatus noAttachmentsTest(Context &context, NoAttachmentsParams params)
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vbAlloc); // strictly speaking, not needed.
 
     const auto pipelineLayout = makePipelineLayout(ctx.vkd, ctx.device);

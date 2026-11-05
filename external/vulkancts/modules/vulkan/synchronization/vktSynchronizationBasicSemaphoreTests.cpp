@@ -37,6 +37,7 @@
 #include <thread>
 
 #include "tcuCommandLine.hpp"
+#include <cstring>
 
 namespace vkt::synchronization
 {
@@ -648,7 +649,7 @@ tcu::TestStatus basicMultiQueueCase(Context &context, TestConfig config)
     for (int queueNdx = 0; queueNdx < COUNT; ++queueNdx)
     {
         VkDeviceQueueCreateInfo queueInfo;
-        deMemset(&queueInfo, 0, sizeof(queueInfo));
+        std::memset(&queueInfo, 0, sizeof(queueInfo));
 
         queueInfo.sType            = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
         queueInfo.pNext            = nullptr;
@@ -663,7 +664,7 @@ tcu::TestStatus basicMultiQueueCase(Context &context, TestConfig config)
             break;
     }
 
-    deMemset(&deviceInfo, 0, sizeof(deviceInfo));
+    std::memset(&deviceInfo, 0, sizeof(deviceInfo));
     instanceInterface.getPhysicalDeviceFeatures(physicalDevice, &deviceFeatures);
 
     VkPhysicalDeviceFeatures2 createPhysicalFeature{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, nullptr,

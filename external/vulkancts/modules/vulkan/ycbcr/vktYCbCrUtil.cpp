@@ -39,6 +39,7 @@
 #include "deUniquePtr.hpp"
 
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -154,8 +155,8 @@ void allocateAndWriteStagingBuffers(const DeviceInterface &vkd, VkDevice device,
 
     for (uint32_t planeNdx = 0; planeNdx < imageData.getDescription().numPlanes; ++planeNdx)
     {
-        deMemcpy((*allocations)[planeNdx]->getHostPtr(), imageData.getPlanePtr(planeNdx),
-                 imageData.getPlaneSize(planeNdx));
+        std::memcpy((*allocations)[planeNdx]->getHostPtr(), imageData.getPlanePtr(planeNdx),
+                    imageData.getPlaneSize(planeNdx));
         flushMappedMemoryRange(vkd, device, (*allocations)[planeNdx]->getMemory(), 0u, VK_WHOLE_SIZE);
     }
 }
@@ -166,8 +167,8 @@ void readStagingBuffers(MultiPlaneImageData *imageData, const DeviceInterface &v
     for (uint32_t planeNdx = 0; planeNdx < imageData->getDescription().numPlanes; ++planeNdx)
     {
         invalidateMappedMemoryRange(vkd, device, allocations[planeNdx]->getMemory(), 0u, VK_WHOLE_SIZE);
-        deMemcpy(imageData->getPlanePtr(planeNdx), allocations[planeNdx]->getHostPtr(),
-                 imageData->getPlaneSize(planeNdx));
+        std::memcpy(imageData->getPlanePtr(planeNdx), allocations[planeNdx]->getHostPtr(),
+                    imageData->getPlaneSize(planeNdx));
     }
 }
 
@@ -417,7 +418,7 @@ void fillGradient(MultiPlaneImageData *imageData, const tcu::Vec4 &minVal, const
 void fillZero(MultiPlaneImageData *imageData)
 {
     for (uint32_t planeNdx = 0; planeNdx < imageData->getDescription().numPlanes; ++planeNdx)
-        deMemset(imageData->getPlanePtr(planeNdx), 0, imageData->getPlaneSize(planeNdx));
+        std::memset(imageData->getPlanePtr(planeNdx), 0, imageData->getPlaneSize(planeNdx));
 }
 
 vector<AllocationSp> allocateAndBindImageMemory(const DeviceInterface &vkd, VkDevice device, Allocator &allocator,
@@ -550,7 +551,7 @@ void fillImageMemory(const vk::DeviceInterface &vkd, vk::VkDevice device, uint32
             void *const dstPtr       = ((uint8_t *)allocation->getHostPtr()) + layout.offset + layout.rowPitch * row;
             const void *const srcPtr = ((const uint8_t *)imageData.getPlanePtr(planeNdx)) + row * rowSize;
 
-            deMemcpy(dstPtr, srcPtr, rowSize);
+            std::memcpy(dstPtr, srcPtr, rowSize);
         }
         flushMappedMemoryRange(vkd, device, allocation->getMemory(), 0u, VK_WHOLE_SIZE);
     }
@@ -712,7 +713,7 @@ void readImageMemory(const vk::DeviceInterface &vkd, vk::VkDevice device, uint32
                 ((const uint8_t *)allocation->getHostPtr()) + layout.offset + layout.rowPitch * row;
             void *const dstPtr = ((uint8_t *)imageData->getPlanePtr(planeNdx)) + row * rowSize;
 
-            deMemcpy(dstPtr, srcPtr, rowSize);
+            std::memcpy(dstPtr, srcPtr, rowSize);
         }
     }
 }
@@ -795,7 +796,7 @@ uint32_t ChannelAccess::getChannelUint(const tcu::IVec3 &pos) const
     const uint32_t offset = bitOffset % 8;
     uint32_t bits         = 0u;
 
-    deMemcpy(&bits, firstByte, byteCount);
+    std::memcpy(&bits, firstByte, byteCount);
 
     return (bits >> offset) & mask;
 }
@@ -815,12 +816,12 @@ void ChannelAccess::setChannel(const tcu::IVec3 &pos, uint32_t x)
     const uint32_t bits = (x & mask) << offset;
     uint32_t oldBits    = 0;
 
-    deMemcpy(&oldBits, firstByte, byteCount);
+    std::memcpy(&oldBits, firstByte, byteCount);
 
     {
         const uint32_t newBits = bits | (oldBits & (~(mask << offset)));
 
-        deMemcpy(firstByte, &newBits, byteCount);
+        std::memcpy(firstByte, &newBits, byteCount);
     }
 }
 

@@ -40,6 +40,7 @@
 
 #include <vector>
 #include <string>
+#include <cstring>
 
 using std::string;
 using std::vector;
@@ -531,7 +532,7 @@ std::vector<vk::VkSwapchainCreateInfoKHR> generateSwapchainConfigs(
         {
             vk::VkImageFormatProperties imageFormatProperties;
 
-            deMemset(&imageFormatProperties, 0, sizeof(imageFormatProperties));
+            std::memset(&imageFormatProperties, 0, sizeof(imageFormatProperties));
 
             vk::VkResult result = vki.getPhysicalDeviceImageFormatProperties(
                 physicalDevice, imageFormat, vk::VK_IMAGE_TYPE_2D, vk::VK_IMAGE_TILING_OPTIMAL, imageUsage, 0,

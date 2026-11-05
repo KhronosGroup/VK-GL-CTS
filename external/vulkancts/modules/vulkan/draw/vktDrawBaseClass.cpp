@@ -26,6 +26,7 @@
 #include "vkQueryUtil.hpp"
 #include "vkCmdUtil.hpp"
 #include "vkTypeUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -138,7 +139,7 @@ void DrawTestsBaseClass::initialize(void)
                                m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(m_vertexBuffer->getBoundMemory().getHostPtr());
-    deMemcpy(ptr, &m_data[0], static_cast<size_t>(dataSize));
+    std::memcpy(ptr, &m_data[0], static_cast<size_t>(dataSize));
 
     vk::flushAlloc(m_vk, device, m_vertexBuffer->getBoundMemory());
 

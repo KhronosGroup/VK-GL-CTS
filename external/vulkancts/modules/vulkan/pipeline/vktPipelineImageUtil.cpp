@@ -33,6 +33,7 @@
 #include "tcuAstcUtil.hpp"
 #include "deRandom.hpp"
 #include "deSharedPtr.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -939,7 +940,7 @@ void TestTexture::write(uint8_t *destPtr) const
 
                 const tcu::CompressedTexture &compressedTex = getCompressedLevel(levelNdx, layerNdx);
 
-                deMemcpy(destPtr + levelOffset, compressedTex.getData(), compressedTex.getDataSize());
+                std::memcpy(destPtr + levelOffset, compressedTex.getData(), compressedTex.getDataSize());
                 levelOffset += compressedTex.getDataSize();
             }
         }

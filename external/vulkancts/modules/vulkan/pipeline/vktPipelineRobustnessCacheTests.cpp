@@ -37,6 +37,7 @@
 #include "vkCmdUtil.hpp"
 #include "vkImageUtil.hpp"
 #include "vkBarrierUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -331,10 +332,10 @@ tcu::TestStatus PipelineCacheTestInstance::iterate(void)
     auto &bufferAlloc      = m_buffer->getAllocation();
     auto &indexBufferAlloc = indexBuffer->getAllocation();
     const float values[4]  = {0.5f, 0.5f, 0.5f, 0.5f};
-    deMemcpy(bufferAlloc.getHostPtr(), values, sizeof(float) * 4);
+    std::memcpy(bufferAlloc.getHostPtr(), values, sizeof(float) * 4);
     flushAlloc(vk, device, bufferAlloc);
     const uint32_t index = 0u;
-    deMemcpy(indexBufferAlloc.getHostPtr(), &index, sizeof(uint32_t));
+    std::memcpy(indexBufferAlloc.getHostPtr(), &index, sizeof(uint32_t));
     flushAlloc(vk, device, indexBufferAlloc);
 
     const vk::VkDescriptorBufferInfo descriptorBufferInfo(makeDescriptorBufferInfo(m_buffer->get(), 0, bufferSize));
@@ -608,7 +609,7 @@ tcu::TestStatus PipelineCacheTestInstance::iterate(void)
         return tcu::TestStatus::fail("Fail");
 
     uint32_t invalidIndex = m_type == VERTEX_INPUT ? 15u : 999u;
-    deMemcpy(indexBufferAlloc.getHostPtr(), &invalidIndex, sizeof(uint32_t));
+    std::memcpy(indexBufferAlloc.getHostPtr(), &invalidIndex, sizeof(uint32_t));
     flushAlloc(vk, device, indexBufferAlloc);
 
     if (m_useCompute)

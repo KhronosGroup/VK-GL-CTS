@@ -40,6 +40,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <cstring>
 
 namespace vkt
 {
@@ -272,7 +273,7 @@ BufferWithMemoryPtr makeVertexBuffer(const DeviceInterface &vkd, VkDevice device
     BufferWithMemoryPtr buffer(new BufferWithMemory(vkd, device, alloc, createInfo, MemoryRequirement::HostVisible));
     auto &bufferAlloc = buffer->getAllocation();
     void *dataPtr     = bufferAlloc.getHostPtr();
-    deMemcpy(dataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(dataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(vkd, device, bufferAlloc);
 
     return buffer;
@@ -395,7 +396,7 @@ tcu::TestStatus conditionalDispatchRun(Context &context, TestParams params)
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Conditional rendering buffer.
@@ -409,7 +410,7 @@ tcu::TestStatus conditionalDispatchRun(Context &context, TestParams params)
     auto &conditionBufferAlloc = conditionBuffer.getAllocation();
     void *conditionBufferData  = conditionBufferAlloc.getHostPtr();
 
-    deMemcpy(conditionBufferData, &conditionBufferValue, sizeof(conditionBufferValue));
+    std::memcpy(conditionBufferData, &conditionBufferValue, sizeof(conditionBufferValue));
     flushAlloc(ctx.vkd, ctx.device, conditionBufferAlloc);
 
     // Indirect execution set.
@@ -440,7 +441,7 @@ tcu::TestStatus conditionalDispatchRun(Context &context, TestParams params)
         auto &allocation = sequenceCountBuffer->getAllocation();
         void *dataptr    = allocation.getHostPtr();
 
-        deMemcpy(dataptr, &actualSequenceCount, sizeof(actualSequenceCount));
+        std::memcpy(dataptr, &actualSequenceCount, sizeof(actualSequenceCount));
         flushAlloc(ctx.vkd, ctx.device, allocation);
     }
 
@@ -590,7 +591,7 @@ tcu::TestStatus conditionalPreprocessRun(Context &context, ConditionalPreprocess
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Conditional rendering buffer.
@@ -604,7 +605,7 @@ tcu::TestStatus conditionalPreprocessRun(Context &context, ConditionalPreprocess
     auto &conditionBufferAlloc = conditionBuffer.getAllocation();
     void *conditionBufferData  = conditionBufferAlloc.getHostPtr();
 
-    deMemcpy(conditionBufferData, &conditionValue, sizeof(conditionValue));
+    std::memcpy(conditionBufferData, &conditionValue, sizeof(conditionValue));
     flushAlloc(ctx.vkd, ctx.device, conditionBufferAlloc);
 
     // Preprocess buffer.

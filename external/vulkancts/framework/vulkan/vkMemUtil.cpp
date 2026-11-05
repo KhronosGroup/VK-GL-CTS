@@ -35,6 +35,7 @@
 #include <vector>
 #include <algorithm>
 #include <memory>
+#include <cstring>
 
 #undef ENABLE_DMA_HEAP_ALLOCATOR
 #if (DE_OS == DE_OS_ANDROID) || defined(__linux) || defined(__linux__)
@@ -1093,7 +1094,7 @@ std::vector<de::MovePtr<Allocation>> bindDataGraphSession(
         };
 
         VkMemoryRequirements2 memReq2;
-        deMemset(&memReq2, 0, sizeof(memReq2));
+        std::memset(&memReq2, 0, sizeof(memReq2));
         memReq2.sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2;
         vk.getDataGraphPipelineSessionMemoryRequirementsARM(device, &memInfo, &memReq2);
 
@@ -1133,7 +1134,7 @@ std::vector<de::MovePtr<Allocation>> bindDataGraphSession(
 
 void zeroBuffer(const DeviceInterface &vk, const VkDevice device, const Allocation &alloc, const VkDeviceSize size)
 {
-    deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(size));
+    std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(size));
     flushAlloc(vk, device, alloc);
 }
 

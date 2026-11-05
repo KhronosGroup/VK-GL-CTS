@@ -39,6 +39,7 @@
 #include "tcuTextureUtil.hpp"
 #include <vector>
 #include <sstream>
+#include <cstring>
 
 namespace vkt::synchronization
 {
@@ -162,7 +163,7 @@ public:
             {
                 const Allocation &alloc = m_vertexBuffer->getAllocation();
 
-                deMemcpy(alloc.getHostPtr(), &m_vertexData[0], static_cast<std::size_t>(vertexDataSizeBytes));
+                std::memcpy(alloc.getHostPtr(), &m_vertexData[0], static_cast<std::size_t>(vertexDataSizeBytes));
                 flushAlloc(vk, device, alloc);
             }
         }
@@ -289,7 +290,7 @@ void setHostBufferData(const OperationContext &context, const Buffer &hostBuffer
     const VkDevice device     = context.getDevice();
     const Allocation &alloc   = hostBuffer.getAllocation();
 
-    deMemcpy(alloc.getHostPtr(), data.data, data.size);
+    std::memcpy(alloc.getHostPtr(), data.data, data.size);
     flushAlloc(vk, device, alloc);
 }
 
@@ -647,7 +648,7 @@ public:
 
     void setData(const Data &data)
     {
-        deMemcpy(&m_data[0], data.data, data.size);
+        std::memcpy(&m_data[0], data.data, data.size);
     }
 
 private:
@@ -732,7 +733,7 @@ public:
         const Allocation &alloc = m_hostBuffer->getAllocation();
 
         if (m_mode == ACCESS_MODE_READ)
-            deMemset(alloc.getHostPtr(), 0, static_cast<size_t>(m_resource.getBuffer().size));
+            std::memset(alloc.getHostPtr(), 0, static_cast<size_t>(m_resource.getBuffer().size));
         else
             fillPattern(alloc.getHostPtr(), m_resource.getBuffer().size);
 
@@ -986,7 +987,7 @@ public:
 
         const Allocation &alloc = m_hostBuffer->getAllocation();
         if (m_mode == ACCESS_MODE_READ)
-            deMemset(alloc.getHostPtr(), 0, static_cast<size_t>(m_bufferSize));
+            std::memset(alloc.getHostPtr(), 0, static_cast<size_t>(m_bufferSize));
         else
             fillPattern(alloc.getHostPtr(), m_bufferSize);
         flushAlloc(vk, device, alloc);
@@ -1787,7 +1788,7 @@ public:
         {
             const Allocation &alloc = m_hostBuffer->getAllocation();
             if (m_mode == ACCESS_MODE_READ)
-                deMemset(alloc.getHostPtr(), 0, static_cast<size_t>(m_resource.getBuffer().size));
+                std::memset(alloc.getHostPtr(), 0, static_cast<size_t>(m_resource.getBuffer().size));
             else
                 fillPattern(alloc.getHostPtr(), m_resource.getBuffer().size);
             flushAlloc(vk, device, alloc);
@@ -2014,7 +2015,7 @@ public:
         {
             const Allocation &alloc = m_hostBuffer->getAllocation();
             if (m_mode == ACCESS_MODE_READ)
-                deMemset(alloc.getHostPtr(), 0, static_cast<size_t>(m_hostBufferSizeBytes));
+                std::memset(alloc.getHostPtr(), 0, static_cast<size_t>(m_hostBufferSizeBytes));
             else
                 fillPattern(alloc.getHostPtr(), m_hostBufferSizeBytes);
             flushAlloc(vk, device, alloc);
@@ -3887,7 +3888,7 @@ public:
                        MemoryRequirement::HostVisible));
 
         const Allocation &alloc = m_hostBuffer->getAllocation();
-        deMemset(alloc.getHostPtr(), 0, static_cast<size_t>(m_bufferSize));
+        std::memset(alloc.getHostPtr(), 0, static_cast<size_t>(m_bufferSize));
         flushAlloc(vk, device, alloc);
     }
 
@@ -4427,7 +4428,7 @@ public:
     void setData(const Data &data)
     {
         DE_ASSERT(m_expectedData.size() == data.size);
-        deMemcpy(&m_expectedData[0], data.data, data.size);
+        std::memcpy(&m_expectedData[0], data.data, data.size);
     }
 
 private:
@@ -4920,7 +4921,7 @@ public:
         // Init host buffer data
         {
             const Allocation &alloc = m_hostBuffer->getAllocation();
-            deMemset(alloc.getHostPtr(), 0, static_cast<size_t>(m_hostBufferSizeBytes));
+            std::memset(alloc.getHostPtr(), 0, static_cast<size_t>(m_hostBufferSizeBytes));
             flushAlloc(vk, device, alloc);
         }
 
@@ -5295,7 +5296,7 @@ public:
                 MemoryRequirement::HostVisible));
 
             const Allocation &alloc = m_outputBuffer->getAllocation();
-            deMemset(alloc.getHostPtr(), 0, static_cast<size_t>(dataSizeBytes));
+            std::memset(alloc.getHostPtr(), 0, static_cast<size_t>(dataSizeBytes));
             flushAlloc(vk, device, alloc);
         }
 

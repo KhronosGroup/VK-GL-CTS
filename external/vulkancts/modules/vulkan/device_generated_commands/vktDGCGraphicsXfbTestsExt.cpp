@@ -40,6 +40,7 @@
 #include <vector>
 #include <map>
 #include <set>
+#include <cstring>
 
 namespace vkt
 {
@@ -434,7 +435,7 @@ tcu::TestStatus XfbTestInstance::iterate(void)
     {
         auto &alloc   = vertexBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
+        std::memcpy(dataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
     }
 
     // Color buffer for the indirect draw without XFB.
@@ -605,7 +606,7 @@ tcu::TestStatus XfbTestInstance::iterate(void)
     {
         auto &alloc   = dgcBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
+        std::memcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
     }
 
     // Preprocess buffer.
@@ -701,7 +702,7 @@ tcu::TestStatus XfbTestInstance::iterate(void)
     {
         auto &alloc   = counterBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemset(dataPtr, 0, sizeof(uint32_t));
+        std::memset(dataPtr, 0, sizeof(uint32_t));
     }
 
     // XFB buffer.
@@ -712,7 +713,7 @@ tcu::TestStatus XfbTestInstance::iterate(void)
     BufferWithMemory xfbBuffer(ctx.vkd, ctx.device, ctx.allocator, xfbBufferInfo, MemoryRequirement::HostVisible);
     auto &xfbBufferAlloc = xfbBuffer.getAllocation();
     void *xfbBufferData  = xfbBufferAlloc.getHostPtr();
-    deMemset(xfbBufferData, 0, static_cast<size_t>(xfbBufferSize));
+    std::memset(xfbBufferData, 0, static_cast<size_t>(xfbBufferSize));
 
     ctx.vkd.cmdBindTransformFeedbackBuffersEXT(cmdBuffer, 0u, 1u, &xfbBuffer.get(), &xfbBufferOffset, &xfbBufferSize);
 
@@ -813,7 +814,7 @@ tcu::TestStatus XfbTestInstance::iterate(void)
     // Verify vertex output.
     std::vector<tcu::Vec4> xfbOutput(outputVertexCount);
     invalidateAlloc(ctx.vkd, ctx.device, xfbBufferAlloc);
-    deMemcpy(de::dataOrNull(xfbOutput), xfbBufferData, static_cast<size_t>(xfbBufferSize));
+    std::memcpy(de::dataOrNull(xfbOutput), xfbBufferData, static_cast<size_t>(xfbBufferSize));
 
     std::vector<tcu::Vec4> expectedXfbOutput;
     expectedXfbOutput.reserve(outputVertexCount);

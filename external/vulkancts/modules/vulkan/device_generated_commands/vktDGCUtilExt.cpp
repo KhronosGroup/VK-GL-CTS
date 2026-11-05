@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <iterator>
 #include <bitset>
+#include <cstring>
 
 namespace vkt
 {
@@ -566,7 +567,7 @@ VkIndirectCommandsLayoutTokenEXT IndirectCommandsLayoutBuilderExt::InternalToken
         tokenData.pExecutionSet = pExecutionSet.get();
         break;
     default:
-        deMemset(&tokenData, 0, sizeof(tokenData));
+        std::memset(&tokenData, 0, sizeof(tokenData));
         break;
     }
 

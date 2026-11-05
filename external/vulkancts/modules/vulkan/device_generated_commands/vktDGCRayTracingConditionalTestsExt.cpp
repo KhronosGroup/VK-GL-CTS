@@ -40,6 +40,7 @@
 #include <sstream>
 #include <string>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -169,7 +170,7 @@ tcu::TestStatus conditionalDispatchRun(Context &context, TestParams params)
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -249,7 +250,7 @@ tcu::TestStatus conditionalDispatchRun(Context &context, TestParams params)
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Conditional rendering buffer.
@@ -262,7 +263,7 @@ tcu::TestStatus conditionalDispatchRun(Context &context, TestParams params)
     auto &conditionBufferAlloc = conditionBuffer.getAllocation();
     void *conditionBufferData  = conditionBufferAlloc.getHostPtr();
 
-    deMemcpy(conditionBufferData, &conditionBufferValue, sizeof(conditionBufferValue));
+    std::memcpy(conditionBufferData, &conditionBufferValue, sizeof(conditionBufferValue));
     flushAlloc(ctx.vkd, ctx.device, conditionBufferAlloc);
 
     // Indirect execution set.
@@ -294,7 +295,7 @@ tcu::TestStatus conditionalDispatchRun(Context &context, TestParams params)
         auto &allocation = sequenceCountBuffer->getAllocation();
         void *dataptr    = allocation.getHostPtr();
 
-        deMemcpy(dataptr, &actualSequenceCount, sizeof(actualSequenceCount));
+        std::memcpy(dataptr, &actualSequenceCount, sizeof(actualSequenceCount));
         flushAlloc(ctx.vkd, ctx.device, allocation);
     }
 
@@ -327,7 +328,7 @@ tcu::TestStatus conditionalDispatchRun(Context &context, TestParams params)
     uint32_t outputValue = 0u;
     submitCommandsAndWait(ctx.vkd, ctx.device, queue, cmdBuffer);
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(&outputValue, outputBufferData, sizeof(outputValue));
+    std::memcpy(&outputValue, outputBufferData, sizeof(outputValue));
 
     // Note the expected value is a logical xor of the condition value and the inverted flag.
     const auto expectedValue = ((params.conditionValue != params.inverted) ? pcValue : 0u);
@@ -364,7 +365,7 @@ tcu::TestStatus conditionalPreprocessRun(Context &context, ConditionalPreprocess
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -439,7 +440,7 @@ tcu::TestStatus conditionalPreprocessRun(Context &context, ConditionalPreprocess
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Conditional rendering buffer.
@@ -451,7 +452,7 @@ tcu::TestStatus conditionalPreprocessRun(Context &context, ConditionalPreprocess
     auto &conditionBufferAlloc    = conditionBuffer.getAllocation();
     void *conditionBufferData     = conditionBufferAlloc.getHostPtr();
 
-    deMemcpy(conditionBufferData, &conditionValue, sizeof(conditionValue));
+    std::memcpy(conditionBufferData, &conditionValue, sizeof(conditionValue));
     flushAlloc(ctx.vkd, ctx.device, conditionBufferAlloc);
 
     // Preprocess buffer.
@@ -590,7 +591,7 @@ tcu::TestStatus conditionalPreprocessRun(Context &context, ConditionalPreprocess
     // Verify results.
     uint32_t outputValue = 0u;
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(&outputValue, outputBufferData, sizeof(outputValue));
+    std::memcpy(&outputValue, outputBufferData, sizeof(outputValue));
 
     const auto expectedValue = ((params.inverted != params.conditionValue) ? pcValue : 0u);
     if (outputValue != expectedValue)

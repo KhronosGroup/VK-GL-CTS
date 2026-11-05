@@ -32,7 +32,7 @@
 #include "vkTypeUtil.hpp"
 #include "vkCmdUtil.hpp"
 
-#include "deMemory.h"
+#include <cstring>
 
 namespace vkt
 {
@@ -85,9 +85,9 @@ struct BufferStructure
             subB[i].b = b;
             subC[i].b = b;
             subC[i].c = c;
-            deMemset(subA[i].padding, static_cast<int>(paddingByte), sizeof(subA[i].padding));
-            deMemset(subB[i].padding, static_cast<int>(paddingByte), sizeof(subB[i].padding));
-            deMemset(subC[i].padding, static_cast<int>(paddingByte), sizeof(subC[i].padding));
+            std::memset(subA[i].padding, static_cast<int>(paddingByte), sizeof(subA[i].padding));
+            std::memset(subB[i].padding, static_cast<int>(paddingByte), sizeof(subB[i].padding));
+            std::memset(subC[i].padding, static_cast<int>(paddingByte), sizeof(subC[i].padding));
         }
     }
 
@@ -263,8 +263,8 @@ tcu::TestStatus PaddingTestInstance::iterate(void)
     void *inputBufferPtr  = static_cast<uint8_t *>(inputAlloc.getHostPtr()) + inputAlloc.getOffset();
     void *outputBufferPtr = static_cast<uint8_t *>(outputAlloc.getHostPtr()) + outputAlloc.getOffset();
 
-    deMemcpy(inputBufferPtr, &inputValues, sizeof(inputValues));
-    deMemcpy(outputBufferPtr, &outputInit, sizeof(outputInit));
+    std::memcpy(inputBufferPtr, &inputValues, sizeof(inputValues));
+    std::memcpy(outputBufferPtr, &outputInit, sizeof(outputInit));
 
     vk::flushAlloc(vkd, device, inputAlloc);
     vk::flushAlloc(vkd, device, outputAlloc);

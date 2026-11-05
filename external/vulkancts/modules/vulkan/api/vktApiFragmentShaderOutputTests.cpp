@@ -608,7 +608,7 @@ tcu::TestStatus FragmentShaderOutputInstance::iterate(void)
         makeBufferCreateInfo(sizeof(float) * vertices.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
     BufferWithMemory vertexBuff(vkd, device, allocator, vertexInfo,
                                 (MemoryRequirement::HostVisible | MemoryRequirement::Coherent));
-    deMemcpy(vertexBuff.getAllocation().getHostPtr(), vertices.data(), static_cast<size_t>(vertexInfo.size));
+    std::memcpy(vertexBuff.getAllocation().getHostPtr(), vertices.data(), static_cast<size_t>(vertexInfo.size));
 
     const uint32_t attachments    = static_cast<uint32_t>(m_config.formats.size());
     const Formats formats         = m_config.getRenderFormats();

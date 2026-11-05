@@ -42,6 +42,7 @@
 
 #include <string>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -420,7 +421,7 @@ LogicOpTestInstance::LogicOpTestInstance(Context &ctx, const TestParams &testPar
         VkClearValue attachmentClearValue;
         tcu::UVec4 quadColor(0u, 0u, 0u, 0u);
 
-        deMemset(&attachmentClearValue.color, 0, sizeof(attachmentClearValue.color));
+        std::memset(&attachmentClearValue.color, 0, sizeof(attachmentClearValue.color));
         for (int c = 0; c < m_numChannels; ++c)
             attachmentClearValue.color.uint32[c] = (m_params.fbColor[c] & m_channelMask);
 

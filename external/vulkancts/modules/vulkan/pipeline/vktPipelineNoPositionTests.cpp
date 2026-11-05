@@ -58,6 +58,7 @@
 #include <set>
 #include <sstream>
 #include <array>
+#include <cstring>
 
 namespace vkt
 {
@@ -704,7 +705,7 @@ tcu::TestStatus NoPositionInstance::iterate(void)
 
     auto &vertexBufferAlloc = vertexBuffer.getAllocation();
     void *vertexBufferPtr   = vertexBufferAlloc.getHostPtr();
-    deMemcpy(vertexBufferPtr, &vertices[0], static_cast<size_t>(vertexBufferSize));
+    std::memcpy(vertexBufferPtr, &vertices[0], static_cast<size_t>(vertexBufferSize));
     flushAlloc(vkd, device, vertexBufferAlloc);
 
     de::MovePtr<VkRenderPassMultiviewCreateInfo> multiviewInfo;
@@ -840,7 +841,7 @@ tcu::TestStatus NoPositionInstance::iterate(void)
             new BufferWithMemory(vkd, device, alloc, ssboBufferInfo, MemoryRequirement::HostVisible));
         auto &ssboBufferAlloc = ssboBuffer->getAllocation();
 
-        deMemset(ssboBufferAlloc.getHostPtr(), 0, static_cast<size_t>(ssboBufferSize));
+        std::memset(ssboBufferAlloc.getHostPtr(), 0, static_cast<size_t>(ssboBufferSize));
         flushAlloc(vkd, device, ssboBufferAlloc);
 
         // Descriptor pool.
@@ -972,7 +973,7 @@ tcu::TestStatus NoPositionInstance::iterate(void)
 
         std::vector<uint32_t> ssboCounters(ssboElementCount);
         DE_ASSERT(ssboBufferSizeSz == ssboCounters.size() * sizeof(decltype(ssboCounters)::value_type));
-        deMemcpy(ssboCounters.data(), ssboAlloc.getHostPtr(), ssboBufferSizeSz);
+        std::memcpy(ssboCounters.data(), ssboAlloc.getHostPtr(), ssboBufferSizeSz);
 
         // Minimum accepted counter values.
         // Vertex, Tessellation Control, Tesellation Evaluation, Geometry.

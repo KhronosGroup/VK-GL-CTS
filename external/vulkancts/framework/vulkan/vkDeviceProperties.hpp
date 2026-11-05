@@ -28,8 +28,8 @@
 #include <utility>
 #include <vector>
 
-#include "deMemory.h"
 #include "vkDefs.hpp"
+#include <cstring>
 
 namespace vk
 {
@@ -184,7 +184,7 @@ class PropertyStructWrapper : public PropertyStructWrapperBase
 public:
     PropertyStructWrapper(const PropertyDesc &propertyDesc) : m_propertyDesc(propertyDesc)
     {
-        deMemset(&m_propertyType, 0, sizeof(m_propertyType));
+        std::memset(&m_propertyType, 0, sizeof(m_propertyType));
         m_propertyType.sType = propertyDesc.sType;
     }
 

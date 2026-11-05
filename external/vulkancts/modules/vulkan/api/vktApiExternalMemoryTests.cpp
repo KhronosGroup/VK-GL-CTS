@@ -44,8 +44,6 @@
 #include "deStringUtil.hpp"
 #include "deRandom.hpp"
 
-#include "deMemory.h"
-
 #include "vktExternalMemoryUtil.hpp"
 
 #if (DE_OS == DE_OS_ANDROID) || (DE_OS == DE_OS_UNIX)
@@ -63,6 +61,7 @@
 #endif
 
 #include <chrono>
+#include <cstring>
 
 using tcu::TestLog;
 using namespace vkt::ExternalMemoryUtil;
@@ -121,7 +120,7 @@ void writeHostMemory(const vk::DeviceInterface &vkd, vk::VkDevice device, vk::Vk
 {
     void *const ptr = vk::mapMemory(vkd, device, memory, 0, size, 0);
 
-    deMemcpy(ptr, data, size);
+    std::memcpy(ptr, data, size);
 
     flushMappedMemoryRange(vkd, device, memory, 0, VK_WHOLE_SIZE);
 
@@ -135,7 +134,7 @@ void checkHostMemory(const vk::DeviceInterface &vkd, vk::VkDevice device, vk::Vk
 
     invalidateMappedMemoryRange(vkd, device, memory, 0, VK_WHOLE_SIZE);
 
-    if (deMemCmp(ptr, data, size) != 0)
+    if (std::memcmp(ptr, data, size) != 0)
         TCU_FAIL("Memory contents don't match");
 
     vkd.unmapMemory(device, memory);
@@ -1699,7 +1698,7 @@ tcu::TestStatus testSemaphoreFdSendOverSocket(Context &context, const SemaphoreT
                     char buffer[CMSG_SPACE(sizeof(int))];
                     iovec iov = {&sendData[0], sendData.length()};
 
-                    deMemset(&msg, 0, sizeof(msg));
+                    std::memset(&msg, 0, sizeof(msg));
 
                     msg.msg_control    = buffer;
                     msg.msg_controllen = sizeof(buffer);
@@ -1711,7 +1710,7 @@ tcu::TestStatus testSemaphoreFdSendOverSocket(Context &context, const SemaphoreT
                     cmsg->cmsg_type  = SCM_RIGHTS;
                     cmsg->cmsg_len   = CMSG_LEN(sizeof(int));
 
-                    deMemcpy(CMSG_DATA(cmsg), &fdRaw, sizeof(int));
+                    std::memcpy(CMSG_DATA(cmsg), &fdRaw, sizeof(int));
                     msg.msg_controllen = cmsg->cmsg_len;
 
                     if (sendmsg(srcSocket.getFd(), &msg, 0) < 0)
@@ -1729,7 +1728,7 @@ tcu::TestStatus testSemaphoreFdSendOverSocket(Context &context, const SemaphoreT
                     std::string recvData(4, '\0');
                     iovec iov = {&recvData[0], recvData.length()};
 
-                    deMemset(&msg, 0, sizeof(msg));
+                    std::memset(&msg, 0, sizeof(msg));
 
                     msg.msg_control    = buffer;
                     msg.msg_controllen = sizeof(buffer);
@@ -1759,7 +1758,7 @@ tcu::TestStatus testSemaphoreFdSendOverSocket(Context &context, const SemaphoreT
                         TCU_CHECK(cmsg->cmsg_type == SCM_RIGHTS);
 
                         int newFd_;
-                        deMemcpy(&newFd_, CMSG_DATA(cmsg), sizeof(int));
+                        std::memcpy(&newFd_, CMSG_DATA(cmsg), sizeof(int));
                         NativeHandle newFd(newFd_);
 
                         TCU_CHECK(cmsg->cmsg_len == CMSG_LEN(sizeof(int)));
@@ -2777,7 +2776,7 @@ tcu::TestStatus testFenceFdSendOverSocket(Context &context, const FenceTestConfi
                     char buffer[CMSG_SPACE(sizeof(int))];
                     iovec iov = {&sendData[0], sendData.length()};
 
-                    deMemset(&msg, 0, sizeof(msg));
+                    std::memset(&msg, 0, sizeof(msg));
 
                     msg.msg_control    = buffer;
                     msg.msg_controllen = sizeof(buffer);
@@ -2789,7 +2788,7 @@ tcu::TestStatus testFenceFdSendOverSocket(Context &context, const FenceTestConfi
                     cmsg->cmsg_type  = SCM_RIGHTS;
                     cmsg->cmsg_len   = CMSG_LEN(sizeof(int));
 
-                    deMemcpy(CMSG_DATA(cmsg), &fdRaw, sizeof(int));
+                    std::memcpy(CMSG_DATA(cmsg), &fdRaw, sizeof(int));
                     msg.msg_controllen = cmsg->cmsg_len;
 
                     if (sendmsg(srcSocket.getFd(), &msg, 0) < 0)
@@ -2807,7 +2806,7 @@ tcu::TestStatus testFenceFdSendOverSocket(Context &context, const FenceTestConfi
                     std::string recvData(4, '\0');
                     iovec iov = {&recvData[0], recvData.length()};
 
-                    deMemset(&msg, 0, sizeof(msg));
+                    std::memset(&msg, 0, sizeof(msg));
 
                     msg.msg_control    = buffer;
                     msg.msg_controllen = sizeof(buffer);
@@ -2837,7 +2836,7 @@ tcu::TestStatus testFenceFdSendOverSocket(Context &context, const FenceTestConfi
                         TCU_CHECK(cmsg->cmsg_type == SCM_RIGHTS);
 
                         int newFd_;
-                        deMemcpy(&newFd_, CMSG_DATA(cmsg), sizeof(int));
+                        std::memcpy(&newFd_, CMSG_DATA(cmsg), sizeof(int));
                         NativeHandle newFd(newFd_);
 
                         TCU_CHECK(cmsg->cmsg_len == CMSG_LEN(sizeof(int)));
@@ -3613,7 +3612,7 @@ tcu::TestStatus testMemoryFdSendOverSocket(Context &context, MemoryTestConfig co
                     char tmpBuffer[CMSG_SPACE(sizeof(int))];
                     iovec iov = {&sendData[0], sendData.length()};
 
-                    deMemset(&msg, 0, sizeof(msg));
+                    std::memset(&msg, 0, sizeof(msg));
 
                     msg.msg_control    = tmpBuffer;
                     msg.msg_controllen = sizeof(tmpBuffer);
@@ -3625,7 +3624,7 @@ tcu::TestStatus testMemoryFdSendOverSocket(Context &context, MemoryTestConfig co
                     cmsg->cmsg_type  = SCM_RIGHTS;
                     cmsg->cmsg_len   = CMSG_LEN(sizeof(int));
 
-                    deMemcpy(CMSG_DATA(cmsg), &fdRaw, sizeof(int));
+                    std::memcpy(CMSG_DATA(cmsg), &fdRaw, sizeof(int));
                     msg.msg_controllen = cmsg->cmsg_len;
 
                     if (sendmsg(srcSocket.getFd(), &msg, 0) < 0)
@@ -3643,7 +3642,7 @@ tcu::TestStatus testMemoryFdSendOverSocket(Context &context, MemoryTestConfig co
                     std::string recvData(4, '\0');
                     iovec iov = {&recvData[0], recvData.length()};
 
-                    deMemset(&msg, 0, sizeof(msg));
+                    std::memset(&msg, 0, sizeof(msg));
 
                     msg.msg_control    = tmpBuffer;
                     msg.msg_controllen = sizeof(tmpBuffer);
@@ -3670,7 +3669,7 @@ tcu::TestStatus testMemoryFdSendOverSocket(Context &context, MemoryTestConfig co
                         TCU_CHECK(cmsg->cmsg_type == SCM_RIGHTS);
 
                         int newFd_;
-                        deMemcpy(&newFd_, CMSG_DATA(cmsg), sizeof(int));
+                        std::memcpy(&newFd_, CMSG_DATA(cmsg), sizeof(int));
                         NativeHandle newFd(newFd_);
 
                         TCU_CHECK(cmsg->cmsg_len == CMSG_LEN(sizeof(int)));

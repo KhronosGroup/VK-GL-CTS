@@ -52,6 +52,7 @@
 #include <set>
 #include <limits>
 #include <iostream>
+#include <cstring>
 
 namespace vkt
 {
@@ -239,7 +240,7 @@ void LinearSweptSpheresTestInstance::clearBuffer(de::SharedPtr<BufferWithMemory>
     auto &bufferAlloc          = buffer->getAllocation();
     void *bufferPtr            = bufferAlloc.getHostPtr();
 
-    deMemset(bufferPtr, 1, static_cast<size_t>(bufferSize));
+    std::memset(bufferPtr, 1, static_cast<size_t>(bufferSize));
     vk::flushAlloc(vkd, device, bufferAlloc);
 }
 

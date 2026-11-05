@@ -44,6 +44,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -497,7 +498,7 @@ tcu::TestStatus PassthroughTestInstance::iterate(void)
     {
         const Allocation &alloc = vertexBuffer.getAllocation();
 
-        deMemcpy(alloc.getHostPtr(), &m_params.vertices[0], static_cast<std::size_t>(vertexDataSizeBytes));
+        std::memcpy(alloc.getHostPtr(), &m_params.vertices[0], static_cast<std::size_t>(vertexDataSizeBytes));
         flushAlloc(vk, device, alloc);
     }
 

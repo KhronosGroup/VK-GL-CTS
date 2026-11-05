@@ -52,6 +52,7 @@
 #include <algorithm>
 #include <map>
 #include <string_view>
+#include <cstring>
 
 namespace vkt
 {
@@ -812,7 +813,7 @@ void MultiViewRenderTestInstance::createVertexBuffer(void)
 
         VK_CHECK(m_device.bindBufferMemory(m_logicalDevice, *m_vertexCoordBuffer, m_vertexCoordAlloc->getMemory(),
                                            m_vertexCoordAlloc->getOffset()));
-        deMemcpy(m_vertexCoordAlloc->getHostPtr(), m_vertexCoord.data(), static_cast<size_t>(dataSize));
+        std::memcpy(m_vertexCoordAlloc->getHostPtr(), m_vertexCoord.data(), static_cast<size_t>(dataSize));
         flushAlloc(m_device, m_logicalDevice, *m_vertexCoordAlloc);
     }
 
@@ -829,7 +830,7 @@ void MultiViewRenderTestInstance::createVertexBuffer(void)
 
         VK_CHECK(m_device.bindBufferMemory(m_logicalDevice, *m_vertexColorBuffer, m_vertexColorAlloc->getMemory(),
                                            m_vertexColorAlloc->getOffset()));
-        deMemcpy(m_vertexColorAlloc->getHostPtr(), m_vertexColor.data(), static_cast<size_t>(dataSize));
+        std::memcpy(m_vertexColorAlloc->getHostPtr(), m_vertexColor.data(), static_cast<size_t>(dataSize));
         flushAlloc(m_device, m_logicalDevice, *m_vertexColorAlloc);
     }
 
@@ -851,7 +852,7 @@ void MultiViewRenderTestInstance::createVertexBuffer(void)
         VK_CHECK(m_device.bindBufferMemory(m_logicalDevice, *m_vertexIndicesBuffer,
                                            m_vertexIndicesAllocation->getMemory(),
                                            m_vertexIndicesAllocation->getOffset()));
-        deMemcpy(m_vertexIndicesAllocation->getHostPtr(), m_vertexIndices.data(), static_cast<size_t>(dataSize));
+        std::memcpy(m_vertexIndicesAllocation->getHostPtr(), m_vertexIndices.data(), static_cast<size_t>(dataSize));
         flushAlloc(m_device, m_logicalDevice, *m_vertexIndicesAllocation);
     }
     else
@@ -1233,7 +1234,7 @@ void MultiViewRenderTestInstance::readImage(VkImage image, const tcu::PixelBuffe
         VK_CHECK(
             m_device.bindBufferMemory(m_logicalDevice, *buffer, bufferAlloc->getMemory(), bufferAlloc->getOffset()));
 
-        deMemset(bufferAlloc->getHostPtr(), 0, static_cast<size_t>(pixelDataSize));
+        std::memset(bufferAlloc->getHostPtr(), 0, static_cast<size_t>(pixelDataSize));
         flushAlloc(m_device, m_logicalDevice, *bufferAlloc);
     }
 
@@ -1580,9 +1581,9 @@ MovePtr<tcu::Texture2DArray> MultiViewRenderTestInstance::imageData(void) const
     const uint32_t subpassCount = static_cast<uint32_t>(m_parameters.viewMasks.size());
     referenceFrame->allocLevel(0);
 
-    deMemset(referenceFrame->getLevel(0).getDataPtr(), 0,
-             m_parameters.extent.width * m_parameters.extent.height * m_parameters.extent.depth *
-                 mapVkFormat(m_parameters.colorFormat).getPixelSize());
+    std::memset(referenceFrame->getLevel(0).getDataPtr(), 0,
+                m_parameters.extent.width * m_parameters.extent.height * m_parameters.extent.depth *
+                    mapVkFormat(m_parameters.colorFormat).getPixelSize());
 
     if (TEST_TYPE_READBACK_WITH_IMPLICIT_CLEAR == m_parameters.viewIndex ||
         TEST_TYPE_READBACK_WITH_EXPLICIT_CLEAR == m_parameters.viewIndex)
@@ -1635,11 +1636,11 @@ MovePtr<tcu::Texture2DArray> MultiViewRenderTestInstance::imageData(void) const
                     ColorDataRGBA *dataDes = dataSrc + 1;
                     uint32_t copySize      = 1u;
                     uint32_t layerSize     = m_parameters.extent.width * m_parameters.extent.height - copySize;
-                    deMemcpy(dataSrc, &clear, sizeof(ColorDataRGBA));
+                    std::memcpy(dataSrc, &clear, sizeof(ColorDataRGBA));
 
                     while (layerSize > 0)
                     {
-                        deMemcpy(dataDes, dataSrc, copySize * sizeof(ColorDataRGBA));
+                        std::memcpy(dataDes, dataSrc, copySize * sizeof(ColorDataRGBA));
                         dataDes   = dataDes + copySize;
                         layerSize = layerSize - copySize;
                         copySize  = 2u * copySize;
@@ -1963,7 +1964,7 @@ void MultiViewAttachmentsTestInstance::setImageData(VkImage image)
     };
 
     // Write buffer data
-    deMemcpy(bufferAlloc->getHostPtr(), data->getLevel(0).getDataPtr(), bufferSize);
+    std::memcpy(bufferAlloc->getHostPtr(), data->getLevel(0).getDataPtr(), bufferSize);
     flushAlloc(m_device, m_logicalDevice, *bufferAlloc);
 
     beginCommandBuffer(m_device, *m_cmdBuffer);
@@ -2252,7 +2253,7 @@ void MultiViewDrawIndirectTestInstance::draw(const uint32_t subpassCount, VkRend
         VK_CHECK(m_device.bindBufferMemory(m_logicalDevice, *indirectBuffer, allocationBuffer->getMemory(),
                                            allocationBuffer->getOffset()));
 
-        deMemcpy(allocationBuffer->getHostPtr(), drawCommandsDataPtr, static_cast<size_t>(dataSize));
+        std::memcpy(allocationBuffer->getHostPtr(), drawCommandsDataPtr, static_cast<size_t>(dataSize));
 
         flushAlloc(m_device, m_logicalDevice, *allocationBuffer);
         indirectBuffers[subpassNdx]     = (BufferSP(new Unique<VkBuffer>(indirectBuffer)));
@@ -3717,9 +3718,9 @@ MovePtr<tcu::Texture2DArray> MultiViewDepthStencilTestInstance::imageData(void) 
     const vector<tcu::Vec2> depthRanges         = getDepthRanges();
 
     referenceFrame->allocLevel(0);
-    deMemset(referenceFrame->getLevel(0).getDataPtr(), 0,
-             m_parameters.extent.width * m_parameters.extent.height * m_parameters.extent.depth *
-                 tcuVerifFormat.getPixelSize());
+    std::memset(referenceFrame->getLevel(0).getDataPtr(), 0,
+                m_parameters.extent.width * m_parameters.extent.height * m_parameters.extent.depth *
+                    tcuVerifFormat.getPixelSize());
 
     for (uint32_t layerNdx = 0; layerNdx < m_parameters.extent.depth; ++layerNdx)
         fillLayer(referenceFrame->getLevel(0), getQuarterRefColor(0u, 0u, 0u, false), layerNdx);
@@ -3794,7 +3795,7 @@ void MultiViewDepthStencilTestInstance::readImage(VkImage image, const tcu::Pixe
         VK_CHECK(
             m_device.bindBufferMemory(m_logicalDevice, *buffer, bufferAlloc->getMemory(), bufferAlloc->getOffset()));
 
-        deMemset(bufferAlloc->getHostPtr(), 0xCC, static_cast<size_t>(pixelDataSize));
+        std::memset(bufferAlloc->getHostPtr(), 0xCC, static_cast<size_t>(pixelDataSize));
         flushAlloc(m_device, m_logicalDevice, *bufferAlloc);
     }
 

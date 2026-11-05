@@ -45,6 +45,7 @@
 #include "deSharedPtr.hpp"
 
 #include <limits>
+#include <cstring>
 
 namespace vkt::wsi
 {
@@ -111,7 +112,7 @@ CustomInstance createInstanceWithWsi(Context &context, Type wsiType, const VkAll
 VkPhysicalDeviceFeatures getDeviceFeaturesForWsi(void)
 {
     VkPhysicalDeviceFeatures features;
-    deMemset(&features, 0, sizeof(features));
+    std::memset(&features, 0, sizeof(features));
     return features;
 }
 

@@ -33,6 +33,7 @@
 #include "vkBufferWithMemory.hpp"
 #include "vkCmdUtil.hpp"
 #include "tcuTestLog.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -113,7 +114,7 @@ tcu::TestStatus EntryPointsTest::iterate(void)
     {
         Allocation &allocation = buffer->getAllocation();
         int *bufferPtr         = static_cast<int *>(allocation.getHostPtr());
-        deMemcpy(bufferPtr, dataSrc, bufferSize);
+        std::memcpy(bufferPtr, dataSrc, bufferSize);
         flushAlloc(vk, device, allocation);
     };
     fillBuffer(bufferA, dataASrc);

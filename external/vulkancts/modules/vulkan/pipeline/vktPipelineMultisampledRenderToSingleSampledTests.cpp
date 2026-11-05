@@ -54,6 +54,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 // For testing, logs
 #define DEBUG_LOGS 0
@@ -2246,8 +2247,8 @@ void createWorkingData(Context &context, const TestParams &params, WorkingData &
         wd.vertexBuffer      = makeBuffer(vk, device, vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
         wd.vertexBufferAlloc = bindBuffer(vk, device, *allocator, *wd.vertexBuffer, MemoryRequirement::HostVisible);
 
-        deMemcpy(wd.vertexBufferAlloc->getHostPtr(), dataOrNullPtr(vertices),
-                 static_cast<std::size_t>(vertexBufferSize));
+        std::memcpy(wd.vertexBufferAlloc->getHostPtr(), dataOrNullPtr(vertices),
+                    static_cast<std::size_t>(vertexBufferSize));
         flushMappedMemoryRange(vk, device, wd.vertexBufferAlloc->getMemory(), wd.vertexBufferAlloc->getOffset(),
                                VK_WHOLE_SIZE);
 
@@ -2258,7 +2259,7 @@ void createWorkingData(Context &context, const TestParams &params, WorkingData &
         wd.verificationBufferAlloc =
             bindBuffer(vk, device, *allocator, *wd.verificationBuffer, MemoryRequirement::HostVisible);
 
-        deMemcpy(wd.verificationBufferAlloc->getHostPtr(), &results, sizeof(results));
+        std::memcpy(wd.verificationBufferAlloc->getHostPtr(), &results, sizeof(results));
         flushMappedMemoryRange(vk, device, wd.verificationBufferAlloc->getMemory(),
                                wd.verificationBufferAlloc->getOffset(), VK_WHOLE_SIZE);
 
@@ -2266,7 +2267,7 @@ void createWorkingData(Context &context, const TestParams &params, WorkingData &
         wd.singleVerificationBufferAlloc =
             bindBuffer(vk, device, *allocator, *wd.singleVerificationBuffer, MemoryRequirement::HostVisible);
 
-        deMemcpy(wd.singleVerificationBufferAlloc->getHostPtr(), &results, sizeof(results));
+        std::memcpy(wd.singleVerificationBufferAlloc->getHostPtr(), &results, sizeof(results));
         flushMappedMemoryRange(vk, device, wd.singleVerificationBufferAlloc->getMemory(),
                                wd.singleVerificationBufferAlloc->getOffset(), VK_WHOLE_SIZE);
     }

@@ -37,6 +37,7 @@
 #include "vktSynchronizationUtil.hpp"
 
 #include <string>
+#include <cstring>
 
 using namespace vk;
 
@@ -187,7 +188,7 @@ tcu::TestStatus SynchronizationImageLayoutTransitionTestInstance::iterate(void)
         bindBuffer(vk, device, allocator, *vertexBuffer, MemoryRequirement::HostVisible);
     const VkDeviceSize vertexBufferOffset = 0ull;
 
-    deMemcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], sizeInBytes(vertices));
+    std::memcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], sizeInBytes(vertices));
     flushAlloc(vk, device, *vertexBufferAlloc);
 
     const VkImageCreateInfo targetCreateInfo = makeImageCreateInfo();
@@ -836,7 +837,7 @@ tcu::TestStatus TransferLayoutTransitionInstance::queuePass(const vkt::QueueData
     tcu::TextureLevel referenceLevel(tcuFormat, WIDTH, HEIGHT, 1);
     tcu::PixelBufferAccess reference = referenceLevel.getAccess();
     tcu::fillWithComponentGradients(reference, tcu::Vec4(0.0f), tcu::Vec4(1.0f));
-    deMemcpy(srcBuffer.getAllocation().getHostPtr(), reference.getDataPtr(), static_cast<size_t>(bufferSize));
+    std::memcpy(srcBuffer.getAllocation().getHostPtr(), reference.getDataPtr(), static_cast<size_t>(bufferSize));
     flushAlloc(ctx.vkd, ctx.device, srcBuffer.getAllocation());
 
     CommandPoolWithBuffer cmd(ctx.vkd, ctx.device, queueData.familyIndex);

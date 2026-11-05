@@ -54,6 +54,7 @@
 #include <vector>
 #include <limits>
 #include <map>
+#include <cstring>
 
 namespace vkt
 {
@@ -1810,7 +1811,7 @@ bool AttachmentRateInstance::runCopyModeOnTransferQueue(void)
             // fill buffer with tested shading rate
             uint8_t *srWriteBufferHostPtr = (uint8_t *)srSrcBuffer->getAllocation().getHostPtr();
             uint8_t value                 = (uint8_t)calculateRate(m_params->srRate.width, m_params->srRate.height);
-            deMemset(srWriteBufferHostPtr, value, (size_t)srWriteBufferSize);
+            std::memset(srWriteBufferHostPtr, value, (size_t)srWriteBufferSize);
             flushAlloc(vk, device, srSrcBuffer->getAllocation());
 
             // create shading rate iamge
@@ -2039,7 +2040,7 @@ bool AttachmentRateInstance::runFillLinearTiledImage(void)
             for (uint32_t srTexelRow = 0; srTexelRow < srHeight; srTexelRow++)
             {
                 uint8_t *rowDst = imagePtr + srImageLayout.offset + srImageLayout.rowPitch * srTexelRow;
-                deMemset(rowDst, value, (size_t)srWidth);
+                std::memset(rowDst, value, (size_t)srWidth);
             }
 
             const auto dsFormat = m_params->getDSFormat();

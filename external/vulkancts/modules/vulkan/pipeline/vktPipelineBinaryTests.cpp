@@ -42,11 +42,11 @@
 #include "vkObjUtil.hpp"
 #include "tcuImageCompare.hpp"
 #include "deUniquePtr.hpp"
-#include "deMemory.h"
 #include "tcuTestLog.hpp"
 
 #include <sstream>
 #include <vector>
+#include <cstring>
 
 namespace vkt::pipeline
 {
@@ -466,7 +466,7 @@ tcu::TestStatus GraphicsPipelineInternalCacheTestInstance::iterate(void)
     VkPipelineBinaryInfoKHR binaryInfo[4];
     VkPipelineBinaryInfoKHR *binaryInfoPtr[4];
     VkPipelineBinaryInfoKHR *binaryInfoPtrMonolithic = nullptr;
-    deMemset(binaryInfoPtr, 0, 4 * sizeof(nullptr));
+    std::memset(binaryInfoPtr, 0, 4 * sizeof(nullptr));
 
     // create pipeline form internal cache or fallback to normal pipeline when binary data is not valid
     if (binariesStatus == BinariesStatus::VALID)
@@ -525,7 +525,7 @@ tcu::TestStatus GraphicsPipelineInternalCacheTestInstance::iterate(void)
     uint8_t *bufferPtr = static_cast<uint8_t *>(bufferAllocation.getHostPtr());
     for (uint32_t i = 0; i < 7; ++i)
     {
-        if (deMemCmp(bufferPtr + 4 * (i * i + i), expected, 4))
+        if (std::memcmp(bufferPtr + 4 * (i * i + i), expected, 4))
             return tcu::TestStatus::fail("Invalid fragment color");
     }
 
@@ -587,7 +587,7 @@ tcu::TestStatus RayTracingPipelineTestInstance::iterate(void)
         new BufferWithMemory(vk, device, memAlloc, resultBufferCreateInfo, MemoryRequirement::HostVisible));
     auto &bufferAlloc = resultBuffer->getAllocation();
     void *bufferPtr   = bufferAlloc.getHostPtr();
-    deMemset(bufferPtr, 1, static_cast<size_t>(resultBufferSize));
+    std::memset(bufferPtr, 1, static_cast<size_t>(resultBufferSize));
     vk::flushAlloc(vk, device, bufferAlloc);
 
     const Move<VkDescriptorPool> descriptorPool =
@@ -947,7 +947,7 @@ de::MovePtr<BufferWithMemory> RayTracingPipelineTestInstance::createShaderBindin
         de::MovePtr<BufferWithMemory>(new BufferWithMemory(vk, device, memAlloc, sbtCreateInfo, sbtMemRequirements));
     vk::Allocation &sbtAlloc = sbtBuffer->getAllocation();
 
-    deMemcpy(sbtAlloc.getHostPtr(), shaderHandles.data(), sgHandleSize);
+    std::memcpy(sbtAlloc.getHostPtr(), shaderHandles.data(), sgHandleSize);
     flushMappedMemoryRange(vk, device, sbtAlloc.getMemory(), sbtAlloc.getOffset(), VK_WHOLE_SIZE);
 
     return sbtBuffer;
@@ -1072,7 +1072,7 @@ tcu::TestStatus UniqueKayPairsTestInstance::iterate(void)
                         continue;
 
                     // if pipeline binary data is the same but the keys are different flag a QualityWarning
-                    if (deMemCmp(currDataBlob.data(), prevDataBlob.data(), currDataBlob.size()) == 0)
+                    if (std::memcmp(currDataBlob.data(), prevDataBlob.data(), currDataBlob.size()) == 0)
                     {
                         const auto &currKey = binaries[i].getBinaryKeys()[currDataBlobIndex];
                         const auto &prevKey = binaries[p].getBinaryKeys()[prevDataBlobIndex];
@@ -1080,7 +1080,7 @@ tcu::TestStatus UniqueKayPairsTestInstance::iterate(void)
                         if (currKey.keySize != prevKey.keySize)
                             continue;
 
-                        if (deMemCmp(currKey.key, prevKey.key, currKey.keySize) != 0)
+                        if (std::memcmp(currKey.key, prevKey.key, currKey.keySize) != 0)
                             TCU_THROW(QualityWarning, "Multiple keys generated for identical binaries");
                     }
                 }
@@ -1225,10 +1225,10 @@ tcu::TestStatus UniqueBlobKeysTestInstance::iterate()
                     const auto &dataA = pipelineDataBlob[i][a];
                     const auto &dataB = pipelineDataBlob[j][b];
 
-                    if ((keyA.keySize != keyB.keySize) || (deMemCmp(keyA.key, keyB.key, keyA.keySize) != 0))
+                    if ((keyA.keySize != keyB.keySize) || (std::memcmp(keyA.key, keyB.key, keyA.keySize) != 0))
                         continue;
 
-                    if ((dataA.size() == dataB.size()) && (deMemCmp(dataA.data(), dataB.data(), dataA.size()) == 0))
+                    if ((dataA.size() == dataB.size()) && (std::memcmp(dataA.data(), dataB.data(), dataA.size()) == 0))
                         continue;
 
                     log << tcu::TestLog::Message << "Pipeline " << i << " binary " << a << " and pipeline " << j

@@ -66,6 +66,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 using namespace vk;
 
@@ -396,7 +397,7 @@ tcu::TestStatus BufferSparseRebindInstance::iterate(void)
         }
 
         // Compare reference data with output data
-        if (deMemCmp(&referenceData[0], outputData, m_bufferSize) != 0)
+        if (std::memcmp(&referenceData[0], outputData, m_bufferSize) != 0)
             return tcu::TestStatus::fail("Failed");
     }
     return tcu::TestStatus::pass("Passed");

@@ -48,6 +48,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 using namespace vk;
 
@@ -332,7 +333,7 @@ tcu::TestStatus SparseResourceTransferQueueInstance::iterate(void)
     }
 
     {
-        deMemcpy(inputBufferAlloc->getHostPtr(), referenceData.data(), imageSizeInBytes);
+        std::memcpy(inputBufferAlloc->getHostPtr(), referenceData.data(), imageSizeInBytes);
         flushAlloc(deviceInterface, getDevice(), *inputBufferAlloc);
 
         const VkBufferMemoryBarrier inputBufferBarrier = makeBufferMemoryBarrier(

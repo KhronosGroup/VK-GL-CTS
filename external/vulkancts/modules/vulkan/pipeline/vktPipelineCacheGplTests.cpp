@@ -39,6 +39,7 @@
 
 #include <vector>
 #include <memory>
+#include <cstring>
 
 namespace vkt
 {
@@ -319,7 +320,7 @@ public:
 
         // Zero-fill staging buffer
         void *stagingPtr = stagingBufferAlloc->getHostPtr();
-        deMemset(stagingPtr, 0, (size_t)stagingBufferSize);
+        std::memset(stagingPtr, 0, (size_t)stagingBufferSize);
         flushAlloc(vk, device, *stagingBufferAlloc);
 
         // Dummy YUV Image (Zero-filled to result in Green)

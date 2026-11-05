@@ -37,6 +37,7 @@
 #include <string_view>
 #include <array>
 #include <map>
+#include <cstring>
 
 namespace
 {
@@ -514,7 +515,7 @@ void UniformDescriptorIndexingTestCaseTestInstance::setupUniformBuffers(uint32_t
         info.range  = roundedSize;
 
         float data = clearColors[i + 1];
-        deMemcpy(bufferHostPtr + info.offset, &data, sizeof(float));
+        std::memcpy(bufferHostPtr + info.offset, &data, sizeof(float));
     }
 
     flushAlloc(vk, device, m_buffersWithMemoryVec[0]->getAllocation());

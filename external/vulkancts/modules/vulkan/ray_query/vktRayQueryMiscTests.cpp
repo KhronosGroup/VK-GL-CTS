@@ -49,6 +49,7 @@
 #include <map>
 #include <memory>
 #include <array>
+#include <cstring>
 
 namespace vkt::RayQuery
 {
@@ -1387,7 +1388,7 @@ tcu::TestStatus reuseScratchBufferInstance(Context &context)
     {
         auto &allocation = vertexBuffer.getAllocation();
         void *dataPtr    = allocation.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
+        std::memcpy(dataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
     }
 
     // Draw and trace rays.

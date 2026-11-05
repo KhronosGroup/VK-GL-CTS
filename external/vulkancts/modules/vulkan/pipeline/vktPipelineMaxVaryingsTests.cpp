@@ -42,7 +42,7 @@
 #include "tcuTestLog.hpp"
 #include "tcuTextureUtil.hpp"
 
-#include <string.h>
+#include <cstring>
 
 namespace vkt
 {
@@ -988,7 +988,7 @@ tcu::TestStatus test(Context &context, const MaxVaryingsParam param)
         vertices.push_back(tcu::Vec4(1.0f, -1.0f, 0.0f, 1.0f));
         vertices.push_back(tcu::Vec4(1.0f, 1.0f, 0.0f, 1.0f));
         // Load vertices into vertex buffer
-        deMemcpy(vertexBufferMemory->getHostPtr(), vertices.data(), vertices.size() * sizeof(tcu::Vec4));
+        std::memcpy(vertexBufferMemory->getHostPtr(), vertices.data(), vertices.size() * sizeof(tcu::Vec4));
         flushAlloc(vk, device, *vertexBufferMemory);
     }
 

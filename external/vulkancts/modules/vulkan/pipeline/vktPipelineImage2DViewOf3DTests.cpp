@@ -37,11 +37,11 @@
 #include "vkBufferWithMemory.hpp"
 #include "tcuTexture.hpp"
 #include "tcuImageCompare.hpp"
-#include "deMemory.h"
 
 #include <cstdint>
 #include <sstream>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -371,7 +371,7 @@ void Image2DView3DImageInstance::runGraphicsPipeline(const VkDescriptorSet &desc
     BufferWithMemory vertexBuffer(vk, device, m_context.getDefaultAllocator(),
                                   makeBufferCreateInfo(vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT),
                                   MemoryRequirement::HostVisible);
-    deMemcpy(vertexBuffer.getAllocation().getHostPtr(), vertexData.data(), vertexBufferSize);
+    std::memcpy(vertexBuffer.getAllocation().getHostPtr(), vertexData.data(), vertexBufferSize);
     flushAlloc(vk, device, vertexBuffer.getAllocation());
 
     VkDeviceSize vertexBufferOffset = 0;
@@ -433,8 +433,8 @@ tcu::TestStatus Image2DView3DImageInstance::iterate(void)
             new BufferWithMemory(vk, device, allocator, bufferCreateInfo, MemoryRequirement::HostVisible));
 
         // Upload target mip level to the input buffer.
-        deMemcpy(inputImageBuffer->getAllocation().getHostPtr(), inputImageMipLevel.getAccess().getDataPtr(),
-                 bufferSize);
+        std::memcpy(inputImageBuffer->getAllocation().getHostPtr(), inputImageMipLevel.getAccess().getDataPtr(),
+                    bufferSize);
         flushAlloc(vk, device, inputImageBuffer->getAllocation());
     }
 

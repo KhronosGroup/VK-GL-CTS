@@ -35,6 +35,7 @@
 #include "vktDrawBufferObjectUtil.hpp"
 
 #include "tcuTextureUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -66,7 +67,7 @@ void MemoryOp::pack(int pixelSize, int width, int height, int depth, vk::VkDevic
         depthPitch == static_cast<vk::VkDeviceSize>(rowPitch * height))
     {
         // fast path
-        deMemcpy(dstRow, srcRow, static_cast<size_t>(size));
+        std::memcpy(dstRow, srcRow, static_cast<size_t>(size));
     }
     else
     {
@@ -79,7 +80,7 @@ void MemoryOp::pack(int pixelSize, int width, int height, int depth, vk::VkDevic
             dstRow                          = dstStart + offsetDepthDst;
             for (int r = 0; r < height; ++r)
             {
-                deMemcpy(dstRow, srcRow, static_cast<size_t>(rowPitch));
+                std::memcpy(dstRow, srcRow, static_cast<size_t>(rowPitch));
                 srcRow += pixelSize * width;
                 dstRow += rowPitch;
             }
@@ -112,7 +113,7 @@ void MemoryOp::unpack(int pixelSize, int width, int height, int depth, vk::VkDev
         depthPitch == static_cast<vk::VkDeviceSize>(rowPitch * height))
     {
         // fast path
-        deMemcpy(dstRow, srcRow, static_cast<size_t>(size));
+        std::memcpy(dstRow, srcRow, static_cast<size_t>(size));
     }
     else
     {
@@ -125,7 +126,7 @@ void MemoryOp::unpack(int pixelSize, int width, int height, int depth, vk::VkDev
             dstRow                          = dstStart + offsetDepthDst;
             for (int r = 0; r < height; ++r)
             {
-                deMemcpy(dstRow, srcRow, static_cast<size_t>(pixelSize * width));
+                std::memcpy(dstRow, srcRow, static_cast<size_t>(pixelSize * width));
                 srcRow += rowPitch;
                 dstRow += pixelSize * width;
             }
@@ -153,7 +154,7 @@ tcu::ConstPixelBufferAccess Image::readSurface(vk::VkQueue queue, vk::Allocator 
                                                unsigned int arrayElement)
 {
     m_pixelAccessData.resize(width * height * vk::mapVkFormat(m_format).getPixelSize());
-    deMemset(m_pixelAccessData.data(), 0, m_pixelAccessData.size());
+    std::memset(m_pixelAccessData.data(), 0, m_pixelAccessData.size());
     if (aspect == vk::VK_IMAGE_ASPECT_COLOR_BIT)
     {
         read(queue, allocator, layout, offset, width, height, 1, mipLevel, arrayElement, aspect, vk::VK_IMAGE_TYPE_2D,
@@ -175,7 +176,7 @@ tcu::ConstPixelBufferAccess Image::readDepth(vk::VkQueue queue, vk::Allocator &a
     DE_ASSERT(aspect == vk::VK_IMAGE_ASPECT_DEPTH_BIT);
     const tcu::TextureFormat tcuFormat = getDepthCopyFormat(m_format);
     m_pixelAccessData.resize(width * height * tcuFormat.getPixelSize());
-    deMemset(m_pixelAccessData.data(), 0, m_pixelAccessData.size());
+    std::memset(m_pixelAccessData.data(), 0, m_pixelAccessData.size());
 
     readUsingBuffer(queue, allocator, layout, offset, width, height, 1, mipLevel, arrayElement, aspect,
                     m_pixelAccessData.data());
@@ -188,7 +189,7 @@ tcu::ConstPixelBufferAccess Image::readVolume(vk::VkQueue queue, vk::Allocator &
                                               unsigned int arrayElement)
 {
     m_pixelAccessData.resize(width * height * depth * vk::mapVkFormat(m_format).getPixelSize());
-    deMemset(m_pixelAccessData.data(), 0, m_pixelAccessData.size());
+    std::memset(m_pixelAccessData.data(), 0, m_pixelAccessData.size());
     if (aspect == vk::VK_IMAGE_ASPECT_COLOR_BIT)
     {
         read(queue, allocator, layout, offset, width, height, depth, mipLevel, arrayElement, aspect,
@@ -207,7 +208,7 @@ tcu::ConstPixelBufferAccess Image::readSurface1D(vk::VkQueue queue, vk::Allocato
                                                  unsigned int mipLevel, unsigned int arrayElement)
 {
     m_pixelAccessData.resize(width * vk::mapVkFormat(m_format).getPixelSize());
-    deMemset(m_pixelAccessData.data(), 0, m_pixelAccessData.size());
+    std::memset(m_pixelAccessData.data(), 0, m_pixelAccessData.size());
     if (aspect == vk::VK_IMAGE_ASPECT_COLOR_BIT)
     {
         read(queue, allocator, layout, offset, width, 1, 1, mipLevel, arrayElement, aspect, vk::VK_IMAGE_TYPE_1D,
@@ -342,7 +343,7 @@ void Image::readUsingBuffer(vk::VkQueue queue, vk::Allocator &allocator, vk::VkI
     invalidateMappedMemoryRange(m_vk, m_device, bufAllocation.getMemory(), bufAllocation.getOffset(), VK_WHOLE_SIZE);
 
     uint8_t *destPtr = reinterpret_cast<uint8_t *>(stagingResource->getBoundMemory().getHostPtr());
-    deMemcpy(data, destPtr, static_cast<size_t>(bufferSize));
+    std::memcpy(data, destPtr, static_cast<size_t>(bufferSize));
     if (pixelMask != 0xffffffff)
     {
         /* data copied to or from the depth aspect of a
@@ -374,7 +375,7 @@ void Image::readLinear(vk::VkOffset3D offset, int width, int height, int depth, 
     vk::VkImageSubresource imageSubResource = {(vk::VkImageAspectFlags)aspect, mipLevel, arrayElement};
 
     vk::VkSubresourceLayout imageLayout;
-    deMemset(&imageLayout, 0, sizeof(imageLayout));
+    std::memset(&imageLayout, 0, sizeof(imageLayout));
 
     m_vk.getImageSubresourceLayout(m_device, object(), &imageSubResource, &imageLayout);
 
@@ -615,7 +616,7 @@ void Image::uploadUsingBuffer(vk::VkQueue queue, vk::Allocator &allocator, vk::V
     stagingResource  = Buffer::createAndAlloc(m_vk, m_device, stagingBufferResourceCreateInfo, allocator,
                                               vk::MemoryRequirement::HostVisible);
     uint8_t *destPtr = reinterpret_cast<uint8_t *>(stagingResource->getBoundMemory().getHostPtr());
-    deMemcpy(destPtr, data, static_cast<size_t>(bufferSize));
+    std::memcpy(destPtr, data, static_cast<size_t>(bufferSize));
     vk::flushAlloc(m_vk, m_device, stagingResource->getBoundMemory());
     {
         CmdPoolCreateInfo copyCmdPoolCreateInfo(m_queueFamilyIndex);

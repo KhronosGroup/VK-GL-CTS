@@ -31,6 +31,7 @@
 #include "vkQueryUtil.hpp"
 #include "tcuTestLog.hpp"
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -209,8 +210,8 @@ void MSInstance<MSInstanceDistinctValues>::uploadVertexData(const Allocation &ve
     vertices.push_back(VertexDataNdc(tcu::Vec4(-1.0f, 4.0f, 0.0f, 1.0f)));
     vertices.push_back(VertexDataNdc(tcu::Vec4(4.0f, -1.0f, 0.0f, 1.0f)));
 
-    deMemcpy(vertexBufferAllocation.getHostPtr(), dataPointer(vertices),
-             static_cast<std::size_t>(vertexDataDescripton.dataSize));
+    std::memcpy(vertexBufferAllocation.getHostPtr(), dataPointer(vertices),
+                static_cast<std::size_t>(vertexDataDescripton.dataSize));
 }
 
 template <>
@@ -419,8 +420,8 @@ void MSInstance<MSInstanceInterpolateScreenPosition>::uploadVertexData(const All
     vertices.push_back(VertexDataNdcScreen(tcu::Vec4(-1.0f, 1.0f, 0.0f, 1.0f), tcu::Vec2(0.0f, screenSizeY)));
     vertices.push_back(VertexDataNdcScreen(tcu::Vec4(1.0f, 1.0f, 0.0f, 1.0f), tcu::Vec2(screenSizeX, screenSizeY)));
 
-    deMemcpy(vertexBufferAllocation.getHostPtr(), dataPointer(vertices),
-             static_cast<std::size_t>(vertexDataDescripton.dataSize));
+    std::memcpy(vertexBufferAllocation.getHostPtr(), dataPointer(vertices),
+                static_cast<std::size_t>(vertexDataDescripton.dataSize));
 }
 
 template <>
@@ -1056,8 +1057,8 @@ void MSInstance<MSInstanceInterpolateBarycentricCoordinates>::uploadVertexData(
     vertices.push_back(VertexDataNdcBarycentric(tcu::Vec4(-1.0f, 1.0f, 0.0f, 1.0f), tcu::Vec3(1.0f, 0.0f, 0.0f)));
     vertices.push_back(VertexDataNdcBarycentric(tcu::Vec4(1.0f, -1.0f, 0.0f, 1.0f), tcu::Vec3(0.0f, 1.0f, 0.0f)));
 
-    deMemcpy(vertexBufferAllocation.getHostPtr(), dataPointer(vertices),
-             static_cast<std::size_t>(vertexDataDescripton.dataSize));
+    std::memcpy(vertexBufferAllocation.getHostPtr(), dataPointer(vertices),
+                static_cast<std::size_t>(vertexDataDescripton.dataSize));
 }
 
 template <>

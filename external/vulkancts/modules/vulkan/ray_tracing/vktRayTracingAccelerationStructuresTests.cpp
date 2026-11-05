@@ -54,6 +54,7 @@
 #include <string>
 #include <limits>
 #include <iostream>
+#include <cstring>
 
 namespace vkt
 {
@@ -3392,7 +3393,7 @@ tcu::TestStatus RayTracingASDynamicIndexingTestInstance::iterate(void)
     // clear result buffer
     auto &resultBufferAlloc = resultBuffer->getAllocation();
     void *resultBufferPtr   = resultBufferAlloc.getHostPtr();
-    deMemset(resultBufferPtr, 0, static_cast<size_t>(resultBufferSize));
+    std::memset(resultBufferPtr, 0, static_cast<size_t>(resultBufferSize));
     vk::flushAlloc(vkd, device, resultBufferAlloc);
 
     beginCommandBuffer(vkd, *cmdBuffer, 0u);
@@ -5459,7 +5460,7 @@ TestStatus CopyBlasInstance::iterate(void)
     const void *referenceImageData = referenceImageBuffer->getAllocation().getHostPtr();
     const void *resultImageData    = resultImageBuffer->getAllocation().getHostPtr();
 
-    return (deMemCmp(referenceImageData, resultImageData, bufferSize) == 0) ?
+    return (std::memcmp(referenceImageData, resultImageData, bufferSize) == 0) ?
                TestStatus::pass("") :
                TestStatus::fail("Reference and result images differ");
 }
@@ -5677,8 +5678,8 @@ TestStatus CopySBTInstance::iterate(void)
     const void *referenceImageDataPtr = referenceImageBuffer->getAllocation().getHostPtr();
     const void *resultImageDataPtr    = resultImageBuffer->getAllocation().getHostPtr();
 
-    return (deMemCmp(referenceImageDataPtr, resultImageDataPtr, bufferSize) == 0) ? TestStatus::pass("") :
-                                                                                    TestStatus::fail("");
+    return (std::memcmp(referenceImageDataPtr, resultImageDataPtr, bufferSize) == 0) ? TestStatus::pass("") :
+                                                                                       TestStatus::fail("");
 }
 
 class ASUpdateCase : public RayTracingASBasicTestCase

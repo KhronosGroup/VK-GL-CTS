@@ -41,13 +41,13 @@
 #include "vkCmdUtil.hpp"
 #include "tcuImageCompare.hpp"
 #include "deUniquePtr.hpp"
-#include "deMemory.h"
 #include "tcuTestLog.hpp"
 #include "deThread.hpp"
 
 #include <sstream>
 #include <vector>
 #include <memory>
+#include <cstring>
 
 namespace vkt
 {
@@ -558,7 +558,7 @@ GraphicsTestInstance::GraphicsTestInstance(Context &context, const TestParam *pa
 
         m_vertices = createOverlappingQuads();
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferMemory->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferMemory->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
         flushAlloc(vk, vkDevice, *m_vertexBufferMemory);
     }
 
@@ -754,7 +754,7 @@ void GraphicsTestInstance::preparePipelineWrapper(GraphicsPipelineWrapper &gpw, 
                                                   VkPipelineBinaryInfoKHR *fragmentOutputPartBinaryInfo   = nullptr)
 {
     VkStencilOpState frontAndBack;
-    deMemset(&frontAndBack, 0x00, sizeof(VkStencilOpState));
+    std::memset(&frontAndBack, 0x00, sizeof(VkStencilOpState));
 
     static const VkPipelineDepthStencilStateCreateInfo defaultDepthStencilState{
         VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO, // VkStructureType sType;
@@ -928,7 +928,7 @@ void GraphicsTestInstance::preparePipelinesForBinaries(bool createFromBlobs = fa
 
     VkPipelineBinaryInfoKHR pipelineBinaryInfo[5];
     VkPipelineBinaryInfoKHR *binaryInfoPtr[5];
-    deMemset(binaryInfoPtr, 0, 5 * sizeof(nullptr));
+    std::memset(binaryInfoPtr, 0, 5 * sizeof(nullptr));
 
     if (m_binaries[0].getBinariesCount() > 0U)
     {
@@ -1756,7 +1756,7 @@ CacheHeaderTestInstance::CacheHeaderTestInstance(Context &context, const TestPar
         DE_ASSERT(m_data);
         VK_CHECK(vk.getPipelineCacheData(vkDevice, *m_cache, (uintptr_t *)&dataSize, (void *)m_data));
 
-        deMemcpy(&m_header, m_data, sizeof(m_header));
+        std::memcpy(&m_header, m_data, sizeof(m_header));
 
         if (m_header.HeaderLength - VK_UUID_SIZE != 16)
             TCU_THROW(TestError, "Invalid header size!");
@@ -1770,8 +1770,8 @@ CacheHeaderTestInstance::CacheHeaderTestInstance(Context &context, const TestPar
         if (m_header.DeviceID != m_context.getDeviceProperties().deviceID)
             TCU_THROW(TestError, "Invalid header device ID!");
 
-        if (deMemCmp(&m_header.PipelineCacheUUID, &m_context.getDeviceProperties().pipelineCacheUUID, VK_UUID_SIZE) !=
-            0)
+        if (std::memcmp(&m_header.PipelineCacheUUID, &m_context.getDeviceProperties().pipelineCacheUUID,
+                        VK_UUID_SIZE) != 0)
             TCU_THROW(TestError, "Invalid header pipeline cache UUID!");
     }
 }
@@ -1834,7 +1834,7 @@ InvalidSizeTestInstance::InvalidSizeTestInstance(Context &context, const TestPar
         dataSize--;
 
         m_data = new uint8_t[savedDataSize];
-        deMemset(m_data, 0, savedDataSize);
+        std::memset(m_data, 0, savedDataSize);
         DE_ASSERT(m_data);
         if (vk.getPipelineCacheData(vkDevice, *m_cache, (uintptr_t *)&dataSize, (void *)m_data) != VK_INCOMPLETE)
             TCU_THROW(TestError, "GetPipelineCacheData should return VK_INCOMPLETE state!");
@@ -1847,14 +1847,14 @@ InvalidSizeTestInstance::InvalidSizeTestInstance(Context &context, const TestPar
         dataSize = 16 + VK_UUID_SIZE - 1;
 
         m_data = new uint8_t[savedDataSize];
-        deMemset(m_data, 0, savedDataSize);
+        std::memset(m_data, 0, savedDataSize);
         DE_ASSERT(m_data);
         if (vk.getPipelineCacheData(vkDevice, *m_cache, (uintptr_t *)&dataSize, (void *)m_data) != VK_INCOMPLETE)
             TCU_THROW(TestError, "GetPipelineCacheData should return VK_INCOMPLETE state!");
 
         m_zeroBlock = new uint8_t[savedDataSize];
-        deMemset(m_zeroBlock, 0, savedDataSize);
-        if (deMemCmp(m_data, m_zeroBlock, savedDataSize) != 0 || dataSize != 0)
+        std::memset(m_zeroBlock, 0, savedDataSize);
+        if (std::memcmp(m_data, m_zeroBlock, savedDataSize) != 0 || dataSize != 0)
             TCU_THROW(TestError, "Data needs to be empty and data size should be 0 when invalid size is passed to "
                                  "GetPipelineCacheData!");
     }
@@ -1920,7 +1920,7 @@ ZeroSizeTestInstance::ZeroSizeTestInstance(Context &context, const TestParam *pa
         VK_CHECK(vk.getPipelineCacheData(vkDevice, *m_cache, (uintptr_t *)&dataSize, nullptr));
 
         m_data = new uint8_t[dataSize];
-        deMemset(m_data, 0, dataSize);
+        std::memset(m_data, 0, dataSize);
         DE_ASSERT(m_data);
 
         VK_CHECK(vk.getPipelineCacheData(vkDevice, *m_cache, (uintptr_t *)&dataSize, (void *)m_data));
@@ -2000,7 +2000,7 @@ InvalidBlobTestInstance::InvalidBlobTestInstance(Context &context, const TestPar
         VK_CHECK(vk.getPipelineCacheData(vkDevice, *m_cache, (uintptr_t *)&dataSize, nullptr));
 
         m_data = new uint8_t[dataSize];
-        deMemset(m_data, 0, dataSize);
+        std::memset(m_data, 0, dataSize);
         DE_ASSERT(m_data);
 
         VK_CHECK(vk.getPipelineCacheData(vkDevice, *m_cache, (uintptr_t *)&dataSize, (void *)m_data));

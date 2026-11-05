@@ -53,6 +53,7 @@
 #include <type_traits>
 #include <optional>
 #include <cmath>
+#include <cstring>
 
 namespace vkt::shaderexecutor
 {
@@ -1752,8 +1753,8 @@ tcu::TestStatus FConvertTestInstance::iterate(void)
     // Copy values to input buffer.
     {
         auto &alloc = inputBuffer->getAllocation();
-        deMemcpy(reinterpret_cast<uint8_t *>(alloc.getHostPtr()) + alloc.getOffset(), inputMemory.data(),
-                 inputMemory.size());
+        std::memcpy(reinterpret_cast<uint8_t *>(alloc.getHostPtr()) + alloc.getOffset(), inputMemory.data(),
+                    inputMemory.size());
         vk::flushAlloc(vkd, device, alloc);
     }
 
@@ -1941,8 +1942,8 @@ tcu::TestStatus FConvertTestInstance::iterate(void)
     std::vector<uint8_t> outputMemory(outputBufferSizeInfo.memorySizeBytes);
     {
         auto &alloc = outputBuffer->getAllocation();
-        deMemcpy(outputMemory.data(), reinterpret_cast<uint8_t *>(alloc.getHostPtr()) + alloc.getOffset(),
-                 outputBufferSizeInfo.memorySizeBytes);
+        std::memcpy(outputMemory.data(), reinterpret_cast<uint8_t *>(alloc.getHostPtr()) + alloc.getOffset(),
+                    outputBufferSizeInfo.memorySizeBytes);
     }
 
     // Unpack and verify output data.

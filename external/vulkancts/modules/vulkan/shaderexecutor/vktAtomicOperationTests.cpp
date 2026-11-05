@@ -47,6 +47,7 @@
 #include <string>
 #include <memory>
 #include <cmath>
+#include <cstring>
 
 namespace vkt
 {
@@ -296,7 +297,7 @@ public:
     virtual void fillWithTestData(de::Random &rnd)
     {
         dataTypeT pattern;
-        deMemset(&pattern, 0xcd, sizeof(dataTypeT));
+        std::memset(&pattern, 0xcd, sizeof(dataTypeT));
 
         for (int i = 0; i < NUM_ELEMENTS / 2; i++)
         {
@@ -338,9 +339,9 @@ public:
 
         bool compare(T inout, T output0, T output1)
         {
-            return (deMemCmp((const void *)&m_inout, (const void *)&inout, sizeof(inout)) == 0 &&
-                    deMemCmp((const void *)&m_output[0], (const void *)&output0, sizeof(output0)) == 0 &&
-                    deMemCmp((const void *)&m_output[1], (const void *)&output1, sizeof(output1)) == 0);
+            return (std::memcmp(&m_inout, &inout, sizeof(inout)) == 0 &&
+                    std::memcmp(&m_output[0], &output0, sizeof(output0)) == 0 &&
+                    std::memcmp(&m_output[1], &output1, sizeof(output1)) == 0);
         }
     };
 
@@ -412,7 +413,7 @@ public:
     virtual void fillWithTestData(de::Random &rnd)
     {
         dataTypeT pattern;
-        deMemset(&pattern, 0xcd, sizeof(dataTypeT));
+        std::memset(&pattern, 0xcd, sizeof(dataTypeT));
 
         for (uint32_t i = 0; i < (NUM_ELEMENTS / 2) * VecSize; i++)
         {
@@ -926,7 +927,7 @@ tcu::TestStatus AtomicOperationCaseInstance::iterate(void)
         const auto address = vkd.getBufferDeviceAddress(device, &addressInfo);
 
         auxBuffer.reset(new Buffer(m_context, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, sizeof(address), false));
-        deMemcpy(auxBuffer->getHostPtr(), &address, sizeof(address));
+        std::memcpy(auxBuffer->getHostPtr(), &address, sizeof(address));
         auxBuffer->flush();
     }
 

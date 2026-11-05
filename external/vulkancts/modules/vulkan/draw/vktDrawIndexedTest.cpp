@@ -50,6 +50,7 @@
 #include "rrRenderer.hpp"
 
 #include <numeric>
+#include <cstring>
 
 namespace vkt
 {
@@ -246,7 +247,7 @@ void DrawIndexed::initialize(void)
                                m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(m_vertexBuffer->getBoundMemory().getHostPtr());
-    deMemcpy(ptr, &m_data[0], static_cast<size_t>(dataSize));
+    std::memcpy(ptr, &m_data[0], static_cast<size_t>(dataSize));
 
     vk::flushAlloc(m_vk, device, m_vertexBuffer->getBoundMemory());
 
@@ -384,8 +385,8 @@ tcu::TestStatus DrawIndexed::iterate(void)
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(m_indexBuffer->getBoundMemory().getHostPtr());
 
-    deMemset(ptr, 0xFF, static_cast<size_t>(m_testSpec.bindIndexBufferOffset));
-    deMemcpy(ptr + m_testSpec.bindIndexBufferOffset, de::dataOrNull(m_indexes), de::dataSize(m_indexes));
+    std::memset(ptr, 0xFF, static_cast<size_t>(m_testSpec.bindIndexBufferOffset));
+    std::memcpy(ptr + m_testSpec.bindIndexBufferOffset, de::dataOrNull(m_indexes), de::dataSize(m_indexes));
     vk::flushAlloc(m_vk, device, m_indexBuffer->getBoundMemory());
 
     const vk::VkDeviceSize vertexBufferOffset = 0;
@@ -543,8 +544,8 @@ tcu::TestStatus DrawInstancedIndexed::iterate(void)
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(m_indexBuffer->getBoundMemory().getHostPtr());
 
-    deMemset(ptr, 0xFF, static_cast<size_t>(m_testSpec.bindIndexBufferOffset));
-    deMemcpy(ptr + m_testSpec.bindIndexBufferOffset, de::dataOrNull(m_indexes), de::dataSize(m_indexes));
+    std::memset(ptr, 0xFF, static_cast<size_t>(m_testSpec.bindIndexBufferOffset));
+    std::memcpy(ptr + m_testSpec.bindIndexBufferOffset, de::dataOrNull(m_indexes), de::dataSize(m_indexes));
     vk::flushAlloc(m_vk, device, m_indexBuffer->getBoundMemory());
 
     const vk::VkDeviceSize vertexBufferOffset = 0;
@@ -743,7 +744,7 @@ tcu::TestStatus DrawIndexedMaintenance6::iterate(void)
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(drawParamsBuffer->getBoundMemory().getHostPtr());
 
-    deMemcpy(ptr, &drawParams, sizeof(vk::VkDrawIndexedIndirectCommand));
+    std::memcpy(ptr, &drawParams, sizeof(vk::VkDrawIndexedIndirectCommand));
     vk::flushAlloc(m_vk, device, drawParamsBuffer->getBoundMemory());
 
     const auto countBuffer = Buffer::createAndAlloc(
@@ -753,7 +754,7 @@ tcu::TestStatus DrawIndexedMaintenance6::iterate(void)
     ptr = reinterpret_cast<uint8_t *>(countBuffer->getBoundMemory().getHostPtr());
 
     const uint32_t drawCount = 1u;
-    deMemcpy(ptr, &drawCount, sizeof(drawCount));
+    std::memcpy(ptr, &drawCount, sizeof(drawCount));
     vk::flushAlloc(m_vk, device, countBuffer->getBoundMemory());
 
     const vk::VkBuffer vertexBuffer           = m_vertexBuffer->object();
@@ -780,7 +781,7 @@ tcu::TestStatus DrawIndexedMaintenance6::iterate(void)
         m_vk, device, m_context.getDefaultAllocator(), ssboBufferInfo, vk::MemoryRequirement::HostVisible));
     auto &ssboBufferAlloc     = ssboBuffer->getAllocation();
 
-    deMemset(ssboBufferAlloc.getHostPtr(), 0, static_cast<size_t>(ssboBufferSize));
+    std::memset(ssboBufferAlloc.getHostPtr(), 0, static_cast<size_t>(ssboBufferSize));
     flushAlloc(m_vk, device, ssboBufferAlloc);
 
     // Descriptor pool
@@ -932,7 +933,7 @@ tcu::TestStatus DrawIndexedMaintenance6::iterate(void)
             invalidateAlloc(m_vk, device, ssboAlloc);
 
             uint32_t ssboCounter = 0;
-            deMemcpy(&ssboCounter, ssboAlloc.getHostPtr(), ssboBufferSize);
+            std::memcpy(&ssboCounter, ssboAlloc.getHostPtr(), ssboBufferSize);
 
             uint32_t expectedCounter = indexCount;
             if (ssboCounter != expectedCounter)

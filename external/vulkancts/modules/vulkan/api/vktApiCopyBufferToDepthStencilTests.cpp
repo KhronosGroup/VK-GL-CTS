@@ -22,6 +22,7 @@
  *//*--------------------------------------------------------------------*/
 
 #include "vktApiCopyBufferToDepthStencilTests.hpp"
+#include <cstring>
 
 namespace vkt::api
 {
@@ -280,7 +281,7 @@ tcu::TestStatus CopyBufferToDepthStencil::iterate(void)
                       tcu::getEffectiveDepthStencilAccess(bufferAccess, tcu::Sampler::MODE_DEPTH));
             srcPtr = (char *)depthTexture.getAccess().getDataPtr();
             // Copy packed depth-only data to output buffer
-            deMemcpy(dstPtr, srcPtr, bufferSize);
+            std::memcpy(dstPtr, srcPtr, bufferSize);
             depthLoaded = true;
             depthOffset = bufferOffset;
             dstPtr += bufferSize;
@@ -299,7 +300,7 @@ tcu::TestStatus CopyBufferToDepthStencil::iterate(void)
             srcPtr = (char *)stencilTexture.getAccess().getDataPtr();
 
             // Copy packed stencil-only data to output buffer
-            deMemcpy(dstPtr, srcPtr, bufferSize);
+            std::memcpy(dstPtr, srcPtr, bufferSize);
             stencilLoaded = true;
             stencilOffset = bufferOffset;
             dstPtr += bufferSize;
@@ -379,7 +380,7 @@ tcu::TestStatus CopyBufferToDepthStencil::iterate(void)
         const Allocation &bufferAllocation = indirectBuffer.getAllocation();
         invalidateAlloc(vk, vkDevice, bufferAllocation);
         uint8_t *hostPtr = (uint8_t *)bufferAllocation.getHostPtr();
-        deMemcpy(hostPtr, memoryImageCopiesKHR.data(), (uint32_t)indirectBufferSize);
+        std::memcpy(hostPtr, memoryImageCopiesKHR.data(), static_cast<size_t>(indirectBufferSize));
         flushAlloc(vk, vkDevice, bufferAllocation);
 
         std::vector<VkImageSubresourceLayers> imageSubresourceLayers;

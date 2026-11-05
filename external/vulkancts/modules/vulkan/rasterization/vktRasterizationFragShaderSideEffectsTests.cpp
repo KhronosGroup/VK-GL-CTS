@@ -46,6 +46,7 @@
 #include <memory>
 #include <vector>
 #include <algorithm>
+#include <cstring>
 
 namespace vkt
 {
@@ -388,7 +389,7 @@ tcu::TestStatus FragSideEffectsInstance::iterate(void)
     vk::BufferWithMemory vertexBuffer(vkd, device, alloc, vertexBufferInfo, vk::MemoryRequirement::HostVisible);
     const auto &vertexBufferAlloc = vertexBuffer.getAllocation();
 
-    deMemcpy(vertexBufferAlloc.getHostPtr(), fullScreenQuad.data(), static_cast<size_t>(vertexBufferSize));
+    std::memcpy(vertexBufferAlloc.getHostPtr(), fullScreenQuad.data(), static_cast<size_t>(vertexBufferSize));
     vk::flushAlloc(vkd, device, vertexBufferAlloc);
 
     // Storage buffer.
@@ -398,7 +399,7 @@ tcu::TestStatus FragSideEffectsInstance::iterate(void)
     vk::BufferWithMemory storageBuffer(vkd, device, alloc, storageBufferInfo, vk::MemoryRequirement::HostVisible);
     const auto &storageBufferAlloc = storageBuffer.getAllocation();
 
-    deMemset(storageBufferAlloc.getHostPtr(), 0, static_cast<size_t>(storageBufferSize));
+    std::memset(storageBufferAlloc.getHostPtr(), 0, static_cast<size_t>(storageBufferSize));
     vk::flushAlloc(vkd, device, storageBufferAlloc);
 
     // Descriptor set layout.

@@ -54,6 +54,7 @@
 #include <vector>
 #include <set>
 #include <algorithm>
+#include <cstring>
 
 namespace vkt
 {
@@ -1015,7 +1016,7 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
         vki, vk, physDevice, device, *colorBuffer, MemoryRequirement::HostVisible, allocator, caseDef.allocationKind));
 
     {
-        deMemset(colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
+        std::memset(colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
         flushAlloc(vk, device, *colorBufferAlloc);
     }
 
@@ -1067,7 +1068,7 @@ tcu::TestStatus testWithSizeReduction(Context &context, const CaseDef &caseDef)
         vertexBufferAlloc = bindBuffer(vki, vk, physDevice, device, *vertexBuffer, MemoryRequirement::HostVisible,
                                        allocator, caseDef.allocationKind);
 
-        deMemcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], static_cast<std::size_t>(vertexBufferSize));
+        std::memcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], static_cast<std::size_t>(vertexBufferSize));
         flushAlloc(vk, device, *vertexBufferAlloc);
     }
 
@@ -1534,7 +1535,7 @@ tcu::TestStatus testRenderToMipMaps(Context &context, const CaseDef caseDef)
         vki, vk, physDevice, device, *colorBuffer, MemoryRequirement::HostVisible, allocator, caseDef.allocationKind));
 
     {
-        deMemset(colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
+        std::memset(colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
         flushAlloc(vk, device, *colorBufferAlloc);
     }
 
@@ -1580,7 +1581,7 @@ tcu::TestStatus testRenderToMipMaps(Context &context, const CaseDef caseDef)
         vertexBufferAlloc = bindBuffer(vki, vk, physDevice, device, *vertexBuffer, MemoryRequirement::HostVisible,
                                        allocator, caseDef.allocationKind);
 
-        deMemcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], static_cast<std::size_t>(vertexBufferSize));
+        std::memcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], static_cast<std::size_t>(vertexBufferSize));
         flushAlloc(vk, device, *vertexBufferAlloc);
     }
 

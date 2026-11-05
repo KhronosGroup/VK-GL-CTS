@@ -46,6 +46,7 @@
 
 #include "deUniquePtr.hpp"
 #include "deSharedPtr.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -498,7 +499,7 @@ tcu::TestStatus DiscardRectanglesTestInstance::iterate(void)
 
         // Zero colorBuffer.
         const Allocation alloc = m_colorBuffer->getBoundMemory();
-        deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
+        std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
         flushAlloc(vk, device, alloc);
     }
 
@@ -514,8 +515,8 @@ tcu::TestStatus DiscardRectanglesTestInstance::iterate(void)
             vk, device, makeBufferCreateInfo(vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT), allocator,
             MemoryRequirement::HostVisible);
 
-        deMemcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), m_vertices.data(),
-                 static_cast<std::size_t>(vertexBufferSize));
+        std::memcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), m_vertices.data(),
+                    static_cast<std::size_t>(vertexBufferSize));
         flushAlloc(vk, device, m_vertexBuffer->getBoundMemory());
 
         m_vertexModule   = createShaderModule(vk, device, m_context.getBinaryCollection().get("vert"), 0u);

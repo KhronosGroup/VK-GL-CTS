@@ -41,6 +41,7 @@
 #include "vktProtectedMemUtils.hpp"
 #include "vktTestCaseUtil.hpp"
 #include "vktYCbCrUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -331,8 +332,8 @@ void uploadYCbCrImage(ProtectedContext &ctx, const vk::VkImage image, const ycbc
                                                          (uint32_t)imageData.getPlaneSize(planeNdx)};
         bufferBarriers.push_back(bufferBarrier);
 
-        deMemcpy(buffer->getAllocation().getHostPtr(), imageData.getPlanePtr(planeNdx),
-                 imageData.getPlaneSize(planeNdx));
+        std::memcpy(buffer->getAllocation().getHostPtr(), imageData.getPlanePtr(planeNdx),
+                    imageData.getPlaneSize(planeNdx));
         flushAlloc(vk, device, buffer->getAllocation());
         stagingBuffers.push_back(
             de::SharedPtr<de::MovePtr<vk::BufferWithMemory>>(new de::MovePtr<vk::BufferWithMemory>(buffer.release())));
@@ -484,7 +485,7 @@ bool validateImage(ProtectedContext &ctx, const std::vector<YCbCrValidationData>
 
     // Set the reference uniform data
     {
-        deMemcpy(refUniform->getAllocation().getHostPtr(), &refData[0], refUniformSize);
+        std::memcpy(refUniform->getAllocation().getHostPtr(), &refData[0], refUniformSize);
         flushAlloc(vk, device, refUniform->getAllocation());
     }
 
@@ -817,7 +818,7 @@ void renderYCbCrToColor(ProtectedContext &ctx, const tcu::UVec2 size, const vk::
 
     // Set the reference uniform data
     {
-        deMemcpy(refUniform->getAllocation().getHostPtr(), &referenceData[0], refUniformSize);
+        std::memcpy(refUniform->getAllocation().getHostPtr(), &referenceData[0], refUniformSize);
         flushAlloc(vk, device, refUniform->getAllocation());
     }
 
@@ -859,7 +860,7 @@ void renderYCbCrToColor(ProtectedContext &ctx, const tcu::UVec2 size, const vk::
         vertexBuffer = makeBuffer(ctx, PROTECTION_DISABLED, queueFamilyIndex, bufferSize,
                                   vk::VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, vk::MemoryRequirement::HostVisible);
 
-        deMemcpy(vertexBuffer->getAllocation().getHostPtr(), &posCoords[0], bufferSize);
+        std::memcpy(vertexBuffer->getAllocation().getHostPtr(), &posCoords[0], bufferSize);
         flushAlloc(vk, device, vertexBuffer->getAllocation());
     }
 
@@ -966,7 +967,7 @@ void generateYCbCrImage(ProtectedContext &ctx, const TestConfig &config, const t
                                        config.yChromaOffset == vk::VK_CHROMA_LOCATION_COSITED_EVEN));
 
     for (uint32_t planeNdx = 0; planeNdx < planeInfo.numPlanes; planeNdx++)
-        deMemset(ycbcrSrc.getPlanePtr(planeNdx), 0u, ycbcrSrc.getPlaneSize(planeNdx));
+        std::memset(ycbcrSrc.getPlanePtr(planeNdx), 0u, ycbcrSrc.getPlaneSize(planeNdx));
 
     // \todo Limit values to only values that produce defined values using selected colorRange and colorModel? The verification code handles those cases already correctly.
     if (planeInfo.hasChannelNdx(0))

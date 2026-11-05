@@ -48,11 +48,11 @@
 
 #include "deUniquePtr.hpp"
 #include "deStringUtil.hpp"
-#include "deMemory.h"
 
 #include <sstream>
 #include <typeinfo>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -267,7 +267,7 @@ DepthTest::DepthTest(tcu::TestContext &testContext, const std::string &name,
     , m_depthClipControl(depthClipControl)
     , m_useGeneralLayout(useGeneralLayout)
 {
-    deMemcpy(m_depthCompareOps, depthCompareOps, sizeof(VkCompareOp) * QUAD_COUNT);
+    std::memcpy(m_depthCompareOps, depthCompareOps, sizeof(VkCompareOp) * QUAD_COUNT);
 }
 
 DepthTest::~DepthTest(void)
@@ -402,7 +402,7 @@ DepthTestInstance::DepthTestInstance(
         m_useGeneralLayout ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
     // Copy depth operators
-    deMemcpy(m_depthCompareOps, depthCompareOps, sizeof(VkCompareOp) * DepthTest::QUAD_COUNT);
+    std::memcpy(m_depthCompareOps, depthCompareOps, sizeof(VkCompareOp) * DepthTest::QUAD_COUNT);
 
     // Create color image
     if (m_colorAttachmentEnable)
@@ -865,13 +865,13 @@ DepthTestInstance::DepthTestInstance(
             }
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
 
         if (useAltVertices)
         {
-            deMemcpy(m_altVertexBufferAlloc->getHostPtr(), m_altVertices.data(),
-                     m_altVertices.size() * sizeof(Vertex4RGBA));
+            std::memcpy(m_altVertexBufferAlloc->getHostPtr(), m_altVertices.data(),
+                        m_altVertices.size() * sizeof(Vertex4RGBA));
             flushAlloc(vk, vkDevice, *m_altVertexBufferAlloc);
         }
     }

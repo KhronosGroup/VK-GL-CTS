@@ -23,7 +23,6 @@
  *//*--------------------------------------------------------------------*/
 
 #include "vktFragmentShadingRateMiscTests.hpp"
-#include "deMemory.h"
 #include "tcuVectorType.hpp"
 #include "vkQueryUtil.hpp"
 #include "vktTestCaseUtil.hpp"
@@ -48,6 +47,7 @@
 #include <cstddef>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 namespace vkt
 {
@@ -405,8 +405,8 @@ tcu::TestStatus testEnableDisable(Context &context)
     auto &vrsVertAlloc   = vrsVerticesBuffer.getAllocation();
     auto &noVrsVertAlloc = noVrsVerticesBuffer.getAllocation();
 
-    deMemcpy(vrsVertAlloc.getHostPtr(), de::dataOrNull(vrsVertices), de::dataSize(vrsVertices));
-    deMemcpy(noVrsVertAlloc.getHostPtr(), de::dataOrNull(noVrsVertices), de::dataSize(noVrsVertices));
+    std::memcpy(vrsVertAlloc.getHostPtr(), de::dataOrNull(vrsVertices), de::dataSize(vrsVertices));
+    std::memcpy(noVrsVertAlloc.getHostPtr(), de::dataOrNull(noVrsVertices), de::dataSize(noVrsVertices));
     flushAlloc(ctx.vkd, ctx.device, vrsVertAlloc);
     flushAlloc(ctx.vkd, ctx.device, noVrsVertAlloc);
 
@@ -597,7 +597,7 @@ tcu::TestStatus testNoFrag(Context &context)
                                   MemoryRequirement::HostVisible);
     auto &vertexBufferAlloc = vertexBuffer.getAllocation();
 
-    deMemcpy(vertexBufferAlloc.getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vertexBufferAlloc.getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vertexBufferAlloc);
 
     const auto pipelineLayout = makePipelineLayout(ctx.vkd, ctx.device);
@@ -905,7 +905,7 @@ tcu::TestStatus testOOB(Context &context, TestParams params)
                             MemoryRequirement::HostVisible);
     auto &bufferAlloc = buffer.getAllocation();
     void *bufferData  = bufferAlloc.getHostPtr();
-    deMemcpy(bufferData, &dimensions, sizeof(Dims));
+    std::memcpy(bufferData, &dimensions, sizeof(Dims));
     flushAlloc(vkd, device, bufferAlloc);
 
     const auto outputSize = VkExtent3D{fsrAttachmentTexelSize.width * 4, fsrAttachmentTexelSize.height * 4, 1};
@@ -1272,8 +1272,8 @@ tcu::TestStatus testExplicitImplicitEnable(Context &context)
     auto &vrsVertAlloc   = vrsVerticesBuffer.getAllocation();
     auto &noVrsVertAlloc = noVrsVerticesBuffer.getAllocation();
 
-    deMemcpy(vrsVertAlloc.getHostPtr(), de::dataOrNull(vrsVertices), de::dataSize(vrsVertices));
-    deMemcpy(noVrsVertAlloc.getHostPtr(), de::dataOrNull(noVrsVertices), de::dataSize(noVrsVertices));
+    std::memcpy(vrsVertAlloc.getHostPtr(), de::dataOrNull(vrsVertices), de::dataSize(vrsVertices));
+    std::memcpy(noVrsVertAlloc.getHostPtr(), de::dataOrNull(noVrsVertices), de::dataSize(noVrsVertices));
     flushAlloc(ctx.vkd, ctx.device, vrsVertAlloc);
     flushAlloc(ctx.vkd, ctx.device, noVrsVertAlloc);
 

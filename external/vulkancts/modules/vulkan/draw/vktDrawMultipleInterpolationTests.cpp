@@ -32,6 +32,7 @@
 #include "vktDrawBaseClass.hpp"
 #include "vktTestGroupUtil.hpp"
 #include "tcuVectorUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -450,7 +451,7 @@ void DrawTestInstance::render(de::SharedPtr<Image> &colorTargetImage, tcu::Const
                                    m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
         uint8_t *ptr = reinterpret_cast<uint8_t *>(m_vertexBuffer->getBoundMemory().getHostPtr());
 
-        deMemcpy(ptr, vertices, static_cast<size_t>(dataSize));
+        std::memcpy(ptr, vertices, static_cast<size_t>(dataSize));
         flushMappedMemoryRange(vk, device, m_vertexBuffer->getBoundMemory().getMemory(),
                                m_vertexBuffer->getBoundMemory().getOffset(), VK_WHOLE_SIZE);
     }

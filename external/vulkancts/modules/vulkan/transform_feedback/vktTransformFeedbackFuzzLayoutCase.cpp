@@ -46,6 +46,7 @@
 #include <vector>
 #include <iostream>
 #include <iomanip>
+#include <cstring>
 
 namespace vkt::TransformFeedback
 {
@@ -1728,7 +1729,7 @@ tcu::TestStatus InterfaceBlockCaseInstance::iterate(void)
 
     VK_CHECK(vk.bindBufferMemory(device, *tfBuf, tfBufAllocation->getMemory(), tfBufAllocation->getOffset()));
 
-    deMemset(tfBufAllocation->getHostPtr(), 0, m_data.size());
+    std::memset(tfBufAllocation->getHostPtr(), 0, m_data.size());
     flushMappedMemoryRange(vk, device, tfBufAllocation->getMemory(), tfBufAllocation->getOffset(), VK_WHOLE_SIZE);
 
     beginCommandBuffer(vk, *cmdBuffer);

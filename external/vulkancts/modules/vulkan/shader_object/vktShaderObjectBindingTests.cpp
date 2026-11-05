@@ -40,6 +40,7 @@
 #include "vktCustomInstancesDevices.hpp"
 #include "tcuCommandLine.hpp"
 #include "vkBuilderUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -1605,7 +1606,7 @@ tcu::TestStatus ShaderObjectUnbindInstance::iterate(void)
         auto &bufferAlloc = indexBuffer->getAllocation();
         auto dst          = reinterpret_cast<char *>(bufferAlloc.getHostPtr());
 
-        deMemcpy(dst, indices, indexDataSize);
+        std::memcpy(dst, indices, indexDataSize);
         vk::flushAlloc(vk, device, bufferAlloc);
     }
 

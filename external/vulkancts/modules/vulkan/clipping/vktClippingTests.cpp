@@ -36,6 +36,7 @@
 #include "deUniquePtr.hpp"
 #include "deStringUtil.hpp"
 #include "deRandom.hpp"
+#include <cstring>
 
 namespace vkt::clipping
 {
@@ -347,7 +348,7 @@ VkPointClippingBehavior getClippingBehavior(const InstanceInterface &vk, VkPhysi
 
     DE_ASSERT(getPointClippingBehaviorName(invalidClippingBehavior) == nullptr);
 
-    deMemset(&properties2, 0, sizeof(properties2));
+    std::memset(&properties2, 0, sizeof(properties2));
 
     properties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     properties2.pNext = &behaviorProperties;

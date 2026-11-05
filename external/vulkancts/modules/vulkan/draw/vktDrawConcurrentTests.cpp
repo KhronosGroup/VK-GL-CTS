@@ -51,6 +51,7 @@
 #include "vkBufferWithMemory.hpp"
 
 #include "deRandom.hpp"
+#include <cstring>
 
 using namespace vk;
 
@@ -144,7 +145,7 @@ tcu::TestStatus ConcurrentDraw::iterate(void)
         TCU_THROW(NotSupportedError, "Compute queue couldn't be created");
 
     VkDeviceQueueCreateInfo queueInfo;
-    deMemset(&queueInfo, 0, sizeof(queueInfo));
+    std::memset(&queueInfo, 0, sizeof(queueInfo));
 
     queueInfo.sType            = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
     queueInfo.pNext            = nullptr;
@@ -155,7 +156,7 @@ tcu::TestStatus ConcurrentDraw::iterate(void)
 
     queueInfos = queueInfo;
 
-    deMemset(&deviceInfo, 0, sizeof(deviceInfo));
+    std::memset(&deviceInfo, 0, sizeof(deviceInfo));
     instanceDriver.getPhysicalDeviceFeatures(physicalDevice, &deviceFeatures);
 
     deviceInfo.sType                   = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;

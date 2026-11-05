@@ -32,6 +32,7 @@
 #include "vkBuilderUtil.hpp"
 
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -188,7 +189,7 @@ tcu::TestStatus testInvocations(Context &context, const TestParams params)
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vbAlloc); // strictly speaking, not needed.
 
     using BufferWithMemoryPtr = std::unique_ptr<BufferWithMemory>;
@@ -208,7 +209,7 @@ tcu::TestStatus testInvocations(Context &context, const TestParams params)
         const auto atomicBufferInfo = makeBufferCreateInfo(atomicBufferSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
         atomicBuffer.reset(
             new BufferWithMemory(ctx.vkd, ctx.device, ctx.allocator, atomicBufferInfo, MemoryRequirement::HostVisible));
-        deMemset(atomicBuffer->getAllocation().getHostPtr(), 0, static_cast<size_t>(atomicBufferSize));
+        std::memset(atomicBuffer->getAllocation().getHostPtr(), 0, static_cast<size_t>(atomicBufferSize));
 
         DescriptorSetLayoutBuilder layoutBuilder;
         layoutBuilder.addSingleBinding(atomicBufferType, resShaderStages);
@@ -420,7 +421,7 @@ tcu::TestStatus testInvocations(Context &context, const TestParams params)
         invalidateAlloc(ctx.vkd, ctx.device, atomicBufferAlloc);
 
         uint32_t atomicCounter = 0u;
-        deMemcpy(&atomicCounter, atomicBufferAlloc.getHostPtr(), sizeof(atomicCounter));
+        std::memcpy(&atomicCounter, atomicBufferAlloc.getHostPtr(), sizeof(atomicCounter));
 
         if (atomicCounter != pixelCount)
         {

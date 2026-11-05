@@ -55,6 +55,7 @@
 #include <limits>
 #include <string>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -443,7 +444,7 @@ tcu::TestStatus FSRPixelConsistencyInstance::iterate(void)
 
     float *vbuf = (float *)vertexBuffer->getAllocation().getHostPtr();
 
-    deMemcpy(vbuf, basicTriangles, vertexBufferSize);
+    std::memcpy(vbuf, basicTriangles, vertexBufferSize);
 
     flushAlloc(vk, device, vertexBuffer->getAllocation());
 

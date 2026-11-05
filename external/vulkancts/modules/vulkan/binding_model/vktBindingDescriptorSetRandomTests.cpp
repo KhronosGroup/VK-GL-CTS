@@ -63,6 +63,7 @@
 #include <map>
 #include <utility>
 #include <memory>
+#include <cstring>
 
 namespace vkt
 {
@@ -342,14 +343,14 @@ DescriptorSetRandomTestCase::~DescriptorSetRandomTestCase(void)
 void DescriptorSetRandomTestCase::checkSupport(Context &context) const
 {
     VkPhysicalDeviceProperties2 properties;
-    deMemset(&properties, 0, sizeof(properties));
+    std::memset(&properties, 0, sizeof(properties));
     properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
 
 #ifndef CTS_USES_VULKANSC
     void **pNextTail = &properties.pNext;
     // Get needed properties.
     VkPhysicalDeviceInlineUniformBlockPropertiesEXT inlineUniformProperties;
-    deMemset(&inlineUniformProperties, 0, sizeof(inlineUniformProperties));
+    std::memset(&inlineUniformProperties, 0, sizeof(inlineUniformProperties));
     inlineUniformProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_INLINE_UNIFORM_BLOCK_PROPERTIES_EXT;
 
     if (context.isDeviceFunctionalitySupported("VK_EXT_inline_uniform_block"))
@@ -2398,7 +2399,7 @@ tcu::TestStatus DescriptorSetRandomTestInstance::queuePass(const vkt::QueueData 
 
         // Make zeros have at least one element so &zeros[0] works
         vector<uint32_t> zeros(de::max(1, numDynamic));
-        deMemset(&zeros[0], 0, numDynamic * sizeof(uint32_t));
+        std::memset(&zeros[0], 0, numDynamic * sizeof(uint32_t));
 
 #ifndef CTS_USES_VULKANSC
         // Randomly select between vkUpdateDescriptorSets and vkUpdateDescriptorSetWithTemplate

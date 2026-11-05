@@ -30,12 +30,12 @@
 #include "deString.h"
 #include "deInt32.h"
 #include "deFile.h"
-#include "deMemory.h"
 
 #include <sstream>
 #include <fstream>
 #include <stdexcept>
 #include <limits>
+#include <cstring>
 
 namespace vk
 {
@@ -164,7 +164,7 @@ std::vector<uint32_t> getSearchPath(const ProgramIdentifier &id)
     const size_t numWords         = strLen / 4 + 1; // Must always end up with at least one 0 byte
     vector<uint32_t> words(numWords, 0u);
 
-    deMemcpy(&words[0], combinedStr.c_str(), strLen);
+    std::memcpy(&words[0], combinedStr.c_str(), strLen);
 
     return words;
 }
@@ -233,7 +233,7 @@ struct SparseIndexNode
 bool isNullByteTerminated(uint32_t word)
 {
     uint8_t bytes[4];
-    deMemcpy(bytes, &word, sizeof(word));
+    std::memcpy(bytes, &word, sizeof(word));
     return bytes[3] == 0;
 }
 #endif

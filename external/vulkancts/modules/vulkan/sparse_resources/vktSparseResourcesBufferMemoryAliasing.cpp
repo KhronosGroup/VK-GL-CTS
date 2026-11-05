@@ -45,6 +45,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 using namespace vk;
 
@@ -427,13 +428,13 @@ tcu::TestStatus BufferSparseMemoryAliasingInstance::iterate(void)
         for (uint32_t blockNdx = 0; blockNdx < numberOfBlocks; ++blockNdx)
         {
             const uint32_t offset = blockNdx * fullBlockSizeInBytes;
-            deMemcpy(&referenceData[0] + offset, &referenceDataBlock[0],
-                     ((offset + fullBlockSizeInBytes) <= m_bufferSizeInBytes) ? fullBlockSizeInBytes :
-                                                                                lastBlockSizeInBytes);
+            std::memcpy(&referenceData[0] + offset, &referenceDataBlock[0],
+                        ((offset + fullBlockSizeInBytes) <= m_bufferSizeInBytes) ? fullBlockSizeInBytes :
+                                                                                   lastBlockSizeInBytes);
         }
 
         // Compare reference data with output data
-        if (deMemCmp(&referenceData[0], outputData, m_bufferSizeInBytes) != 0)
+        if (std::memcmp(&referenceData[0], outputData, m_bufferSizeInBytes) != 0)
             return tcu::TestStatus::fail("Failed");
     }
     return tcu::TestStatus::pass("Passed");

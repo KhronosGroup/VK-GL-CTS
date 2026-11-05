@@ -49,6 +49,7 @@
 
 #include <algorithm>
 #include <vector>
+#include <cstring>
 
 using namespace vk;
 
@@ -81,7 +82,7 @@ tcu::TestStatus runCompute(Context &context, uint32_t bufferSize, uint32_t numWG
     bufferDescriptor  = makeDescriptorBufferInfo(**buffer, 0, size);
 
     uint32_t *ptr = (uint32_t *)buffer->getAllocation().getHostPtr();
-    deMemset(ptr, increment ? 0 : 0xff, (size_t)size);
+    std::memset(ptr, increment ? 0 : 0xff, (size_t)size);
 
     DescriptorSetLayoutBuilder layoutBuilder;
     layoutBuilder.addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_COMPUTE_BIT);
@@ -333,12 +334,12 @@ void TypeTest::checkSupport(Context &context) const
                                   m_computePipelineConstructionType);
 
     VkPhysicalDeviceShaderFloat16Int8Features f16_i8_features;
-    deMemset(&f16_i8_features, 0, sizeof(f16_i8_features));
+    std::memset(&f16_i8_features, 0, sizeof(f16_i8_features));
     f16_i8_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES;
     f16_i8_features.pNext = nullptr;
 
     VkPhysicalDeviceFeatures2 features2;
-    deMemset(&features2, 0, sizeof(features2));
+    std::memset(&features2, 0, sizeof(features2));
     features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     features2.pNext = &f16_i8_features;
     context.getInstanceInterface().getPhysicalDeviceFeatures2(context.getPhysicalDevice(), &features2);
@@ -540,12 +541,12 @@ void CompositeTest::checkSupport(Context &context) const
                                   m_computePipelineConstructionType);
 
     VkPhysicalDeviceShaderFloat16Int8Features f16_i8_features;
-    deMemset(&f16_i8_features, 0, sizeof(f16_i8_features));
+    std::memset(&f16_i8_features, 0, sizeof(f16_i8_features));
     f16_i8_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES;
     f16_i8_features.pNext = nullptr;
 
     VkPhysicalDeviceFeatures2 features2;
-    deMemset(&features2, 0, sizeof(features2));
+    std::memset(&features2, 0, sizeof(features2));
     features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     features2.pNext = &f16_i8_features;
     context.getInstanceInterface().getPhysicalDeviceFeatures2(context.getPhysicalDevice(), &features2);
@@ -969,7 +970,7 @@ void MaxWorkgroupsTest::initPrograms(SourceCollections &sourceCollections) const
 tcu::TestStatus MaxWorkgroupsInstance::queuePass(const vkt::QueueData &queueData)
 {
     VkPhysicalDeviceProperties properties;
-    deMemset(&properties, 0, sizeof(properties));
+    std::memset(&properties, 0, sizeof(properties));
     m_context.getInstanceInterface().getPhysicalDeviceProperties(m_context.getPhysicalDevice(), &properties);
 
     const uint32_t maxWG = std::min(2048u, properties.limits.maxComputeWorkGroupInvocations);
@@ -1057,7 +1058,7 @@ void SpecializeWorkgroupTest::checkSupport(Context &context) const
                                   m_computePipelineConstructionType);
 
     VkPhysicalDeviceProperties properties;
-    deMemset(&properties, 0, sizeof(properties));
+    std::memset(&properties, 0, sizeof(properties));
     context.getInstanceInterface().getPhysicalDeviceProperties(context.getPhysicalDevice(), &properties);
     if (m_x * m_y * m_z > properties.limits.maxComputeWorkGroupInvocations)
         TCU_THROW(NotSupportedError, "Workgroup size exceeds limits");
@@ -1221,7 +1222,7 @@ tcu::TestStatus RepeatedPipelineInstance::queuePass(const vkt::QueueData &queueD
     {
         ptrs[1][i] = i;
     }
-    deMemset(ptrs[0], 0xff, (size_t)size);
+    std::memset(ptrs[0], 0xff, (size_t)size);
 
     DescriptorSetLayoutBuilder layoutBuilder;
     for (uint32_t i = 0; i < numBuffers; ++i)
@@ -1325,7 +1326,7 @@ tcu::TestStatus RepeatedPipelineInstance::queuePass(const vkt::QueueData &queueD
             }
         }
 
-        deMemset(ptrs[0], 0xff, (size_t)size);
+        std::memset(ptrs[0], 0xff, (size_t)size);
         flushAlloc(vk, device, buffers[0]->getAllocation());
         setUpdateBuilder.writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(0),
                                      VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, &bufferDescriptors[0]);

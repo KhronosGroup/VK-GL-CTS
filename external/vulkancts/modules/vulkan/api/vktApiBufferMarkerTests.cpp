@@ -41,6 +41,7 @@
 #include "deSTLUtil.hpp"
 
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -134,7 +135,7 @@ void writeHostMemory(const vk::DeviceInterface &vkd, vk::VkDevice device, vk::Vk
 {
     void *const ptr = vk::mapMemory(vkd, device, memory, 0, memorySize, 0);
 
-    deMemcpy(ptr, data, size);
+    std::memcpy(ptr, data, size);
 
     flushMappedMemoryRange(vkd, device, memory, 0, memorySize);
 
@@ -278,7 +279,7 @@ tcu::TestStatus bufferMarkerSequential(Context &context, BaseTestParams params)
     }
     else
     {
-        deMemcpy(markerMemory->getHostPtr(), &expected[0], static_cast<size_t>(markerBufferSize));
+        std::memcpy(markerMemory->getHostPtr(), &expected[0], static_cast<size_t>(markerBufferSize));
         flushMappedMemoryRange(vk, device, markerMemory->getMemory(), markerMemory->getOffset(), VK_WHOLE_SIZE);
     }
 
@@ -352,7 +353,7 @@ tcu::TestStatus bufferMarkerOverwrite(Context &context, BaseTestParams params)
     }
     else
     {
-        deMemcpy(markerMemory->getHostPtr(), &expected[0], static_cast<size_t>(markerBufferSize));
+        std::memcpy(markerMemory->getHostPtr(), &expected[0], static_cast<size_t>(markerBufferSize));
         flushMappedMemoryRange(vk, device, markerMemory->getMemory(), markerMemory->getOffset(), VK_WHOLE_SIZE);
     }
 
@@ -833,7 +834,7 @@ tcu::TestStatus bufferMarkerMemoryDep(Context &context, MemoryDepParams params)
     }
     else
     {
-        deMemcpy(markerMemory->getHostPtr(), &expected[0], static_cast<size_t>(markerBufferSize));
+        std::memcpy(markerMemory->getHostPtr(), &expected[0], static_cast<size_t>(markerBufferSize));
         flushMappedMemoryRange(vk, device, markerMemory->getMemory(), markerMemory->getOffset(), VK_WHOLE_SIZE);
     }
 
@@ -869,7 +870,7 @@ tcu::TestStatus bufferMarkerMemoryDep(Context &context, MemoryDepParams params)
     }
     else
     {
-        deMemcpy(markerMemory->getHostPtr(), &expected[0], static_cast<size_t>(markerBufferSize));
+        std::memcpy(markerMemory->getHostPtr(), &expected[0], static_cast<size_t>(markerBufferSize));
         flushMappedMemoryRange(vk, device, markerMemory->getMemory(), markerMemory->getOffset(), VK_WHOLE_SIZE);
     }
 
@@ -1089,7 +1090,7 @@ tcu::TestCaseGroup *createBufferMarkerTestsInGroup(tcu::TestContext &testCtx)
     const char *queueNames[] = {"graphics", "compute", "transfer"};
 
     BaseTestParams base;
-    deMemset(&base, 0, sizeof(base));
+    std::memset(&base, 0, sizeof(base));
 
     for (size_t queueNdx = 0; queueNdx < DE_LENGTH_OF_ARRAY(queues); ++queueNdx)
     {
@@ -1196,7 +1197,7 @@ tcu::TestCaseGroup *createBufferMarkerTestsInGroup(tcu::TestContext &testCtx)
 
                     MemoryDepParams params;
                     size_t offsets[] = {0, 24};
-                    deMemset(&params, 0, sizeof(params));
+                    std::memset(&params, 0, sizeof(params));
 
                     for (size_t offsetIdx = 0; offsetIdx < de::arrayLength(offsets); offsetIdx++)
                     {

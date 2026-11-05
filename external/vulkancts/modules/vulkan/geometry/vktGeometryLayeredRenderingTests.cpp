@@ -46,6 +46,7 @@
 #include "tcuTextureUtil.hpp"
 #include "tcuVectorUtil.hpp"
 #include "tcuTestLog.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -166,7 +167,7 @@ void checkImageFormatProperties(const InstanceInterface &vki, const VkPhysicalDe
     VkImageFormatProperties imageFormatProperties;
     VkResult result;
 
-    deMemset(&imageFormatProperties, 0, sizeof(imageFormatProperties));
+    std::memset(&imageFormatProperties, 0, sizeof(imageFormatProperties));
 
     result = vki.getPhysicalDeviceImageFormatProperties(physDevice, format, imageType, imageTiling, imageUsageFlags,
                                                         imageCreateFlags, &imageFormatProperties);
@@ -1523,7 +1524,7 @@ tcu::TestStatus testLayeredReadBack(Context &context, const TestParams params)
                 uint8_t *bufferStart      = static_cast<uint8_t *>((*stencilBufferAlloc).getHostPtr());
                 uint8_t *bufferLayerStart = &bufferStart[bufferOffset];
 
-                deMemset(bufferLayerStart, stencilValue, bufferSliceSize);
+                std::memset(bufferLayerStart, stencilValue, bufferSliceSize);
                 flushMappedMemoryRange(vk, device, stencilBufferAlloc->getMemory(),
                                        stencilBufferAlloc->getOffset() + bufferOffset, bufferSliceSize);
                 vk.cmdCopyBufferToImage(*cmdBuffer, *stencilBuffer, *dsImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1u,
@@ -1577,7 +1578,7 @@ tcu::TestStatus testLayeredReadBack(Context &context, const TestParams params)
 
             VK_CHECK(vk.bindBufferMemory(device, *uniformBuf[pass], uniformBufAlloc[pass]->getMemory(),
                                          uniformBufAlloc[pass]->getOffset()));
-            deMemcpy(uniformBufAlloc[pass]->getHostPtr(), &pass, uniformBufSize);
+            std::memcpy(uniformBufAlloc[pass]->getHostPtr(), &pass, uniformBufSize);
             flushMappedMemoryRange(vk, device, uniformBufAlloc[pass]->getMemory(), uniformBufAlloc[pass]->getOffset(),
                                    VK_WHOLE_SIZE);
 

@@ -43,6 +43,7 @@
 #include <sstream>
 #include <memory>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -1621,7 +1622,7 @@ tcu::TestStatus T64bitCompareTestInstance<T>::iterate(void)
 
     // Read and verify results.
     std::vector<int> results(m_numOperations);
-    deMemcpy(results.data(), output1.allocation->getHostPtr(), m_outputBufferSize);
+    std::memcpy(results.data(), output1.allocation->getHostPtr(), m_outputBufferSize);
     for (size_t i = 0; i < m_numOperations; ++i)
     {
         int expected =
@@ -1717,7 +1718,7 @@ void T64bitCompareTest<T>::checkSupport(Context &context) const
     }
 
     vk::VkPhysicalDeviceFloatControlsProperties fcFeatures;
-    deMemset(&fcFeatures, 0, sizeof(fcFeatures));
+    std::memset(&fcFeatures, 0, sizeof(fcFeatures));
     fcFeatures.shaderSignedZeroInfNanPreserveFloat64 = VK_TRUE;
 
     const char *unused;

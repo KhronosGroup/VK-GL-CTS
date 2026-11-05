@@ -38,6 +38,7 @@
 #include "tcuTextureUtil.hpp"
 #include "tcuRGBA.hpp"
 #include "vktDrawCreateInfoUtil.hpp"
+#include <cstring>
 
 namespace vkt::conditional
 {
@@ -206,7 +207,7 @@ void ConditionalTransformFeedbackDraw::createAndBindIndexBuffer(vk::VkCommandBuf
         m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
 
     uint8_t *indexBufferPtr = reinterpret_cast<uint8_t *>(m_indexBuffer->getBoundMemory().getHostPtr());
-    deMemcpy(indexBufferPtr, &m_indexes[0], static_cast<size_t>(indexDataSize));
+    std::memcpy(indexBufferPtr, &m_indexes[0], static_cast<size_t>(indexDataSize));
 
     vk::flushAlloc(m_vk, m_context.getDevice(), m_indexBuffer->getBoundMemory());
 
@@ -228,7 +229,7 @@ void ConditionalTransformFeedbackDraw::createIndirectBuffer(void)
         m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(m_indirectBuffer->getBoundMemory().getHostPtr());
-    deMemcpy(ptr, &drawCommands[0], static_cast<size_t>(sizeof(drawCommands)));
+    std::memcpy(ptr, &drawCommands[0], static_cast<size_t>(sizeof(drawCommands)));
 
     vk::flushAlloc(m_vk, m_context.getDevice(), m_indirectBuffer->getBoundMemory());
 }
@@ -265,7 +266,7 @@ void ConditionalTransformFeedbackDraw::createIndexedIndirectBuffer(void)
         m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(m_indirectBuffer->getBoundMemory().getHostPtr());
-    deMemcpy(ptr, &drawCommand, static_cast<size_t>(sizeof(drawCommand)));
+    std::memcpy(ptr, &drawCommand, static_cast<size_t>(sizeof(drawCommand)));
 
     vk::flushAlloc(m_vk, m_context.getDevice(), m_indirectBuffer->getBoundMemory());
 }

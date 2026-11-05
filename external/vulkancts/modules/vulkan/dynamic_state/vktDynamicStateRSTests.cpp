@@ -45,6 +45,7 @@
 #include <string>
 #include <sstream>
 #include <iomanip>
+#include <cstring>
 
 namespace vkt
 {
@@ -303,7 +304,7 @@ protected:
                                                 m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
 
         uint8_t *ptr = reinterpret_cast<unsigned char *>(m_vertexBuffer->getBoundMemory().getHostPtr());
-        deMemcpy(ptr, &m_data[0], static_cast<size_t>(dataSize));
+        std::memcpy(ptr, &m_data[0], static_cast<size_t>(dataSize));
 
         vk::flushAlloc(m_vk, device, m_vertexBuffer->getBoundMemory());
 

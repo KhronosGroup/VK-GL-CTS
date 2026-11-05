@@ -41,6 +41,7 @@
 #include "vkRayTracingUtil.hpp"
 
 #include <algorithm>
+#include <cstring>
 
 // The defines below can be changed for debugging purposes, otherwise keep them as is.
 
@@ -3681,8 +3682,8 @@ void DescriptorBufferTestInstance::createDescriptorBuffers()
                 if (!useStagedUpload)
                 {
                     // Clear the descriptor buffer memory to ensure there can be no random data there.
-                    deMemset(bufferAlloc.alloc->getHostPtr(), bufferInitialMemory,
-                             static_cast<std::size_t>(bufferAlloc.size));
+                    std::memset(bufferAlloc.alloc->getHostPtr(), bufferInitialMemory,
+                                static_cast<std::size_t>(bufferAlloc.size));
                 }
             }
 
@@ -3712,8 +3713,8 @@ void DescriptorBufferTestInstance::createDescriptorBuffers()
                                                      m_descriptorStagingBuffer.alloc->getOffset()));
 
         // Clear the descriptor buffer memory to ensure there can be no random data there.
-        deMemset(m_descriptorStagingBuffer.alloc->getHostPtr(), bufferInitialMemory,
-                 static_cast<std::size_t>(m_descriptorStagingBuffer.size));
+        std::memset(m_descriptorStagingBuffer.alloc->getHostPtr(), bufferInitialMemory,
+                    static_cast<std::size_t>(m_descriptorStagingBuffer.size));
     }
 }
 
@@ -4506,7 +4507,7 @@ void DescriptorBufferTestInstance::initializeBinding(const DescriptorSetLayoutHo
             if (binding.isResultBuffer || isRobustBufferAccess)
             {
                 // We zero the buffer if it's a result buffer or if it's used with robust access.
-                deMemset(pBufferData, 0, static_cast<std::size_t>(bufferResource.size));
+                std::memset(pBufferData, 0, static_cast<std::size_t>(bufferResource.size));
             }
             else
             {
@@ -4566,7 +4567,7 @@ void DescriptorBufferTestInstance::initializeBinding(const DescriptorSetLayoutHo
             if (isRobustBufferAccess)
             {
                 // Zero the buffer used with robust access.
-                deMemset(pBufferData, 0, static_cast<std::size_t>(bufferResource.size));
+                std::memset(pBufferData, 0, static_cast<std::size_t>(bufferResource.size));
             }
             else
             {
@@ -4925,12 +4926,12 @@ void DescriptorBufferTestInstance::initializeBinding(const DescriptorSetLayoutHo
                 const auto descriptorSize = static_cast<size_t>(getDescriptorTypeSize(descGetInfo.type));
 
                 std::vector<uint8_t> reference(descriptorSize);
-                deMemcpy(reference.data(), descriptorPtr, descriptorSize);
+                std::memcpy(reference.data(), descriptorPtr, descriptorSize);
 
-                deMemset(descriptorPtr, 0xcc, descriptorSize);
+                std::memset(descriptorPtr, 0xcc, descriptorSize);
                 m_deviceInterface->getDescriptorEXT(*m_device, &descGetInfo, descriptorSize, descriptorPtr);
 
-                if (deMemCmp(reference.data(), descriptorPtr, descriptorSize) != 0)
+                if (std::memcmp(reference.data(), descriptorPtr, descriptorSize) != 0)
                 {
                     TCU_THROW(TestError, "Replayed descriptor differs from the captured descriptor");
                 }
@@ -4965,8 +4966,8 @@ void DescriptorBufferTestInstance::initializeBinding(const DescriptorSetLayoutHo
                 const auto descriptorArraySize =
                     static_cast<std::size_t>(arrayCount * combinedImageSamplerDescriptorSizeInBuffer);
 
-                deMemcpy(scratchSpace.data(), bindingHostPtr, descriptorArraySize);
-                deMemset(bindingHostPtr, 0, descriptorArraySize);
+                std::memcpy(scratchSpace.data(), bindingHostPtr, descriptorArraySize);
+                std::memset(bindingHostPtr, 0, descriptorArraySize);
 
                 const void *combinedReadPtr = scratchSpace.data();
                 void *imageWritePtr         = bindingHostPtr;
@@ -4974,9 +4975,9 @@ void DescriptorBufferTestInstance::initializeBinding(const DescriptorSetLayoutHo
 
                 for (uint32_t i = 0; i < arrayCount; ++i)
                 {
-                    deMemcpy(imageWritePtr, offsetPtr(combinedReadPtr, 0), sampledImageDescriptorSizeInBuffer);
-                    deMemcpy(samplerWritePtr, offsetPtr(combinedReadPtr, sampledImageDescriptorSizeInBuffer),
-                             samplerDescriptorSizeInBuffer);
+                    std::memcpy(imageWritePtr, offsetPtr(combinedReadPtr, 0), sampledImageDescriptorSizeInBuffer);
+                    std::memcpy(samplerWritePtr, offsetPtr(combinedReadPtr, sampledImageDescriptorSizeInBuffer),
+                                samplerDescriptorSizeInBuffer);
 
                     combinedReadPtr = offsetPtr(combinedReadPtr, combinedImageSamplerDescriptorSizeInBuffer);
                     imageWritePtr   = offsetPtr(imageWritePtr, sampledImageDescriptorSizeInBuffer);
@@ -6436,7 +6437,7 @@ tcu::TestStatus CaptureReplayTestInstance::iterate()
         imageInfo.imageView = *imageView;
         vk.getDescriptorEXT(device, &descGetInfo, descriptorSize, finalDescriptorData.data());
 
-        if (deMemCmp(firstDescriptorData.data(), finalDescriptorData.data(), descriptorSize) != 0)
+        if (std::memcmp(firstDescriptorData.data(), finalDescriptorData.data(), descriptorSize) != 0)
             TCU_FAIL("Descriptor data is not the same between both vkGetDescriptorEXT calls");
     }
     else if (m_params.isBuffer())
@@ -6539,7 +6540,7 @@ tcu::TestStatus CaptureReplayTestInstance::iterate()
         descriptorAddressInfo.address = vk.getBufferDeviceAddress(device, &bdaInfo);
         vk.getDescriptorEXT(device, &descGetInfo, descriptorSize, finalDescriptorData.data());
 
-        if (deMemCmp(firstDescriptorData.data(), finalDescriptorData.data(), descriptorSize) != 0)
+        if (std::memcmp(firstDescriptorData.data(), finalDescriptorData.data(), descriptorSize) != 0)
             TCU_FAIL("Descriptor data is not the same between both vkGetDescriptorEXT calls");
     }
     else
@@ -7238,7 +7239,7 @@ tcu::TestStatus EmptySetLayoutTestInstance::iterate()
                                                                              VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT);
     BufferWithMemory outputBuffer(vk, device, allocator, outputBufferInfo,
                                   MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
-    deMemset(outputBuffer.getAllocation().getHostPtr(), 0, sizeof(uint32_t));
+    std::memset(outputBuffer.getAllocation().getHostPtr(), 0, sizeof(uint32_t));
     flushAlloc(vk, device, outputBuffer.getAllocation());
 
     const auto descriptorBufferInfo =
@@ -7248,7 +7249,7 @@ tcu::TestStatus EmptySetLayoutTestInstance::iterate()
                                       MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
     auto &descriptorAlloc  = descriptorBuffer.getAllocation();
     auto descriptorHostPtr = static_cast<uint8_t *>(descriptorAlloc.getHostPtr());
-    deMemset(descriptorHostPtr, 0, static_cast<std::size_t>(descriptorBufferInfo.size));
+    std::memset(descriptorHostPtr, 0, static_cast<std::size_t>(descriptorBufferInfo.size));
 
     const VkDeviceSize setOffsets[] = {0u, setStride};
 

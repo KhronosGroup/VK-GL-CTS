@@ -43,6 +43,7 @@
 #include <algorithm>
 #include <iterator>
 #include <set>
+#include <cstring>
 
 namespace vkt
 {
@@ -509,7 +510,7 @@ tcu::TestStatus LegacyVertexAttributesInstance::iterate(void)
         const auto vbAlloc = vertexBuffers.back()->getAllocation();
         void *vbData       = vbAlloc.getHostPtr();
 
-        deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+        std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
         flushAlloc(ctx.vkd, ctx.device, vbAlloc);
     }
 
@@ -544,7 +545,7 @@ tcu::TestStatus LegacyVertexAttributesInstance::iterate(void)
         const auto vbAlloc = vertexBuffers.back()->getAllocation();
         void *vbData       = vbAlloc.getHostPtr();
 
-        deMemcpy(vbData, de::dataOrNull(inputData), de::dataSize(inputData));
+        std::memcpy(vbData, de::dataOrNull(inputData), de::dataSize(inputData));
         flushAlloc(ctx.vkd, ctx.device, vbAlloc);
     }
 
@@ -573,7 +574,7 @@ tcu::TestStatus LegacyVertexAttributesInstance::iterate(void)
         const auto allocation = verifBuffers.back()->getAllocation();
         void *bufferData      = allocation.getHostPtr();
 
-        deMemset(bufferData, 0, de::dataSize(refData));
+        std::memset(bufferData, 0, de::dataSize(refData));
         flushAlloc(ctx.vkd, ctx.device, allocation);
     }
 
@@ -799,7 +800,7 @@ tcu::TestStatus LegacyVertexAttributesInstance::iterate(void)
         const void *bufferData = buffer.getAllocation().getHostPtr();
 
         BytesVector resultData(refData.size());
-        deMemcpy(de::dataOrNull(resultData), bufferData, de::dataSize(resultData));
+        std::memcpy(de::dataOrNull(resultData), bufferData, de::dataSize(resultData));
 
         DE_ASSERT(resultData.size() == refData.size());
         bool dataOK = true;

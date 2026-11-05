@@ -50,6 +50,7 @@
 #include <map>
 #include <sstream>
 #include <iostream>
+#include <cstring>
 
 using std::vector;
 using namespace vk;
@@ -876,7 +877,7 @@ void FragmentOutExecutor::addAttribute(uint32_t bindingLocation, VkFormat format
 
     VK_CHECK(vk.bindBufferMemory(vkDevice, *buffer, alloc->getMemory(), alloc->getOffset()));
 
-    deMemcpy(alloc->getHostPtr(), dataPtr, (size_t)inputSize);
+    std::memcpy(alloc->getHostPtr(), dataPtr, (size_t)inputSize);
     flushAlloc(vk, vkDevice, *alloc);
 
     m_vertexBuffers.push_back(de::SharedPtr<Unique<VkBuffer>>(new Unique<VkBuffer>(buffer)));
@@ -1171,7 +1172,7 @@ void FragmentOutExecutor::executeCommon(int numValues, const void *const *inputs
             indirectIndexBufferAddress = getBufferDeviceAddress(vk, vkDevice, *indirectIndexBuffer);
 
             uint8_t *indirectIndexBufferPtr = reinterpret_cast<uint8_t *>(indirectIndexBufferAlloc->getHostPtr());
-            deMemset(indirectIndexBufferPtr, 0, static_cast<size_t>(indexBufferSize));
+            std::memset(indirectIndexBufferPtr, 0, static_cast<size_t>(indexBufferSize));
 
             for (size_t mappingNdx = 0; mappingNdx < descriptorData.mappings.size(); ++mappingNdx)
             {
@@ -1193,7 +1194,7 @@ void FragmentOutExecutor::executeCommon(int numValues, const void *const *inputs
                 }
 
                 const auto &resource = descriptorData.resourceDescriptors[mappingNdx];
-                deMemcpy(indirectIndexBufferPtr + addressOffset, &resource.indirectIndex, sizeof(uint32_t));
+                std::memcpy(indirectIndexBufferPtr + addressOffset, &resource.indirectIndex, sizeof(uint32_t));
             }
 
             flushAlloc(vk, vkDevice, *indirectIndexBufferAlloc);
@@ -1761,15 +1762,15 @@ void FragmentOutExecutor::executeCommon(int numValues, const void *const *inputs
                 {
                     uint16_t *dstPtrBase = static_cast<uint16_t *>(outputs[outNdx]);
                     if (outSize == 4 && outNumLocs == 1)
-                        deMemcpy(dstPtrBase, tmpBuf.getAccess().getDataPtr(),
-                                 numValues * outVecSize * sizeof(uint16_t));
+                        std::memcpy(dstPtrBase, tmpBuf.getAccess().getDataPtr(),
+                                    numValues * outVecSize * sizeof(uint16_t));
                     else
                     {
                         for (int valNdx = 0; valNdx < numValues; valNdx++)
                         {
                             const uint16_t *srcPtr = (const uint16_t *)tmpBuf.getAccess().getDataPtr() + valNdx * 4;
                             uint16_t *dstPtr       = &dstPtrBase[outSize * valNdx + outVecSize * locNdx];
-                            deMemcpy(dstPtr, srcPtr, outVecSize * sizeof(uint16_t));
+                            std::memcpy(dstPtr, srcPtr, outVecSize * sizeof(uint16_t));
                         }
                     }
                 }
@@ -1777,15 +1778,15 @@ void FragmentOutExecutor::executeCommon(int numValues, const void *const *inputs
                 {
                     uint32_t *dstPtrBase = static_cast<uint32_t *>(outputs[outNdx]);
                     if (outSize == 4 && outNumLocs == 1)
-                        deMemcpy(dstPtrBase, tmpBuf.getAccess().getDataPtr(),
-                                 numValues * outVecSize * sizeof(uint32_t));
+                        std::memcpy(dstPtrBase, tmpBuf.getAccess().getDataPtr(),
+                                    numValues * outVecSize * sizeof(uint32_t));
                     else
                     {
                         for (int valNdx = 0; valNdx < numValues; valNdx++)
                         {
                             const uint32_t *srcPtr = (const uint32_t *)tmpBuf.getAccess().getDataPtr() + valNdx * 4;
                             uint32_t *dstPtr       = &dstPtrBase[outSize * valNdx + outVecSize * locNdx];
-                            deMemcpy(dstPtr, srcPtr, outVecSize * sizeof(uint32_t));
+                            std::memcpy(dstPtr, srcPtr, outVecSize * sizeof(uint32_t));
                         }
                     }
                 }
@@ -2256,12 +2257,12 @@ void BufferIoExecutor::copyToBuffer(const glu::VarType &varType, const VarLayout
                     {
                         deFloat16 f16vals[2] = {};
                         f16vals[0]           = deFloat32To16Round(((float *)srcPtr)[cmpNdx], DE_ROUNDINGMODE_TO_ZERO);
-                        deMemcpy(dstPtr + cmpNdx * size, &f16vals[0], size);
+                        std::memcpy(dstPtr + cmpNdx * size, &f16vals[0], size);
                     }
                 }
                 else
                 {
-                    deMemcpy(dstPtr, srcPtr, size * numComps);
+                    std::memcpy(dstPtr, srcPtr, size * numComps);
                 }
             }
         }
@@ -2295,7 +2296,7 @@ void BufferIoExecutor::copyFromBuffer(const glu::VarType &varType, const VarLayo
                 const uint8_t *srcPtr = (const uint8_t *)srcBasePtr + srcOffset;
                 uint8_t *dstPtr       = (uint8_t *)dstBasePtr + dstOffset;
 
-                deMemcpy(dstPtr, srcPtr, size * numComps);
+                std::memcpy(dstPtr, srcPtr, size * numComps);
             }
         }
     }

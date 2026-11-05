@@ -46,6 +46,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 using namespace vk;
 
@@ -329,7 +330,7 @@ tcu::TestStatus BufferSparseResidencyInstance::iterate(void)
             referenceData[valueNdx] = static_cast<uint8_t>((valueNdx % bufferMemRequirements.alignment) + 1u);
         }
 
-        deMemcpy(inputBufferAlloc->getHostPtr(), &referenceData[0], m_bufferSize);
+        std::memcpy(inputBufferAlloc->getHostPtr(), &referenceData[0], m_bufferSize);
 
         flushAlloc(deviceInterface, getDevice(), *inputBufferAlloc);
 
@@ -467,14 +468,14 @@ tcu::TestStatus BufferSparseResidencyInstance::iterate(void)
 
             if (sparseBindNdx % 2u == 0u)
             {
-                if (deMemCmp(&referenceData[offset], outputData + offset, size) != 0)
+                if (std::memcmp(&referenceData[offset], outputData + offset, size) != 0)
                     return tcu::TestStatus::fail("Failed");
             }
             else if (physicalDeviceProperties.sparseProperties.residencyNonResidentStrict)
             {
-                deMemset(&referenceData[offset], 0u, size);
+                std::memset(&referenceData[offset], 0u, size);
 
-                if (deMemCmp(&referenceData[offset], outputData + offset, size) != 0)
+                if (std::memcmp(&referenceData[offset], outputData + offset, size) != 0)
                     return tcu::TestStatus::fail("Failed");
             }
         }
@@ -746,7 +747,7 @@ tcu::TestStatus BufferSparseResidencyNonResidentInstance::iterate(void)
         referenceData[valueNdx] = static_cast<uint8_t>((valueNdx % bufferMemRequirements.alignment) + 1u);
     }
 
-    deMemcpy(inputBufferAlloc->getHostPtr(), &referenceData[0], m_testParams.bufferSize);
+    std::memcpy(inputBufferAlloc->getHostPtr(), &referenceData[0], m_testParams.bufferSize);
 
     flushAlloc(deviceInterface, getDevice(), *inputBufferAlloc);
 
@@ -762,7 +763,7 @@ tcu::TestStatus BufferSparseResidencyNonResidentInstance::iterate(void)
     {
         std::vector<uint8_t> randomData(m_testParams.bufferSize, 0xFF);
 
-        deMemcpy(outputBufferAlloc->getHostPtr(), &randomData[0], m_testParams.bufferSize);
+        std::memcpy(outputBufferAlloc->getHostPtr(), &randomData[0], m_testParams.bufferSize);
 
         flushAlloc(deviceInterface, getDevice(), *outputBufferAlloc);
     }
@@ -1134,16 +1135,16 @@ tcu::TestStatus BufferSparseResidencyNonResidentInstance::iterate(void)
                 if (sparseBindNdx % 2u == 0u)
                 {
                     if (m_testParams.bufferInitCmd == BUFF_INIT_FILL)
-                        deMemset(&referenceData[offset], (fillValue & 0xffu), size);
+                        std::memset(&referenceData[offset], (fillValue & 0xffu), size);
 
-                    if (deMemCmp(&referenceData[offset], outputData + offset, size) != 0)
+                    if (std::memcmp(&referenceData[offset], outputData + offset, size) != 0)
                         return tcu::TestStatus::fail("Failed");
                 }
                 else if (m_testParams.withStrictResidency)
                 {
-                    deMemset(&referenceData[offset], 0u, size);
+                    std::memset(&referenceData[offset], 0u, size);
 
-                    if (deMemCmp(&referenceData[offset], outputData + offset, size) != 0)
+                    if (std::memcmp(&referenceData[offset], outputData + offset, size) != 0)
                         return tcu::TestStatus::fail("Failed");
                 }
             }
@@ -1151,8 +1152,8 @@ tcu::TestStatus BufferSparseResidencyNonResidentInstance::iterate(void)
         else if (m_testParams.withStrictResidency)
         {
             // Compare full buffer
-            deMemset(&referenceData[0], 0u, m_testParams.bufferSize);
-            if (deMemCmp(&referenceData[0], outputData, m_testParams.bufferSize) != 0)
+            std::memset(&referenceData[0], 0u, m_testParams.bufferSize);
+            if (std::memcmp(&referenceData[0], outputData, m_testParams.bufferSize) != 0)
                 return tcu::TestStatus::fail("Failed");
         }
     }
@@ -1561,7 +1562,7 @@ tcu::TestStatus TexelBufferSparseResidencyInstance::iterate(void)
     for (uint32_t i = 0; i < m_bufferSize; ++i)
         referenceData[i] = static_cast<uint8_t>((i % 255u) + 1u);
 
-    deMemcpy(inputBufferAlloc->getHostPtr(), &referenceData[0], m_bufferSize);
+    std::memcpy(inputBufferAlloc->getHostPtr(), &referenceData[0], m_bufferSize);
 
     flushAlloc(deviceInterface, getDevice(), *inputBufferAlloc);
 
@@ -1580,7 +1581,7 @@ tcu::TestStatus TexelBufferSparseResidencyInstance::iterate(void)
     // Initialize output buffer with all 0xFF
     {
         std::vector<uint8_t> randomData(m_bufferSize, 0xFF);
-        deMemcpy(outputBufferAlloc->getHostPtr(), &randomData[0], m_bufferSize);
+        std::memcpy(outputBufferAlloc->getHostPtr(), &randomData[0], m_bufferSize);
         flushAlloc(deviceInterface, getDevice(), *outputBufferAlloc);
     }
 
@@ -1693,16 +1694,16 @@ tcu::TestStatus TexelBufferSparseResidencyInstance::iterate(void)
             // Bound memory region
             if (sparseBindNdx % 2u == 0u)
             {
-                if (deMemCmp(&referenceData[offset], outputData + offset, size) != 0)
+                if (std::memcmp(&referenceData[offset], outputData + offset, size) != 0)
                     return tcu::TestStatus::fail("Failed");
             }
 
             // Unbound memory region
             else if (m_isBufferNonResidentStrict)
             {
-                deMemset(&referenceData[offset], 0u, size);
+                std::memset(&referenceData[offset], 0u, size);
 
-                if (deMemCmp(&referenceData[offset], outputData + offset, size) != 0)
+                if (std::memcmp(&referenceData[offset], outputData + offset, size) != 0)
                     return tcu::TestStatus::fail("Failed");
             }
         }
@@ -1727,13 +1728,13 @@ tcu::TestStatus TexelBufferSparseResidencyInstance::iterate(void)
                 if (isformat64b)
                 {
                     const uint64_t residencyStatus = (sparseBindNdx % 2u == 0u) ? 1ul : 0ul;
-                    if (deMemCmp(&residencyStatus, outputData + outputBlockOffset, outputBlockSize) != 0)
+                    if (std::memcmp(&residencyStatus, outputData + outputBlockOffset, outputBlockSize) != 0)
                         return tcu::TestStatus::fail("Failed");
                 }
                 else
                 {
                     const uint32_t residencyStatus = (sparseBindNdx % 2u == 0u) ? 1u : 0u;
-                    if (deMemCmp(&residencyStatus, outputData + outputBlockOffset, outputBlockSize) != 0)
+                    if (std::memcmp(&residencyStatus, outputData + outputBlockOffset, outputBlockSize) != 0)
                         return tcu::TestStatus::fail("Failed");
                 }
 

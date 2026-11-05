@@ -44,13 +44,13 @@
 #include "vkDeviceUtil.hpp"
 #include "vkBuilderUtil.hpp"
 #include "tcuImageCompare.hpp"
-#include "deMemory.h"
 #include "deUniquePtr.hpp"
 #include "tcuTestLog.hpp"
 #include <array>
 #include <cmath>
 #include <vector>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -441,7 +441,7 @@ void DynamicOffsetGraphicsTestInstance::init(void)
     {
         vector<uint8_t> hostBuffer((size_t)bufferSize, 0);
         for (uint32_t colorIdx = 0; colorIdx < kNumTestColors; colorIdx++)
-            deMemcpy(&hostBuffer[(uint32_t)colorBlockInputSize * colorIdx], &testColors[colorIdx], kColorSize);
+            std::memcpy(&hostBuffer[(uint32_t)colorBlockInputSize * colorIdx], &testColors[colorIdx], kColorSize);
 
         const VkBufferUsageFlags usageFlags = m_params.descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC ?
                                                   VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT :
@@ -463,7 +463,7 @@ void DynamicOffsetGraphicsTestInstance::init(void)
             m_memAlloc.allocate(getBufferMemoryRequirements(vk, vkDevice, *m_buffer), MemoryRequirement::HostVisible);
         VK_CHECK(vk.bindBufferMemory(vkDevice, *m_buffer, m_bufferAlloc->getMemory(), m_bufferAlloc->getOffset()));
 
-        deMemcpy(m_bufferAlloc->getHostPtr(), hostBuffer.data(), (size_t)bufferSize);
+        std::memcpy(m_bufferAlloc->getHostPtr(), hostBuffer.data(), (size_t)bufferSize);
         flushAlloc(vk, vkDevice, *m_bufferAlloc);
     }
 
@@ -625,7 +625,7 @@ void DynamicOffsetGraphicsTestInstance::init(void)
                                      m_vertexBufferAlloc->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
     }
 
@@ -1034,7 +1034,7 @@ void DynamicOffsetComputeTestInstance::init(void)
     {
         vector<uint8_t> hostBuffer((uint32_t)bufferSize, 0);
         for (uint32_t colorIdx = 0; colorIdx < kNumTestColors; colorIdx++)
-            deMemcpy(&hostBuffer[colorBlockInputSizeU32 * colorIdx], &testColors[colorIdx], kColorSize);
+            std::memcpy(&hostBuffer[colorBlockInputSizeU32 * colorIdx], &testColors[colorIdx], kColorSize);
 
         const VkBufferUsageFlags usageFlags = m_params.descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC ?
                                                   VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT :
@@ -1056,7 +1056,7 @@ void DynamicOffsetComputeTestInstance::init(void)
             m_memAlloc.allocate(getBufferMemoryRequirements(vk, vkDevice, *m_buffer), MemoryRequirement::HostVisible);
         VK_CHECK(vk.bindBufferMemory(vkDevice, *m_buffer, m_bufferAlloc->getMemory(), m_bufferAlloc->getOffset()));
 
-        deMemcpy(m_bufferAlloc->getHostPtr(), hostBuffer.data(), (size_t)bufferSize);
+        std::memcpy(m_bufferAlloc->getHostPtr(), hostBuffer.data(), (size_t)bufferSize);
         flushAlloc(vk, vkDevice, *m_bufferAlloc);
     }
 

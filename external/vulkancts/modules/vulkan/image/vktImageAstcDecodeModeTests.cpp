@@ -40,6 +40,7 @@
 
 #include "deRandom.hpp"
 #include <vector>
+#include <cstring>
 
 using namespace vk;
 namespace vkt
@@ -219,7 +220,7 @@ TestStatus BasicComputeTestInstance::iterate(void)
                                              tcu::TexDecompressionParams::ASTCMODE_LDR, 1);
 
         const Allocation &alloc = inBuffer.getAllocation();
-        deMemcpy(alloc.getHostPtr(), generatedData.data(), generatedData.size());
+        std::memcpy(alloc.getHostPtr(), generatedData.data(), generatedData.size());
         flushAlloc(vk, device, alloc);
     }
 

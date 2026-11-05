@@ -46,6 +46,7 @@
 #include "tcuImageCompare.hpp"
 
 #include <string>
+#include <cstring>
 
 using namespace vk;
 
@@ -155,7 +156,7 @@ void BuiltinVariableRenderTestInstance::createIndicesBuffer(void)
         memAlloc.allocate(getBufferMemoryRequirements(vk, device, *m_indicesBuffer), MemoryRequirement::HostVisible);
     VK_CHECK(vk.bindBufferMemory(device, *m_indicesBuffer, m_allocation->getMemory(), m_allocation->getOffset()));
     // Load indices into buffer
-    deMemcpy(m_allocation->getHostPtr(), &m_indices[0], (size_t)indexBufferSize);
+    std::memcpy(m_allocation->getHostPtr(), &m_indices[0], (size_t)indexBufferSize);
     flushAlloc(vk, device, *m_allocation);
 }
 

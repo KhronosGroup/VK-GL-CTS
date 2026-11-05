@@ -40,6 +40,7 @@
 
 #include <algorithm> // sort
 #include <iterator>  // distance
+#include <cstring>
 
 namespace vkt
 {
@@ -505,7 +506,7 @@ std::vector<T> readInterleavedData(const int count, const void *memory, const in
 
     for (int i = 0; i < count; ++i)
     {
-        deMemcpy(&results[i], pData, sizeof(T));
+        std::memcpy(&results[i], pData, sizeof(T));
         pData += stride;
     }
 

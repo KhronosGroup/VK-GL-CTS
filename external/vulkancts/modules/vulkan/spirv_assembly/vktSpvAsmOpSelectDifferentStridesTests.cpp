@@ -35,6 +35,7 @@
 #include <iostream>
 #include <sstream>
 #include <type_traits>
+#include <cstring>
 
 namespace vkt::SpirVAssembly
 {
@@ -391,8 +392,8 @@ tcu::TestStatus OpSelectDifferentStridesInstance::queuePass(const vkt::QueueData
     const PushConstant pcFoo{pc0set[0], pc0set[1], pc0set[2], pc0set[3]};
     const PushConstant pcBar{pc1set[0], pc1set[1], pc1set[2], pc1set[3]};
 
-    deMemset(fooBuffer.getAllocation().getHostPtr(), 0, size_t(fooBuffer.getBufferSize()));
-    deMemset(barBuffer.getAllocation().getHostPtr(), 0, size_t(barBuffer.getBufferSize()));
+    std::memset(fooBuffer.getAllocation().getHostPtr(), 0, size_t(fooBuffer.getBufferSize()));
+    std::memset(barBuffer.getAllocation().getHostPtr(), 0, size_t(barBuffer.getBufferSize()));
     *reinterpret_cast<VkDeviceAddress *>(fooBuffer.getAllocation().getHostPtr()) = fooAddress;
     *reinterpret_cast<VkDeviceAddress *>(barBuffer.getAllocation().getHostPtr()) = barAddress;
     flushAlloc(di, device, fooBuffer.getAllocation());

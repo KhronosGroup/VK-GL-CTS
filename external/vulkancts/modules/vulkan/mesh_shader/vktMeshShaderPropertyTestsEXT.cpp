@@ -46,6 +46,7 @@
 #include <algorithm>
 #include <sstream>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -426,7 +427,7 @@ tcu::TestStatus PayloadShMemSizeInstance::iterate(void)
     auto &resultsBufferAlloc   = resultsBuffer.getAllocation();
     void *resultsBufferDataPtr = resultsBufferAlloc.getHostPtr();
 
-    deMemset(resultsBufferDataPtr, 0, static_cast<size_t>(resultsBufferSize));
+    std::memset(resultsBufferDataPtr, 0, static_cast<size_t>(resultsBufferSize));
 
     DescriptorSetLayoutBuilder layoutBuilder;
     layoutBuilder.addSingleBinding(resultsBufferDescType, resultsBufferStages);
@@ -516,7 +517,7 @@ tcu::TestStatus PayloadShMemSizeInstance::iterate(void)
         uint32_t sharedOK;
         uint32_t payloadOK;
     } resultData;
-    deMemcpy(&resultData, resultsBufferDataPtr, sizeof(resultData));
+    std::memcpy(&resultData, resultsBufferDataPtr, sizeof(resultData));
 
     if (resultData.sharedOK != 1u)
         TCU_FAIL("Unexpected shared memory result: " + std::to_string(resultData.sharedOK));
@@ -726,7 +727,7 @@ tcu::TestStatus MaxViewIndexInstance::iterate(void)
     auto &verificationBufferAlloc = verificationBuffer.getAllocation();
     void *verificationBufferData  = verificationBufferAlloc.getHostPtr();
 
-    deMemset(verificationBufferData, 0, static_cast<size_t>(verificationBufferSize));
+    std::memset(verificationBufferData, 0, static_cast<size_t>(verificationBufferSize));
 
     const auto pipelineLayout = makePipelineLayout(vkd, device);
     const auto renderPass     = makeCustomRenderPass(vkd, device, numViews, colorFormat);
@@ -948,7 +949,7 @@ tcu::TestStatus MaxOutputLayersInstance::iterate(void)
     auto &verificationBufferAlloc = verificationBuffer.getAllocation();
     void *verificationBufferData  = verificationBufferAlloc.getHostPtr();
 
-    deMemset(verificationBufferData, 0, static_cast<size_t>(verificationBufferSize));
+    std::memset(verificationBufferData, 0, static_cast<size_t>(verificationBufferSize));
 
     const auto pipelineLayout = makePipelineLayout(vkd, device);
     const auto renderPass     = makeRenderPass(vkd, device, fbFormat);
@@ -1218,7 +1219,7 @@ tcu::TestStatus MaxMeshOutputPrimVertInstance::iterate(void)
     const auto ssboDescInfo = makeDescriptorBufferInfo(ssbo.get(), 0ull, ssboSize);
 
     // Zero-out SSBO.
-    deMemset(ssboData, 0, static_cast<size_t>(ssboSize));
+    std::memset(ssboData, 0, static_cast<size_t>(ssboSize));
     flushAlloc(vkd, device, ssboAlloc);
 
     // Descriptor set layout, pool, set and set update.
@@ -1267,7 +1268,7 @@ tcu::TestStatus MaxMeshOutputPrimVertInstance::iterate(void)
 
     invalidateAlloc(vkd, device, ssboAlloc);
     std::vector<uint32_t> outputFlags(m_shaderPrimitives, 0u);
-    deMemcpy(outputFlags.data(), ssboData, de::dataSize(outputFlags));
+    std::memcpy(outputFlags.data(), ssboData, de::dataSize(outputFlags));
 
     // Verify output SSBO.
     bool pass = true;
@@ -1468,7 +1469,7 @@ tcu::TestStatus MaxMeshOutputComponentsInstance::iterate(void)
     auto &verificationBufferAlloc = verificationBuffer.getAllocation();
     void *verificationBufferData  = verificationBufferAlloc.getHostPtr();
 
-    deMemset(verificationBufferData, 0, static_cast<size_t>(verificationBufferSize));
+    std::memset(verificationBufferData, 0, static_cast<size_t>(verificationBufferSize));
 
     const auto pipelineLayout = makePipelineLayout(vkd, device);
     const auto renderPass     = makeRenderPass(vkd, device, colorFormat);
@@ -2236,7 +2237,7 @@ tcu::TestStatus MaxMeshOutputSizeInstance::iterate(void)
     auto &verificationBufferAlloc = verificationBuffer.getAllocation();
     void *verificationBufferData  = verificationBufferAlloc.getHostPtr();
 
-    deMemset(verificationBufferData, 0, static_cast<size_t>(verificationBufferSize));
+    std::memset(verificationBufferData, 0, static_cast<size_t>(verificationBufferSize));
 
     const auto pipelineLayout = makePipelineLayout(vkd, device);
     const auto renderPass     = makeCustomRenderPass(vkd, device, m_numViews, colorFormat);

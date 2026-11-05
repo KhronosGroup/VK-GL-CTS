@@ -44,6 +44,7 @@
 #include "tcuImageCompare.hpp"
 
 #include "vkRayTracingUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -635,7 +636,7 @@ void GraphicsConfiguration::initConfiguration(Context &context, TestParams &test
     VK_CHECK(vkd.bindBufferMemory(device, *vertexBuffer, vertexAlloc->getMemory(), vertexAlloc->getOffset()));
 
     // Upload vertex data
-    deMemcpy(vertexAlloc->getHostPtr(), vertices.data(), vertices.size() * sizeof(tcu::Vec3));
+    std::memcpy(vertexAlloc->getHostPtr(), vertices.data(), vertices.size() * sizeof(tcu::Vec3));
     flushAlloc(vkd, device, *vertexAlloc);
 }
 
@@ -1922,7 +1923,7 @@ tcu::TestStatus TraversalControlTestInstance::iterate(void)
     de::MovePtr<BufferWithMemory> paramBuffer = de::MovePtr<BufferWithMemory>(
         new BufferWithMemory(vkd, device, allocator, paramBufferCreateInfo, MemoryRequirement::HostVisible));
     tcu::UVec4 paramData(m_data.flag0 | m_data.flag1, 0, 0, 0);
-    deMemcpy(paramBuffer->getAllocation().getHostPtr(), &paramData, sizeof(tcu::UVec4));
+    std::memcpy(paramBuffer->getAllocation().getHostPtr(), &paramData, sizeof(tcu::UVec4));
     flushAlloc(vkd, device, paramBuffer->getAllocation());
 
     const VkDescriptorBufferInfo paramBufferDescriptorInfo =

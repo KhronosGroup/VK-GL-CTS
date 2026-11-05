@@ -35,6 +35,7 @@
 #include <sstream>
 #include <vector>
 #include <memory>
+#include <cstring>
 
 namespace vkt
 {
@@ -200,7 +201,7 @@ tcu::TestStatus verifyBuiltins(Context &context, BuiltinParams params)
         auto &bufferAlloc = outputBuffers.back()->getAllocation();
         void *bufferData  = bufferAlloc.getHostPtr();
 
-        deMemcpy(bufferData, de::dataOrNull(outputValues), de::dataSize(outputValues));
+        std::memcpy(bufferData, de::dataOrNull(outputValues), de::dataSize(outputValues));
         flushAlloc(ctx.vkd, ctx.device, bufferAlloc);
     }
 
@@ -278,7 +279,7 @@ tcu::TestStatus verifyBuiltins(Context &context, BuiltinParams params)
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Preprocess buffer for 1 sequence. Note normalPipeline will be VK_NULL_HANDLE when using a DGC pipeline, which is what we want.
@@ -330,7 +331,7 @@ tcu::TestStatus verifyBuiltins(Context &context, BuiltinParams params)
         auto &bufferAlloc  = outputBuffer.getAllocation();
         void *bufferData   = bufferAlloc.getHostPtr();
 
-        deMemcpy(de::dataOrNull(outputValues), bufferData, de::dataSize(outputValues));
+        std::memcpy(de::dataOrNull(outputValues), bufferData, de::dataSize(outputValues));
 
         for (size_t j = 0; j < outputValues.size(); ++j)
         {

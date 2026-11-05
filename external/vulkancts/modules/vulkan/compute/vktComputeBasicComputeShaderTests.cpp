@@ -62,6 +62,7 @@
 
 #include <vector>
 #include <memory>
+#include <cstring>
 
 using namespace vk;
 
@@ -4130,7 +4131,7 @@ tcu::TestStatus ConcurrentComputeInstance::iterate(void)
     for (int queueNdx = 0; queueNdx < 2; ++queueNdx)
     {
         VkDeviceQueueCreateInfo queueInfo;
-        deMemset(&queueInfo, 0, sizeof(queueInfo));
+        std::memset(&queueInfo, 0, sizeof(queueInfo));
 
         queueInfo.sType            = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
         queueInfo.pNext            = nullptr;
@@ -4147,7 +4148,7 @@ tcu::TestStatus ConcurrentComputeInstance::iterate(void)
 
     void *pNext = nullptr;
 
-    deMemset(&deviceInfo, 0, sizeof(deviceInfo));
+    std::memset(&deviceInfo, 0, sizeof(deviceInfo));
     instanceDriver.getPhysicalDeviceFeatures(physicalDevice, &deviceFeatures);
 
     deviceFeatures2.features = deviceFeatures;
@@ -4493,7 +4494,7 @@ tcu::TestStatus EmptyWorkGroupInstance::queuePass(const vkt::QueueData &queueDat
     auto &verifBufferAlloc = verifBuffer.getAllocation();
     void *verifBufferPtr   = verifBufferAlloc.getHostPtr();
 
-    deMemset(verifBufferPtr, 0, static_cast<size_t>(verifBufferSize));
+    std::memset(verifBufferPtr, 0, static_cast<size_t>(verifBufferSize));
     flushAlloc(vkd, device, verifBufferAlloc);
 
     DescriptorSetLayoutBuilder layoutBuilder;
@@ -4542,7 +4543,7 @@ tcu::TestStatus EmptyWorkGroupInstance::queuePass(const vkt::QueueData &queueDat
 
     uint32_t value;
     invalidateAlloc(vkd, device, verifBufferAlloc);
-    deMemcpy(&value, verifBufferPtr, sizeof(value));
+    std::memcpy(&value, verifBufferPtr, sizeof(value));
 
     if (value != 1u)
     {
@@ -4783,7 +4784,7 @@ tcu::TestStatus MaxWorkGroupSizeInstance::queuePass(const vkt::QueueData &queueD
     // Clear buffer.
     auto &ssboAlloc = ssbo.getAllocation();
     void *ssboPtr   = ssboAlloc.getHostPtr();
-    deMemset(ssboPtr, 0, static_cast<size_t>(ssboSize));
+    std::memset(ssboPtr, 0, static_cast<size_t>(ssboSize));
     vk::flushAlloc(vkd, device, ssboAlloc);
 
     // Run pipelines.
@@ -4817,7 +4818,7 @@ tcu::TestStatus MaxWorkGroupSizeInstance::queuePass(const vkt::QueueData &queueD
     vk::invalidateAlloc(vkd, device, ssboAlloc);
     std::unique_ptr<uint32_t[]> valuesArray(new uint32_t[invocations]);
     uint32_t *valuesPtr = valuesArray.get();
-    deMemcpy(valuesPtr, ssboPtr, static_cast<size_t>(ssboSize));
+    std::memcpy(valuesPtr, ssboPtr, static_cast<size_t>(ssboSize));
 
     std::string errorMsg;
     bool ok = true;
@@ -5021,7 +5022,7 @@ tcu::TestStatus SecondaryCommandBufferComputeOnlyTestInstance::iterate()
                             MemoryRequirement::HostVisible);
     auto &bufferAlloc = buffer.getAllocation();
     void *bufferData  = bufferAlloc.getHostPtr();
-    deMemset(bufferData, 0, sizeof(uint32_t));
+    std::memset(bufferData, 0, sizeof(uint32_t));
     flushAlloc(vkdi, device, bufferAlloc);
 
     DescriptorSetLayoutBuilder layoutBuilder;
@@ -5090,7 +5091,7 @@ tcu::TestStatus SecondaryCommandBufferComputeOnlyTestInstance::iterate()
     invalidateAlloc(vkdi, device, bufferAlloc);
 
     uint32_t result = 0;
-    deMemcpy(&result, bufferData, sizeof(uint32_t));
+    std::memcpy(&result, bufferData, sizeof(uint32_t));
     if (result != 1)
     {
         return tcu::TestStatus::pass("value of buffer unexpected");
@@ -5455,7 +5456,7 @@ tcu::TestStatus ReplicatedCompositesTestInstance::queuePass(const vkt::QueueData
                                   MemoryRequirement::HostVisible);
 
     const Allocation &bufferAllocation = buffer.getAllocation();
-    deMemset(bufferAllocation.getHostPtr(), 0, bufferSizeBytes);
+    std::memset(bufferAllocation.getHostPtr(), 0, bufferSizeBytes);
 
     flushAlloc(vk, device, bufferAllocation);
     // Create descriptor set
@@ -5633,7 +5634,7 @@ tcu::TestStatus ReplicatedCompositesTestInstance::queuePass(const vkt::QueueData
         }
         DE_ASSERT(sizeofref <= bufferSizeBytes);
 
-        if (deMemCmp(outStruct, ref, sizeofref) != 0)
+        if (std::memcmp(outStruct, ref, sizeofref) != 0)
         {
             return tcu::TestStatus::fail("Comparison failed");
         }

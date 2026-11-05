@@ -26,10 +26,10 @@
 
 #include "vkDefs.hpp"
 #include "tcuMaybe.hpp"
-#include "deMemory.h"
 
 #include <vector>
 #include <string>
+#include <cstring>
 
 namespace vk
 {
@@ -196,7 +196,7 @@ struct initVulkanStructure
     {
         StructType result;
 
-        deMemset(&result, 0x00, sizeof(StructType));
+        std::memset(&result, 0x00, sizeof(StructType));
 
         result.sType = getStructureType<StructType>();
         result.pNext = m_next;
@@ -239,7 +239,7 @@ struct initVulkanStructureConst
     {
         StructType result;
 
-        deMemset(&result, 0x00, sizeof(StructType));
+        std::memset(&result, 0x00, sizeof(StructType));
 
         result.sType = getStructureType<StructType>();
         result.pNext = const_cast<void *>(m_next);
@@ -265,10 +265,10 @@ struct getPhysicalDeviceExtensionProperties
         VkPhysicalDeviceProperties2 properties2;
         ExtensionProperties extensionProperties;
 
-        deMemset(&extensionProperties, 0x00, sizeof(ExtensionProperties));
+        std::memset(&extensionProperties, 0x00, sizeof(ExtensionProperties));
         extensionProperties.sType = getStructureType<ExtensionProperties>();
 
-        deMemset(&properties2, 0x00, sizeof(properties2));
+        std::memset(&properties2, 0x00, sizeof(properties2));
         properties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
         properties2.pNext = &extensionProperties;
 
@@ -281,7 +281,7 @@ struct getPhysicalDeviceExtensionProperties
     {
         VkPhysicalDeviceProperties2 properties2;
 
-        deMemset(&properties2, 0x00, sizeof(properties2));
+        std::memset(&properties2, 0x00, sizeof(properties2));
         properties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
 
         m_vki.getPhysicalDeviceProperties2(m_physicalDevice, &properties2);
@@ -313,16 +313,16 @@ bool validateInitComplete(Context context, void (Interface::*Function)(Context, 
 {
     const QueryMemberTableEntry *iterator;
     Type vec[2];
-    deMemset(&vec[0], 0x00, sizeof(Type));
-    deMemset(&vec[1], 0xFF, sizeof(Type));
+    std::memset(&vec[0], 0x00, sizeof(Type));
+    std::memset(&vec[1], 0xFF, sizeof(Type));
 
     (interface.*Function)(context, &vec[0]);
     (interface.*Function)(context, &vec[1]);
 
     for (iterator = queryMemberTableEntry; iterator->size != 0; iterator++)
     {
-        if (deMemCmp(((uint8_t *)(&vec[0])) + iterator->offset, ((uint8_t *)(&vec[1])) + iterator->offset,
-                     iterator->size) != 0)
+        if (std::memcmp(((uint8_t *)(&vec[0])) + iterator->offset, ((uint8_t *)(&vec[1])) + iterator->offset,
+                        iterator->size) != 0)
             return false;
     }
 
@@ -338,8 +338,8 @@ bool validateStructsWithGuard(const QueryMemberTableEntry *queryMemberTableEntry
 
     for (iterator = queryMemberTableEntry; iterator->size != 0; iterator++)
     {
-        if (deMemCmp(((uint8_t *)(vec[0])) + iterator->offset, ((uint8_t *)(vec[1])) + iterator->offset,
-                     iterator->size) != 0)
+        if (std::memcmp(((uint8_t *)(vec[0])) + iterator->offset, ((uint8_t *)(vec[1])) + iterator->offset,
+                        iterator->size) != 0)
             return false;
     }
 
@@ -360,7 +360,7 @@ template <typename IterT>
 inline void fillBits(IterT beg, const IterT end, const uint8_t pattern = 0xdeu)
 {
     for (; beg < end; ++beg)
-        deMemset(static_cast<void *>(&(*beg)), static_cast<int>(pattern), sizeof(*beg));
+        std::memset(static_cast<void *>(&(*beg)), static_cast<int>(pattern), sizeof(*beg));
 }
 
 template <typename IterT>

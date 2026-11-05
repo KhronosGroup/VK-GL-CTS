@@ -48,6 +48,7 @@
 #include "deRandom.hpp"
 #include <sstream>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -4442,7 +4443,7 @@ tcu::TestStatus executeStateTransitionTest(Context &context, StateTransitionTest
     case STT_RECORDING_TO_INVALID:
     {
         VkSubpassDescription subpassDescription;
-        deMemset(&subpassDescription, 0, sizeof(VkSubpassDescription));
+        std::memset(&subpassDescription, 0, sizeof(VkSubpassDescription));
         subpassDescription.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
 
         VkRenderPassCreateInfo renderPassCreateInfo{
@@ -5019,7 +5020,7 @@ void copyAndFlush(const DeviceInterface &vkd, VkDevice device, BufferWithMemory 
     auto &alloc   = buffer.getAllocation();
     void *hostPtr = alloc.getHostPtr();
 
-    deMemcpy(hostPtr, vertices.data(), de::dataSize(vertices));
+    std::memcpy(hostPtr, vertices.data(), de::dataSize(vertices));
     flushAlloc(vkd, device, alloc);
 }
 
@@ -5430,7 +5431,7 @@ tcu::TestStatus manyIndirectDrawsTest(Context &context)
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vbAlloc);
 
     std::vector<VkDrawIndirectCommand> indirectCommands;
@@ -5454,7 +5455,7 @@ tcu::TestStatus manyIndirectDrawsTest(Context &context)
     const auto ibAlloc = indirectBuffer.getAllocation();
     void *ibData       = ibAlloc.getHostPtr();
 
-    deMemcpy(ibData, de::dataOrNull(indirectCommands), de::dataSize(indirectCommands));
+    std::memcpy(ibData, de::dataOrNull(indirectCommands), de::dataSize(indirectCommands));
     flushAlloc(ctx.vkd, ctx.device, ibAlloc);
 
     const auto pipelineLayout = makePipelineLayout(ctx.vkd, ctx.device);
@@ -5559,7 +5560,7 @@ tcu::TestStatus manyIndirectDispatchesTest(Context &context)
     void *sbData        = sbAlloc.getHostPtr();
     const auto sbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(sbData, de::dataOrNull(bufferValues), de::dataSize(bufferValues));
+    std::memcpy(sbData, de::dataOrNull(bufferValues), de::dataSize(bufferValues));
     flushAlloc(ctx.vkd, ctx.device, sbAlloc);
 
     // Indirect dispatch buffer. We'll pretend to have 4096 indirect commands but all of them will launch 1 group with 1 invocation.
@@ -5572,7 +5573,7 @@ tcu::TestStatus manyIndirectDispatchesTest(Context &context)
     const auto ibAlloc = indirectBuffer.getAllocation();
     void *ibData       = ibAlloc.getHostPtr();
 
-    deMemcpy(ibData, de::dataOrNull(indirectCommands), de::dataSize(indirectCommands));
+    std::memcpy(ibData, de::dataOrNull(indirectCommands), de::dataSize(indirectCommands));
     flushAlloc(ctx.vkd, ctx.device, ibAlloc);
 
     // Descriptor pool, set, layout, etc.
@@ -5631,7 +5632,7 @@ tcu::TestStatus manyIndirectDispatchesTest(Context &context)
     // Verify values.
     std::vector<uint32_t> outputValues(valueCount, 0u);
     invalidateAlloc(ctx.vkd, ctx.device, sbAlloc);
-    deMemcpy(outputValues.data(), sbData, de::dataSize(outputValues));
+    std::memcpy(outputValues.data(), sbData, de::dataSize(outputValues));
 
     for (uint32_t i = 0u; i < valueCount; ++i)
     {
@@ -5739,7 +5740,7 @@ tcu::TestStatus IndirectDispatchAlignmentInstance::iterate(void)
     void *sbData        = sbAlloc.getHostPtr();
     const auto sbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(sbData, de::dataOrNull(bufferValues), de::dataSize(bufferValues));
+    std::memcpy(sbData, de::dataOrNull(bufferValues), de::dataSize(bufferValues));
     flushAlloc(ctx.vkd, ctx.device, sbAlloc);
 
     // Indirect dispatch buffer contents.
@@ -5771,7 +5772,7 @@ tcu::TestStatus IndirectDispatchAlignmentInstance::iterate(void)
 
     // Copy data to the buffer taking into account the dispatch offset.
     char *ibData = reinterpret_cast<char *>(ibMemory->getHostPtr()) + static_cast<size_t>(memOffset);
-    deMemcpy(ibData + m_params.dispatchOffset, de::dataOrNull(indirectCommands), de::dataSize(indirectCommands));
+    std::memcpy(ibData + m_params.dispatchOffset, de::dataOrNull(indirectCommands), de::dataSize(indirectCommands));
     flushAlloc(ctx.vkd, ctx.device, *ibMemory);
 
     // Descriptor pool, set, layout, etc.
@@ -5823,7 +5824,7 @@ tcu::TestStatus IndirectDispatchAlignmentInstance::iterate(void)
     // Verify values.
     std::vector<uint32_t> outputValues(valueCount, 0u);
     invalidateAlloc(ctx.vkd, ctx.device, sbAlloc);
-    deMemcpy(outputValues.data(), sbData, de::dataSize(outputValues));
+    std::memcpy(outputValues.data(), sbData, de::dataSize(outputValues));
 
     for (uint32_t i = 0u; i < valueCount; ++i)
     {

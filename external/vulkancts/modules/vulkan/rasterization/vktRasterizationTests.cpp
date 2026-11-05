@@ -65,6 +65,7 @@
 #include <vector>
 #include <sstream>
 #include <memory>
+#include <cstring>
 
 using namespace vk;
 
@@ -962,9 +963,9 @@ void BaseRenderingTestInstance::drawPrimitives(tcu::Surface &result, const std::
                                       vertexBufferMemory->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(vertexBufferMemory->getHostPtr(), de::dataOrNull(positionData), de::dataSize(positionData));
-        deMemcpy(reinterpret_cast<uint8_t *>(vertexBufferMemory->getHostPtr()) + attributeBatchSize,
-                 de::dataOrNull(colorData), de::dataSize(colorData));
+        std::memcpy(vertexBufferMemory->getHostPtr(), de::dataOrNull(positionData), de::dataSize(positionData));
+        std::memcpy(reinterpret_cast<uint8_t *>(vertexBufferMemory->getHostPtr()) + attributeBatchSize,
+                    de::dataOrNull(colorData), de::dataSize(colorData));
         flushAlloc(vkd, vkDevice, *vertexBufferMemory);
     }
 
@@ -982,9 +983,9 @@ void BaseRenderingTestInstance::drawPrimitives(tcu::Surface &result, const std::
 
         // Positions at the start, colors at attributeBatchSize offset.
         std::vector<tcu::Vec4> fullOffscreenData(totalItemCount, tcu::Vec4(0.0f, 0.0f, 0.0f, 0.0f));
-        deMemcpy(de::dataOrNull(fullOffscreenData), de::dataOrNull(offscreenData), de::dataSize(offscreenData));
-        deMemcpy(&fullOffscreenData.at(itemsPerAttribute), de::dataOrNull(offscreenColors),
-                 de::dataSize(offscreenColors));
+        std::memcpy(de::dataOrNull(fullOffscreenData), de::dataOrNull(offscreenData), de::dataSize(offscreenData));
+        std::memcpy(&fullOffscreenData.at(itemsPerAttribute), de::dataOrNull(offscreenColors),
+                    de::dataSize(offscreenColors));
 
         // Copy full data to offscreen data buffer.
         const auto offscreenBufferSizeSz = de::dataSize(fullOffscreenData);
@@ -997,7 +998,7 @@ void BaseRenderingTestInstance::drawPrimitives(tcu::Surface &result, const std::
         auto &bufferAlloc = offscreenDataBuffer->getAllocation();
         void *dataPtr     = bufferAlloc.getHostPtr();
 
-        deMemcpy(dataPtr, fullOffscreenData.data(), offscreenBufferSizeSz);
+        std::memcpy(dataPtr, fullOffscreenData.data(), offscreenBufferSizeSz);
         flushAlloc(vkd, vkDevice, bufferAlloc);
     }
 
@@ -1068,7 +1069,7 @@ void BaseRenderingTestInstance::drawPrimitives(tcu::Surface &result, const std::
     // Set Point Size
     {
         float pointSize = getPointSize();
-        deMemcpy(m_uniformBufferMemory->getHostPtr(), &pointSize, (size_t)m_uniformBufferSize);
+        std::memcpy(m_uniformBufferMemory->getHostPtr(), &pointSize, (size_t)m_uniformBufferSize);
         flushAlloc(vkd, vkDevice, *m_uniformBufferMemory);
     }
 
@@ -1268,9 +1269,9 @@ void BaseRenderingTestInstance::drawPrimitives(
                                       vertexBufferMemory->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(vertexBufferMemory->getHostPtr(), de::dataOrNull(positionData), de::dataSize(positionData));
-        deMemcpy(reinterpret_cast<uint8_t *>(vertexBufferMemory->getHostPtr()) + attributeBatchSize,
-                 de::dataOrNull(colorData), de::dataSize(colorData));
+        std::memcpy(vertexBufferMemory->getHostPtr(), de::dataOrNull(positionData), de::dataSize(positionData));
+        std::memcpy(reinterpret_cast<uint8_t *>(vertexBufferMemory->getHostPtr()) + attributeBatchSize,
+                    de::dataOrNull(colorData), de::dataSize(colorData));
         flushAlloc(vkd, vkDevice, *vertexBufferMemory);
     }
 
@@ -2696,7 +2697,7 @@ void PointSizeTestInstance::bindDrawData(VkCommandBuffer commandBuffer, VkPipeli
     {
         float pointSize = getPointSize();
 
-        deMemcpy(m_uniformBufferMemory->getHostPtr(), &pointSize, (size_t)m_uniformBufferSize);
+        std::memcpy(m_uniformBufferMemory->getHostPtr(), &pointSize, (size_t)m_uniformBufferSize);
         flushAlloc(vkd, vkDevice, *m_uniformBufferMemory);
     }
 }
@@ -2742,9 +2743,9 @@ void PointSizeTestInstance::drawPoint(tcu::PixelBufferAccess &result, PointScene
                                       vertexBufferMemory->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(vertexBufferMemory->getHostPtr(), &positionData, attributeBatchSize);
-        deMemcpy(reinterpret_cast<uint8_t *>(vertexBufferMemory->getHostPtr()) + attributeBatchSize, &colorData,
-                 attributeBatchSize);
+        std::memcpy(vertexBufferMemory->getHostPtr(), &positionData, attributeBatchSize);
+        std::memcpy(reinterpret_cast<uint8_t *>(vertexBufferMemory->getHostPtr()) + attributeBatchSize, &colorData,
+                    attributeBatchSize);
         flushAlloc(vkd, vkDevice, *vertexBufferMemory);
     }
 
@@ -7101,9 +7102,9 @@ void DiscardTestInstance::drawPrimitivesDiscard(tcu::Surface &result, const std:
                                       vertexBufferMemory->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(vertexBufferMemory->getHostPtr(), positionData.data(), attributeBatchSize);
-        deMemcpy(reinterpret_cast<uint8_t *>(vertexBufferMemory->getHostPtr()) + attributeBatchSize, colorData.data(),
-                 attributeBatchSize);
+        std::memcpy(vertexBufferMemory->getHostPtr(), positionData.data(), attributeBatchSize);
+        std::memcpy(reinterpret_cast<uint8_t *>(vertexBufferMemory->getHostPtr()) + attributeBatchSize,
+                    colorData.data(), attributeBatchSize);
         flushAlloc(vkd, vkDevice, *vertexBufferMemory);
     }
 
@@ -7159,7 +7160,7 @@ void DiscardTestInstance::drawPrimitivesDiscard(tcu::Surface &result, const std:
     {
         float pointSize = getPointSize();
 
-        deMemcpy(m_uniformBufferMemory->getHostPtr(), &pointSize, (size_t)m_uniformBufferSize);
+        std::memcpy(m_uniformBufferMemory->getHostPtr(), &pointSize, (size_t)m_uniformBufferSize);
         flushAlloc(vkd, vkDevice, *m_uniformBufferMemory);
     }
 
@@ -7897,7 +7898,7 @@ tcu::TestStatus StrideZeroInstance::iterate(void)
     const vk::BufferWithMemory vertexBuffer(vkd, device, alloc, vertexBufferInfo, vk::MemoryRequirement::HostVisible);
     auto &vertexBufferAlloc                   = vertexBuffer.getAllocation();
     const vk::VkDeviceSize vertexBufferOffset = 0ull;
-    deMemcpy(vertexBufferAlloc.getHostPtr(), m_params.bufferData.data(), static_cast<size_t>(vertexBufferSize));
+    std::memcpy(vertexBufferAlloc.getHostPtr(), m_params.bufferData.data(), static_cast<size_t>(vertexBufferSize));
     flushAlloc(vkd, device, vertexBufferAlloc);
 
     // Prepare render image.
@@ -8671,7 +8672,7 @@ tcu::TestStatus PolygonModeLargePointsInstance::iterate(void)
     void *vertexBufferData                = vertexBufferAlloc.getHostPtr();
     const VkDeviceSize vertexBufferOffset = 0ull;
 
-    deMemcpy(vertexBufferData, vertices.data(), static_cast<size_t>(vertexBufferSize));
+    std::memcpy(vertexBufferData, vertices.data(), static_cast<size_t>(vertexBufferSize));
     flushAlloc(vkd, device, vertexBufferAlloc);
 
     // Pipeline layout.

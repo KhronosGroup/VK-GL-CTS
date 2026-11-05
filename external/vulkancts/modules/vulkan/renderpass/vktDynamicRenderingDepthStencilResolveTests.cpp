@@ -61,6 +61,7 @@
 #include <limits>
 #include <map>
 #include <sstream>
+#include <cstring>
 
 using namespace vk;
 
@@ -1215,7 +1216,7 @@ void checkSupport(Context &context, TestConfig config)
         context.requireDeviceFunctionality("VK_KHR_separate_depth_stencil_layouts");
 
     VkPhysicalDeviceDepthStencilResolveProperties dsResolveProperties;
-    deMemset(&dsResolveProperties, 0, sizeof(VkPhysicalDeviceDepthStencilResolveProperties));
+    std::memset(&dsResolveProperties, 0, sizeof(VkPhysicalDeviceDepthStencilResolveProperties));
     dsResolveProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_STENCIL_RESOLVE_PROPERTIES;
     dsResolveProperties.pNext = nullptr;
 

@@ -37,6 +37,7 @@
 
 #include <map>
 #include <assert.h>
+#include <cstring>
 
 namespace vk
 {
@@ -5126,7 +5127,7 @@ void copyBufferToImageIndirect(const DeviceInterface &vk, const InstanceInterfac
     // Map memory and copy data to indirect buffer
     void *mappedData;
     VK_CHECK(vk.mapMemory(device, *indirectBufferMemory, 0, indirectBufferSize, 0, &mappedData));
-    deMemcpy(mappedData, indirectCommands.data(), static_cast<size_t>(indirectBufferSize));
+    std::memcpy(mappedData, indirectCommands.data(), static_cast<size_t>(indirectBufferSize));
     vk.unmapMemory(device, *indirectBufferMemory);
 
     // Create barriers
@@ -5847,7 +5848,7 @@ void initDepthStencilImageChessboardPattern(const DeviceInterface &vk, const VkD
                 ((float *)depthPtr)[i] = depthValues[bufferIdx];
         }
 
-        deMemset(stencilPtr, stencilValues[bufferIdx], stencilBufferSize);
+        std::memset(stencilPtr, stencilValues[bufferIdx], stencilBufferSize);
         flushAlloc(vk, device, *depthBufferAllocs[bufferIdx]);
         flushAlloc(vk, device, *stencilBufferAllocs[bufferIdx]);
     }

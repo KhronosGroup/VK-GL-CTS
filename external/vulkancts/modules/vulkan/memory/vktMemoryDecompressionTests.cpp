@@ -30,6 +30,7 @@
 #include "vkObjUtil.hpp"
 #include "tcuResource.hpp"
 #include "deUniquePtr.hpp"
+#include <cstring>
 
 using std::vector;
 using tcu::TestLog;
@@ -241,13 +242,13 @@ tcu::TestStatus MemoryDecompressionTestInstance::iterate(void)
     {
         const Allocation &bufferAllocation = srcBuffer.getAllocation();
         invalidateAlloc(vkd, device, bufferAllocation);
-        deMemcpy(bufferAllocation.getHostPtr(), m_compressedData, m_compressedSize);
+        std::memcpy(bufferAllocation.getHostPtr(), m_compressedData, m_compressedSize);
     }
 
     {
         const Allocation &bufferAllocation = dstBuffer.getAllocation();
         invalidateAlloc(vkd, device, bufferAllocation);
-        deMemset(bufferAllocation.getHostPtr(), 0xFF, static_cast<size_t>(totalDecompressedSize));
+        std::memset(bufferAllocation.getHostPtr(), 0xFF, static_cast<size_t>(totalDecompressedSize));
     }
 
     {
@@ -256,7 +257,7 @@ tcu::TestStatus MemoryDecompressionTestInstance::iterate(void)
         uint8_t *hostPtr = (uint8_t *)bufferAllocation.getHostPtr();
         for (uint32_t t = 0; t < m_decompressionParams.decompressionCount; t++)
         {
-            deMemcpy(hostPtr + t * stride, &decompressRegions[t], sizeof(VkDecompressMemoryRegionEXT));
+            std::memcpy(hostPtr + t * stride, &decompressRegions[t], sizeof(VkDecompressMemoryRegionEXT));
         }
     }
 
@@ -342,12 +343,13 @@ tcu::TestStatus MemoryDecompressionTestInstance::iterate(void)
         uint8_t *bufferPtr = static_cast<uint8_t *>(bufferAllocation.getHostPtr());
         for (uint32_t t = 0; t < m_decompressionParams.executedDecompressionCount; t++)
         {
-            passed &= !(deMemCmp(bufferPtr + t * decompressedSizeAligned64, m_decompressedData, m_decompressedSize));
+            passed &= !(std::memcmp(bufferPtr + t * decompressedSizeAligned64, m_decompressedData, m_decompressedSize));
         }
         for (uint32_t t = m_decompressionParams.executedDecompressionCount;
              t < m_decompressionParams.decompressionCount; t++)
         {
-            passed &= !!(deMemCmp(bufferPtr + t * decompressedSizeAligned64, m_decompressedData, m_decompressedSize));
+            passed &=
+                !!(std::memcmp(bufferPtr + t * decompressedSizeAligned64, m_decompressedData, m_decompressedSize));
         }
     }
     if (passed)

@@ -47,6 +47,7 @@
 #include <sstream>
 #include <string>
 #include <map>
+#include <cstring>
 
 namespace vkt
 {
@@ -286,13 +287,13 @@ tcu::TestStatus VBOUpdateInstance::iterate(void)
                 new BufferWithMemory(ctx.vkd, ctx.device, ctx.allocator, createInfo, bufferMemReqs),
                 static_cast<uint32_t>(bufferSize), stride);
             char *dataPtr = reinterpret_cast<char *>(positionBuffers.back().bufferPtr->getAllocation().getHostPtr());
-            deMemset(dataPtr, 0, positionBuffers.back().size);
+            std::memset(dataPtr, 0, positionBuffers.back().size);
 
             // Copy position values respecting the stride.
             for (size_t j = 0u; j < actualVertices.size(); ++j)
             {
                 auto itemPtr = dataPtr + stride * j;
-                deMemcpy(itemPtr, &actualVertices.at(j), sizeof(decltype(actualVertices)::value_type));
+                std::memcpy(itemPtr, &actualVertices.at(j), sizeof(decltype(actualVertices)::value_type));
             }
         }
     }
@@ -320,13 +321,13 @@ tcu::TestStatus VBOUpdateInstance::iterate(void)
                 new BufferWithMemory(ctx.vkd, ctx.device, ctx.allocator, createInfo, bufferMemReqs),
                 static_cast<uint32_t>(bufferSize), stride);
             char *dataPtr = reinterpret_cast<char *>(colorBufferVec.back().bufferPtr->getAllocation().getHostPtr());
-            deMemset(dataPtr, 0, colorBufferVec.back().size);
+            std::memset(dataPtr, 0, colorBufferVec.back().size);
 
             // Copy color values respecting the stride.
             for (size_t j = 0u; j < vtxValues.size(); ++j)
             {
                 auto itemPtr = dataPtr + stride * j;
-                deMemcpy(itemPtr, &vtxValues.at(j), sizeof(decltype(vtxValues)::value_type));
+                std::memcpy(itemPtr, &vtxValues.at(j), sizeof(decltype(vtxValues)::value_type));
             }
         }
     }
@@ -371,7 +372,7 @@ tcu::TestStatus VBOUpdateInstance::iterate(void)
     }
 
     DGCBuffer dgcBuffer(ctx.vkd, ctx.device, ctx.allocator, static_cast<VkDeviceSize>(de::dataSize(dgcData)));
-    deMemcpy(dgcBuffer.getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
+    std::memcpy(dgcBuffer.getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
 
     // Framebuffer.
     const auto colorUsage =
@@ -744,7 +745,7 @@ tcu::TestStatus NormalDGCMixInstance::iterate(void)
                                         MemoryRequirement::HostVisible);
     auto &normalVertexBufferAlloc = normalVertexBuffer.getAllocation();
     void *normarVertexBufferPtr   = normalVertexBufferAlloc.getHostPtr();
-    deMemcpy(normarVertexBufferPtr, de::dataOrNull(normalVertices), de::dataSize(normalVertices));
+    std::memcpy(normarVertexBufferPtr, de::dataOrNull(normalVertices), de::dataSize(normalVertices));
 
     std::vector<tcu::Vec4> dgcVertices;
     dgcVertices.reserve(totalAreas * dgcPerAreaVertices);
@@ -780,7 +781,7 @@ tcu::TestStatus NormalDGCMixInstance::iterate(void)
     DGCBuffer dgcVertexBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcVertexBufferSize, vertexBufferUsage);
     auto &dgcVertexBufferAlloc = dgcVertexBuffer.getAllocation();
     void *dgcVertexBufferPtr   = dgcVertexBufferAlloc.getHostPtr();
-    deMemcpy(dgcVertexBufferPtr, de::dataOrNull(dgcVertices), de::dataSize(dgcVertices));
+    std::memcpy(dgcVertexBufferPtr, de::dataOrNull(dgcVertices), de::dataSize(dgcVertices));
 
     // The mesh case uses a storage buffer for these vertices.
     Move<VkDescriptorSetLayout> setLayout;
@@ -1113,7 +1114,7 @@ tcu::TestStatus NormalDGCMixInstance::iterate(void)
     DGCBuffer cmdsBuffer(ctx.vkd, ctx.device, ctx.allocator, static_cast<VkDeviceSize>(de::dataSize(dgcData)));
     auto &cmdsBufferAlloc = cmdsBuffer.getAllocation();
     void *cmdsBufferPtr   = cmdsBufferAlloc.getHostPtr();
-    deMemcpy(cmdsBufferPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
+    std::memcpy(cmdsBufferPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
 
     using PreprocessBufferExtPtr = std::unique_ptr<PreprocessBufferExt>;
 
@@ -1586,7 +1587,7 @@ tcu::TestStatus NullVBOInstance::iterate(void)
         auto &alloc       = vertexBuffers.back()->getAllocation();
         void *data        = alloc.getHostPtr();
         const auto srcIdx = fbExtentU.x() * rowIdx;
-        deMemcpy(data, &vertices.at(srcIdx), static_cast<size_t>(vertexBufferSize));
+        std::memcpy(data, &vertices.at(srcIdx), static_cast<size_t>(vertexBufferSize));
     }
 
     const PipelineLayoutWrapper pipelineLayout(constructionType, vkd, device);
@@ -1720,7 +1721,7 @@ tcu::TestStatus NullVBOInstance::iterate(void)
     {
         auto &dgcBufferAlloc = dgcBuffer.getAllocation();
         void *dgcBufferData  = dgcBufferAlloc.getHostPtr();
-        deMemcpy(dgcBufferData, de::dataOrNull(dgcData), de::dataSize(dgcData));
+        std::memcpy(dgcBufferData, de::dataOrNull(dgcData), de::dataSize(dgcData));
     }
 
     CommandPoolWithBuffer cmd(vkd, device, qfIndex);
@@ -2726,7 +2727,7 @@ tcu::TestStatus IfaceMatchingInstance::iterate(void)
     {
         auto &alloc   = vertexBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
+        std::memcpy(dataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
     }
 
     const VkDrawIndirectCommand drawCmd = {
@@ -2787,7 +2788,7 @@ tcu::TestStatus IfaceMatchingInstance::iterate(void)
     {
         auto &allocation = dgcBuffer.getAllocation();
         void *dataPtr    = allocation.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
+        std::memcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
     }
 
     std::vector<Move<VkShaderModule>> vertModules;
@@ -3009,7 +3010,7 @@ tcu::TestStatus SequenceIndexRun(Context &context, bool const useDescriptorHeap)
     {
         auto &alloc   = vertexBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
+        std::memcpy(dataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
     }
     const VkDeviceSize vertexBufferOffset = 0ull;
 
@@ -3079,7 +3080,7 @@ tcu::TestStatus SequenceIndexRun(Context &context, bool const useDescriptorHeap)
     {
         auto &alloc   = dgcBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
+        std::memcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
     }
 
     PreprocessBufferExt preprocessBuffer(ctx.vkd, ctx.device, ctx.allocator, VK_NULL_HANDLE, *cmdsLayout, sequenceCount,
@@ -3289,7 +3290,7 @@ tcu::TestStatus RayQueryTestInstance::iterate()
     {
         auto &alloc   = vertexBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
+        std::memcpy(dataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
     }
     const VkDeviceSize vertexBufferOffset = 0ull;
 
@@ -3394,7 +3395,7 @@ tcu::TestStatus RayQueryTestInstance::iterate()
     {
         auto &alloc   = dgcBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
+        std::memcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
     }
 
     const auto preprocessPipeline = (m_params.useExecutionSet ? VK_NULL_HANDLE : *pipelines.front());
@@ -3578,7 +3579,7 @@ tcu::TestStatus EarlyFragmentTestsRun(Context &context, bool preProcess)
     {
         auto &allocation = vertexBuffer.getAllocation();
         void *dataPtr    = allocation.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
+        std::memcpy(dataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
     }
 
     // Color and depth buffers.
@@ -3690,7 +3691,7 @@ tcu::TestStatus EarlyFragmentTestsRun(Context &context, bool preProcess)
     {
         auto &allocation = dgcBuffer.getAllocation();
         void *dataPtr    = allocation.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
+        std::memcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
     }
 
     // Preprocess buffer.
@@ -3953,7 +3954,7 @@ BufferWithMemoryPtr makeBufferFromVector(const DeviceInterface &vkd, VkDevice de
     auto &bufferAlloc = bufferPtr->getAllocation();
     void *dataPtr     = bufferAlloc.getHostPtr();
 
-    deMemcpy(dataPtr, de::dataOrNull(bufferData), de::dataSize(bufferData));
+    std::memcpy(dataPtr, de::dataOrNull(bufferData), de::dataSize(bufferData));
     return bufferPtr;
 }
 
@@ -4263,7 +4264,7 @@ tcu::TestStatus IESInputBindingsInstance::iterate(void)
     {
         auto &alloc   = dgcBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
+        std::memcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
     }
 
     // Preprocess buffer.
@@ -4534,14 +4535,14 @@ tcu::TestStatus tessGeomPushConstantsRun(Context &context, TessGeomPCParams para
     const auto vertexBufferUsage = static_cast<VkBufferUsageFlags>(VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
     const auto vertexBufferInfo  = makeBufferCreateInfo(vertexBufferSize, vertexBufferUsage);
     BufferWithMemory vertexBuffer(ctx.vkd, ctx.device, ctx.allocator, vertexBufferInfo, MemoryRequirement::HostVisible);
-    deMemcpy(vertexBuffer.getAllocation().getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vertexBuffer.getAllocation().getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
     const VkDeviceSize vertexBufferOffset = 0ull;
 
     const auto indexBufferSize  = static_cast<VkDeviceSize>(de::dataSize(indices));
     const auto indexBufferUsage = static_cast<VkBufferUsageFlags>(VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
     const auto indexBufferInfo  = makeBufferCreateInfo(indexBufferSize, indexBufferUsage);
     BufferWithMemory indexBuffer(ctx.vkd, ctx.device, ctx.allocator, indexBufferInfo, MemoryRequirement::HostVisible);
-    deMemcpy(indexBuffer.getAllocation().getHostPtr(), de::dataOrNull(indices), de::dataSize(indices));
+    std::memcpy(indexBuffer.getAllocation().getHostPtr(), de::dataOrNull(indices), de::dataSize(indices));
 
     VkShaderStageFlags pcStages = tessGeomTypeToFlags(params.type);
     const auto pcSize           = DE_SIZEOF32(float) * 3u; // red, green and blue floats
@@ -4659,7 +4660,7 @@ tcu::TestStatus tessGeomPushConstantsRun(Context &context, TessGeomPCParams para
 
     const auto dgcBufferSize = static_cast<VkDeviceSize>(de::dataSize(dgcData));
     DGCBuffer dgcBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcBufferSize);
-    deMemcpy(dgcBuffer.getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
+    std::memcpy(dgcBuffer.getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
 
     // Preprocess buffer.
     PreprocessBufferExt preprocessBuffer(ctx.vkd, ctx.device, ctx.allocator, VK_NULL_HANDLE, *cmdsLayout,
@@ -4809,14 +4810,14 @@ tcu::TestStatus drawIndexBaseInstanceRun(Context &context, DrawIndexBaseInstance
     const auto vertexBufferUsage = static_cast<VkBufferUsageFlags>(VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
     const auto vertexBufferInfo  = makeBufferCreateInfo(vertexBufferSize, vertexBufferUsage);
     BufferWithMemory vertexBuffer(ctx.vkd, ctx.device, ctx.allocator, vertexBufferInfo, MemoryRequirement::HostVisible);
-    deMemcpy(vertexBuffer.getAllocation().getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vertexBuffer.getAllocation().getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
     const VkDeviceSize vertexBufferOffset = 0ull;
 
     const auto indexBufferSize  = static_cast<VkDeviceSize>(de::dataSize(indices));
     const auto indexBufferUsage = static_cast<VkBufferUsageFlags>(VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
     const auto indexBufferInfo  = makeBufferCreateInfo(indexBufferSize, indexBufferUsage);
     BufferWithMemory indexBuffer(ctx.vkd, ctx.device, ctx.allocator, indexBufferInfo, MemoryRequirement::HostVisible);
-    deMemcpy(indexBuffer.getAllocation().getHostPtr(), de::dataOrNull(indices), de::dataSize(indices));
+    std::memcpy(indexBuffer.getAllocation().getHostPtr(), de::dataOrNull(indices), de::dataSize(indices));
 
     const auto pipelineLayout = makePipelineLayout(ctx.vkd, ctx.device);
 
@@ -4875,7 +4876,7 @@ tcu::TestStatus drawIndexBaseInstanceRun(Context &context, DrawIndexBaseInstance
     // Store them in a DGC buffer (indirect + device address).
     const auto drawCmdsBufferSize = static_cast<VkDeviceSize>(de::dataSize(drawCmds));
     DGCBuffer drawCmdsBuffer(ctx.vkd, ctx.device, ctx.allocator, drawCmdsBufferSize);
-    deMemcpy(drawCmdsBuffer.getAllocation().getHostPtr(), de::dataOrNull(drawCmds), de::dataSize(drawCmds));
+    std::memcpy(drawCmdsBuffer.getAllocation().getHostPtr(), de::dataOrNull(drawCmds), de::dataSize(drawCmds));
 
     const auto drawCmdsAddress = drawCmdsBuffer.getDeviceAddress();
     const auto drawCmdSize     = DE_SIZEOF32(VkDrawIndexedIndirectCommand);
@@ -4888,7 +4889,8 @@ tcu::TestStatus drawIndexBaseInstanceRun(Context &context, DrawIndexBaseInstance
 
     const auto dgcBufferSize = static_cast<VkDeviceSize>(de::dataSize(indirectDrawCmds));
     DGCBuffer dgcBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcBufferSize);
-    deMemcpy(dgcBuffer.getAllocation().getHostPtr(), de::dataOrNull(indirectDrawCmds), de::dataSize(indirectDrawCmds));
+    std::memcpy(dgcBuffer.getAllocation().getHostPtr(), de::dataOrNull(indirectDrawCmds),
+                de::dataSize(indirectDrawCmds));
 
     // Preprocess buffer.
     PreprocessBufferExt preprocessBuffer(ctx.vkd, ctx.device, ctx.allocator, VK_NULL_HANDLE, *cmdsLayout,
@@ -5012,7 +5014,7 @@ tcu::TestStatus sparseVBORun(Context &context)
     const auto xferBufferInfo    = makeBufferCreateInfo(vertexBufferSize, xferBufferUsage);
     const auto xferBufferMemReqs = MemoryRequirement::HostVisible;
     BufferWithMemory xferBuffer(ctx.vkd, ctx.device, ctx.allocator, xferBufferInfo, xferBufferMemReqs);
-    deMemcpy(xferBuffer.getAllocation().getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(xferBuffer.getAllocation().getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
 
     const auto pipelineLayout = makePipelineLayout(ctx.vkd, ctx.device);
 
@@ -5084,7 +5086,7 @@ tcu::TestStatus sparseVBORun(Context &context)
     }
     const auto dgcBufferSize = static_cast<VkDeviceSize>(de::dataSize(dgcData));
     DGCBuffer dgcBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcBufferSize);
-    deMemcpy(dgcBuffer.getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
+    std::memcpy(dgcBuffer.getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
 
     // Preprocess buffer.
     PreprocessBufferExt preprocessBuffer(ctx.vkd, ctx.device, ctx.allocator, VK_NULL_HANDLE, *cmdsLayout,
@@ -5612,9 +5614,10 @@ tcu::TestStatus DynVtxInputInstance::iterate()
     DGCBuffer bottomRowDGCBuffer(ctx.vkd, ctx.device, ctx.allocator,
                                  static_cast<VkDeviceSize>(de::dataSize(bottomRowDGCData)));
 
-    deMemcpy(topRowDGCBuffer.getAllocation().getHostPtr(), de::dataOrNull(topRowDGCData), de::dataSize(topRowDGCData));
-    deMemcpy(bottomRowDGCBuffer.getAllocation().getHostPtr(), de::dataOrNull(bottomRowDGCData),
-             de::dataSize(bottomRowDGCData));
+    std::memcpy(topRowDGCBuffer.getAllocation().getHostPtr(), de::dataOrNull(topRowDGCData),
+                de::dataSize(topRowDGCData));
+    std::memcpy(bottomRowDGCBuffer.getAllocation().getHostPtr(), de::dataOrNull(bottomRowDGCData),
+                de::dataSize(bottomRowDGCData));
 
     const auto preprocessPipeline =
         ((!m_params.useExecutionSet && !m_params.useShaderObjects()) ? pipelines.at(0u)->getPipeline() :
@@ -6077,7 +6080,7 @@ tcu::TestStatus NormalDGCDrawReuseInstance::iterate(void)
     {
         auto &alloc   = dgcBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
+        std::memcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
     }
 
     // Preprocess buffer.
@@ -6485,7 +6488,7 @@ tcu::TestStatus normalDGCNormalRun(Context &context, NormalDGCNormalParams param
     {
         auto &alloc   = dgcBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
+        std::memcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
     }
 
     // Preprocess buffer.
@@ -6749,7 +6752,7 @@ tcu::TestStatus SampleIDStateInstance::iterate(void)
                                   MemoryRequirement::HostVisible);
     {
         auto &alloc = vertexBuffer.getAllocation();
-        deMemcpy(alloc.getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
+        std::memcpy(alloc.getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
     }
     const VkDeviceSize vertexBufferOffset = 0ull;
 
@@ -6967,7 +6970,7 @@ tcu::TestStatus SampleIDStateInstance::iterate(void)
     DGCBuffer dgcBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcBufferSize);
     {
         auto &alloc = dgcBuffer.getAllocation();
-        deMemcpy(alloc.getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
+        std::memcpy(alloc.getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
     }
 
     // Preprocess buffer.

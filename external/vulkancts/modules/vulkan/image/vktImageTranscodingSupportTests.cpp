@@ -57,6 +57,7 @@
 
 #include <vector>
 #include <iomanip>
+#include <cstring>
 
 using namespace vk;
 namespace vkt
@@ -365,7 +366,7 @@ void BasicTranscodingTestInstance::generateData(uint8_t *toFill, size_t size, co
         sizeToRnd -= sizeof(pattern);
 
         // Direct pattern
-        deMemcpy(start, pattern, sizeof(pattern));
+        std::memcpy(start, pattern, sizeof(pattern));
 
         start += sizeof(pattern);
         sizeToRnd -= sizeof(pattern);
@@ -599,12 +600,12 @@ void GraphicsAttachmentsTestInstance::transcode(std::vector<uint8_t> &srcData, s
     DE_ASSERT(srcImageSizeInBytes == dstImageSizeInBytes);
 
     // Upload vertex data
-    deMemcpy(vertexBufferAlloc.getHostPtr(), &vertexArray[0], vertexBufferSizeInBytes);
+    std::memcpy(vertexBufferAlloc.getHostPtr(), &vertexArray[0], vertexBufferSizeInBytes);
     flushAlloc(vk, device, vertexBufferAlloc);
 
     // Upload source image data
     const Allocation &alloc = srcImageBuffer->getAllocation();
-    deMemcpy(alloc.getHostPtr(), &srcData[0], (size_t)srcImageSizeInBytes);
+    std::memcpy(alloc.getHostPtr(), &srcData[0], (size_t)srcImageSizeInBytes);
     flushAlloc(vk, device, alloc);
 
     beginCommandBuffer(vk, *cmdBuffer);
@@ -653,7 +654,7 @@ void GraphicsAttachmentsTestInstance::transcode(std::vector<uint8_t> &srcData, s
     const Allocation &dstImageBufferAlloc = dstImageBuffer->getAllocation();
     invalidateAlloc(vk, device, dstImageBufferAlloc);
     dstData.resize((size_t)dstImageSizeInBytes);
-    deMemcpy(&dstData[0], dstImageBufferAlloc.getHostPtr(), (size_t)dstImageSizeInBytes);
+    std::memcpy(&dstData[0], dstImageBufferAlloc.getHostPtr(), (size_t)dstImageSizeInBytes);
 
     outputImage = dstImage;
 }
@@ -899,12 +900,12 @@ void GraphicsTextureTestInstance::transcode(std::vector<uint8_t> &srcData, std::
     DE_ASSERT(srcImageSizeInBytes == dstImageSizeInBytes);
 
     // Upload vertex data
-    deMemcpy(vertexBufferAlloc.getHostPtr(), &vertexArray[0], vertexBufferSizeInBytes);
+    std::memcpy(vertexBufferAlloc.getHostPtr(), &vertexArray[0], vertexBufferSizeInBytes);
     flushAlloc(vk, device, vertexBufferAlloc);
 
     // Upload source image data
     const Allocation &alloc = srcImageBuffer->getAllocation();
-    deMemcpy(alloc.getHostPtr(), &srcData[0], (size_t)srcImageSizeInBytes);
+    std::memcpy(alloc.getHostPtr(), &srcData[0], (size_t)srcImageSizeInBytes);
     flushAlloc(vk, device, alloc);
 
     beginCommandBuffer(vk, *cmdBuffer);
@@ -959,7 +960,7 @@ void GraphicsTextureTestInstance::transcode(std::vector<uint8_t> &srcData, std::
     const Allocation &dstImageBufferAlloc = dstImageBuffer->getAllocation();
     invalidateAlloc(vk, device, dstImageBufferAlloc);
     dstData.resize((size_t)dstImageSizeInBytes);
-    deMemcpy(&dstData[0], dstImageBufferAlloc.getHostPtr(), (size_t)dstImageSizeInBytes);
+    std::memcpy(&dstData[0], dstImageBufferAlloc.getHostPtr(), (size_t)dstImageSizeInBytes);
 
     outputImage = dstImage;
 }

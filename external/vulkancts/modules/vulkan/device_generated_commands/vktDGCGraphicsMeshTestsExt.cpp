@@ -47,6 +47,7 @@
 #include <limits>
 #include <cstddef>
 #include <utility>
+#include <cstring>
 
 namespace vkt
 {
@@ -748,7 +749,7 @@ tcu::TestStatus DGCMeshDrawInstance::iterate(void)
                                    MemoryRequirement::HostVisible);
     auto &vtxDataAlloc = vtxDataBuffer.getAllocation();
     void *vtxDataPtr   = vtxDataAlloc.getHostPtr();
-    deMemcpy(vtxDataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vtxDataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
 
     const auto baseRowsSize       = static_cast<VkDeviceSize>(de::dataSize(baseRows));
     const auto baseRowsBufferInfo = makeBufferCreateInfo(baseRowsSize, descBufferUsage);
@@ -756,7 +757,7 @@ tcu::TestStatus DGCMeshDrawInstance::iterate(void)
                                     MemoryRequirement::HostVisible);
     auto &baseRowsAlloc = baseRowsBuffer.getAllocation();
     void *baseRowsPtr   = baseRowsAlloc.getHostPtr();
-    deMemcpy(baseRowsPtr, de::dataOrNull(baseRows), de::dataSize(baseRows));
+    std::memcpy(baseRowsPtr, de::dataOrNull(baseRows), de::dataSize(baseRows));
 
     const auto covDataSize       = static_cast<VkDeviceSize>(de::dataSize(coverage));
     const auto covDataBufferInfo = makeBufferCreateInfo(covDataSize, descBufferUsage);
@@ -764,7 +765,7 @@ tcu::TestStatus DGCMeshDrawInstance::iterate(void)
                                    MemoryRequirement::HostVisible);
     auto &covDataAlloc = covDataBuffer.getAllocation();
     void *covDataPtr   = covDataAlloc.getHostPtr();
-    deMemcpy(covDataPtr, de::dataOrNull(coverage), de::dataSize(coverage));
+    std::memcpy(covDataPtr, de::dataOrNull(coverage), de::dataSize(coverage));
 
     // Descriptor pool and set.
     DescriptorPoolBuilder poolBuilder;
@@ -1148,7 +1149,7 @@ tcu::TestStatus DGCMeshDrawInstance::iterate(void)
             auto &buffer = indirectDrawBuffers.at(i).buffer;
             DE_ASSERT(buffer->getSize() == de::dataSize(bufferContents));
             void *bufferDataPtr = buffer->getAllocation().getHostPtr();
-            deMemcpy(bufferDataPtr, de::dataOrNull(bufferContents), de::dataSize(bufferContents));
+            std::memcpy(bufferDataPtr, de::dataOrNull(bufferContents), de::dataSize(bufferContents));
         }
     }
 
@@ -1207,7 +1208,7 @@ tcu::TestStatus DGCMeshDrawInstance::iterate(void)
     DGCBuffer dgcBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcBufferSize);
     auto &dgcBufferAlloc = dgcBuffer.getAllocation();
     void *dgcBufferData  = dgcBufferAlloc.getHostPtr();
-    deMemcpy(dgcBufferData, de::dataOrNull(dgcData), de::dataSize(dgcData));
+    std::memcpy(dgcBufferData, de::dataOrNull(dgcData), de::dataSize(dgcData));
 
     // Preprocess buffer.
     const auto indirectExecutionSet = (executionSetManager ? executionSetManager->get() : VK_NULL_HANDLE);
@@ -2177,7 +2178,7 @@ tcu::TestStatus manySequencesRun(Context &context, ManySequencesParams params)
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -2248,7 +2249,7 @@ tcu::TestStatus manySequencesRun(Context &context, ManySequencesParams params)
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Preprocess buffer.
@@ -2295,7 +2296,7 @@ tcu::TestStatus manySequencesRun(Context &context, ManySequencesParams params)
     // Verify results.
     std::vector<uint32_t> outputValues(params.sequenceCount, std::numeric_limits<uint32_t>::max());
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
+    std::memcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
 
     bool fail = false;
     auto &log = context.getTestContext().getLog();

@@ -42,6 +42,7 @@
 
 #include "deUniquePtr.hpp"
 #include "deRandom.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -361,7 +362,8 @@ public:
         m_vertexBufferAlloc = bindBuffer(vk, device, allocator, *m_vertexBuffer, MemoryRequirement::HostVisible);
 
         {
-            deMemcpy(m_vertexBufferAlloc->getHostPtr(), &m_vertices[0], static_cast<std::size_t>(m_vertexBufferSize));
+            std::memcpy(m_vertexBufferAlloc->getHostPtr(), &m_vertices[0],
+                        static_cast<std::size_t>(m_vertexBufferSize));
             flushAlloc(vk, device, *m_vertexBufferAlloc);
         }
 

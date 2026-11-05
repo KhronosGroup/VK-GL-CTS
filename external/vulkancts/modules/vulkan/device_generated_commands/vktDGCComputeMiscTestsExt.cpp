@@ -40,6 +40,7 @@
 #include <limits>
 #include <string>
 #include <memory>
+#include <cstring>
 
 namespace vkt
 {
@@ -169,7 +170,7 @@ tcu::TestStatus twoCmdBuffersRun(Context &context, TwoCmdBuffersParams params)
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -246,7 +247,7 @@ tcu::TestStatus twoCmdBuffersRun(Context &context, TwoCmdBuffersParams params)
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Preprocess buffer.
@@ -326,7 +327,7 @@ tcu::TestStatus twoCmdBuffersRun(Context &context, TwoCmdBuffersParams params)
     // Verify results.
     std::vector<uint32_t> outputValues(dispatchCount, std::numeric_limits<uint32_t>::max());
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
+    std::memcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
 
     bool fail = false;
     auto &log = context.getTestContext().getLog();
@@ -365,7 +366,7 @@ tcu::TestStatus manyExecutesRun(Context &context, ManyDispatchesParams params)
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -424,7 +425,7 @@ tcu::TestStatus manyExecutesRun(Context &context, ManyDispatchesParams params)
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Critical for the test: instead of running all these sequences in parallel, we execute one sequence at a time.
@@ -523,7 +524,7 @@ tcu::TestStatus manyExecutesRun(Context &context, ManyDispatchesParams params)
     // Verify results.
     std::vector<uint32_t> outputValues(params.dispatchCount, std::numeric_limits<uint32_t>::max());
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
+    std::memcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
 
     bool fail = false;
     auto &log = context.getTestContext().getLog();
@@ -562,7 +563,7 @@ tcu::TestStatus manySequencesRun(Context &context, ManyDispatchesParams params)
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -621,7 +622,7 @@ tcu::TestStatus manySequencesRun(Context &context, ManyDispatchesParams params)
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Preprocess buffer.
@@ -664,7 +665,7 @@ tcu::TestStatus manySequencesRun(Context &context, ManyDispatchesParams params)
     // Verify results.
     std::vector<uint32_t> outputValues(params.dispatchCount, std::numeric_limits<uint32_t>::max());
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
+    std::memcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
 
     bool fail = false;
     auto &log = context.getTestContext().getLog();
@@ -969,7 +970,7 @@ tcu::TestStatus ScratchSpaceInstance::iterate()
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemcpy(outputBufferData, de::dataOrNull(outputValues), de::dataSize(outputValues));
+    std::memcpy(outputBufferData, de::dataOrNull(outputValues), de::dataSize(outputValues));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Input buffer.
@@ -984,7 +985,7 @@ tcu::TestStatus ScratchSpaceInstance::iterate()
     auto &inputBufferAlloc = inputBuffer.getAllocation();
     void *inputBufferData  = inputBufferAlloc.getHostPtr();
 
-    deMemcpy(inputBufferData, de::dataOrNull(inputValues), de::dataSize(inputValues));
+    std::memcpy(inputBufferData, de::dataOrNull(inputValues), de::dataSize(inputValues));
     flushAlloc(ctx.vkd, ctx.device, inputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -1078,7 +1079,7 @@ tcu::TestStatus ScratchSpaceInstance::iterate()
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Create indirect execution set.
@@ -1124,7 +1125,7 @@ tcu::TestStatus ScratchSpaceInstance::iterate()
 
     // Verify results.
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
+    std::memcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
 
     auto &log = m_context.getTestContext().getLog();
     bool fail = false;
@@ -1283,7 +1284,7 @@ tcu::TestStatus MaxPushConstantRangeInstance::iterate(void)
     const auto outputBufferUsage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
     const auto outputBufferInfo  = makeBufferCreateInfo(outputBufferSize, outputBufferUsage);
     BufferWithMemory outputBuffer(ctx.vkd, ctx.device, ctx.allocator, outputBufferInfo, MemoryRequirement::HostVisible);
-    deMemset(outputBuffer.getAllocation().getHostPtr(), 0, de::dataSize(expectedValues));
+    std::memset(outputBuffer.getAllocation().getHostPtr(), 0, de::dataSize(expectedValues));
 
     // Descriptor set layout and pipeline layout.
     DescriptorSetLayoutBuilder setLayoutBuilder;
@@ -1370,7 +1371,7 @@ tcu::TestStatus MaxPushConstantRangeInstance::iterate(void)
 
     const auto dgcBufferSize = static_cast<VkDeviceSize>(de::dataSize(dgcData));
     DGCBuffer dgcBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcBufferSize);
-    deMemcpy(dgcBuffer.getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
+    std::memcpy(dgcBuffer.getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
 
     // Preprocess buffer.
     PreprocessBufferExt preprocessBuffer(ctx.vkd, ctx.device, ctx.allocator, ies, *cmdsLayout, 1u, 0u, *normalPipeline);
@@ -1434,7 +1435,7 @@ tcu::TestStatus MaxPushConstantRangeInstance::iterate(void)
     invalidateAlloc(ctx.vkd, ctx.device, outputBuffer.getAllocation());
     std::vector<uint32_t> resultValues(expectedValues.size(), 0u);
     DE_ASSERT(de::dataSize(resultValues) == static_cast<size_t>(outputBufferSize));
-    deMemcpy(de::dataOrNull(resultValues), outputBuffer.getAllocation().getHostPtr(), de::dataSize(resultValues));
+    std::memcpy(de::dataOrNull(resultValues), outputBuffer.getAllocation().getHostPtr(), de::dataSize(resultValues));
 
     bool resultOK = true;
     auto &log     = m_context.getTestContext().getLog();
@@ -1580,8 +1581,8 @@ tcu::TestStatus MultipleSetsInstance::iterate(void)
     BufferWithMemory inputBuffer(ctx.vkd, ctx.device, ctx.allocator, bufferCreateInfo, MemoryRequirement::HostVisible);
     BufferWithMemory outputBuffer(ctx.vkd, ctx.device, ctx.allocator, bufferCreateInfo, MemoryRequirement::HostVisible);
 
-    deMemcpy(inputBuffer.getAllocation().getHostPtr(), de::dataOrNull(inputValues), de::dataSize(inputValues));
-    deMemset(outputBuffer.getAllocation().getHostPtr(), 0, de::dataSize(inputValues));
+    std::memcpy(inputBuffer.getAllocation().getHostPtr(), de::dataOrNull(inputValues), de::dataSize(inputValues));
+    std::memset(outputBuffer.getAllocation().getHostPtr(), 0, de::dataSize(inputValues));
 
     // Descriptor set layouts and pipeline layout.
     DescriptorSetLayoutBuilder setLayoutBuilder;
@@ -1643,7 +1644,7 @@ tcu::TestStatus MultipleSetsInstance::iterate(void)
 
     const auto dgcBufferSize = static_cast<VkDeviceSize>(de::dataSize(dgcData));
     DGCBuffer dgcBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcBufferSize);
-    deMemcpy(dgcBuffer.getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
+    std::memcpy(dgcBuffer.getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
 
     // Preprocess buffer.
     PreprocessBufferExt preprocessBuffer(ctx.vkd, ctx.device, ctx.allocator, iesManager->get(), *cmdsLayout, 1u, 0u,
@@ -1684,7 +1685,7 @@ tcu::TestStatus MultipleSetsInstance::iterate(void)
     invalidateAlloc(ctx.vkd, ctx.device, outputBuffer.getAllocation());
     std::vector<uint32_t> resultValues(inputValues.size(), 0u);
     DE_ASSERT(de::dataSize(resultValues) == static_cast<size_t>(bufferSize));
-    deMemcpy(de::dataOrNull(resultValues), outputBuffer.getAllocation().getHostPtr(), de::dataSize(resultValues));
+    std::memcpy(de::dataOrNull(resultValues), outputBuffer.getAllocation().getHostPtr(), de::dataSize(resultValues));
 
     bool resultOK = true;
     auto &log     = m_context.getTestContext().getLog();
@@ -1853,7 +1854,7 @@ tcu::TestStatus IUBUsageInstance::iterate(void)
         outputBuffers.emplace_back(
             new BufferWithMemory(ctx.vkd, ctx.device, ctx.allocator, bufferCreateInfo, MemoryRequirement::HostVisible));
         void *dataPtr = outputBuffers.back()->getAllocation().getHostPtr();
-        deMemset(dataPtr, 0, static_cast<size_t>(bufferSize));
+        std::memset(dataPtr, 0, static_cast<size_t>(bufferSize));
     }
 
     // Descriptor set layouts and pipeline layout. This must match the shaders.
@@ -2034,7 +2035,7 @@ tcu::TestStatus IUBUsageInstance::iterate(void)
 
         const auto dgcBufferSize = static_cast<VkDeviceSize>(de::dataSize(dgcData));
         dgcBuffers.emplace_back(new DGCBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcBufferSize));
-        deMemcpy(dgcBuffers.back()->getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
+        std::memcpy(dgcBuffers.back()->getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
 
         // And a single preprocess buffer.
         preprocessBuffers.emplace_back(new PreprocessBufferExt(ctx.vkd, ctx.device, ctx.allocator, iesManager->get(),
@@ -2053,7 +2054,8 @@ tcu::TestStatus IUBUsageInstance::iterate(void)
         for (uint32_t i = 0u; i < kIUBCount; ++i)
         {
             dgcBuffers.emplace_back(new DGCBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcBufferSize));
-            deMemcpy(dgcBuffers.back()->getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
+            std::memcpy(dgcBuffers.back()->getAllocation().getHostPtr(), de::dataOrNull(dgcData),
+                        de::dataSize(dgcData));
 
             preprocessBuffers.emplace_back(new PreprocessBufferExt(ctx.vkd, ctx.device, ctx.allocator, VK_NULL_HANDLE,
                                                                    *cmdsLayout, 1u, 0u, *normalPipelines.at(i)));
@@ -2129,7 +2131,8 @@ tcu::TestStatus IUBUsageInstance::iterate(void)
         ItemVec resultValues(kItemCount, tcu::UVec4(0u, 0u, 0u, 0u));
         invalidateAlloc(ctx.vkd, ctx.device, outputBuffer.getAllocation());
         DE_ASSERT(de::dataSize(resultValues) == static_cast<size_t>(bufferSize));
-        deMemcpy(de::dataOrNull(resultValues), outputBuffer.getAllocation().getHostPtr(), de::dataSize(resultValues));
+        std::memcpy(de::dataOrNull(resultValues), outputBuffer.getAllocation().getHostPtr(),
+                    de::dataSize(resultValues));
 
         for (uint32_t j = 0u; j < kItemCount; ++j)
         {
@@ -2248,14 +2251,14 @@ tcu::TestStatus DBPDInstance::iterate(void)
     {
         auto &alloc   = inputBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(initialValues), de::dataSize(initialValues));
+        std::memcpy(dataPtr, de::dataOrNull(initialValues), de::dataSize(initialValues));
     }
 
     BufferWithMemory outputBuffer(ctx.vkd, ctx.device, ctx.allocator, bufferCreateInfo, MemoryRequirement::HostVisible);
     {
         auto &alloc   = outputBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemset(dataPtr, 0, bufferSize);
+        std::memset(dataPtr, 0, bufferSize);
     }
 
     std::vector<uint32_t> valueOffsets;
@@ -2451,7 +2454,7 @@ tcu::TestStatus DBPDInstance::iterate(void)
     {
         auto &alloc   = dgcBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
+        std::memcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
     }
 
     const auto preprocessPipeline = (m_params.useExecutionSet ? VK_NULL_HANDLE : *normalPipeline);
@@ -2491,7 +2494,7 @@ tcu::TestStatus DBPDInstance::iterate(void)
         void *dataPtr = alloc.getHostPtr();
 
         DE_ASSERT(de::dataSize(outputValues) == bufferSize);
-        deMemcpy(de::dataOrNull(outputValues), dataPtr, de::dataSize(outputValues));
+        std::memcpy(de::dataOrNull(outputValues), dataPtr, de::dataSize(outputValues));
     }
 
     bool resultOK = true;
@@ -2663,7 +2666,7 @@ tcu::TestStatus runTest(Context &context, ParamsPtr params)
     {
         auto &alloc   = dgcBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
+        std::memcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
         flushAlloc(ctx.vkd, ctx.device, alloc);
     }
 

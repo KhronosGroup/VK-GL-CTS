@@ -479,11 +479,11 @@ void TypeValues<FLOAT_TYPE>::fillInputData(const ValueId *twoArguments, vector<u
     uint32_t typeSize = sizeof(FLOAT_TYPE);
 
     FLOAT_TYPE argA = getValue(twoArguments[0]);
-    deMemcpy(&bufferData[offset], &argA, typeSize);
+    std::memcpy(&bufferData[offset], &argA, typeSize);
     offset += typeSize;
 
     FLOAT_TYPE argB = getValue(twoArguments[1]);
-    deMemcpy(&bufferData[offset], &argB, typeSize);
+    std::memcpy(&bufferData[offset], &argB, typeSize);
     offset += typeSize;
 }
 

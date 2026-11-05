@@ -65,6 +65,7 @@
 #include <limits>
 
 #include "deInt32.h"
+#include <cstring>
 
 namespace vkt
 {
@@ -3117,7 +3118,7 @@ void VideoEncodeTestInstance::setupQuantizationMapResources(void)
             makeImageView(*m_videoDeviceDriver, m_videoEncodeDevice, quantizationMapImage->get(), VK_IMAGE_VIEW_TYPE_2D,
                           quantizationImageFormat, makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1))));
 
-        deMemset(quantizationMapBufferHostPtr, 0x00, static_cast<size_t>(quantizationMapBufferSize));
+        std::memset(quantizationMapBufferHostPtr, 0x00, static_cast<size_t>(quantizationMapBufferSize));
         flushAlloc(*m_videoDeviceDriver, m_videoEncodeDevice, quantizationMapBufferAlloc);
 
         fillBuffer(*m_videoDeviceDriver, m_videoEncodeDevice, quantizationMapBufferAlloc, quantizationMapImageData,
@@ -4559,7 +4560,7 @@ void VideoEncodeTestInstance::prepareEncodeBuffer(void)
             createEncodeVideoQueries(*m_videoDeviceDriver, m_videoEncodeDevice, 2, m_videoEncodeProfile.get());
     }
 
-    deMemset(encodeBufferHostPtr, 0x00, static_cast<size_t>(m_encodeBufferSize));
+    std::memset(encodeBufferHostPtr, 0x00, static_cast<size_t>(m_encodeBufferSize));
     flushAlloc(*m_videoDeviceDriver, m_videoEncodeDevice, encodeBufferAlloc);
 }
 

@@ -66,6 +66,7 @@
 #include <vector>
 #include <algorithm>
 #include <iterator>
+#include <cstring>
 
 namespace vkt
 {
@@ -2511,7 +2512,7 @@ tcu::TestStatus FSRTestInstance::iterate(void)
                         MemoryRequirement::HostVisible | MemoryRequirement::Coherent));
 
                     float *vbuf2 = (float *)secVertexBuf->getAllocation().getHostPtr();
-                    deMemcpy(vbuf2, &vertices[0], static_cast<std::size_t>(vertexBufferSize2));
+                    std::memcpy(vbuf2, &vertices[0], static_cast<std::size_t>(vertexBufferSize2));
                     flushAlloc(vk, device, secVertexBuf->getAllocation());
 
                     ShaderWrapper fragSimpleShader = ShaderWrapper(vk, device, binaries.get("frag_simple"), 0);
@@ -2640,7 +2641,7 @@ tcu::TestStatus FSRTestInstance::iterate(void)
                                                                             x) *
                                                                                m_data.samples +
                                                                            0)];
-                                        bool same         = deMemCmp(sample, sample0, 16) == 0;
+                                        bool same         = std::memcmp(sample, sample0, 16) == 0;
 
                                         if ((m_data.fragDepth && !m_data.multiSubpasses) ||
                                             (!m_data.fragDepth && m_data.useDepthStencil))

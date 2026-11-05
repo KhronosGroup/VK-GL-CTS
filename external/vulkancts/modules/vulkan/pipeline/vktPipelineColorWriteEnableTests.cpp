@@ -55,6 +55,7 @@
 #include <limits>
 #include <memory>
 #include <functional>
+#include <cstring>
 
 namespace vkt
 {
@@ -511,7 +512,7 @@ tcu::TestStatus ColorWriteEnableInstance::iterate(void)
     vk::BufferWithMemory vertBuffer(vkd, device, allocator, vertBufferInfo, vk::MemoryRequirement::HostVisible);
     auto &alloc = vertBuffer.getAllocation();
 
-    deMemcpy(reinterpret_cast<char *>(alloc.getHostPtr()), vertices.data(), vertDataSize);
+    std::memcpy(alloc.getHostPtr(), vertices.data(), vertDataSize);
     vk::flushAlloc(vkd, device, alloc);
 
     // Descriptor set layout.
@@ -1363,7 +1364,7 @@ de::MovePtr<BufferWithMemory> ColorWriteEnable2Instance::createVerrtexBuffer() c
         new BufferWithMemory(m_vkd, m_device, m_allocator, vertBufferInfo, vk::MemoryRequirement::HostVisible));
     auto &alloc = vertBuffer->getAllocation();
 
-    deMemcpy(reinterpret_cast<char *>(alloc.getHostPtr()), quad.data(), vertDataSize);
+    std::memcpy(alloc.getHostPtr(), quad.data(), vertDataSize);
     flushAlloc(m_vkd, m_device, alloc);
 
     return vertBuffer;

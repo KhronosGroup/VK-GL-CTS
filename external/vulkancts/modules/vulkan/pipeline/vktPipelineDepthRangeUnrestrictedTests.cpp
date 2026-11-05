@@ -47,6 +47,7 @@
 
 #include <sstream>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -680,7 +681,7 @@ DepthRangeUnrestrictedTestInstance::DepthRangeUnrestrictedTestInstance(Context &
             createBufferAndBindMemory(m_context, 1024u, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, &m_vertexBufferMemory);
         m_vertices = createPoints(m_param.wc);
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferMemory->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferMemory->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
         flushAlloc(vk, vkDevice, *m_vertexBufferMemory);
     }
 

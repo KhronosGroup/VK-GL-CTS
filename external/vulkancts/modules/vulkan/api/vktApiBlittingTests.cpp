@@ -24,6 +24,7 @@
 
 #include "vktApiCopiesAndBlittingUtil.hpp"
 #include "vktApiBlittingTests.hpp"
+#include <cstring>
 
 namespace vkt::api
 {
@@ -115,7 +116,7 @@ CompressedTextureForBlit::CompressedTextureForBlit(const tcu::CompressedTexForma
         for (int blockNdx = 0; blockNdx < blocksCount; blockNdx++)
         {
             uint32_t selectedBlock = random.getUint32() % static_cast<uint32_t>(validBlocks.size());
-            deMemcpy(compressedDataUint32, validBlocks[selectedBlock].data(), sizeof(BC6HBlock));
+            std::memcpy(compressedDataUint32, validBlocks[selectedBlock].data(), sizeof(BC6HBlock));
             compressedDataUint32 += 4;
         }
     }
@@ -1383,7 +1384,7 @@ void BlittingImages::uploadCompressedImage(const VkImage &image, const ImageParm
     };
 
     // Write buffer data
-    deMemcpy(bufferAlloc->getHostPtr(), m_sourceCompressedTexture->getCompressedTexture().getData(), bufferSize);
+    std::memcpy(bufferAlloc->getHostPtr(), m_sourceCompressedTexture->getCompressedTexture().getData(), bufferSize);
     flushAlloc(vk, vkDevice, *bufferAlloc);
 
     // Copy buffer to image

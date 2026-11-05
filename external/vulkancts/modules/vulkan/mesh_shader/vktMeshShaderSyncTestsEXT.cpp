@@ -42,6 +42,7 @@
 #include <sstream>
 #include <vector>
 #include <set>
+#include <cstring>
 
 namespace vkt
 {
@@ -1240,13 +1241,13 @@ tcu::TestStatus MeshShaderSyncInstance::iterate(void)
         auto &resourceBufferAlloc   = bufferResource->getAllocation();
         void *resourceBufferDataPtr = resourceBufferAlloc.getHostPtr();
 
-        deMemcpy(resourceBufferDataPtr, &m_params.testValue, sizeof(m_params.testValue));
+        std::memcpy(resourceBufferDataPtr, &m_params.testValue, sizeof(m_params.testValue));
         flushAlloc(vkd, device, resourceBufferAlloc);
     }
     else if (m_params.fromStage == Stage::TRANSFER)
     {
         // Put value in host-coherent buffer and transfer it to the resource buffer or image.
-        deMemcpy(hostCoherentDataPtr, &m_params.testValue, sizeof(m_params.testValue));
+        std::memcpy(hostCoherentDataPtr, &m_params.testValue, sizeof(m_params.testValue));
         hostToTransferMemoryBarrier(vkd, cmdBuffer);
 
         if (useBufferResource)
@@ -1500,7 +1501,7 @@ tcu::TestStatus MeshShaderSyncInstance::iterate(void)
     if (valueInAuxiliarDestBuffer(m_params.toStage))
     {
         uint32_t bufferValue;
-        deMemcpy(&bufferValue, hostCoherentDataPtr, sizeof(bufferValue));
+        std::memcpy(&bufferValue, hostCoherentDataPtr, sizeof(bufferValue));
 
         if (bufferValue != m_params.testValue)
         {
@@ -1518,7 +1519,7 @@ tcu::TestStatus MeshShaderSyncInstance::iterate(void)
         uint32_t bufferValue;
 
         invalidateAlloc(vkd, device, resourceBufferAlloc);
-        deMemcpy(&bufferValue, resourceBufferDataPtr, sizeof(bufferValue));
+        std::memcpy(&bufferValue, resourceBufferDataPtr, sizeof(bufferValue));
 
         if (bufferValue != m_params.testValue)
         {
@@ -1532,7 +1533,7 @@ tcu::TestStatus MeshShaderSyncInstance::iterate(void)
     if (valueInColorBuffer(m_params.toStage))
     {
         uint32_t bufferValue;
-        deMemcpy(&bufferValue, colorVerificationDataPtr, sizeof(bufferValue));
+        std::memcpy(&bufferValue, colorVerificationDataPtr, sizeof(bufferValue));
 
         if (bufferValue != m_params.testValue)
         {
@@ -1665,8 +1666,8 @@ tcu::TestStatus BarrierAcrossSecondaryInstance::iterate(void)
     void *verificationBufferData  = verificationBufferAlloc.getHostPtr();
 
     // Prepare buffer data.
-    deMemset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
-    deMemset(verificationBufferData, 0, static_cast<size_t>(verificationBufferSize));
+    std::memset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
+    std::memset(verificationBufferData, 0, static_cast<size_t>(verificationBufferSize));
     flushAlloc(vkd, device, outputBufferAlloc);
     flushAlloc(vkd, device, verificationBufferAlloc);
 
@@ -1767,7 +1768,7 @@ tcu::TestStatus BarrierAcrossSecondaryInstance::iterate(void)
     invalidateAlloc(vkd, device, verificationBufferAlloc);
     const std::vector<uint32_t> expectedResult(kNumWorkGroups * kLocalSize, 1u);
 
-    if (deMemCmp(expectedResult.data(), verificationBufferData, de::dataSize(expectedResult)) != 0)
+    if (std::memcmp(expectedResult.data(), verificationBufferData, de::dataSize(expectedResult)) != 0)
         TCU_FAIL("Unexpected values found in verification buffer");
 
     return tcu::TestStatus::pass("Pass");

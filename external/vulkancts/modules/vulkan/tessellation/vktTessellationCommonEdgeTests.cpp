@@ -46,6 +46,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -344,10 +345,11 @@ tcu::TestStatus test(Context &context, const CaseDefinition caseDef)
         const Allocation &alloc = vertexBuffer.getAllocation();
         uint8_t *const pData    = static_cast<uint8_t *>(alloc.getHostPtr());
 
-        deMemcpy(pData + vertexPositionsOffset, &gridPosComps[0], static_cast<std::size_t>(sizeInBytes(gridPosComps)));
-        deMemcpy(pData + vertexTessParamsOffset, &gridTessParams[0],
-                 static_cast<std::size_t>(sizeInBytes(gridTessParams)));
-        deMemcpy(pData + vertexIndicesOffset, &gridIndices[0], static_cast<std::size_t>(sizeInBytes(gridIndices)));
+        std::memcpy(pData + vertexPositionsOffset, &gridPosComps[0],
+                    static_cast<std::size_t>(sizeInBytes(gridPosComps)));
+        std::memcpy(pData + vertexTessParamsOffset, &gridTessParams[0],
+                    static_cast<std::size_t>(sizeInBytes(gridTessParams)));
+        std::memcpy(pData + vertexIndicesOffset, &gridIndices[0], static_cast<std::size_t>(sizeInBytes(gridIndices)));
 
         flushAlloc(vk, device, alloc);
         // No barrier needed, flushed memory is automatically visible

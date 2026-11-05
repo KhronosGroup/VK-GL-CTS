@@ -108,7 +108,7 @@ public:
             BufferPtr(new BufferWithMemory(vkd, device, alloc, bufferInfo, MemoryRequirement::HostVisible));
         auto &bufferAlloc = m_vertexBuffer->getAllocation();
 
-        deMemcpy(bufferAlloc.getHostPtr(), &vertex, m_dataSize);
+        std::memcpy(bufferAlloc.getHostPtr(), &vertex, m_dataSize);
         flushAlloc(vkd, device, bufferAlloc);
 
         // Empty render pass.
@@ -954,7 +954,7 @@ void fillBuffer(const DeviceInterface &vkd, VkDevice device, BufferWithMemory &b
 {
     auto &alloc = buffer.getAllocation();
 
-    deMemcpy(alloc.getHostPtr(), values.data(), de::dataSize(values));
+    std::memcpy(alloc.getHostPtr(), values.data(), de::dataSize(values));
     flushAlloc(vkd, device, alloc);
 }
 
@@ -1031,7 +1031,7 @@ tcu::TestStatus DynamicStateComputeInstance::iterateTransfer(void)
     invalidateAlloc(vkd, device, dstBufferAlloc);
 
     decltype(srcValues) results(srcValues.size());
-    deMemcpy(results.data(), dstBufferAlloc.getHostPtr(), de::dataSize(srcValues));
+    std::memcpy(results.data(), dstBufferAlloc.getHostPtr(), de::dataSize(srcValues));
 
     for (size_t valueIdx = 0; valueIdx < srcValues.size(); ++valueIdx)
     {
@@ -1121,7 +1121,7 @@ tcu::TestStatus DynamicStateComputeInstance::iterateCompute(void)
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     auto outputBufferPtr    = outputBufferAlloc.getHostPtr();
 
-    deMemcpy(outputBufferPtr, bufferData.data(), dataSize);
+    std::memcpy(outputBufferPtr, bufferData.data(), dataSize);
     flushAlloc(vkd, device, outputBufferAlloc);
 
     // Descriptor set.
@@ -1185,7 +1185,7 @@ tcu::TestStatus DynamicStateComputeInstance::iterateCompute(void)
 
     // Read and verify buffer contents.
     invalidateAlloc(vkd, device, outputBufferAlloc);
-    deMemcpy(bufferData.data(), outputBufferPtr, dataSize);
+    std::memcpy(bufferData.data(), outputBufferPtr, dataSize);
 
     for (size_t idx = 0u; idx < bufferData.size(); ++idx)
     {

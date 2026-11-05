@@ -48,6 +48,7 @@
 #include <iostream>
 #include <memory>
 #include <numeric>
+#include <cstring>
 
 using namespace vk;
 
@@ -1940,7 +1941,7 @@ BufferWithMemoryPtr makeBlankBuffer(const DeviceInterface &vkd, VkDevice dev, Al
 
     auto &allocation = buffer->getAllocation();
     void *dataPtr    = allocation.getHostPtr();
-    deMemset(dataPtr, 0, static_cast<size_t>(createInfo.size));
+    std::memset(dataPtr, 0, static_cast<size_t>(createInfo.size));
     flushAlloc(vkd, dev, allocation);
 
     return buffer;
@@ -1965,7 +1966,7 @@ BufferWithMemoryPtr makePrefilledBuffer(const DeviceInterface &vkd, VkDevice dev
     BufferWithMemoryPtr buffer(new vk::BufferWithMemory(vkd, dev, allocator, createInfo, memReq));
     auto &allocation = buffer->getAllocation();
     void *dataPtr    = allocation.getHostPtr();
-    deMemcpy(dataPtr, de::dataOrNull(values), de::dataSize(values));
+    std::memcpy(dataPtr, de::dataOrNull(values), de::dataSize(values));
 
     return buffer;
 }
@@ -1999,7 +2000,7 @@ BufferWithMemoryPtr makeVertexBuffer(const DeviceInterface &vkd, VkDevice dev, A
 
     auto &allocation = buffer->getAllocation();
     void *dataPtr    = allocation.getHostPtr();
-    deMemcpy(dataPtr, de::dataOrNull(vertices), bufferSize);
+    std::memcpy(dataPtr, de::dataOrNull(vertices), bufferSize);
     flushAlloc(vkd, dev, buffer->getAllocation());
 
     return buffer;
@@ -2018,7 +2019,7 @@ bool verifyIncreasingValues(tcu::TestLog &log, const std::string &bufferName, co
     auto &allocation = buffer.getAllocation();
     void *dataPtr    = allocation.getHostPtr();
 
-    deMemcpy(de::dataOrNull(items), dataPtr, sizeSz);
+    std::memcpy(de::dataOrNull(items), dataPtr, sizeSz);
 
     bool good = true;
     for (size_t i = 0u; i < itemCount; ++i)

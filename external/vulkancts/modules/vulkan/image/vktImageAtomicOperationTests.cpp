@@ -47,6 +47,7 @@
 #include "tcuTexture.hpp"
 #include "tcuVectorType.hpp"
 #include "tcuStringTemplate.hpp"
+#include <cstring>
 
 class Half
 {
@@ -2388,7 +2389,7 @@ bool BinaryAtomicIntermValuesInstance::areValuesCorrect(tcu::ConstPixelBufferAcc
         if (isFloatingPoint)
         {
             float fData;
-            deMemcpy(&fData, &data, sizeof(fData));
+            std::memcpy(&fData, &data, sizeof(fData));
             data = static_cast<T>(fData);
         }
         resultValues[i] = data;

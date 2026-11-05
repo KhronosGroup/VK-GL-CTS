@@ -35,6 +35,7 @@
 #include "vkRefUtil.hpp"
 #include "vkSafetyCriticalUtil.hpp"
 #include "tcuTestLog.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -235,8 +236,8 @@ tcu::TestStatus createPipelineCacheTest(Context &context, TestParams testParams)
     // Subprocess : prepare pipeline cache data according to test type
     // Copy data from ResourceInterface
     std::vector<uint8_t> customCacheData(context.getResourceInterface()->getCacheDataSize());
-    deMemcpy(customCacheData.data(), context.getResourceInterface()->getCacheData(),
-             context.getResourceInterface()->getCacheDataSize());
+    std::memcpy(customCacheData.data(), context.getResourceInterface()->getCacheData(),
+                context.getResourceInterface()->getCacheDataSize());
     uintptr_t initialDataSize = customCacheData.size();
     VkPipelineCacheHeaderVersionSafetyCriticalOne *pcHeader =
         (VkPipelineCacheHeaderVersionSafetyCriticalOne *)customCacheData.data();

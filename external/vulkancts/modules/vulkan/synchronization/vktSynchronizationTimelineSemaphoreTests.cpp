@@ -56,6 +56,7 @@
 #include <iterator>
 #include <algorithm>
 #include <sstream>
+#include <cstring>
 
 namespace vkt::synchronization
 {
@@ -90,10 +91,10 @@ uint64_t getMaxTimelineSemaphoreValueDifference(const InstanceInterface &vk, con
     VkPhysicalDeviceTimelineSemaphoreProperties timelineSemaphoreProperties;
     VkPhysicalDeviceProperties2 properties;
 
-    deMemset(&timelineSemaphoreProperties, 0, sizeof(timelineSemaphoreProperties));
+    std::memset(&timelineSemaphoreProperties, 0, sizeof(timelineSemaphoreProperties));
     timelineSemaphoreProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_PROPERTIES;
 
-    deMemset(&properties, 0, sizeof(properties));
+    std::memset(&properties, 0, sizeof(properties));
     properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     properties.pNext = &timelineSemaphoreProperties;
 
@@ -1062,7 +1063,7 @@ public:
             const Data expected = m_iterations.front()->writeOp->getData();
             const Data actual   = m_iterations.back()->readOp->getData();
 
-            if (0 != deMemCmp(expected.data, actual.data, expected.size))
+            if (0 != std::memcmp(expected.data, actual.data, expected.size))
                 return tcu::TestStatus::fail("Memory contents don't match");
         }
 
@@ -1689,7 +1690,7 @@ public:
             const Data expected = m_iterations.front()->op->getData();
             const Data actual   = m_iterations.back()->op->getData();
 
-            if (0 != deMemCmp(expected.data, actual.data, expected.size))
+            if (0 != std::memcmp(expected.data, actual.data, expected.size))
                 return tcu::TestStatus::fail("Memory contents don't match");
         }
 
@@ -2277,7 +2278,7 @@ public:
             {
                 const Data actual = m_readIterations[readOpIdx]->op->getData();
 
-                if (0 != deMemCmp(expected.data, actual.data, expected.size))
+                if (0 != std::memcmp(expected.data, actual.data, expected.size))
                     return tcu::TestStatus::fail("Memory contents don't match");
             }
         }

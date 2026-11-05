@@ -22,6 +22,7 @@
  *//*--------------------------------------------------------------------*/
 
 #include "vktApiResolveTests.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -430,7 +431,7 @@ ResolveImageToImage::ResolveImageToImage(Context &context, TestParams params, co
                                      vertexBufferAlloc->getOffset()));
 
         // Load vertices into vertex buffer.
-        deMemcpy(vertexBufferAlloc->getHostPtr(), vertices.data(), (size_t)vertexDataSize);
+        std::memcpy(vertexBufferAlloc->getHostPtr(), vertices.data(), (size_t)vertexDataSize);
         flushAlloc(vk, vkDevice, *vertexBufferAlloc);
     }
 
@@ -1053,7 +1054,7 @@ tcu::TestStatus ResolveImageToImage::checkIntermediateCopy(void)
     void *vertexBufferData                = vertexBufferAlloc.getHostPtr();
     const VkDeviceSize vertexBufferOffset = 0ull;
 
-    deMemcpy(vertexBufferData, fullScreenQuad.data(), static_cast<size_t>(vertexBufferSize));
+    std::memcpy(vertexBufferData, fullScreenQuad.data(), static_cast<size_t>(vertexBufferSize));
     flushAlloc(vkd, device, vertexBufferAlloc);
 
     // Graphics pipeline.
@@ -1131,7 +1132,7 @@ tcu::TestStatus ResolveImageToImage::checkIntermediateCopy(void)
     // Verify intermediate results.
     invalidateAlloc(vkd, device, bufferAlloc);
     std::vector<int32_t> outputFlags(bufferCount, 0);
-    deMemcpy(outputFlags.data(), bufferData, static_cast<size_t>(bufferSize));
+    std::memcpy(outputFlags.data(), bufferData, static_cast<size_t>(bufferSize));
 
     auto &log = m_context.getTestContext().getLog();
     log << tcu::TestLog::Message << "Verifying intermediate multisample copy results" << tcu::TestLog::EndMessage;

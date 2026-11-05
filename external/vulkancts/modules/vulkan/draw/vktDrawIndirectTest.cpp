@@ -44,6 +44,7 @@
 
 #include <numeric>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -550,8 +551,8 @@ IndirectDraw::IndirectDraw(Context &context, TestSpec testSpec, const bool delay
                                        allocator, vk::MemoryRequirement::HostVisible);
 
             const auto bufferStart = reinterpret_cast<char *>(m_indexBuffer->getBoundMemory().getHostPtr());
-            deMemset(bufferStart, 0xFF, static_cast<size_t>(m_bindIndexBufferOffset));
-            deMemcpy(bufferStart + m_bindIndexBufferOffset, de::dataOrNull(indexVec), de::dataSize(indexVec));
+            std::memset(bufferStart, 0xFF, static_cast<size_t>(m_bindIndexBufferOffset));
+            std::memcpy(bufferStart + m_bindIndexBufferOffset, de::dataOrNull(indexVec), de::dataSize(indexVec));
 
             vk::flushAlloc(m_vk, device, m_indexBuffer->getBoundMemory());
         }
@@ -567,7 +568,7 @@ void IndirectDraw::addCommand<vk::VkDrawIndirectCommand>(const vk::VkDrawIndirec
 
     m_indirectBufferContents.resize(currentSize + sizeof(command));
 
-    deMemcpy(&m_indirectBufferContents[currentSize], &command, sizeof(command));
+    std::memcpy(&m_indirectBufferContents[currentSize], &command, sizeof(command));
 }
 
 template <>
@@ -579,7 +580,7 @@ void IndirectDraw::addCommand<vk::VkDrawIndexedIndirectCommand>(const vk::VkDraw
 
     m_indirectBufferContents.resize(currentSize + sizeof(command));
 
-    deMemcpy(&m_indirectBufferContents[currentSize], &command, sizeof(command));
+    std::memcpy(&m_indirectBufferContents[currentSize], &command, sizeof(command));
 }
 
 void IndirectDraw::draw(vk::VkCommandBuffer cmdBuffer)
@@ -911,8 +912,8 @@ tcu::TestStatus IndirectDraw::iterate(void)
     uint8_t *ptr =
         reinterpret_cast<uint8_t *>(m_indirectBuffer->getBoundMemory().getHostPtr()) + INDEX_BUFFER_ALLOCATION_OFFSET;
 
-    deMemcpy(ptr, &m_junkData, static_cast<size_t>(m_offsetInBuffer));
-    deMemcpy(ptr + m_offsetInBuffer, &m_indirectBufferContents[0], static_cast<size_t>(dataSize));
+    std::memcpy(ptr, &m_junkData, static_cast<size_t>(m_offsetInBuffer));
+    std::memcpy(ptr + m_offsetInBuffer, &m_indirectBufferContents[0], static_cast<size_t>(dataSize));
 
     if (m_dataFromComputeShader)
     {
@@ -1333,8 +1334,8 @@ tcu::TestStatus IndirectDrawInstanced<FirstInstanceSupport>::iterate(void)
     uint8_t *ptr =
         reinterpret_cast<uint8_t *>(m_indirectBuffer->getBoundMemory().getHostPtr()) + INDEX_BUFFER_ALLOCATION_OFFSET;
 
-    deMemcpy(ptr, &m_junkData, static_cast<size_t>(m_offsetInBuffer));
-    deMemcpy((ptr + m_offsetInBuffer), &m_indirectBufferContents[0], static_cast<size_t>(dataSize));
+    std::memcpy(ptr, &m_junkData, static_cast<size_t>(m_offsetInBuffer));
+    std::memcpy((ptr + m_offsetInBuffer), &m_indirectBufferContents[0], static_cast<size_t>(dataSize));
 
     if (m_dataFromComputeShader)
     {
@@ -1548,8 +1549,8 @@ IndirectDrawCountClampTest::IndirectDrawCountClampTest(Context &context, TestSpe
                                allocator, vk::MemoryRequirement::HostVisible);
 
     const auto bufferStart = reinterpret_cast<char *>(m_indexBuffer->getBoundMemory().getHostPtr());
-    deMemset(bufferStart, 0xFF, static_cast<size_t>(m_bindIndexBufferOffset));
-    deMemcpy(bufferStart + m_bindIndexBufferOffset, de::dataOrNull(indexVec), de::dataSize(indexVec));
+    std::memset(bufferStart, 0xFF, static_cast<size_t>(m_bindIndexBufferOffset));
+    std::memcpy(bufferStart + m_bindIndexBufferOffset, de::dataOrNull(indexVec), de::dataSize(indexVec));
 
     vk::flushAlloc(m_vk, device, m_indexBuffer->getBoundMemory());
 }
@@ -1704,8 +1705,8 @@ tcu::TestStatus IndirectDrawCountClampTest::iterate(void)
     uint8_t *ptr =
         reinterpret_cast<uint8_t *>(m_indirectBuffer->getBoundMemory().getHostPtr()) + INDEX_BUFFER_ALLOCATION_OFFSET;
 
-    deMemcpy(ptr, &m_junkData, static_cast<size_t>(m_offsetInBuffer));
-    deMemcpy(ptr + m_offsetInBuffer, &m_indirectBufferContents[0], static_cast<size_t>(dataSize));
+    std::memcpy(ptr, &m_junkData, static_cast<size_t>(m_offsetInBuffer));
+    std::memcpy(ptr + m_offsetInBuffer, &m_indirectBufferContents[0], static_cast<size_t>(dataSize));
 
     vk::flushAlloc(m_vk, m_context.getDevice(), m_indirectBuffer->getBoundMemory());
 

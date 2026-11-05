@@ -24,6 +24,7 @@
 #include "vktSparseResourcesShaderIntrinsicsBase.hpp"
 #include "vkCmdUtil.hpp"
 #include "vkBarrierUtil.hpp"
+#include <cstring>
 
 using namespace vk;
 
@@ -1021,7 +1022,7 @@ tcu::TestStatus SparseShaderIntrinsicsInstanceBase::iterate(void)
         }
     }
 
-    deMemcpy(inputBufferAlloc->getHostPtr(), referenceData.data(), imageSparseSizeInBytes);
+    std::memcpy(inputBufferAlloc->getHostPtr(), referenceData.data(), imageSparseSizeInBytes);
     flushAlloc(deviceInterface, getDevice(), *inputBufferAlloc);
 
     {
@@ -1178,8 +1179,8 @@ tcu::TestStatus SparseShaderIntrinsicsInstanceBase::iterate(void)
                     bufferImageResidencyCopy[planeNdx * imageSparseInfo.mipLevels + mipmapNdx].bufferOffset) /
                 tcu::getPixelSize(m_residencyFormat);
 
-            if (deMemCmp(&bufferResidencyData[pixelOffsetAligned], &residencyReferenceData[pixelOffsetNotAligned],
-                         mipLevelSizeInBytes) != 0)
+            if (std::memcmp(&bufferResidencyData[pixelOffsetAligned], &residencyReferenceData[pixelOffsetNotAligned],
+                            mipLevelSizeInBytes) != 0)
                 return tcu::TestStatus::fail("Residency comparison failed for plane=" + de::toString(planeNdx) +
                                              " mipmap=" + de::toString(mipmapNdx));
 
@@ -1213,8 +1214,8 @@ tcu::TestStatus SparseShaderIntrinsicsInstanceBase::iterate(void)
             {
                 if (mipmapNdx % MEMORY_BLOCK_TYPE_COUNT == MEMORY_BLOCK_BOUND)
                 {
-                    if (deMemCmp(&bufferTexelsData[bufferOffset], &referenceData[bufferOffset], mipLevelSizeInBytes) !=
-                        0)
+                    if (std::memcmp(&bufferTexelsData[bufferOffset], &referenceData[bufferOffset],
+                                    mipLevelSizeInBytes) != 0)
                         return tcu::TestStatus::fail("Failed");
                 }
                 else if (getPhysicalDeviceProperties(instance, physicalDevice)
@@ -1223,13 +1224,14 @@ tcu::TestStatus SparseShaderIntrinsicsInstanceBase::iterate(void)
                     std::vector<uint8_t> zeroData;
                     zeroData.assign(mipLevelSizeInBytes, 0u);
 
-                    if (deMemCmp(&bufferTexelsData[bufferOffset], zeroData.data(), mipLevelSizeInBytes) != 0)
+                    if (std::memcmp(&bufferTexelsData[bufferOffset], zeroData.data(), mipLevelSizeInBytes) != 0)
                         return tcu::TestStatus::fail("Failed");
                 }
             }
             else
             {
-                if (deMemCmp(&bufferTexelsData[bufferOffset], &referenceData[bufferOffset], mipLevelSizeInBytes) != 0)
+                if (std::memcmp(&bufferTexelsData[bufferOffset], &referenceData[bufferOffset], mipLevelSizeInBytes) !=
+                    0)
                     return tcu::TestStatus::fail("Failed");
             }
         }

@@ -36,6 +36,7 @@
 #include "vkImageWithMemory.hpp"
 #include "tcuTestLog.hpp"
 #include <vector>
+#include <cstring>
 
 namespace vkt::pipeline::multisample
 {
@@ -490,8 +491,8 @@ tcu::TestStatus MSInstanceBaseResolveAndPerSampleFetch::iterate(void)
 
         const Allocation &vertexAllocPerSampleFetchPass = vertexBufferPerSampleFetchPass->getAllocation();
 
-        deMemcpy(vertexAllocPerSampleFetchPass.getHostPtr(), dataPointer(vertices),
-                 static_cast<std::size_t>(bufferPerSampleFetchPassSize));
+        std::memcpy(vertexAllocPerSampleFetchPass.getHostPtr(), dataPointer(vertices),
+                    static_cast<std::size_t>(bufferPerSampleFetchPassSize));
 
         flushAlloc(deviceInterface, device, vertexAllocPerSampleFetchPass);
 
@@ -554,11 +555,11 @@ tcu::TestStatus MSInstanceBaseResolveAndPerSampleFetch::iterate(void)
             sampleIDsOffsets[sampleNdx] = static_cast<uint32_t>(sampleNdx * uboOffsetAlignment);
             int8_t *samplePtr           = sampleIDs + sampleIDsOffsets[sampleNdx];
 
-            deMemcpy(samplePtr, &sampleNdx, sizeof(int32_t));
+            std::memcpy(samplePtr, &sampleNdx, sizeof(int32_t));
         }
 
-        deMemcpy(bufferSampleID->getAllocation().getHostPtr(), sampleIDs,
-                 static_cast<uint32_t>(uboOffsetAlignment * numSamples));
+        std::memcpy(bufferSampleID->getAllocation().getHostPtr(), sampleIDs,
+                    static_cast<size_t>(uboOffsetAlignment * numSamples));
 
         flushAlloc(deviceInterface, device, bufferSampleID->getAllocation());
 

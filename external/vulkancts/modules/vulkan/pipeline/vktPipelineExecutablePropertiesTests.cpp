@@ -74,6 +74,7 @@
 
 #include <sstream>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -322,7 +323,7 @@ tcu::TestStatus ExecutablePropertiesTestInstance::verifyStatistics(uint32_t exec
         statistics[ndx].resize(statisticCount);
         for (uint32_t statNdx = 0; statNdx < statisticCount; statNdx++)
         {
-            deMemset(&statistics[ndx][statNdx], 0, sizeof(statistics[ndx][statNdx]));
+            std::memset(&statistics[ndx][statNdx], 0, sizeof(statistics[ndx][statNdx]));
             statistics[ndx][statNdx].sType = VK_STRUCTURE_TYPE_PIPELINE_EXECUTABLE_STATISTIC_KHR;
             statistics[ndx][statNdx].pNext = nullptr;
         }
@@ -338,8 +339,8 @@ tcu::TestStatus ExecutablePropertiesTestInstance::verifyStatistics(uint32_t exec
 
             for (uint32_t otherNdx = 0; otherNdx < statNdx; otherNdx++)
             {
-                if (deMemCmp(statistics[ndx][statNdx].name, statistics[ndx][otherNdx].name,
-                             DE_LENGTH_OF_ARRAY(statistics[ndx][statNdx].name)) == 0)
+                if (std::memcmp(statistics[ndx][statNdx].name, statistics[ndx][otherNdx].name,
+                                DE_LENGTH_OF_ARRAY(statistics[ndx][statNdx].name)) == 0)
                 {
                     return tcu::TestStatus::fail("Statistic name string not unique within the executable");
                 }
@@ -377,8 +378,8 @@ tcu::TestStatus ExecutablePropertiesTestInstance::verifyStatistics(uint32_t exec
         uint32_t statNdx1 = 0;
         for (; statNdx1 < statistics[1].size(); statNdx1++)
         {
-            if (deMemCmp(statistics[0][statNdx0].name, statistics[1][statNdx1].name,
-                         DE_LENGTH_OF_ARRAY(statistics[0][statNdx0].name)) == 0)
+            if (std::memcmp(statistics[0][statNdx0].name, statistics[1][statNdx1].name,
+                            DE_LENGTH_OF_ARRAY(statistics[0][statNdx0].name)) == 0)
             {
                 break;
             }
@@ -388,8 +389,8 @@ tcu::TestStatus ExecutablePropertiesTestInstance::verifyStatistics(uint32_t exec
             return tcu::TestStatus::fail("Identical pipelines have different statistics");
         }
 
-        if (deMemCmp(statistics[0][statNdx0].description, statistics[1][statNdx1].description,
-                     DE_LENGTH_OF_ARRAY(statistics[0][statNdx0].description)) != 0)
+        if (std::memcmp(statistics[0][statNdx0].description, statistics[1][statNdx1].description,
+                        DE_LENGTH_OF_ARRAY(statistics[0][statNdx0].description)) != 0)
         {
             return tcu::TestStatus::fail("Invalid binary description string");
         }
@@ -472,7 +473,7 @@ tcu::TestStatus ExecutablePropertiesTestInstance::verifyInternalRepresentations(
     irDatas.resize(irCount);
     for (uint32_t irNdx = 0; irNdx < irCount; irNdx++)
     {
-        deMemset(&irs[irNdx], 0, sizeof(irs[irNdx]));
+        std::memset(&irs[irNdx], 0, sizeof(irs[irNdx]));
         irs[irNdx].sType = VK_STRUCTURE_TYPE_PIPELINE_EXECUTABLE_INTERNAL_REPRESENTATION_KHR;
         irs[irNdx].pNext = nullptr;
     }
@@ -487,7 +488,7 @@ tcu::TestStatus ExecutablePropertiesTestInstance::verifyInternalRepresentations(
 
         for (uint32_t otherNdx = 0; otherNdx < irNdx; otherNdx++)
         {
-            if (deMemCmp(irs[irNdx].name, irs[otherNdx].name, DE_LENGTH_OF_ARRAY(irs[irNdx].name)) == 0)
+            if (std::memcmp(irs[irNdx].name, irs[otherNdx].name, DE_LENGTH_OF_ARRAY(irs[irNdx].name)) == 0)
             {
                 return tcu::TestStatus::fail("Internal representation name string not unique within the executable");
             }
@@ -594,7 +595,7 @@ tcu::TestStatus ExecutablePropertiesTestInstance::verifyTestResult(void)
         props[ndx].resize(executableCount);
         for (uint32_t execNdx = 0; execNdx < executableCount; execNdx++)
         {
-            deMemset(&props[ndx][execNdx], 0, sizeof(props[ndx][execNdx]));
+            std::memset(&props[ndx][execNdx], 0, sizeof(props[ndx][execNdx]));
             props[ndx][execNdx].sType = VK_STRUCTURE_TYPE_PIPELINE_EXECUTABLE_PROPERTIES_KHR;
             props[ndx][execNdx].pNext = nullptr;
         }
@@ -609,8 +610,8 @@ tcu::TestStatus ExecutablePropertiesTestInstance::verifyTestResult(void)
 
             for (uint32_t otherNdx = 0; otherNdx < execNdx; otherNdx++)
             {
-                if (deMemCmp(props[ndx][execNdx].name, props[ndx][otherNdx].name,
-                             DE_LENGTH_OF_ARRAY(props[ndx][execNdx].name)) == 0)
+                if (std::memcmp(props[ndx][execNdx].name, props[ndx][otherNdx].name,
+                                DE_LENGTH_OF_ARRAY(props[ndx][execNdx].name)) == 0)
                 {
                     return tcu::TestStatus::fail("Binary name string not unique within the pipeline");
                 }
@@ -648,8 +649,8 @@ tcu::TestStatus ExecutablePropertiesTestInstance::verifyTestResult(void)
         uint32_t execNdx1 = 0;
         for (; execNdx1 < props[1].size(); execNdx1++)
         {
-            if (deMemCmp(props[0][execNdx0].name, props[1][execNdx1].name,
-                         DE_LENGTH_OF_ARRAY(props[0][execNdx0].name)) == 0)
+            if (std::memcmp(props[0][execNdx0].name, props[1][execNdx1].name,
+                            DE_LENGTH_OF_ARRAY(props[0][execNdx0].name)) == 0)
             {
                 break;
             }
@@ -659,8 +660,8 @@ tcu::TestStatus ExecutablePropertiesTestInstance::verifyTestResult(void)
             return tcu::TestStatus::fail("Identical pipelines have different sets of executables");
         }
 
-        if (deMemCmp(props[0][execNdx0].description, props[1][execNdx1].description,
-                     DE_LENGTH_OF_ARRAY(props[0][execNdx0].description)) != 0)
+        if (std::memcmp(props[0][execNdx0].description, props[1][execNdx1].description,
+                        DE_LENGTH_OF_ARRAY(props[0][execNdx0].description)) != 0)
         {
             return tcu::TestStatus::fail("Same binary has different descriptions");
         }

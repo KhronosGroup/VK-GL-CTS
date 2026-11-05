@@ -48,6 +48,7 @@
 
 #include <vector>
 #include <iomanip>
+#include <cstring>
 
 // \todo When defined color conversion extension is not used and conversion is performed in the shader
 // #define FAKE_COLOR_CONVERSION
@@ -890,7 +891,7 @@ tcu::TestStatus textureConversionTest(Context &context, const TestConfig config)
         vector<vector<IVec4>> ijBounds;
 
         for (uint32_t planeNdx = 0; planeNdx < planeInfo.numPlanes; planeNdx++)
-            deMemset(src.getPlanePtr(planeNdx), 0u, src.getPlaneSize(planeNdx));
+            std::memset(src.getPlanePtr(planeNdx), 0u, src.getPlaneSize(planeNdx));
 
         // \todo Limit values to only values that produce defined values using selected colorRange and colorModel? The verification code handles those cases already correctly.
         if (planeInfo.hasChannelNdx(0))

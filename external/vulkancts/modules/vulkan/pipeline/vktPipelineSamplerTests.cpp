@@ -53,7 +53,6 @@
 #include "tcuImageCompare.hpp"
 
 #include "deStringUtil.hpp"
-#include "deMemory.h"
 
 #include <iomanip>
 #include <sstream>
@@ -62,6 +61,7 @@
 #include <memory>
 #include <utility>
 #include <algorithm>
+#include <cstring>
 
 namespace vkt
 {
@@ -2081,7 +2081,7 @@ tcu::TestStatus ExactSamplingInstance::iterate(void)
         // Copy data to vertex buffer.
         const auto &vertexAlloc  = vertexBuffer.getAllocation();
         const auto vertexDataPtr = reinterpret_cast<char *>(vertexAlloc.getHostPtr()) + vertexAlloc.getOffset();
-        deMemcpy(vertexDataPtr, fullScreenQuad.data(), static_cast<size_t>(vertexBufferSize));
+        std::memcpy(vertexDataPtr, fullScreenQuad.data(), static_cast<size_t>(vertexBufferSize));
         vk::flushAlloc(vkd, device, vertexAlloc);
 
         // Shader modules.
@@ -2243,7 +2243,7 @@ tcu::TestStatus ExactSamplingInstance::iterate(void)
     const tcu::Vec4 colorGreen{0.0f, 1.0f, 0.0f, 1.0f};
 
     // Clear diff image.
-    deMemset(diffData.get(), 0, static_cast<size_t>(diffBytes));
+    std::memset(diffData.get(), 0, static_cast<size_t>(diffBytes));
 
     bool pass = true;
     for (int x = 0; x < W; ++x)
@@ -2702,7 +2702,7 @@ tcu::TestStatus MaxSamplerLodBiasInstance::iterate(void)
         void *vertexBufferDataPtr     = vertexBufferAlloc.getHostPtr();
         const auto vertexBufferOffset = static_cast<VkDeviceSize>(0);
 
-        deMemcpy(vertexBufferDataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
+        std::memcpy(vertexBufferDataPtr, de::dataOrNull(vertices), de::dataSize(vertices));
         flushAlloc(ctx.vkd, ctx.device, vertexBufferAlloc);
 
         // Render pass and framebuffer.

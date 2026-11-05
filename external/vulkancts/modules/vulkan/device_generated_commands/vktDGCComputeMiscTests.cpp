@@ -39,6 +39,7 @@
 #include <vector>
 #include <limits>
 #include <string>
+#include <cstring>
 
 namespace vkt
 {
@@ -113,7 +114,7 @@ tcu::TestStatus manyExecutesRun(Context &context, ManyExecutesParams params)
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBufferData, 0, static_cast<size_t>(outputBufferSize));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -174,7 +175,7 @@ tcu::TestStatus manyExecutesRun(Context &context, ManyExecutesParams params)
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Critical for the test: instead of running all these sequences in parallel, we execute one sequence at a time.
@@ -270,7 +271,7 @@ tcu::TestStatus manyExecutesRun(Context &context, ManyExecutesParams params)
     // Verify results.
     std::vector<uint32_t> outputValues(params.executeCount, std::numeric_limits<uint32_t>::max());
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
+    std::memcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
 
     bool fail = false;
     auto &log = context.getTestContext().getLog();
@@ -309,7 +310,7 @@ tcu::TestStatus fullReplayRun(Context &context)
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemcpy(outputBufferData, de::dataOrNull(outputValues), de::dataSize(outputValues));
+    std::memcpy(outputBufferData, de::dataOrNull(outputValues), de::dataSize(outputValues));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -386,7 +387,7 @@ tcu::TestStatus fullReplayRun(Context &context)
         auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
         void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-        deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+        std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
         flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
         // Preprocess buffer for 1 sequence.
@@ -434,7 +435,7 @@ tcu::TestStatus fullReplayRun(Context &context)
 
     // Verify results.
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
+    std::memcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
 
     const auto reference = 1u;
     bool fail            = false;
@@ -533,7 +534,7 @@ tcu::TestStatus ScratchSpaceInstance::iterate()
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferData  = outputBufferAlloc.getHostPtr();
 
-    deMemcpy(outputBufferData, de::dataOrNull(outputValues), de::dataSize(outputValues));
+    std::memcpy(outputBufferData, de::dataOrNull(outputValues), de::dataSize(outputValues));
     flushAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
 
     // Input buffer.
@@ -548,7 +549,7 @@ tcu::TestStatus ScratchSpaceInstance::iterate()
     auto &inputBufferAlloc = inputBuffer.getAllocation();
     void *inputBufferData  = inputBufferAlloc.getHostPtr();
 
-    deMemcpy(inputBufferData, de::dataOrNull(inputValues), de::dataSize(inputValues));
+    std::memcpy(inputBufferData, de::dataOrNull(inputValues), de::dataSize(inputValues));
     flushAlloc(ctx.vkd, ctx.device, inputBufferAlloc);
 
     // Descriptor set layout, pool and set preparation.
@@ -646,7 +647,7 @@ tcu::TestStatus ScratchSpaceInstance::iterate()
     auto &genCmdsBufferAlloc = genCmdsBuffer.getAllocation();
     void *genCmdsBufferData  = genCmdsBufferAlloc.getHostPtr();
 
-    deMemcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
+    std::memcpy(genCmdsBufferData, de::dataOrNull(genCmdsData), de::dataSize(genCmdsData));
     flushAlloc(ctx.vkd, ctx.device, genCmdsBufferAlloc);
 
     // Preprocess buffer for 1 sequence.
@@ -702,7 +703,7 @@ tcu::TestStatus ScratchSpaceInstance::iterate()
 
     // Verify results.
     invalidateAlloc(ctx.vkd, ctx.device, outputBufferAlloc);
-    deMemcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
+    std::memcpy(de::dataOrNull(outputValues), outputBufferData, de::dataSize(outputValues));
 
     auto &log = m_context.getTestContext().getLog();
     bool fail = false;

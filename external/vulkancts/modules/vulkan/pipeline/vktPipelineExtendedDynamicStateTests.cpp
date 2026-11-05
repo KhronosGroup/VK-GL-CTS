@@ -65,6 +65,7 @@
 #include <set>
 #include <array>
 #include <map>
+#include <cstring>
 
 namespace vkt
 {
@@ -287,7 +288,7 @@ void fillWithPattern(void *ptr_, size_t offset, size_t count, const void *src, s
     while (pending > 0u)
     {
         const size_t stepSize = de::min(srcSize, pending);
-        deMemcpy(ptr + offset + done, src, stepSize);
+        std::memcpy(ptr + offset + done, src, stepSize);
         done += stepSize;
         pending -= stepSize;
     }
@@ -940,7 +941,7 @@ protected:
 
         PaddingOnes(const tcu::Vec2 &) : ones(1.0f, 1.0f)
         {
-            deMemset(&padding, 0, sizeof(padding));
+            std::memset(&padding, 0, sizeof(padding));
         }
     };
 
@@ -951,7 +952,7 @@ protected:
 
         OneZeroPadding(const tcu::Vec2 &) : oneZero(1.0f, 1.0f, 0.0f, 0.0f)
         {
-            deMemset(&padding, 0, sizeof(padding));
+            std::memset(&padding, 0, sizeof(padding));
         }
     };
 
@@ -4205,7 +4206,7 @@ void copyAndFlush(const vk::DeviceInterface &vkd, vk::VkDevice device, vk::Buffe
     auto &alloc = buffer.getAllocation();
     auto dst    = reinterpret_cast<char *>(alloc.getHostPtr());
 
-    deMemcpy(dst + offset, src, size);
+    std::memcpy(dst + offset, src, size);
     vk::flushAlloc(vkd, device, alloc);
 }
 
@@ -6808,7 +6809,7 @@ tcu::TestStatus ExtendedDynamicStateInstance::iterate(void)
         void *counterBufferData  = counterBufferAlloc.getHostPtr();
         vk::invalidateAlloc(vkd, device, counterBufferAlloc);
 
-        deMemcpy(&fragCounter, counterBufferData, sizeof(fragCounter));
+        std::memcpy(&fragCounter, counterBufferData, sizeof(fragCounter));
     }
 
     if (m_testConfig.representativeFragmentTest)

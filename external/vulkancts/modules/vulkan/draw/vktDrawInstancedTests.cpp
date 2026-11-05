@@ -41,6 +41,7 @@
 #include "vktDrawCreateInfoUtil.hpp"
 #include "vktDrawImageObjectUtil.hpp"
 #include "vktDrawTestCaseUtil.hpp"
+#include <cstring>
 
 using namespace vk;
 
@@ -182,7 +183,7 @@ de::SharedPtr<Buffer> createAndUploadBuffer(const std::vector<T> data, const Dev
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(buffer->getBoundMemory().getHostPtr());
 
-    deMemcpy(ptr, &data[0], static_cast<size_t>(dataSize));
+    std::memcpy(ptr, &data[0], static_cast<size_t>(dataSize));
 
     flushAlloc(vk, context.getDevice(), buffer->getBoundMemory());
     return buffer;

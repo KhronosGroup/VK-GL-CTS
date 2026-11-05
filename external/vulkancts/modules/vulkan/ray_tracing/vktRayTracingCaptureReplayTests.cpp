@@ -40,6 +40,7 @@
 #include "vkRayTracingUtil.hpp"
 
 #include "tcuCommandLine.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -1679,7 +1680,7 @@ std::vector<uint32_t> RayTracingCaptureReplayTestInstance::runTest(bool replay)
         // copy layer index into uniform buffer
         for (uint32_t i = 0; i < pipelineCount; ++i)
         {
-            deMemcpy(pipelineData.pipelines[i].uniformBuffer->getAllocation().getHostPtr(), &i, sizeof(uint32_t));
+            std::memcpy(pipelineData.pipelines[i].uniformBuffer->getAllocation().getHostPtr(), &i, sizeof(uint32_t));
             flushMappedMemoryRange(vkd, device, pipelineData.pipelines[i].uniformBuffer->getAllocation().getMemory(),
                                    pipelineData.pipelines[i].uniformBuffer->getAllocation().getOffset(), VK_WHOLE_SIZE);
         }
@@ -1746,7 +1747,7 @@ std::vector<uint32_t> RayTracingCaptureReplayTestInstance::runTest(bool replay)
                                 resultBuffer->getAllocation().getOffset(), pixelCount * sizeof(uint32_t));
 
     std::vector<uint32_t> result(pixelCount);
-    deMemcpy(result.data(), resultBuffer->getAllocation().getHostPtr(), pixelCount * sizeof(uint32_t));
+    std::memcpy(result.data(), resultBuffer->getAllocation().getHostPtr(), pixelCount * sizeof(uint32_t));
     return result;
 }
 

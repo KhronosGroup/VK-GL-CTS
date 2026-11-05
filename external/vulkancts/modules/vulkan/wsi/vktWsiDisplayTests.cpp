@@ -35,7 +35,6 @@
 #include "tcuTestLog.hpp"
 #include "tcuResultCollector.hpp"
 
-#include "deMemory.h"
 #include "deSTLUtil.hpp"
 #include "deStringUtil.hpp"
 
@@ -44,6 +43,7 @@
 #include <limits>
 #include <sstream>
 #include <stdexcept>
+#include <cstring>
 
 namespace vkt::wsi
 {
@@ -84,7 +84,7 @@ class BinaryCompare
 public:
     bool operator()(const Type &a, const Type &b) const
     {
-        return deMemCmp(&a, &b, sizeof(Type)) < 0;
+        return std::memcmp(&a, &b, sizeof(Type)) < 0;
     }
 };
 
@@ -1549,7 +1549,7 @@ tcu::TestStatus DisplayCoverageTestInstance::testDisplaySurface(SurfaceTestKind 
 
                     if (display == planeDisplay)
                     {
-                        deMemset(&planeCapabilities, 0, sizeof(planeCapabilities));
+                        std::memset(&planeCapabilities, 0, sizeof(planeCapabilities));
 
                         result = m_vki.getDisplayPlaneCapabilitiesKHR(
                             m_physicalDevice,    // VkPhysicalDevice                    physicalDevice

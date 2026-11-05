@@ -40,6 +40,7 @@
 #include "tcuImageCompare.hpp"
 #include "tcuCommandLine.hpp"
 #include "tcuFloat.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -254,7 +255,7 @@ void RayTracingProceduralGeometryTestBase::clearBuffer(de::SharedPtr<BufferWithM
     auto &bufferAlloc          = buffer->getAllocation();
     void *bufferPtr            = bufferAlloc.getHostPtr();
 
-    deMemset(bufferPtr, 1, static_cast<size_t>(bufferSize));
+    std::memset(bufferPtr, 1, static_cast<size_t>(bufferSize));
     vk::flushAlloc(vkd, device, bufferAlloc);
 }
 

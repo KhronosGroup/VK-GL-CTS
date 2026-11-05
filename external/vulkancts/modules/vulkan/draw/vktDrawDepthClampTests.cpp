@@ -42,6 +42,7 @@
 #include <cmath>
 #include <limits>
 #include "deMath.h"
+#include <cstring>
 
 namespace vkt
 {
@@ -607,10 +608,10 @@ DepthClampTestInstance::DepthClampTestInstance(Context &context, const TestParam
                                    m_context.getDefaultAllocator(), MemoryRequirement::HostVisible);
 
         Vec4 testVertices[verticesCount];
-        deMemcpy(testVertices, vertices, dataSize);
+        std::memcpy(testVertices, vertices, dataSize);
         for (size_t i = 0; i < verticesCount; ++i)
             testVertices[i][2] = params.viewportData[0].depthValue;
-        deMemcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), testVertices, static_cast<std::size_t>(dataSize));
+        std::memcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), testVertices, static_cast<std::size_t>(dataSize));
         flushMappedMemoryRange(vk, device, m_vertexBuffer->getBoundMemory().getMemory(),
                                m_vertexBuffer->getBoundMemory().getOffset(), VK_WHOLE_SIZE);
     }

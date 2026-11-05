@@ -45,7 +45,6 @@
 #include "tcuResultCollector.hpp"
 
 #include "deSTLUtil.hpp"
-#include "deMemory.h"
 
 #include <set>
 #include <cstring>
@@ -327,7 +326,7 @@ Move<VkDevice> createDefaultDevice(const PlatformInterface &vkp, VkInstance inst
     const float queuePriority     = 1.0f;
     uint32_t numQueues            = 1;
 
-    deMemset(&queueInfo, 0, sizeof(queueInfo));
+    std::memset(&queueInfo, 0, sizeof(queueInfo));
 
     // Always create the universal queue.
     queueInfo[0].sType            = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;

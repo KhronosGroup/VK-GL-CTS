@@ -38,6 +38,7 @@
 
 #include <limits>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -1023,7 +1024,7 @@ BufferAccessInstance::BufferAccessInstance(Context &context, InstanceWrapper &&i
 
         VK_CHECK(
             vk.bindBufferMemory(*m_device, *m_outBuffer, m_outBufferAlloc->getMemory(), m_outBufferAlloc->getOffset()));
-        deMemset(m_outBufferAlloc->getHostPtr(), 0xFF, (size_t)m_outBufferAllocSize);
+        std::memset(m_outBufferAlloc->getHostPtr(), 0xFF, (size_t)m_outBufferAllocSize);
         flushMappedMemoryRange(vk, *m_device, m_outBufferAlloc->getMemory(), m_outBufferAlloc->getOffset(),
                                VK_WHOLE_SIZE);
 
@@ -1101,8 +1102,8 @@ BufferAccessInstance::BufferAccessInstance(Context &context, InstanceWrapper &&i
             }
         }
 
-        deMemset(m_indicesBufferAlloc->getHostPtr(), 0, static_cast<size_t>(indicesBufferSize));
-        deMemcpy(m_indicesBufferAlloc->getHostPtr(), &indices, sizeof(IndicesBuffer));
+        std::memset(m_indicesBufferAlloc->getHostPtr(), 0, static_cast<size_t>(indicesBufferSize));
+        std::memcpy(m_indicesBufferAlloc->getHostPtr(), &indices, sizeof(IndicesBuffer));
 
         flushMappedMemoryRange(vk, *m_device, m_indicesBufferAlloc->getMemory(), m_indicesBufferAlloc->getOffset(),
                                VK_WHOLE_SIZE);
@@ -1439,7 +1440,7 @@ BufferAccessInstance::BufferAccessInstance(Context &context, InstanceWrapper &&i
                                          m_vertexBufferAlloc->getOffset()));
 
             // Load vertices into vertex buffer
-            deMemcpy(m_vertexBufferAlloc->getHostPtr(), vertices, sizeof(tcu::Vec4) * DE_LENGTH_OF_ARRAY(vertices));
+            std::memcpy(m_vertexBufferAlloc->getHostPtr(), vertices, sizeof(tcu::Vec4) * DE_LENGTH_OF_ARRAY(vertices));
             flushMappedMemoryRange(vk, *m_device, m_vertexBufferAlloc->getMemory(), m_vertexBufferAlloc->getOffset(),
                                    VK_WHOLE_SIZE);
         }
@@ -1475,17 +1476,17 @@ bool BufferAccessInstance::isExpectedValueFromInBuffer(VkDeviceSize offsetInByte
 
     if (isUintFormat(m_bufferFormat))
     {
-        return !deMemCmp(valuePtr, &valueIndex, (size_t)valueSize);
+        return !std::memcmp(valuePtr, &valueIndex, (size_t)valueSize);
     }
     else if (isIntFormat(m_bufferFormat))
     {
         const int32_t value = -int32_t(valueIndex);
-        return !deMemCmp(valuePtr, &value, (size_t)valueSize);
+        return !std::memcmp(valuePtr, &value, (size_t)valueSize);
     }
     else if (isFloatFormat(m_bufferFormat))
     {
         const float value = float(valueIndex);
-        return !deMemCmp(valuePtr, &value, (size_t)valueSize);
+        return !std::memcmp(valuePtr, &value, (size_t)valueSize);
     }
     else if (m_bufferFormat == VK_FORMAT_A2B10G10R10_UNORM_PACK32)
     {
@@ -1495,7 +1496,7 @@ bool BufferAccessInstance::isExpectedValueFromInBuffer(VkDeviceSize offsetInByte
         const uint32_t a    = ((valueIndex + 0) & ((2u << 2) - 1u));
         const uint32_t abgr = (a << 30) | (b << 20) | (g << 10) | r;
 
-        return !deMemCmp(valuePtr, &abgr, (size_t)valueSize);
+        return !std::memcmp(valuePtr, &abgr, (size_t)valueSize);
     }
     else
     {
@@ -1509,7 +1510,7 @@ bool BufferAccessInstance::isOutBufferValueUnchanged(VkDeviceSize offsetInBytes,
     const uint8_t *const outValuePtr = (uint8_t *)m_outBufferAlloc->getHostPtr() + offsetInBytes;
     const uint32_t defaultValue      = 0xFFFFFFFFu;
 
-    return !deMemCmp(outValuePtr, &defaultValue, (size_t)valueSize);
+    return !std::memcmp(outValuePtr, &defaultValue, (size_t)valueSize);
 }
 
 tcu::TestStatus BufferAccessInstance::iterate(void)

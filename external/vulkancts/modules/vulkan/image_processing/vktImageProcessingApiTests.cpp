@@ -33,6 +33,7 @@
 
 #include "tcuTestCase.hpp"
 #include "tcuVectorType.hpp"
+#include <cstring>
 
 using namespace vk;
 using namespace tcu;
@@ -136,11 +137,11 @@ TestStatus ImageProcessingApiTestInstance::iterate(void)
     for (uint32_t iterIdx = 0; iterIdx < testIterations; iterIdx++)
     {
         VkPhysicalDeviceImageProcessingPropertiesQCOM imgProcProperties;
-        deMemset(&imgProcProperties, 0, sizeof(imgProcProperties));
+        std::memset(&imgProcProperties, 0, sizeof(imgProcProperties));
         imgProcProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_PROCESSING_PROPERTIES_QCOM;
 
         VkPhysicalDeviceProperties2 properties2;
-        deMemset(&properties2, 0, sizeof(properties2));
+        std::memset(&properties2, 0, sizeof(properties2));
         properties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
         properties2.pNext = &imgProcProperties;
 

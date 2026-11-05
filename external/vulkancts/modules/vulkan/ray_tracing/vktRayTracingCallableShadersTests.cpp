@@ -45,6 +45,7 @@
 #include "vkRayTracingUtil.hpp"
 
 #include <cmath>
+#include <cstring>
 
 namespace vkt
 {
@@ -1748,16 +1749,16 @@ tcu::TestStatus InvokeCallableShaderTestInstance::iterate()
         callableCount++;
     }
 
-    deMemcpy((uint8_t *)callableShaderBindingTable->getAllocation().getHostPtr() + (shaderStride * (callableCount)) +
-                 shaderGroupHandleSize,
-             &callableBuffer0, sizeof(CallableBuffer0));
+    std::memcpy((uint8_t *)callableShaderBindingTable->getAllocation().getHostPtr() + (shaderStride * (callableCount)) +
+                    shaderGroupHandleSize,
+                &callableBuffer0, sizeof(CallableBuffer0));
     callableCount++;
 
     if (params.multipleInvocations)
     {
-        deMemcpy((uint8_t *)callableShaderBindingTable->getAllocation().getHostPtr() +
-                     (shaderStride * (callableCount)) + shaderGroupHandleSize,
-                 &callableBuffer1, sizeof(CallableBuffer1));
+        std::memcpy((uint8_t *)callableShaderBindingTable->getAllocation().getHostPtr() +
+                        (shaderStride * (callableCount)) + shaderGroupHandleSize,
+                    &callableBuffer1, sizeof(CallableBuffer1));
         callableCount++;
     }
 

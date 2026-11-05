@@ -28,6 +28,7 @@
 #include "deMemory.h"
 
 #include <map>
+#include <cstring>
 
 namespace vk
 {
@@ -325,14 +326,14 @@ void *DeterministicFailAllocator::reallocate(void *original, size_t size, size_t
 
 AllocationCallbackValidationResults::AllocationCallbackValidationResults(void)
 {
-    deMemset(internalAllocationTotal, 0, sizeof(internalAllocationTotal));
+    std::memset(internalAllocationTotal, 0, sizeof(internalAllocationTotal));
 }
 
 void AllocationCallbackValidationResults::clear(void)
 {
     liveAllocations.clear();
     violations.clear();
-    deMemset(internalAllocationTotal, 0, sizeof(internalAllocationTotal));
+    std::memset(internalAllocationTotal, 0, sizeof(internalAllocationTotal));
 }
 
 namespace

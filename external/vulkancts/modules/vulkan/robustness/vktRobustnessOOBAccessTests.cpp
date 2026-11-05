@@ -44,6 +44,7 @@
 
 #include "amber/vktAmberTestCase.hpp"
 #include <string>
+#include <cstring>
 
 namespace vkt
 {
@@ -380,7 +381,7 @@ TestStatus OOBBufferTestInstance::iterate(void)
             referenceData[i] = static_cast<uint8_t>((i % 255u) + 1u);
 
         const auto initBufferAlloc = initBuffer.getAllocation();
-        deMemcpy(initBufferAlloc.getHostPtr(), &referenceData[0], m_bufferParams.backingSize);
+        std::memcpy(initBufferAlloc.getHostPtr(), &referenceData[0], m_bufferParams.backingSize);
         flushAlloc(vkd, device, initBufferAlloc);
     }
 
@@ -395,7 +396,7 @@ TestStatus OOBBufferTestInstance::iterate(void)
     {
         std::vector<uint8_t> randomData(texelSizeInBytes, 0xFF);
         const auto ioBufferAlloc = ioBuffer.getAllocation();
-        deMemcpy(ioBufferAlloc.getHostPtr(), &randomData[0], texelSizeInBytes);
+        std::memcpy(ioBufferAlloc.getHostPtr(), &randomData[0], texelSizeInBytes);
         flushAlloc(vkd, device, ioBufferAlloc);
     }
 
@@ -527,7 +528,7 @@ TestStatus OOBBufferTestInstance::iterate(void)
             // reads 0 at the OOB index
             const std::vector<uint8_t> refData(texelSizeInBytes, 0u);
 
-            if (deMemCmp(de::dataOrNull(refData), outputData, texelSizeInBytes) != 0)
+            if (std::memcmp(de::dataOrNull(refData), outputData, texelSizeInBytes) != 0)
                 return tcu::TestStatus::fail("Failed");
         }
         else
@@ -535,7 +536,7 @@ TestStatus OOBBufferTestInstance::iterate(void)
             // Check that OOB write did not change anything inside the buffer
             const uint8_t *refData = &referenceData[0];
 
-            if (deMemCmp(refData, outputData, m_bufferParams.backingSize) != 0)
+            if (std::memcmp(refData, outputData, m_bufferParams.backingSize) != 0)
                 return tcu::TestStatus::fail("Failed");
         }
     }
@@ -792,7 +793,7 @@ TestStatus OOBImageTestInstance::iterate(void)
             referenceData[i] = static_cast<uint8_t>((i % 255u) + 1u);
 
         const auto imageBufferAlloc = imageBuffer.getAllocation();
-        deMemcpy(imageBufferAlloc.getHostPtr(), &referenceData[0], imageSizeInBytes);
+        std::memcpy(imageBufferAlloc.getHostPtr(), &referenceData[0], imageSizeInBytes);
         flushAlloc(vkd, device, imageBufferAlloc);
     }
 
@@ -807,7 +808,7 @@ TestStatus OOBImageTestInstance::iterate(void)
     {
         std::vector<uint8_t> randomData(texelSizeInBytes, 0xFF);
         const auto ioBufferAlloc = ioBuffer.getAllocation();
-        deMemcpy(ioBufferAlloc.getHostPtr(), &randomData[0], texelSizeInBytes);
+        std::memcpy(ioBufferAlloc.getHostPtr(), &randomData[0], texelSizeInBytes);
         flushAlloc(vkd, device, ioBufferAlloc);
     }
 
@@ -935,7 +936,7 @@ TestStatus OOBImageTestInstance::iterate(void)
             // Check that the OOB read at the OOB index reads 0
             const std::vector<uint8_t> refData(texelSizeInBytes, 0u);
 
-            if (deMemCmp(de::dataOrNull(refData), outputData, texelSizeInBytes) != 0)
+            if (std::memcmp(de::dataOrNull(refData), outputData, texelSizeInBytes) != 0)
                 return tcu::TestStatus::fail("Failed");
         }
         else
@@ -943,7 +944,7 @@ TestStatus OOBImageTestInstance::iterate(void)
             // Check that OOB write did not change anything inside the image
             const uint8_t *refData = &referenceData[0];
 
-            if (deMemCmp(refData, outputData, imageSizeInBytes) != 0)
+            if (std::memcmp(refData, outputData, imageSizeInBytes) != 0)
                 return tcu::TestStatus::fail("Failed");
         }
     }

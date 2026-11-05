@@ -37,6 +37,7 @@
 #include <sstream>
 #include <memory>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -125,13 +126,13 @@ tcu::TestStatus constantPipelineMemoryRequirements(Context &context)
     de::fillWithRandomData(rnd, &garbageBufferInfo.pipelineDeviceAddressCaptureReplay);
 
     VkComputePipelineIndirectBufferInfoNV bufferInfoBackup;
-    deMemcpy(&bufferInfoBackup, &garbageBufferInfo, sizeof(garbageBufferInfo));
+    std::memcpy(&bufferInfoBackup, &garbageBufferInfo, sizeof(garbageBufferInfo));
 
     createInfo.pNext              = &garbageBufferInfo;
     const auto withBufferInfoReqs = getPipelineIndirectMemoryRequirementsNV(ctx.vkd, ctx.device, &createInfo);
 
     // The structure should not have been modified.
-    if (deMemCmp(&garbageBufferInfo, &bufferInfoBackup, sizeof(bufferInfoBackup)) != 0)
+    if (std::memcmp(&garbageBufferInfo, &bufferInfoBackup, sizeof(bufferInfoBackup)) != 0)
         return tcu::TestStatus::fail(
             "VkComputePipelineIndirectBufferInfoNV was modified in vkGetPipelineIndirectMemoryRequirementsNV");
 

@@ -41,6 +41,7 @@
 #include <iostream>
 #include <sstream>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -1037,13 +1038,13 @@ tcu::TestStatus MeshShaderSyncInstance::iterate(void)
         auto &resourceBufferAlloc   = bufferResource->getAllocation();
         void *resourceBufferDataPtr = resourceBufferAlloc.getHostPtr();
 
-        deMemcpy(resourceBufferDataPtr, &m_params.testValue, sizeof(m_params.testValue));
+        std::memcpy(resourceBufferDataPtr, &m_params.testValue, sizeof(m_params.testValue));
         flushAlloc(vkd, device, resourceBufferAlloc);
     }
     else if (m_params.fromStage == Stage::TRANSFER)
     {
         // Put value in host-coherent buffer and transfer it to the resource buffer or image.
-        deMemcpy(hostCoherentDataPtr, &m_params.testValue, sizeof(m_params.testValue));
+        std::memcpy(hostCoherentDataPtr, &m_params.testValue, sizeof(m_params.testValue));
         hostToTransferMemoryBarrier(vkd, cmdBuffer);
 
         if (useBufferResource)
@@ -1281,7 +1282,7 @@ tcu::TestStatus MeshShaderSyncInstance::iterate(void)
     if (valueInAuxiliarDestBuffer(m_params.toStage))
     {
         uint32_t bufferValue;
-        deMemcpy(&bufferValue, hostCoherentDataPtr, sizeof(bufferValue));
+        std::memcpy(&bufferValue, hostCoherentDataPtr, sizeof(bufferValue));
 
         if (bufferValue != m_params.testValue)
         {
@@ -1299,7 +1300,7 @@ tcu::TestStatus MeshShaderSyncInstance::iterate(void)
         uint32_t bufferValue;
 
         invalidateAlloc(vkd, device, resourceBufferAlloc);
-        deMemcpy(&bufferValue, resourceBufferDataPtr, sizeof(bufferValue));
+        std::memcpy(&bufferValue, resourceBufferDataPtr, sizeof(bufferValue));
 
         if (bufferValue != m_params.testValue)
         {
@@ -1313,7 +1314,7 @@ tcu::TestStatus MeshShaderSyncInstance::iterate(void)
     if (valueInColorBuffer(m_params.toStage))
     {
         uint32_t bufferValue;
-        deMemcpy(&bufferValue, colorVerificationDataPtr, sizeof(bufferValue));
+        std::memcpy(&bufferValue, colorVerificationDataPtr, sizeof(bufferValue));
 
         if (bufferValue != m_params.testValue)
         {

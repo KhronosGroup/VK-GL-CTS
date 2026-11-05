@@ -38,6 +38,7 @@
 #include "tcuSurface.hpp"
 #include "tcuTextureUtil.hpp"
 #include "tcuTestLog.hpp"
+#include <cstring>
 
 using namespace vk;
 
@@ -800,7 +801,7 @@ tcu::TestStatus ProvokingVertexTestInstance::iterate(void)
             allocator.allocate(getBufferMemoryRequirements(vk, device, *vertexBuffer), MemoryRequirement::HostVisible);
         VK_CHECK(vk.bindBufferMemory(device, *vertexBuffer, vertexBufferMemory->getMemory(),
                                      vertexBufferMemory->getOffset()));
-        deMemcpy(vertexBufferMemory->getHostPtr(), &vertices[0], bufferSize);
+        std::memcpy(vertexBufferMemory->getHostPtr(), &vertices[0], bufferSize);
         flushAlloc(vk, device, *vertexBufferMemory);
     }
 
@@ -829,7 +830,7 @@ tcu::TestStatus ProvokingVertexTestInstance::iterate(void)
         VK_CHECK(vk.bindBufferMemory(device, *counterBuffer, counterBufferMemory->getMemory(),
                                      counterBufferMemory->getOffset()));
         // Make sure uninitialized values are not read when starting XFB for the first time.
-        deMemset(counterBufferMemory->getHostPtr(), 0, static_cast<size_t>(counterBufferSize));
+        std::memset(counterBufferMemory->getHostPtr(), 0, static_cast<size_t>(counterBufferSize));
         flushAlloc(vk, device, *counterBufferMemory);
     }
 
@@ -994,7 +995,7 @@ tcu::TestStatus ProvokingVertexTestInstance::iterate(void)
         tcu::copy(resultSurface.getAccess(), resultAccess);
 
         // Compare
-        if (deMemCmp(referenceAccess.getDataPtr(), resultAccess.getDataPtr(), bufferSize) != 0)
+        if (std::memcmp(referenceAccess.getDataPtr(), resultAccess.getDataPtr(), bufferSize) != 0)
         {
             log << tcu::TestLog::ImageSet("Result of rendering", "Result of rendering")
                 << tcu::TestLog::Image("Result", "Result", resultSurface) << tcu::TestLog::EndImageSet;

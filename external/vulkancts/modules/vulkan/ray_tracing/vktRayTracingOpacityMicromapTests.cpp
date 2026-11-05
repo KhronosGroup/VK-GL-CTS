@@ -42,6 +42,7 @@
 #include <sstream>
 #include <vector>
 #include <iostream>
+#include <cstring>
 
 namespace vkt
 {
@@ -406,7 +407,7 @@ tcu::TestStatus OpacityMicromapInstance::iterate(void)
     {
         uint8_t *data = static_cast<uint8_t *>(micromapDataBufferData);
 
-        deMemset(data, 0, size_t(micromapDataBufferCreateInfo.size));
+        std::memset(data, 0, size_t(micromapDataBufferCreateInfo.size));
 
         DE_STATIC_ASSERT(sizeof(VkMicromapTriangleEXT) == 8);
 
@@ -616,7 +617,7 @@ tcu::TestStatus OpacityMicromapInstance::iterate(void)
             vkd, device, alloc, upDataBufferInfo, MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress));
         {
             uint8_t *upDataPtr = static_cast<uint8_t *>(updateDataBuffer->getAllocation().getHostPtr());
-            deMemset(upDataPtr, 0, static_cast<size_t>(upDataBufferSize));
+            std::memset(upDataPtr, 0, static_cast<size_t>(upDataBufferSize));
 
             for (uint32_t i = 0u; i < triangleCount; ++i)
             {
@@ -626,7 +627,7 @@ tcu::TestStatus OpacityMicromapInstance::iterate(void)
                 tri->format                = uint16_t(mmUsage.format);
             }
 
-            deMemcpy(&upDataPtr[upDataOffset], newOpacityMicromapData.data(), newOpacityMicromapData.size());
+            std::memcpy(&upDataPtr[upDataOffset], newOpacityMicromapData.data(), newOpacityMicromapData.size());
             flushAlloc(vkd, device, updateDataBuffer->getAllocation());
         }
 
@@ -836,7 +837,7 @@ tcu::TestStatus OpacityMicromapInstance::iterate(void)
     }
 
     const auto originsBufferSizeSz = static_cast<size_t>(originsBufferSize);
-    deMemcpy(originsBufferData, origins.data(), originsBufferSizeSz);
+    std::memcpy(originsBufferData, origins.data(), originsBufferSizeSz);
     flushAlloc(vkd, device, originsBufferAlloc);
 
     // Storage buffer for output modes
@@ -845,7 +846,7 @@ tcu::TestStatus OpacityMicromapInstance::iterate(void)
     BufferWithMemory outputModesBuffer(vkd, device, alloc, outputModesBufferInfo, MemoryRequirement::HostVisible);
     auto &outputModesBufferAlloc = outputModesBuffer.getAllocation();
     void *outputModesBufferData  = outputModesBufferAlloc.getHostPtr();
-    deMemset(outputModesBufferData, 0xFF, static_cast<size_t>(outputModesBufferSize));
+    std::memset(outputModesBufferData, 0xFF, static_cast<size_t>(outputModesBufferSize));
     flushAlloc(vkd, device, outputModesBufferAlloc);
 
     // Descriptor set layout.
@@ -961,7 +962,7 @@ tcu::TestStatus OpacityMicromapInstance::iterate(void)
 
     invalidateAlloc(vkd, device, outputModesBufferAlloc);
     DE_ASSERT(de::dataSize(outputData) == outputModesBufferSizeSz);
-    deMemcpy(outputData.data(), outputModesBufferData, outputModesBufferSizeSz);
+    std::memcpy(outputData.data(), outputModesBufferData, outputModesBufferSizeSz);
 
     bool fail = false;
     auto &log = m_context.getTestContext().getLog();
@@ -1225,7 +1226,7 @@ tcu::TestStatus OpacityMicromapManyTrianglesInstance::iterate(void)
 
     {
         uint8_t *data = static_cast<uint8_t *>(micromapDataBufferData);
-        deMemset(data, 0, size_t(micromapDataBufferCreateInfo.size));
+        std::memset(data, 0, size_t(micromapDataBufferCreateInfo.size));
 
         DE_STATIC_ASSERT(sizeof(VkMicromapTriangleEXT) == 8);
 
@@ -1417,7 +1418,7 @@ tcu::TestStatus OpacityMicromapManyTrianglesInstance::iterate(void)
     auto &originsBufferAlloc = originsBuffer.getAllocation();
     void *originsBufferData  = originsBufferAlloc.getHostPtr();
 
-    deMemcpy(originsBufferData, origins.data(), static_cast<size_t>(originsBufferSize));
+    std::memcpy(originsBufferData, origins.data(), static_cast<size_t>(originsBufferSize));
     flushAlloc(vkd, device, originsBufferAlloc);
 
     // Storage buffer for output modes.
@@ -1426,7 +1427,7 @@ tcu::TestStatus OpacityMicromapManyTrianglesInstance::iterate(void)
     BufferWithMemory outputModesBuffer(vkd, device, alloc, outputModesBufferInfo, MemoryRequirement::HostVisible);
     auto &outputModesBufferAlloc = outputModesBuffer.getAllocation();
     void *outputModesBufferData  = outputModesBufferAlloc.getHostPtr();
-    deMemset(outputModesBufferData, 0xFF, static_cast<size_t>(outputModesBufferSize));
+    std::memset(outputModesBufferData, 0xFF, static_cast<size_t>(outputModesBufferSize));
     flushAlloc(vkd, device, outputModesBufferAlloc);
 
     // Descriptor set layout.
@@ -1532,7 +1533,7 @@ tcu::TestStatus OpacityMicromapManyTrianglesInstance::iterate(void)
 
     invalidateAlloc(vkd, device, outputModesBufferAlloc);
     DE_ASSERT(de::dataSize(outputData) == outputModesBufferSizeSz);
-    deMemcpy(outputData.data(), outputModesBufferData, outputModesBufferSizeSz);
+    std::memcpy(outputData.data(), outputModesBufferData, outputModesBufferSizeSz);
 
     bool fail = false;
     auto &log = m_context.getTestContext().getLog();
@@ -1661,7 +1662,7 @@ tcu::TestStatus MicromapQueryInstance::iterate(void)
 
     {
         uint8_t *data = static_cast<uint8_t *>(micromapDataBufferData);
-        deMemset(data, 0, size_t(micromapDataBufferSize));
+        std::memset(data, 0, size_t(micromapDataBufferSize));
 
         DE_STATIC_ASSERT(sizeof(VkMicromapTriangleEXT) == 8);
         VkMicromapTriangleEXT *tri = reinterpret_cast<VkMicromapTriangleEXT *>(&data[TriangleOffset]);

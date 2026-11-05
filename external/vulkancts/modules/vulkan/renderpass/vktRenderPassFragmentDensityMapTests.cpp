@@ -44,6 +44,7 @@
 #include <cmath>
 #include <algorithm>
 #include <iterator>
+#include <cstring>
 
 // Each test generates an image with a color gradient where all colors should be unique when rendered without density map
 // ( and for multi_view tests - the quantity of each color in a histogram should be 2 instead of 1 ).
@@ -394,7 +395,7 @@ void createVertexBuffer(const DeviceInterface &vk, VkDevice vkDevice, const uint
     VK_CHECK(vk.bindBufferMemory(vkDevice, *vertexBuffer, vertexAlloc->getMemory(), vertexAlloc->getOffset()));
 
     // Upload vertex data
-    deMemcpy(vertexAlloc->getHostPtr(), vertices.data(), vertices.size() * sizeof(T));
+    std::memcpy(vertexAlloc->getHostPtr(), vertices.data(), vertices.size() * sizeof(T));
     flushAlloc(vk, vkDevice, *vertexAlloc);
 }
 

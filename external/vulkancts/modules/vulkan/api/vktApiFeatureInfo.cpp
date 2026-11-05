@@ -47,7 +47,6 @@
 #include "deUniquePtr.hpp"
 #include "deStringUtil.hpp"
 #include "deSTLUtil.hpp"
-#include "deMemory.h"
 #include "deMath.h"
 
 #include <vector>
@@ -2101,7 +2100,7 @@ void cleanVulkanStruct(void *structPtr, size_t structSize)
 
     VkStructureType sType = ((StructureBase *)structPtr)->sType;
 
-    deMemset(structPtr, 0, structSize);
+    std::memset(structPtr, 0, structSize);
 
     ((StructureBase *)structPtr)->sType = sType;
 }
@@ -2411,7 +2410,7 @@ tcu::TestStatus featureBitInfluenceOnDeviceCreate(Context &context)
         DE_ASSERT(false); // api version not handled
 #endif                    // CTS_USES_VULKANSC
 
-    deMemset(&unusedExtensionFeatures, 0, sizeof(unusedExtensionFeatures));
+    std::memset(&unusedExtensionFeatures, 0, sizeof(unusedExtensionFeatures));
 
     for (FeatureTable &testedFeature : featureTable)
     {
@@ -3097,7 +3096,7 @@ tcu::TestStatus deviceFeatures(Context &context)
         OFFSET_TABLE_ENTRY(VkPhysicalDeviceFeatures, inheritedQueries),
         {0, 0}};
 
-    deMemset(buffer, GUARD_VALUE, sizeof(buffer));
+    std::memset(buffer, GUARD_VALUE, sizeof(buffer));
     features = reinterpret_cast<VkPhysicalDeviceFeatures *>(buffer);
 
     context.getInstanceInterface().getPhysicalDeviceFeatures(context.getPhysicalDevice(), features);
@@ -3261,7 +3260,7 @@ tcu::TestStatus deviceProperties(Context &context)
     uint8_t buffer[sizeof(VkPhysicalDeviceProperties) + GUARD_SIZE];
 
     props = reinterpret_cast<VkPhysicalDeviceProperties *>(buffer);
-    deMemset(props, GUARD_VALUE, sizeof(buffer));
+    std::memset(props, GUARD_VALUE, sizeof(buffer));
 
     context.getInstanceInterface().getPhysicalDeviceProperties(context.getPhysicalDevice(), props);
     context.getInstanceInterface().getPhysicalDeviceFeatures(context.getPhysicalDevice(), &features);
@@ -3344,7 +3343,7 @@ tcu::TestStatus deviceMemoryProperties(Context &context)
     uint8_t buffer[sizeof(VkPhysicalDeviceMemoryProperties) + GUARD_SIZE];
 
     memProps = reinterpret_cast<VkPhysicalDeviceMemoryProperties *>(buffer);
-    deMemset(buffer, GUARD_VALUE, sizeof(buffer));
+    std::memset(buffer, GUARD_VALUE, sizeof(buffer));
 
     context.getInstanceInterface().getPhysicalDeviceMemoryProperties(context.getPhysicalDevice(), memProps);
 
@@ -3558,7 +3557,7 @@ tcu::TestStatus deviceGroupPeerMemoryFeatures(Context &context)
     vki.getPhysicalDeviceMemoryProperties(deviceGroupProps[devGroupIdx].physicalDevices[deviceIdx], &memProps);
 
     peerMemFeatures = reinterpret_cast<VkPeerMemoryFeatureFlags *>(buffer);
-    deMemset(buffer, GUARD_VALUE, sizeof(buffer));
+    std::memset(buffer, GUARD_VALUE, sizeof(buffer));
 
     for (uint32_t heapIndex = 0; heapIndex < memProps.memoryHeapCount; heapIndex++)
     {
@@ -4284,8 +4283,8 @@ VkPhysicalDeviceSamplerYcbcrConversionFeatures getPhysicalDeviceSamplerYcbcrConv
     VkPhysicalDeviceFeatures2 coreFeatures;
     VkPhysicalDeviceSamplerYcbcrConversionFeatures ycbcrFeatures;
 
-    deMemset(&coreFeatures, 0, sizeof(coreFeatures));
-    deMemset(&ycbcrFeatures, 0, sizeof(ycbcrFeatures));
+    std::memset(&coreFeatures, 0, sizeof(coreFeatures));
+    std::memset(&ycbcrFeatures, 0, sizeof(ycbcrFeatures));
 
     coreFeatures.sType  = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     coreFeatures.pNext  = &ycbcrFeatures;
@@ -4324,13 +4323,13 @@ bool checkAstc3DExtensionSupport(Context &context)
 bool checkAstc3DfeatureSupport(Context &context)
 {
     VkPhysicalDeviceTextureCompressionASTC3DFeaturesEXT astc_3d_features;
-    deMemset(&astc_3d_features, 0, sizeof(astc_3d_features));
+    std::memset(&astc_3d_features, 0, sizeof(astc_3d_features));
     astc_3d_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TEXTURE_COMPRESSION_ASTC_3D_FEATURES_EXT;
     astc_3d_features.pNext = nullptr;
     astc_3d_features.textureCompressionASTC_3D = VK_FALSE;
 
     VkPhysicalDeviceFeatures2 features2;
-    deMemset(&features2, 0, sizeof(features2));
+    std::memset(&features2, 0, sizeof(features2));
     features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     features2.pNext = &astc_3d_features;
     context.getInstanceInterface().getPhysicalDeviceFeatures2(context.getPhysicalDevice(), &features2);
@@ -4417,7 +4416,7 @@ VkPhysicalDevice CustomInstanceWrapper::getMatchingPhysicalDevice()
         if ((refProperties.vendorID == curProperties.vendorID) && //
             (refProperties.deviceID == curProperties.deviceID) && //
             (strcmp(refProperties.deviceName, curProperties.deviceName) == 0) &&
-            (deMemCmp(refProperties.pipelineCacheUUID, curProperties.pipelineCacheUUID, VK_UUID_SIZE) == 0))
+            (std::memcmp(refProperties.pipelineCacheUUID, curProperties.pipelineCacheUUID, VK_UUID_SIZE) == 0))
         {
             m_physicalDevice = pd;
             break;
@@ -4600,8 +4599,8 @@ bool requiresYCbCrConversion(Context &context, VkFormat format)
         VkPhysicalDeviceFeatures2 coreFeatures;
         VkPhysicalDeviceRGBA10X6FormatsFeaturesEXT rgba10x6features;
 
-        deMemset(&coreFeatures, 0, sizeof(coreFeatures));
-        deMemset(&rgba10x6features, 0, sizeof(rgba10x6features));
+        std::memset(&coreFeatures, 0, sizeof(coreFeatures));
+        std::memset(&rgba10x6features, 0, sizeof(rgba10x6features));
 
         coreFeatures.sType     = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         coreFeatures.pNext     = &rgba10x6features;
@@ -4699,11 +4698,11 @@ tcu::TestStatus formatProperties(Context &context, VkFormat format)
     if (format == vk::VK_FORMAT_UNDEFINED)
     {
         VkFormatProperties formatUndefProperties;
-        deMemset(&formatUndefProperties, 0xcd, sizeof(VkFormatProperties));
+        std::memset(&formatUndefProperties, 0xcd, sizeof(VkFormatProperties));
         formatUndefProperties.bufferFeatures        = 0;
         formatUndefProperties.linearTilingFeatures  = 0;
         formatUndefProperties.optimalTilingFeatures = 0;
-        results.check((deMemCmp(&formatUndefProperties, &properties, sizeof(VkFormatProperties)) == 0),
+        results.check((std::memcmp(&formatUndefProperties, &properties, sizeof(VkFormatProperties)) == 0),
                       "vkGetPhysicalDeviceFormatProperties, with VK_FORMAT_UNDEFINED as input format, is returning "
                       "non-zero properties");
     }
@@ -5433,7 +5432,7 @@ tcu::TestStatus imageFormatProperties(Context &context, const VkFormat format, c
                     << TestLog::EndMessage;
 
                 // Set return value to known garbage
-                deMemset(&properties, 0xcd, sizeof(properties));
+                std::memset(&properties, 0xcd, sizeof(properties));
 
                 queryResult = context.getInstanceInterface().getPhysicalDeviceImageFormatProperties(
                     context.getPhysicalDevice(), format, imageType, tiling, curUsageFlags, curCreateFlags, &properties);
@@ -5691,8 +5690,8 @@ tcu::TestStatus deviceFeatures2(Context &context)
     VkPhysicalDeviceFeatures coreFeatures;
     VkPhysicalDeviceFeatures2 extFeatures;
 
-    deMemset(&coreFeatures, 0xcd, sizeof(coreFeatures));
-    deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+    std::memset(&coreFeatures, 0xcd, sizeof(coreFeatures));
+    std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
     std::vector<std::string> instExtensions = context.getInstanceExtensions();
 
     extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
@@ -5704,7 +5703,7 @@ tcu::TestStatus deviceFeatures2(Context &context)
     TCU_CHECK(extFeatures.sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2);
     TCU_CHECK(extFeatures.pNext == nullptr);
 
-    if (deMemCmp(&coreFeatures, &extFeatures.features, sizeof(VkPhysicalDeviceFeatures)) != 0)
+    if (std::memcmp(&coreFeatures, &extFeatures.features, sizeof(VkPhysicalDeviceFeatures)) != 0)
         TCU_FAIL("Mismatch between features reported by vkGetPhysicalDeviceFeatures and vkGetPhysicalDeviceFeatures2");
 
     log << TestLog::Message << extFeatures << TestLog::EndMessage;
@@ -5740,7 +5739,7 @@ tcu::TestStatus deviceProperties2(Context &context)
         const uint8_t *corePropertyBytes = reinterpret_cast<uint8_t *>(&coreProperties) + offset;
         const uint8_t *extPropertyBytes  = reinterpret_cast<uint8_t *>(&extProperties.properties) + offset;
 
-        if (deMemCmp(corePropertyBytes, extPropertyBytes, size) != 0)
+        if (std::memcmp(corePropertyBytes, extPropertyBytes, size) != 0)
             TCU_FAIL("Mismatch between properties reported by vkGetPhysicalDeviceProperties and "
                      "vkGetPhysicalDeviceProperties2");
     }
@@ -5810,30 +5809,32 @@ tcu::TestStatus deviceProperties2(Context &context)
 #endif // CTS_USES_VULKANSC
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&idProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceIDProperties));
-        deMemset(&multiviewProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceMultiviewProperties));
-        deMemset(&protectedMemoryPropertiesKHR[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceProtectedMemoryProperties));
-        deMemset(&subgroupProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceSubgroupProperties));
-        deMemset(&pointClippingProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDevicePointClippingProperties));
-        deMemset(&maintenance3Properties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceMaintenance3Properties));
-        deMemset(&depthStencilResolveProperties[ndx], 0xFF * ndx,
-                 sizeof(VkPhysicalDeviceDepthStencilResolveProperties));
-        deMemset(&driverProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceDriverProperties));
-        deMemset(&floatControlsProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceFloatControlsProperties));
-        deMemset(&descriptorIndexingProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceDescriptorIndexingProperties));
-        deMemset(&samplerFilterMinmaxProperties[ndx], 0xFF * ndx,
-                 sizeof(VkPhysicalDeviceSamplerFilterMinmaxProperties));
+        std::memset(&idProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceIDProperties));
+        std::memset(&multiviewProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceMultiviewProperties));
+        std::memset(&protectedMemoryPropertiesKHR[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceProtectedMemoryProperties));
+        std::memset(&subgroupProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceSubgroupProperties));
+        std::memset(&pointClippingProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDevicePointClippingProperties));
+        std::memset(&maintenance3Properties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceMaintenance3Properties));
+        std::memset(&depthStencilResolveProperties[ndx], 0xFF * ndx,
+                    sizeof(VkPhysicalDeviceDepthStencilResolveProperties));
+        std::memset(&driverProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceDriverProperties));
+        std::memset(&floatControlsProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceFloatControlsProperties));
+        std::memset(&descriptorIndexingProperties[ndx], 0xFF * ndx,
+                    sizeof(VkPhysicalDeviceDescriptorIndexingProperties));
+        std::memset(&samplerFilterMinmaxProperties[ndx], 0xFF * ndx,
+                    sizeof(VkPhysicalDeviceSamplerFilterMinmaxProperties));
 #ifndef CTS_USES_VULKANSC
-        deMemset(&integerDotProductProperties[ndx], 0xFF * ndx,
-                 sizeof(VkPhysicalDeviceShaderIntegerDotProductPropertiesKHR));
-        deMemset(&accelerationStructureProperties[ndx], 0xFF * ndx,
-                 sizeof(VkPhysicalDeviceAccelerationStructurePropertiesKHR));
-        deMemset(&inlineUniformBlockProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceInlineUniformBlockProperties));
-        deMemset(&maintenance4Properties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceMaintenance4Properties));
-        deMemset(&subgroupSizeControlProperties[ndx], 0xFF * ndx,
-                 sizeof(VkPhysicalDeviceSubgroupSizeControlProperties));
-        deMemset(&texelBufferAlignmentProperties[ndx], 0xFF * ndx,
-                 sizeof(VkPhysicalDeviceTexelBufferAlignmentProperties));
+        std::memset(&integerDotProductProperties[ndx], 0xFF * ndx,
+                    sizeof(VkPhysicalDeviceShaderIntegerDotProductPropertiesKHR));
+        std::memset(&accelerationStructureProperties[ndx], 0xFF * ndx,
+                    sizeof(VkPhysicalDeviceAccelerationStructurePropertiesKHR));
+        std::memset(&inlineUniformBlockProperties[ndx], 0xFF * ndx,
+                    sizeof(VkPhysicalDeviceInlineUniformBlockProperties));
+        std::memset(&maintenance4Properties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceMaintenance4Properties));
+        std::memset(&subgroupSizeControlProperties[ndx], 0xFF * ndx,
+                    sizeof(VkPhysicalDeviceSubgroupSizeControlProperties));
+        std::memset(&texelBufferAlignmentProperties[ndx], 0xFF * ndx,
+                    sizeof(VkPhysicalDeviceTexelBufferAlignmentProperties));
 #endif // CTS_USES_VULKANSC
 
         void *prev = 0;
@@ -6012,8 +6013,8 @@ tcu::TestStatus deviceProperties2(Context &context)
 
     if (khr_external_fence_capabilities || khr_external_memory_capabilities || khr_external_semaphore_capabilities)
     {
-        if ((deMemCmp(idProperties[0].deviceUUID, idProperties[1].deviceUUID, VK_UUID_SIZE) != 0) ||
-            (deMemCmp(idProperties[0].driverUUID, idProperties[1].driverUUID, VK_UUID_SIZE) != 0) ||
+        if ((std::memcmp(idProperties[0].deviceUUID, idProperties[1].deviceUUID, VK_UUID_SIZE) != 0) ||
+            (std::memcmp(idProperties[0].driverUUID, idProperties[1].driverUUID, VK_UUID_SIZE) != 0) ||
             (idProperties[0].deviceLUIDValid != idProperties[1].deviceLUIDValid))
         {
             TCU_FAIL("Mismatch between VkPhysicalDeviceIDProperties");
@@ -6022,7 +6023,7 @@ tcu::TestStatus deviceProperties2(Context &context)
         {
             // If deviceLUIDValid is VK_FALSE, the contents of deviceLUID and deviceNodeMask are undefined
             // so thay can only be compared when deviceLUIDValid is VK_TRUE.
-            if ((deMemCmp(idProperties[0].deviceLUID, idProperties[1].deviceLUID, VK_LUID_SIZE) != 0) ||
+            if ((std::memcmp(idProperties[0].deviceLUID, idProperties[1].deviceLUID, VK_LUID_SIZE) != 0) ||
                 (idProperties[0].deviceNodeMask != idProperties[1].deviceNodeMask))
             {
                 TCU_FAIL("Mismatch between VkPhysicalDeviceIDProperties");
@@ -6346,7 +6347,8 @@ tcu::TestStatus deviceProperties2(Context &context)
 
         for (int ndx = 0; ndx < count; ++ndx)
         {
-            deMemset(&pushDescriptorProperties[ndx], 0xFF * ndx, sizeof(VkPhysicalDevicePushDescriptorPropertiesKHR));
+            std::memset(&pushDescriptorProperties[ndx], 0xFF * ndx,
+                        sizeof(VkPhysicalDevicePushDescriptorPropertiesKHR));
 
             pushDescriptorProperties[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PUSH_DESCRIPTOR_PROPERTIES_KHR;
             pushDescriptorProperties[ndx].pNext = nullptr;
@@ -6376,8 +6378,8 @@ tcu::TestStatus deviceProperties2(Context &context)
 
         for (int ndx = 0; ndx < count; ++ndx)
         {
-            deMemset(&performanceQueryProperties[ndx], 0xFF * ndx,
-                     sizeof(VkPhysicalDevicePerformanceQueryPropertiesKHR));
+            std::memset(&performanceQueryProperties[ndx], 0xFF * ndx,
+                        sizeof(VkPhysicalDevicePerformanceQueryPropertiesKHR));
             performanceQueryProperties[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PERFORMANCE_QUERY_PROPERTIES_KHR;
             performanceQueryProperties[ndx].pNext = nullptr;
 
@@ -6416,7 +6418,7 @@ tcu::TestStatus deviceProperties2(Context &context)
             //
             // [1] https://en.wikipedia.org/wiki/PCI_configuration_space
             // [2] PCI Express Base Specification Revision 3.0, section 2.2.4.2.
-            deMemset(pciBusInfoProperties + ndx, 0xFF * ndx, sizeof(pciBusInfoProperties[ndx]));
+            std::memset(pciBusInfoProperties + ndx, 0xFF * ndx, sizeof(pciBusInfoProperties[ndx]));
             pciBusInfoProperties[ndx].pciDomain   = DEUINT32_MAX;
             pciBusInfoProperties[ndx].pciBus      = DEUINT32_MAX;
             pciBusInfoProperties[ndx].pciDevice   = DEUINT32_MAX;
@@ -6452,8 +6454,8 @@ tcu::TestStatus deviceProperties2(Context &context)
 
         for (int ndx = 0; ndx < count; ++ndx)
         {
-            deMemset(&portabilitySubsetProperties[ndx], 0xFF * ndx,
-                     sizeof(VkPhysicalDevicePortabilitySubsetPropertiesKHR));
+            std::memset(&portabilitySubsetProperties[ndx], 0xFF * ndx,
+                        sizeof(VkPhysicalDevicePortabilitySubsetPropertiesKHR));
             portabilitySubsetProperties[ndx].sType =
                 VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_PROPERTIES_KHR;
             portabilitySubsetProperties[ndx].pNext = nullptr;
@@ -6508,8 +6510,8 @@ tcu::TestStatus deviceFormatProperties2(Context &context)
         VkFormatProperties coreProperties;
         VkFormatProperties2 extProperties;
 
-        deMemset(&coreProperties, 0xcd, sizeof(VkFormatProperties));
-        deMemset(&extProperties, 0xcd, sizeof(VkFormatProperties2));
+        std::memset(&coreProperties, 0xcd, sizeof(VkFormatProperties));
+        std::memset(&extProperties, 0xcd, sizeof(VkFormatProperties2));
 
         extProperties.sType = VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2;
         extProperties.pNext = nullptr;
@@ -6531,7 +6533,7 @@ tcu::TestStatus deviceFormatProperties2(Context &context)
         else
             TCU_CHECK(extProperties.pNext == nullptr);
 
-        if (deMemCmp(&coreProperties, &extProperties.formatProperties, sizeof(VkFormatProperties)) != 0)
+        if (std::memcmp(&coreProperties, &extProperties.formatProperties, sizeof(VkFormatProperties)) != 0)
             TCU_FAIL("Mismatch between format properties reported by vkGetPhysicalDeviceFormatProperties and "
                      "vkGetPhysicalDeviceFormatProperties2");
 
@@ -6559,8 +6561,8 @@ tcu::TestStatus deviceQueueFamilyProperties2(Context &context)
         std::vector<VkQueueFamilyProperties> coreProperties(numCoreQueueFamilies);
         std::vector<VkQueueFamilyProperties2> extProperties(numExtQueueFamilies);
 
-        deMemset(&coreProperties[0], 0xcd, sizeof(VkQueueFamilyProperties) * numCoreQueueFamilies);
-        deMemset(&extProperties[0], 0xcd, sizeof(VkQueueFamilyProperties2) * numExtQueueFamilies);
+        std::memset(&coreProperties[0], 0xcd, sizeof(VkQueueFamilyProperties) * numCoreQueueFamilies);
+        std::memset(&extProperties[0], 0xcd, sizeof(VkQueueFamilyProperties2) * numExtQueueFamilies);
 
         for (size_t ndx = 0; ndx < extProperties.size(); ++ndx)
         {
@@ -6580,8 +6582,8 @@ tcu::TestStatus deviceQueueFamilyProperties2(Context &context)
             TCU_CHECK(extProperties[ndx].sType == VK_STRUCTURE_TYPE_QUEUE_FAMILY_PROPERTIES_2);
             TCU_CHECK(extProperties[ndx].pNext == nullptr);
 
-            if (deMemCmp(&coreProperties[ndx], &extProperties[ndx].queueFamilyProperties,
-                         sizeof(VkQueueFamilyProperties)) != 0)
+            if (std::memcmp(&coreProperties[ndx], &extProperties[ndx].queueFamilyProperties,
+                            sizeof(VkQueueFamilyProperties)) != 0)
                 TCU_FAIL("Mismatch between format properties reported by vkGetPhysicalDeviceQueueFamilyProperties and "
                          "vkGetPhysicalDeviceQueueFamilyProperties2");
 
@@ -6611,7 +6613,7 @@ tcu::TestStatus deviceQueueFamilyProperties2ZeroCount(Context &context)
     vki.getPhysicalDeviceQueueFamilyProperties2(physicalDevice, &count, properties2.data());
     if (count != 0u)
         return tcu::TestStatus::fail("Count was modified");
-    if (deMemCmp(properties2.data(), properties2Ref.data(), sizeof(VkQueueFamilyProperties2) * arraySize) != 0)
+    if (std::memcmp(properties2.data(), properties2Ref.data(), sizeof(VkQueueFamilyProperties2) * arraySize) != 0)
         return tcu::TestStatus::fail("Data was modified when count was 0");
 
     return tcu::TestStatus::pass("Pass");
@@ -6625,8 +6627,8 @@ tcu::TestStatus deviceMemoryProperties2(Context &context)
     VkPhysicalDeviceMemoryProperties coreProperties;
     VkPhysicalDeviceMemoryProperties2 extProperties;
 
-    deMemset(&coreProperties, 0xcd, sizeof(VkPhysicalDeviceMemoryProperties));
-    deMemset(&extProperties, 0xcd, sizeof(VkPhysicalDeviceMemoryProperties2));
+    std::memset(&coreProperties, 0xcd, sizeof(VkPhysicalDeviceMemoryProperties));
+    std::memset(&extProperties, 0xcd, sizeof(VkPhysicalDeviceMemoryProperties2));
 
     extProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
     extProperties.pNext = nullptr;
@@ -6793,23 +6795,23 @@ tcu::TestStatus deviceFeaturesVulkan12(Context &context)
     if (!context.contextSupports(vk::ApiVersion(0, 1, 2, 0)))
         TCU_THROW(NotSupportedError, "At least Vulkan 1.2 required to run test");
 
-    deMemset(buffer11b, GUARD_VALUE, sizeof(buffer11b));
-    deMemset(buffer12a, GUARD_VALUE, sizeof(buffer12a));
-    deMemset(buffer12b, GUARD_VALUE, sizeof(buffer12b));
-    deMemset(buffer11a, GUARD_VALUE, sizeof(buffer11a));
+    std::memset(buffer11b, GUARD_VALUE, sizeof(buffer11b));
+    std::memset(buffer12a, GUARD_VALUE, sizeof(buffer12a));
+    std::memset(buffer12b, GUARD_VALUE, sizeof(buffer12b));
+    std::memset(buffer11a, GUARD_VALUE, sizeof(buffer11a));
 
     // Validate all fields initialized
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&extFeatures.features, 0x00, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0x00, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = vulkan11Features[ndx];
 
-        deMemset(vulkan11Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan11Features));
+        std::memset(vulkan11Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan11Features));
         vulkan11Features[ndx]->sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES;
         vulkan11Features[ndx]->pNext = vulkan12Features[ndx];
 
-        deMemset(vulkan12Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan12Features));
+        std::memset(vulkan12Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan12Features));
         vulkan12Features[ndx]->sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
         vulkan12Features[ndx]->pNext = nullptr;
 
@@ -6899,17 +6901,17 @@ tcu::TestStatus deviceFeaturesVulkan13(Context &context)
     if (!context.contextSupports(vk::ApiVersion(0, 1, 3, 0)))
         TCU_THROW(NotSupportedError, "At least Vulkan 1.3 required to run test");
 
-    deMemset(buffer13a, GUARD_VALUE, sizeof(buffer13a));
-    deMemset(buffer13b, GUARD_VALUE, sizeof(buffer13b));
+    std::memset(buffer13a, GUARD_VALUE, sizeof(buffer13a));
+    std::memset(buffer13b, GUARD_VALUE, sizeof(buffer13b));
 
     // Validate all fields initialized
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&extFeatures.features, 0x00, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0x00, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = vulkan13Features[ndx];
 
-        deMemset(vulkan13Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan13Features));
+        std::memset(vulkan13Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan13Features));
         vulkan13Features[ndx]->sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
         vulkan13Features[ndx]->pNext = nullptr;
 
@@ -6995,17 +6997,17 @@ tcu::TestStatus deviceFeaturesVulkan14(Context &context)
     if (!context.contextSupports(vk::ApiVersion(0, 1, 4, 0)))
         TCU_THROW(NotSupportedError, "At least Vulkan 1.4 required to run test");
 
-    deMemset(buffer14a, GUARD_VALUE, sizeof(buffer14a));
-    deMemset(buffer14b, GUARD_VALUE, sizeof(buffer14b));
+    std::memset(buffer14a, GUARD_VALUE, sizeof(buffer14a));
+    std::memset(buffer14b, GUARD_VALUE, sizeof(buffer14b));
 
     // Validate all fields initialized
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&extFeatures.features, 0x00, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0x00, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = vulkan14Features[ndx];
 
-        deMemset(vulkan14Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan14Features));
+        std::memset(vulkan14Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan14Features));
         vulkan14Features[ndx]->sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES;
         vulkan14Features[ndx]->pNext = nullptr;
 
@@ -7142,22 +7144,22 @@ tcu::TestStatus devicePropertiesVulkan12(Context &context)
     if (!context.contextSupports(vk::ApiVersion(0, 1, 2, 0)))
         TCU_THROW(NotSupportedError, "At least Vulkan 1.2 required to run test");
 
-    deMemset(buffer11a, GUARD_VALUE, sizeof(buffer11a));
-    deMemset(buffer11b, GUARD_VALUE, sizeof(buffer11b));
-    deMemset(buffer12a, GUARD_VALUE, sizeof(buffer12a));
-    deMemset(buffer12b, GUARD_VALUE, sizeof(buffer12b));
+    std::memset(buffer11a, GUARD_VALUE, sizeof(buffer11a));
+    std::memset(buffer11b, GUARD_VALUE, sizeof(buffer11b));
+    std::memset(buffer12a, GUARD_VALUE, sizeof(buffer12a));
+    std::memset(buffer12b, GUARD_VALUE, sizeof(buffer12b));
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&extProperties.properties, 0x00, sizeof(extProperties.properties));
+        std::memset(&extProperties.properties, 0x00, sizeof(extProperties.properties));
         extProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
         extProperties.pNext = vulkan11Properties[ndx];
 
-        deMemset(vulkan11Properties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan11Properties));
+        std::memset(vulkan11Properties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan11Properties));
         vulkan11Properties[ndx]->sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_PROPERTIES;
         vulkan11Properties[ndx]->pNext = vulkan12Properties[ndx];
 
-        deMemset(vulkan12Properties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan12Properties));
+        std::memset(vulkan12Properties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan12Properties));
         vulkan12Properties[ndx]->sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES;
         vulkan12Properties[ndx]->pNext = nullptr;
 
@@ -7282,16 +7284,16 @@ tcu::TestStatus devicePropertiesVulkan13(Context &context)
     if (!context.contextSupports(vk::ApiVersion(0, 1, 3, 0)))
         TCU_THROW(NotSupportedError, "At least Vulkan 1.3 required to run test");
 
-    deMemset(buffer13a, GUARD_VALUE, sizeof(buffer13a));
-    deMemset(buffer13b, GUARD_VALUE, sizeof(buffer13b));
+    std::memset(buffer13a, GUARD_VALUE, sizeof(buffer13a));
+    std::memset(buffer13b, GUARD_VALUE, sizeof(buffer13b));
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&extProperties.properties, 0x00, sizeof(extProperties.properties));
+        std::memset(&extProperties.properties, 0x00, sizeof(extProperties.properties));
         extProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
         extProperties.pNext = vulkan13Properties[ndx];
 
-        deMemset(vulkan13Properties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan13Properties));
+        std::memset(vulkan13Properties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan13Properties));
         vulkan13Properties[ndx]->sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_PROPERTIES;
         vulkan13Properties[ndx]->pNext = nullptr;
 
@@ -7368,12 +7370,12 @@ tcu::TestStatus devicePropertiesVulkan14(Context &context)
     if (!context.contextSupports(vk::ApiVersion(0, 1, 4, 0)))
         TCU_THROW(NotSupportedError, "At least Vulkan 1.4 required to run test");
 
-    deMemset(buffer14a, GUARD_VALUE, sizeof(buffer14a));
-    deMemset(buffer14b, GUARD_VALUE, sizeof(buffer14b));
+    std::memset(buffer14a, GUARD_VALUE, sizeof(buffer14a));
+    std::memset(buffer14b, GUARD_VALUE, sizeof(buffer14b));
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(vulkan14Properties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan14Properties));
+        std::memset(vulkan14Properties[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan14Properties));
         vulkan14Properties[ndx]->sType           = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_PROPERTIES;
         vulkan14Properties[ndx]->pNext           = nullptr;
         vulkan14Properties[ndx]->pCopySrcLayouts = nullptr;
@@ -7408,10 +7410,10 @@ tcu::TestStatus devicePropertiesVulkan14(Context &context)
 
     // validation of pCopySrcLayouts / pCopyDstLayouts needs to be done separately
     // because the size of those arrays is not know at compile time
-    if ((deMemCmp(vulkan14Properties[0]->pCopySrcLayouts, vulkan14Properties[1]->pCopySrcLayouts,
-                  vulkan14Properties[0]->copySrcLayoutCount * sizeof(VkImageLayout)) != 0) ||
-        (deMemCmp(vulkan14Properties[0]->pCopyDstLayouts, vulkan14Properties[1]->pCopyDstLayouts,
-                  vulkan14Properties[0]->copyDstLayoutCount * sizeof(VkImageLayout)) != 0))
+    if ((std::memcmp(vulkan14Properties[0]->pCopySrcLayouts, vulkan14Properties[1]->pCopySrcLayouts,
+                     vulkan14Properties[0]->copySrcLayoutCount * sizeof(VkImageLayout)) != 0) ||
+        (std::memcmp(vulkan14Properties[0]->pCopyDstLayouts, vulkan14Properties[1]->pCopyDstLayouts,
+                     vulkan14Properties[0]->copyDstLayoutCount * sizeof(VkImageLayout)) != 0))
         return tcu::TestStatus::fail("VkPhysicalDeviceVulkan14Properties initialization failure");
 
     return tcu::TestStatus::pass("Querying Vulkan 1.4 device properties succeeded");
@@ -7979,8 +7981,8 @@ tcu::TestStatus devicePropertyExtensionsConsistencyVulkan12(Context &context)
 
         vki.getPhysicalDeviceProperties2(physicalDevice, &extProperties);
 
-        if ((deMemCmp(idProperties.deviceUUID, vulkan11Properties.deviceUUID, VK_UUID_SIZE) != 0) ||
-            (deMemCmp(idProperties.driverUUID, vulkan11Properties.driverUUID, VK_UUID_SIZE) != 0) ||
+        if ((std::memcmp(idProperties.deviceUUID, vulkan11Properties.deviceUUID, VK_UUID_SIZE) != 0) ||
+            (std::memcmp(idProperties.driverUUID, vulkan11Properties.driverUUID, VK_UUID_SIZE) != 0) ||
             (idProperties.deviceLUIDValid != vulkan11Properties.deviceLUIDValid))
         {
             TCU_FAIL("Mismatch between VkPhysicalDeviceIDProperties and VkPhysicalDeviceVulkan11Properties");
@@ -7989,7 +7991,7 @@ tcu::TestStatus devicePropertyExtensionsConsistencyVulkan12(Context &context)
         {
             // If deviceLUIDValid is VK_FALSE, the contents of deviceLUID and deviceNodeMask are undefined
             // so thay can only be compared when deviceLUIDValid is VK_TRUE.
-            if ((deMemCmp(idProperties.deviceLUID, vulkan11Properties.deviceLUID, VK_LUID_SIZE) != 0) ||
+            if ((std::memcmp(idProperties.deviceLUID, vulkan11Properties.deviceLUID, VK_LUID_SIZE) != 0) ||
                 (idProperties.deviceNodeMask != vulkan11Properties.deviceNodeMask))
             {
                 TCU_FAIL("Mismatch between VkPhysicalDeviceIDProperties and VkPhysicalDeviceVulkan11Properties");
@@ -8438,13 +8440,13 @@ tcu::TestStatus devicePropertyExtensionsConsistencyVulkan14(Context &context)
         }
 
         if (hostImageCopyProperties.copySrcLayoutCount != vulkan14Properties.copySrcLayoutCount ||
-            (deMemCmp(hostImageCopyProperties.pCopySrcLayouts, vulkan14Properties.pCopySrcLayouts,
-                      vulkan14Properties.copySrcLayoutCount) != 0) ||
+            (std::memcmp(hostImageCopyProperties.pCopySrcLayouts, vulkan14Properties.pCopySrcLayouts,
+                         vulkan14Properties.copySrcLayoutCount) != 0) ||
             hostImageCopyProperties.copyDstLayoutCount != vulkan14Properties.copyDstLayoutCount ||
-            (deMemCmp(hostImageCopyProperties.pCopyDstLayouts, vulkan14Properties.pCopyDstLayouts,
-                      vulkan14Properties.copyDstLayoutCount) != 0) ||
-            (deMemCmp(hostImageCopyProperties.optimalTilingLayoutUUID, vulkan14Properties.optimalTilingLayoutUUID,
-                      VK_LUID_SIZE) != 0) ||
+            (std::memcmp(hostImageCopyProperties.pCopyDstLayouts, vulkan14Properties.pCopyDstLayouts,
+                         vulkan14Properties.copyDstLayoutCount) != 0) ||
+            (std::memcmp(hostImageCopyProperties.optimalTilingLayoutUUID, vulkan14Properties.optimalTilingLayoutUUID,
+                         VK_LUID_SIZE) != 0) ||
             hostImageCopyProperties.identicalMemoryTypeRequirements !=
                 vulkan14Properties.identicalMemoryTypeRequirements)
         {
@@ -8512,8 +8514,8 @@ tcu::TestStatus imageFormatProperties2(Context &context, const VkFormat format, 
             VkResult coreResult;
             VkResult extResult;
 
-            deMemset(&coreProperties, 0xcd, sizeof(VkImageFormatProperties));
-            deMemset(&extProperties, 0xcd, sizeof(VkImageFormatProperties2));
+            std::memset(&coreProperties, 0xcd, sizeof(VkImageFormatProperties));
+            std::memset(&extProperties, 0xcd, sizeof(VkImageFormatProperties2));
 
             extProperties.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2;
             extProperties.pNext = nullptr;
@@ -8548,8 +8550,8 @@ tcu::TestStatus imageFormatProperties2(Context &context, const VkFormat format, 
             TCU_CHECK(extProperties.sType == VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2);
             TCU_CHECK(extProperties.pNext == nullptr);
 
-            if ((coreResult != extResult) ||
-                (deMemCmp(&coreProperties, &extProperties.imageFormatProperties, sizeof(VkImageFormatProperties)) != 0))
+            if ((coreResult != extResult) || (std::memcmp(&coreProperties, &extProperties.imageFormatProperties,
+                                                          sizeof(VkImageFormatProperties)) != 0))
             {
                 log << TestLog::Message << "ERROR: device mismatch with query " << imageFormatInfo
                     << TestLog::EndMessage << TestLog::Message << "vkGetPhysicalDeviceImageFormatProperties() returned "
@@ -8670,8 +8672,8 @@ tcu::TestStatus sparseImageFormatProperties2(Context &context, const VkFormat fo
                 std::vector<VkSparseImageFormatProperties> coreProperties(numCoreProperties);
                 std::vector<VkSparseImageFormatProperties2> extProperties(numExtProperties);
 
-                deMemset(&coreProperties[0], 0xcd, sizeof(VkSparseImageFormatProperties) * numCoreProperties);
-                deMemset(&extProperties[0], 0xcd, sizeof(VkSparseImageFormatProperties2) * numExtProperties);
+                std::memset(&coreProperties[0], 0xcd, sizeof(VkSparseImageFormatProperties) * numCoreProperties);
+                std::memset(&extProperties[0], 0xcd, sizeof(VkSparseImageFormatProperties2) * numExtProperties);
 
                 for (uint32_t ndx = 0; ndx < numExtProperties; ++ndx)
                 {
@@ -8693,8 +8695,8 @@ tcu::TestStatus sparseImageFormatProperties2(Context &context, const VkFormat fo
                     TCU_CHECK(extProperties[ndx].sType == VK_STRUCTURE_TYPE_SPARSE_IMAGE_FORMAT_PROPERTIES_2);
                     TCU_CHECK(extProperties[ndx].pNext == nullptr);
 
-                    if ((deMemCmp(&coreProperties[ndx], &extProperties[ndx].properties,
-                                  sizeof(VkSparseImageFormatProperties)) != 0))
+                    if ((std::memcmp(&coreProperties[ndx], &extProperties[ndx].properties,
+                                     sizeof(VkSparseImageFormatProperties)) != 0))
                     {
                         log << TestLog::Message << "ERROR: device mismatch with query " << imageFormatInfo
                             << " property " << ndx << TestLog::EndMessage << TestLog::Message

@@ -48,7 +48,6 @@
 #include "tcuImageCompare.hpp"
 #include "tcuFloat.hpp"
 #include "tcuTextureUtil.hpp"
-#include "deMemory.h"
 #include "deRandom.hpp"
 #include "deStringUtil.hpp"
 #include "deUniquePtr.hpp"
@@ -57,6 +56,7 @@
 #include <vector>
 #include <map>
 #include <memory>
+#include <cstring>
 
 namespace vkt
 {
@@ -76,7 +76,7 @@ bool isSupportedVertexFormat(Context &context, VkFormat format)
         return false;
 
     VkFormatProperties formatProps;
-    deMemset(&formatProps, 0, sizeof(VkFormatProperties));
+    std::memset(&formatProps, 0, sizeof(VkFormatProperties));
     context.getInstanceInterface().getPhysicalDeviceFormatProperties(context.getPhysicalDevice(), format, &formatProps);
 
     return (formatProps.bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT) != 0u;
@@ -1545,12 +1545,12 @@ void writeVertexInputValueSfloat(uint8_t *destPtr, VkFormat format, int componen
     case 2:
     {
         tcu::Float16 f16(value);
-        deMemcpy(destFormatPtr, &f16, sizeof(f16));
+        std::memcpy(destFormatPtr, &f16, sizeof(f16));
         break;
     }
 
     case 4:
-        deMemcpy(destFormatPtr, &value, sizeof(value));
+        std::memcpy(destFormatPtr, &value, sizeof(value));
         break;
 
     default:
@@ -2451,7 +2451,7 @@ tcu::TestStatus StrideChangeTest::iterate(void)
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vbAlloc); // strictly speaking, not needed.
 
     const auto pipelineLayout = PipelineLayoutWrapper(m_params.pipelineConstructionType, ctx.vkd, ctx.device);

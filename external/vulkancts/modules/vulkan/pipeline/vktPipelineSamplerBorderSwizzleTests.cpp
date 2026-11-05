@@ -925,7 +925,7 @@ bool comparePixelToColorClearValue(const TestParams &params, const tcu::ConstPix
 VkClearColorValue getBorderClearColorValue(const TestParams &params)
 {
     VkClearColorValue result;
-    deMemset(&result, 0, sizeof(result));
+    std::memset(&result, 0, sizeof(result));
 
     switch (params.borderColor)
     {
@@ -1198,7 +1198,7 @@ tcu::TestStatus BorderSwizzleInstance::iterate(void)
         const VkPipelineVertexInputStateCreateInfo vertexInputInfo = initVulkanStructure();
 
         VkPipelineColorBlendAttachmentState colorBlendAttachmentState;
-        deMemset(&colorBlendAttachmentState, 0, sizeof(colorBlendAttachmentState));
+        std::memset(&colorBlendAttachmentState, 0, sizeof(colorBlendAttachmentState));
         colorBlendAttachmentState.colorWriteMask =
             (VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT);
 
@@ -1237,7 +1237,7 @@ tcu::TestStatus BorderSwizzleInstance::iterate(void)
 
     // Empty clear color for the framebuffer.
     VkClearValue zeroClearColor;
-    deMemset(&zeroClearColor, 0, sizeof(zeroClearColor));
+    std::memset(&zeroClearColor, 0, sizeof(zeroClearColor));
 
     // Texture barriers to fill it before using it.
     const auto preClearBarrier =
@@ -1466,7 +1466,7 @@ tcu::Vec2 getRandomBorderCoordinates(de::Random &rnd)
 VkClearColorValue getRandomClearColor(VkFormat format, de::Random &rnd, bool useStencil)
 {
     VkClearColorValue color;
-    deMemset(&color, 0, sizeof(color));
+    std::memset(&color, 0, sizeof(color));
 
     const auto tcuFormat  = mapVkFormat(format);
     const auto formatType = getFormatType(format, useStencil);

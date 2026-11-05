@@ -24,7 +24,6 @@
 #include "vktTessellationMaxIOTests.hpp"
 #include "deDefs.h"
 #include "deMath.h"
-#include "deMemory.h"
 #include "deSTLUtil.hpp"
 #include "deStringUtil.hpp"
 #include "tcuDefs.hpp"
@@ -64,6 +63,7 @@
 #include <iterator>
 #include <sstream>
 #include <string>
+#include <cstring>
 
 using namespace std;
 
@@ -436,11 +436,11 @@ struct IfaceVar
                         float(ivalue); // TES is changing float values when assigning in shader so using integer
                     uint8_t *dest = pData + offset;
                     if (dataType == DataType::INTEGER)
-                        deMemcpy(dest, &ivalue, compSize);
+                        std::memcpy(dest, &ivalue, compSize);
                     else if ((dataType == DataType::FLOAT) && (bitWidth == BitWidth::B16))
-                        deMemcpy(dest, &f16value, compSize);
+                        std::memcpy(dest, &f16value, compSize);
                     else
-                        deMemcpy(dest, &fvalue, compSize);
+                        std::memcpy(dest, &fvalue, compSize);
                     offset += compSize;
                     ivalue++;
                 }
@@ -1255,7 +1255,7 @@ tcu::TestStatus MaxIOTestInstance::iterate(void)
 
         auto &pvdAlloc = pvdData->getAllocation();
         void *pvdPtr   = pvdAlloc.getHostPtr();
-        deMemcpy(pvdPtr, de::dataOrNull(perVertexData), pvdSize);
+        std::memcpy(pvdPtr, de::dataOrNull(perVertexData), pvdSize);
         flushAlloc(vkd, device, pvdAlloc);
 
         setLayoutBuilder.addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, bufStages);
@@ -1273,7 +1273,7 @@ tcu::TestStatus MaxIOTestInstance::iterate(void)
 
         auto &ppdAlloc = ppdData->getAllocation();
         void *ppdPtr   = ppdAlloc.getHostPtr();
-        deMemcpy(ppdPtr, de::dataOrNull(perPatchData), ppdSize);
+        std::memcpy(ppdPtr, de::dataOrNull(perPatchData), ppdSize);
         flushAlloc(vkd, device, ppdAlloc);
 
         setLayoutBuilder.addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, bufStages);

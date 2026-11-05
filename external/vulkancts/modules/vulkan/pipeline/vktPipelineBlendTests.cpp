@@ -387,7 +387,7 @@ BlendTest::BlendTest(tcu::TestContext &testContext, const std::string &name,
     , m_pipelineConstructionType(pipelineConstructionType)
     , m_colorFormat(colorFormat)
 {
-    deMemcpy(m_blendStates, blendStates, sizeof(VkPipelineColorBlendAttachmentState) * QUAD_COUNT);
+    std::memcpy(m_blendStates, blendStates, sizeof(VkPipelineColorBlendAttachmentState) * QUAD_COUNT);
 }
 
 BlendTest::~BlendTest(void)
@@ -474,7 +474,7 @@ DualSourceBlendTest::DualSourceBlendTest(tcu::TestContext &testContext, const st
     , m_colorFormat(colorFormat)
     , m_shaderOutputStyle(shaderOutputStyle)
 {
-    deMemcpy(m_blendStates, blendStates, sizeof(VkPipelineColorBlendAttachmentState) * QUAD_COUNT);
+    std::memcpy(m_blendStates, blendStates, sizeof(VkPipelineColorBlendAttachmentState) * QUAD_COUNT);
 }
 
 DualSourceBlendTest::~DualSourceBlendTest(void)
@@ -616,7 +616,7 @@ BlendTestInstance::BlendTestInstance(Context &context, const PipelineConstructio
         getPhysicalDeviceMemoryProperties(m_context.getInstanceInterface(), m_context.getPhysicalDevice()));
 
     // Copy depth operators
-    deMemcpy(m_blendStates, blendStates, sizeof(VkPipelineColorBlendAttachmentState) * BlendTest::QUAD_COUNT);
+    std::memcpy(m_blendStates, blendStates, sizeof(VkPipelineColorBlendAttachmentState) * BlendTest::QUAD_COUNT);
 
     // Create color image
     {
@@ -801,7 +801,7 @@ BlendTestInstance::BlendTestInstance(Context &context, const PipelineConstructio
         }
 
         // Upload vertex data
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
 
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
     }
@@ -1098,7 +1098,8 @@ DualSourceBlendTestInstance::DualSourceBlendTestInstance(
         getPhysicalDeviceMemoryProperties(m_context.getInstanceInterface(), m_context.getPhysicalDevice()));
 
     // Copy depth operators
-    deMemcpy(m_blendStates, blendStates, sizeof(VkPipelineColorBlendAttachmentState) * DualSourceBlendTest::QUAD_COUNT);
+    std::memcpy(m_blendStates, blendStates,
+                sizeof(VkPipelineColorBlendAttachmentState) * DualSourceBlendTest::QUAD_COUNT);
 
     // Create color image
     {
@@ -1297,7 +1298,7 @@ DualSourceBlendTestInstance::DualSourceBlendTestInstance(
         }
 
         // Upload vertex data
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBARGBA));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBARGBA));
 
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
     }
@@ -1814,7 +1815,7 @@ tcu::TestStatus ClampTestInstance::iterate(void)
     vk::BufferWithMemory vertexBuffer(vkd, device, allocator, bufferCreateInfo, MemoryRequirement::HostVisible);
 
     // Upload vertex data
-    deMemcpy(vertexBuffer.getAllocation().getHostPtr(), vertices.data(), static_cast<size_t>(vtxBufferSize));
+    std::memcpy(vertexBuffer.getAllocation().getHostPtr(), vertices.data(), static_cast<size_t>(vtxBufferSize));
     flushAlloc(vkd, device, vertexBuffer.getAllocation());
 
     // Create command pool
@@ -2845,7 +2846,7 @@ tcu::TestStatus MultisampleBlendTestInstance::iterate()
                                   makeBufferCreateInfo(vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT),
                                   MemoryRequirement::HostVisible);
 
-    deMemcpy(vertexBuffer.getAllocation().getHostPtr(), vertices.data(), static_cast<size_t>(vertexBufferSize));
+    std::memcpy(vertexBuffer.getAllocation().getHostPtr(), vertices.data(), static_cast<size_t>(vertexBufferSize));
     flushAlloc(vkd, device, vertexBuffer.getAllocation());
 
     VkVertexInputBindingDescription vertexInputBindingDescription = {};

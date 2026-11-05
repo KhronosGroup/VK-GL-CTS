@@ -49,6 +49,7 @@
 
 #include <string>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -224,11 +225,11 @@ private:
     {
         PaddedUint() : value(0)
         {
-            deMemset(padding, 0, sizeof(padding));
+            std::memset(padding, 0, sizeof(padding));
         }
         PaddedUint(uint32_t value_) : value(value_)
         {
-            deMemset(padding, 0, sizeof(padding));
+            std::memset(padding, 0, sizeof(padding));
         }
         PaddedUint &operator=(uint32_t value_)
         {

@@ -42,6 +42,7 @@
 #include "tcuResultCollector.hpp"
 #include "tcuTestLog.hpp"
 #include "tcuCommandLine.hpp"
+#include <cstring>
 
 using tcu::TestLog;
 using namespace vkt::ExternalMemoryUtil;
@@ -907,7 +908,7 @@ tcu::TestStatus SharingTestInstance::iterate(void)
 
             if (!isIndirectBuffer(m_config.resource.type))
             {
-                if (0 != deMemCmp(expected.data, actual.data, expected.size))
+                if (0 != std::memcmp(expected.data, actual.data, expected.size))
                 {
                     const size_t maxBytesLogged = 256;
                     std::ostringstream expectedData;

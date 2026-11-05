@@ -48,7 +48,6 @@
 #include "tcuImageCompare.hpp"
 #include "tcuTestLog.hpp"
 
-#include "deMemory.h"
 #include "deRandom.hpp"
 #include "deStringUtil.hpp"
 #include "deUniquePtr.hpp"
@@ -56,6 +55,7 @@
 #include <algorithm>
 #include <sstream>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -330,7 +330,7 @@ PushConstantGraphicsTestInstance::PushConstantGraphicsTestInstance(
                          m_context.getPhysicalDevice(), m_context.getDevice(), m_context.getDeviceExtensions(),
                          pipelineConstructionType)
 {
-    deMemcpy(m_pushConstantRange, pushConstantRange, sizeof(PushConstantData) * MAX_RANGE_COUNT);
+    std::memcpy(m_pushConstantRange, pushConstantRange, sizeof(PushConstantData) * MAX_RANGE_COUNT);
 }
 
 void PushConstantGraphicsTestInstance::init(void)
@@ -452,7 +452,7 @@ void PushConstantGraphicsTestInstance::init(void)
                                      m_uniformBufferAlloc->getOffset()));
 
         const tcu::Vec4 value = tcu::Vec4(1.0f, 0.0f, 0.0f, 1.0f);
-        deMemcpy(m_uniformBufferAlloc->getHostPtr(), &value, 16u);
+        std::memcpy(m_uniformBufferAlloc->getHostPtr(), &value, 16u);
         flushAlloc(vk, vkDevice, *m_uniformBufferAlloc);
 
         // create and update descriptor set
@@ -629,7 +629,7 @@ void PushConstantGraphicsTestInstance::init(void)
                                      m_vertexBufferAlloc->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
     }
 
@@ -778,7 +778,7 @@ PushConstantGraphicsDisjointInstance::PushConstantGraphicsDisjointInstance(
     : PushConstantGraphicsTestInstance(context, pipelineConstructionType, rangeCount, pushConstantRange, multipleUpdate,
                                        indexType, pushConstant2, pcUsedStage, sizeQueriedFromDevice)
 {
-    deMemcpy(m_pushConstantRange, pushConstantRange, sizeof(PushConstantData) * MAX_RANGE_COUNT);
+    std::memcpy(m_pushConstantRange, pushConstantRange, sizeof(PushConstantData) * MAX_RANGE_COUNT);
 }
 
 PushConstantGraphicsDisjointInstance::~PushConstantGraphicsDisjointInstance(void)
@@ -935,7 +935,7 @@ PushConstantGraphicsOverlapTestInstance::PushConstantGraphicsOverlapTestInstance
                                        indexType, pushConstant2, pcUsedStage)
     , m_colorData(generateColorData(256u))
 {
-    deMemcpy(m_pushConstantRange, pushConstantRange, sizeof(PushConstantData) * MAX_RANGE_COUNT);
+    std::memcpy(m_pushConstantRange, pushConstantRange, sizeof(PushConstantData) * MAX_RANGE_COUNT);
 }
 
 PushConstantGraphicsOverlapTestInstance::~PushConstantGraphicsOverlapTestInstance(void)
@@ -1081,8 +1081,8 @@ void PushConstantGraphicsOverlapTestInstance::updatePushConstants(VkCommandBuffe
                   4u * m_colorData.size());
 
         if (m_pcUsedStage & pushConstantUpdates[pushNdx].stageFlags)
-            deMemcpy(&m_referenceData.at(pushConstantUpdates[pushNdx].offset / 4u),
-                     &m_colorData.at(pushConstantUpdates[pushNdx].offset / 2u), pushConstantUpdates[pushNdx].size);
+            std::memcpy(&m_referenceData.at(pushConstantUpdates[pushNdx].offset / 4u),
+                        &m_colorData.at(pushConstantUpdates[pushNdx].offset / 2u), pushConstantUpdates[pushNdx].size);
     }
 
     m_context.getTestContext().getLog() << tcu::TestLog::EndSection;
@@ -1159,7 +1159,7 @@ PushConstantGraphicsTest::PushConstantGraphicsTest(tcu::TestContext &testContext
     , m_pcUsedStage(pcUsedStage)
     , m_sizeQueriedFromDevice(sizeQueriedFromDevice)
 {
-    deMemcpy(m_pushConstantRange, pushConstantRange, sizeof(PushConstantData) * MAX_RANGE_COUNT);
+    std::memcpy(m_pushConstantRange, pushConstantRange, sizeof(PushConstantData) * MAX_RANGE_COUNT);
 }
 
 PushConstantGraphicsTest::~PushConstantGraphicsTest(void)
@@ -2370,7 +2370,7 @@ tcu::TestStatus PushConstantComputeTestInstance::iterate(void)
 
     // verify result
     std::vector<tcu::Vec4> expectValue(8, tcu::Vec4(1.0f, 0.0f, 0.0f, 1.0f));
-    if (deMemCmp((void *)(&expectValue[0]), m_outBufferAlloc->getHostPtr(), (size_t)(sizeof(tcu::Vec4) * 8)))
+    if (std::memcmp(expectValue.data(), m_outBufferAlloc->getHostPtr(), (size_t)(sizeof(tcu::Vec4) * 8)))
     {
         return tcu::TestStatus::fail("Image mismatch");
     }
@@ -2462,7 +2462,7 @@ PushConstantLifetimeTest::PushConstantLifetimeTest(tcu::TestContext &testContext
     , m_pipelineConstructionType(pipelineConstructionType)
     , m_cmdList(cmdList)
 {
-    deMemcpy(m_pushConstantRange, pushConstantRange, sizeof(PushConstantData) * MAX_RANGE_COUNT);
+    std::memcpy(m_pushConstantRange, pushConstantRange, sizeof(PushConstantData) * MAX_RANGE_COUNT);
 }
 
 PushConstantLifetimeTest::~PushConstantLifetimeTest(void)
@@ -2551,7 +2551,7 @@ PushConstantLifetimeTestInstance::PushConstantLifetimeTestInstance(
                          {context.getInstanceInterface(), context.getDeviceInterface(), context.getPhysicalDevice(),
                           context.getDevice(), context.getDeviceExtensions(), pipelineConstructionType}}
 {
-    deMemcpy(m_pushConstantRange, pushConstantRange, sizeof(PushConstantData) * MAX_RANGE_COUNT);
+    std::memcpy(m_pushConstantRange, pushConstantRange, sizeof(PushConstantData) * MAX_RANGE_COUNT);
 }
 
 void PushConstantLifetimeTestInstance::init(void)
@@ -2813,7 +2813,7 @@ void PushConstantLifetimeTestInstance::init(void)
                                      m_vertexBufferAlloc->getOffset()));
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
     }
 
@@ -3062,7 +3062,7 @@ tcu::TestStatus PushConstantLifetimeTestInstance::verify(bool verifyGraphics, bo
 
         // verify result
         std::vector<tcu::Vec4> expectValue(8, tcu::Vec4(0.25f, 0.75f, 0.75f, 1.0f));
-        if (deMemCmp((void *)(&expectValue[0]), m_outBufferAlloc->getHostPtr(), (size_t)(sizeof(tcu::Vec4) * 8)))
+        if (std::memcmp(expectValue.data(), m_outBufferAlloc->getHostPtr(), (size_t)(sizeof(tcu::Vec4) * 8)))
             computeOk = false;
         else
             computeOk = true;

@@ -55,6 +55,7 @@
 #include <limits>
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt::wsi
 {
@@ -1168,8 +1169,8 @@ void createTestData(const TestParams &params, TestData &td)
         td.vertexBuffer      = makeBuffer(vk, device, vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
         td.vertexBufferAlloc = bindBuffer(vk, device, td.allocator, *td.vertexBuffer, MemoryRequirement::HostVisible);
 
-        deMemcpy(td.vertexBufferAlloc->getHostPtr(), dataOrNullPtr(vertices),
-                 static_cast<std::size_t>(vertexBufferSize));
+        std::memcpy(td.vertexBufferAlloc->getHostPtr(), dataOrNullPtr(vertices),
+                    static_cast<std::size_t>(vertexBufferSize));
         flushMappedMemoryRange(vk, device, td.vertexBufferAlloc->getMemory(), td.vertexBufferAlloc->getOffset(),
                                VK_WHOLE_SIZE);
 
@@ -1192,11 +1193,11 @@ void prepareVerificationBuffers(TestData &td)
     const VkDevice device     = td.device;
 
     const VerificationResults results = {};
-    deMemcpy(td.verificationBufferAlloc->getHostPtr(), &results, sizeof(results));
+    std::memcpy(td.verificationBufferAlloc->getHostPtr(), &results, sizeof(results));
     flushMappedMemoryRange(vk, device, td.verificationBufferAlloc->getMemory(), td.verificationBufferAlloc->getOffset(),
                            VK_WHOLE_SIZE);
 
-    deMemcpy(td.singleVerificationBufferAlloc->getHostPtr(), &results, sizeof(results));
+    std::memcpy(td.singleVerificationBufferAlloc->getHostPtr(), &results, sizeof(results));
     flushMappedMemoryRange(vk, device, td.singleVerificationBufferAlloc->getMemory(),
                            td.singleVerificationBufferAlloc->getOffset(), VK_WHOLE_SIZE);
 }

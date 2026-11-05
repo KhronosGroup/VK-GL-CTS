@@ -18,7 +18,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTest16BitStorageFeatures (Con
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -58,7 +58,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTest4444FormatsFeaturesEXT (C
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -96,7 +96,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTest8BitStorageFeatures (Cont
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -135,7 +135,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestASTCDecodeFeaturesEXT (Co
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -172,7 +172,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestBlendOperationAdvancedFea
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -209,7 +209,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestBufferDeviceAddressFeatur
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -248,7 +248,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestColorWriteEnableFeaturesE
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -285,7 +285,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestCustomBorderColorFeatures
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -323,7 +323,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestDepthClipEnableFeaturesEX
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -360,7 +360,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestDescriptorIndexingFeature
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -416,7 +416,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestDynamicRenderingFeatures 
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -453,7 +453,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestDynamicRenderingLocalRead
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -490,7 +490,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestExtendedDynamicState2Feat
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -529,7 +529,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestExtendedDynamicStateFeatu
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -566,7 +566,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestExternalMemorySciBufFeatu
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -604,7 +604,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestExternalMemoryScreenBuffe
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -641,7 +641,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestExternalSciSync2FeaturesN
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -681,7 +681,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestExternalSciSyncFeaturesNV
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -721,7 +721,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestFragmentShaderInterlockFe
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -760,7 +760,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestFragmentShadingRateFeatur
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -799,7 +799,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestGlobalPriorityQueryFeatur
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -836,7 +836,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestHostImageCopyFeatures (Co
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -873,7 +873,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestHostQueryResetFeatures (C
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -910,7 +910,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestImageRobustnessFeatures (
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -947,7 +947,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestImagelessFramebufferFeatu
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -984,7 +984,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestIndexTypeUint8Features (C
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1021,7 +1021,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestInlineUniformBlockFeature
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1059,7 +1059,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestLineRasterizationFeatures
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1101,7 +1101,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestMaintenance4Features (Con
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1138,7 +1138,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestMaintenance5Features (Con
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1175,7 +1175,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestMaintenance6Features (Con
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1212,7 +1212,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestMultiviewFeatures (Contex
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1251,7 +1251,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestPerformanceQueryFeaturesK
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1289,7 +1289,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestPipelineCreationCacheCont
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1326,7 +1326,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestPipelineProtectedAccessFe
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1363,7 +1363,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestPipelineRobustnessFeature
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1400,7 +1400,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestPrivateDataFeatures (Cont
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1437,7 +1437,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestProtectedMemoryFeatures (
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1474,7 +1474,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestRobustness2FeaturesKHR (C
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1513,7 +1513,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestSamplerYcbcrConversionFea
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1550,7 +1550,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestScalarBlockLayoutFeatures
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1587,7 +1587,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestSeparateDepthStencilLayou
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1624,7 +1624,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestShaderAtomicFloatFeatures
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1672,7 +1672,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestShaderAtomicInt64Features
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1710,7 +1710,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestShaderClockFeaturesKHR (C
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1748,7 +1748,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestShaderDemoteToHelperInvoc
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1785,7 +1785,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestShaderDrawParametersFeatu
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1822,7 +1822,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestShaderExpectAssumeFeature
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1859,7 +1859,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestShaderFloat16Int8Features
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1897,7 +1897,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestShaderFloatControls2Featu
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1934,7 +1934,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestShaderImageAtomicInt64Fea
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -1972,7 +1972,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestShaderIntegerDotProductFe
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2009,7 +2009,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestShaderSubgroupExtendedTyp
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2046,7 +2046,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestShaderSubgroupRotateFeatu
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2084,7 +2084,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestShaderTerminateInvocation
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2121,7 +2121,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestSubgroupSizeControlFeatur
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2159,7 +2159,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestSynchronization2Features 
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2196,7 +2196,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestTexelBufferAlignmentFeatu
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2233,7 +2233,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestTextureCompressionASTCHDR
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2270,7 +2270,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestTimelineSemaphoreFeatures
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2307,7 +2307,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestUniformBufferStandardLayo
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2344,7 +2344,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestVariablePointersFeatures 
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2382,7 +2382,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestVertexAttributeDivisorFea
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2420,7 +2420,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestVertexInputDynamicStateFe
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2457,7 +2457,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestVulkan11Features (Context
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2505,7 +2505,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestVulkan12Features (Context
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2588,7 +2588,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestVulkan13Features (Context
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2639,7 +2639,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestVulkan14Features (Context
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2696,7 +2696,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestVulkanMemoryModelFeatures
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2735,7 +2735,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestVulkanSC10Features (Conte
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2772,7 +2772,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestYcbcr2Plane444FormatsFeat
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2809,7 +2809,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestYcbcrImageArraysFeaturesE
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();
@@ -2846,7 +2846,7 @@ tcu::TestStatus createDeviceWithUnsupportedFeaturesTestZeroInitializeWorkgroupMe
     int                                        numErrors = 0;
 
     VkPhysicalDeviceFeatures emptyDeviceFeatures;
-    deMemset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
+    std::memset(&emptyDeviceFeatures, 0, sizeof(emptyDeviceFeatures));
 
     // Only non-core extensions will be used when creating the device.
     const auto& extensionNames = context.getDeviceCreationExtensions();

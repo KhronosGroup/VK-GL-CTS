@@ -38,6 +38,7 @@
 #include "vktTextureTestUtil.hpp"
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -474,13 +475,13 @@ Compressed3DTestInstance::Compressed3DTestInstance(Context &context, const Param
             context.requireDeviceFunctionality("VK_EXT_texture_compression_astc_3d");
 
             VkPhysicalDeviceTextureCompressionASTC3DFeaturesEXT astc_3d_features;
-            deMemset(&astc_3d_features, 0, sizeof(astc_3d_features));
+            std::memset(&astc_3d_features, 0, sizeof(astc_3d_features));
             astc_3d_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TEXTURE_COMPRESSION_ASTC_3D_FEATURES_EXT;
             astc_3d_features.pNext = nullptr;
             astc_3d_features.textureCompressionASTC_3D = VK_FALSE;
 
             VkPhysicalDeviceFeatures2 features2;
-            deMemset(&features2, 0, sizeof(features2));
+            std::memset(&features2, 0, sizeof(features2));
             features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
             features2.pNext = &astc_3d_features;
             context.getInstanceInterface().getPhysicalDeviceFeatures2(context.getPhysicalDevice(), &features2);

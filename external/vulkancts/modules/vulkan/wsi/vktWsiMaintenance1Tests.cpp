@@ -43,6 +43,7 @@
 #include "tcuResultCollector.hpp"
 
 #include <set>
+#include <cstring>
 
 #if (DE_OS == DE_OS_WIN32)
 #define NOMINMAX
@@ -160,7 +161,7 @@ CustomInstance createInstanceWithWsi(Context &context, const Extensions &support
 VkPhysicalDeviceFeatures getDeviceFeaturesForWsi(void)
 {
     VkPhysicalDeviceFeatures features;
-    deMemset(&features, 0, sizeof(features));
+    std::memset(&features, 0, sizeof(features));
     return features;
 }
 
@@ -608,7 +609,7 @@ Move<VkBuffer> createBufferAndBindMemory(const DeviceHelper &devHelper, vk::Allo
     // Upload color to buffer.  Assuming RGBA, but surface format could be different, such as BGRA.  For the purposes of the test, that doesn't matter.
     const uint32_t color32 = color.x() | color.y() << 8 | color.z() << 16 | color.w() << 24;
     std::vector<uint32_t> colors(count, color32);
-    deMemcpy((*pAlloc)->getHostPtr(), colors.data(), colors.size() * sizeof(colors[0]));
+    std::memcpy((*pAlloc)->getHostPtr(), colors.data(), colors.size() * sizeof(colors[0]));
     flushAlloc(vkd, device, **pAlloc);
 
     return buffer;

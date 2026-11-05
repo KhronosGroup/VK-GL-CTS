@@ -30,6 +30,7 @@
 #include "vkQueryUtil.hpp"
 #include "vktCustomInstancesDevices.hpp"
 #include "tcuCommandLine.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -219,7 +220,7 @@ tcu::TestStatus ShaderObjectExtensionVersionInstance::iterate(void)
     vk::VkPhysicalDeviceShaderObjectPropertiesEXT shaderObjectProperties = vk::initVulkanStructure();
 
     vk::VkPhysicalDeviceProperties properties;
-    deMemset(&properties, 0, sizeof(vk::VkPhysicalDeviceProperties));
+    std::memset(&properties, 0, sizeof(vk::VkPhysicalDeviceProperties));
     vk::VkPhysicalDeviceProperties2 properties2 = {
         vk::VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, // VkStructureType                    sType
         &shaderObjectProperties,                            // const void*                        pNext

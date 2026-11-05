@@ -41,6 +41,7 @@
 #include "vkDeviceUtil.hpp"
 #include "tcuCommandLine.hpp"
 #include "deRandom.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -124,7 +125,7 @@ void copyAndFlush(const vk::DeviceInterface &vkd, vk::VkDevice device, vk::Buffe
     auto &alloc = buffer.getAllocation();
     auto dst    = reinterpret_cast<char *>(alloc.getHostPtr());
 
-    deMemcpy(dst + offset, src, size);
+    std::memcpy(dst + offset, src, size);
     vk::flushAlloc(vkd, device, alloc);
 }
 

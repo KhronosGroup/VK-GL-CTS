@@ -34,6 +34,7 @@
 #include "vkMemUtil.hpp"
 #include <functional>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -63,7 +64,7 @@ static CustomDevice createPostmortemDevice(Context &context, const InstanceWrapp
     VkPhysicalDeviceFeatures2 features2                                 = initVulkanStructure();
     const auto addFeatures                                              = makeStructChainAdder(&features2);
 
-    deMemset(&features2.features, 0, sizeof(VkPhysicalDeviceFeatures));
+    std::memset(&features2.features, 0, sizeof(VkPhysicalDeviceFeatures));
     if (context.getDeviceFeatures().pipelineStatisticsQuery)
         features2.features.pipelineStatisticsQuery = 1;
 

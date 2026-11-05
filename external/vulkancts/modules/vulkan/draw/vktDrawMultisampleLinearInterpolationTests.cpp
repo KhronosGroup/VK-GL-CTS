@@ -29,6 +29,7 @@
 #include "vkCmdUtil.hpp"
 #include "vkTypeUtil.hpp"
 #include "vktTestGroupUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -263,7 +264,7 @@ tcu::TestStatus MultisampleLinearInterpolationTestInstance::iterate(void)
                                        m_context.getDefaultAllocator(), MemoryRequirement::HostVisible);
             uint8_t *ptr = static_cast<uint8_t *>(vertexBuffer->getBoundMemory().getHostPtr());
 
-            deMemcpy(ptr, vertices, static_cast<size_t>(dataSize));
+            std::memcpy(ptr, vertices, static_cast<size_t>(dataSize));
             flushMappedMemoryRange(vk, device, vertexBuffer->getBoundMemory().getMemory(),
                                    vertexBuffer->getBoundMemory().getOffset(), VK_WHOLE_SIZE);
         }

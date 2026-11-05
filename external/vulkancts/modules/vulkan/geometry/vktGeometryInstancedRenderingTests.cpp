@@ -42,6 +42,7 @@
 
 #include "deRandom.hpp"
 #include "deMath.h"
+#include <cstring>
 
 namespace vkt
 {
@@ -180,7 +181,7 @@ void draw(Context &context, const UVec2 &renderSize, const VkFormat colorFormat,
 
     // Initialize vertex data
     {
-        deMemcpy(vertexBufferAlloc->getHostPtr(), &perInstanceAttribute[0], (size_t)vertexBufferSize);
+        std::memcpy(vertexBufferAlloc->getHostPtr(), &perInstanceAttribute[0], (size_t)vertexBufferSize);
         flushAlloc(vk, device, *vertexBufferAlloc);
     }
 

@@ -40,6 +40,7 @@
 #include <iomanip>
 #include <limits>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -132,7 +133,7 @@ bool isValueWithinBuffer(const void *buffer, VkDeviceSize bufferSize, const void
 
     for (VkDeviceSize i = 0; i <= (bufferSize - valueSizeInBytes); i++)
     {
-        if (!deMemCmp(&byteBuffer[i], valuePtr, valueSizeInBytes))
+        if (!std::memcmp(&byteBuffer[i], valuePtr, valueSizeInBytes))
             return true;
     }
 
@@ -154,7 +155,7 @@ bool verifyVec4IntegerValues(const void *vecPtr)
     const T Tmax  = std::numeric_limits<T>::max();
 
     T values[4];
-    deMemcpy(values, vecPtr, 4 * sizeof(T));
+    std::memcpy(values, vecPtr, 4 * sizeof(T));
     return (values[0] == Tzero && values[1] == Tzero && values[2] == Tzero &&
             (values[3] == Tzero || values[3] == Tone || values[3] == Tmax));
 }

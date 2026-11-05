@@ -42,6 +42,7 @@
 #include "vkImageUtil.hpp"
 
 #include "vktVideoClipInfo.hpp"
+#include <cstring>
 
 #ifdef DE_BUILD_VIDEO
 #include "vktVideoBaseDecodeUtils.hpp"
@@ -1171,7 +1172,7 @@ DownloadedFrame getDecodedImage(DeviceContext &devctx, VkImageLayout originalLay
             else
             {
                 DE_ASSERT(bitDepth == 8);
-                deMemcpy(downloadedFrame.luma.data(), planeBuffers[0]->getAllocation().getHostPtr(), planeSize);
+                std::memcpy(downloadedFrame.luma.data(), planeBuffers[0]->getAllocation().getHostPtr(), planeSize);
             }
         }
         if (planarDescription.numPlanes == 2)
@@ -1224,13 +1225,13 @@ DownloadedFrame getDecodedImage(DeviceContext &devctx, VkImageLayout originalLay
 
             VkDeviceSize cbPlaneSize = width * height * planarDescription.planes[1].elementSizeBytes;
             downloadedFrame.cb.resize(cbPlaneSize);
-            deMemcpy(downloadedFrame.cb.data(), planeBuffers[1]->getAllocation().getHostPtr(),
-                     downloadedFrame.cb.size());
+            std::memcpy(downloadedFrame.cb.data(), planeBuffers[1]->getAllocation().getHostPtr(),
+                        downloadedFrame.cb.size());
 
             invalidateMappedMemoryRange(vkd, device, planeBuffers[2]->getAllocation().getMemory(), 0u, VK_WHOLE_SIZE);
             downloadedFrame.cr.resize(cbPlaneSize);
-            deMemcpy(downloadedFrame.cr.data(), planeBuffers[2]->getAllocation().getHostPtr(),
-                     downloadedFrame.cr.size());
+            std::memcpy(downloadedFrame.cr.data(), planeBuffers[2]->getAllocation().getHostPtr(),
+                        downloadedFrame.cr.size());
         }
     }
 

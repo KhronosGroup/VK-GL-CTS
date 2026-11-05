@@ -44,6 +44,7 @@
 #include "tcuImageCompare.hpp"
 
 #include "vkRayTracingUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -538,7 +539,7 @@ void GraphicsConfiguration::initConfiguration(Context &context, TestParams &test
     VK_CHECK(vkd.bindBufferMemory(device, *vertexBuffer, vertexAlloc->getMemory(), vertexAlloc->getOffset()));
 
     // Upload vertex data
-    deMemcpy(vertexAlloc->getHostPtr(), vertices.data(), vertices.size() * sizeof(tcu::Vec3));
+    std::memcpy(vertexAlloc->getHostPtr(), vertices.data(), vertices.size() * sizeof(tcu::Vec3));
     flushAlloc(vkd, device, *vertexAlloc);
 }
 

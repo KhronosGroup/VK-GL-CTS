@@ -41,6 +41,7 @@
 #include <sstream>
 #include <vector>
 #include <iostream>
+#include <cstring>
 
 namespace vkt
 {
@@ -360,7 +361,7 @@ tcu::TestStatus PositionFetchInstance::iterate(void)
     }
 
     const auto originsBufferSizeSz = static_cast<size_t>(originsBufferSize);
-    deMemcpy(originsBufferData, origins.data(), originsBufferSizeSz);
+    std::memcpy(originsBufferData, origins.data(), originsBufferSizeSz);
     flushAlloc(vkd, device, originsBufferAlloc);
 
     // Storage buffer for output modes
@@ -371,7 +372,7 @@ tcu::TestStatus PositionFetchInstance::iterate(void)
                                            MemoryRequirement::HostVisible);
     auto &outputPositionsBufferAlloc = outputPositionsBuffer.getAllocation();
     void *outputPositionsBufferData  = outputPositionsBufferAlloc.getHostPtr();
-    deMemset(outputPositionsBufferData, 0xFF, static_cast<size_t>(outputPositionsBufferSize));
+    std::memset(outputPositionsBufferData, 0xFF, static_cast<size_t>(outputPositionsBufferSize));
     flushAlloc(vkd, device, outputPositionsBufferAlloc);
 
     // Descriptor set layout.
@@ -493,7 +494,7 @@ tcu::TestStatus PositionFetchInstance::iterate(void)
 
     invalidateAlloc(vkd, device, outputPositionsBufferAlloc);
     DE_ASSERT(de::dataSize(outputData) == outputPositionsBufferSizeSz);
-    deMemcpy(outputData.data(), outputPositionsBufferData, outputPositionsBufferSizeSz);
+    std::memcpy(outputData.data(), outputPositionsBufferData, outputPositionsBufferSizeSz);
 
     for (size_t i = 0; i < outputData.size(); ++i)
     {

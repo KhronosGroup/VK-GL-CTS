@@ -46,6 +46,7 @@
 #include <array>
 #include <vector>
 #include <iterator>
+#include <cstring>
 
 namespace vkt
 {
@@ -148,7 +149,7 @@ InvertedDepthRangesTestInstance::InvertedDepthRangesTestInstance(Context &contex
             Buffer::createAndAlloc(vk, device, BufferCreateInfo(dataSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT), alloc,
                                    MemoryRequirement::HostVisible);
 
-        deMemcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), kVertices.data(), static_cast<size_t>(dataSize));
+        std::memcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), kVertices.data(), static_cast<size_t>(dataSize));
         flushMappedMemoryRange(vk, device, m_vertexBuffer->getBoundMemory().getMemory(),
                                m_vertexBuffer->getBoundMemory().getOffset(), VK_WHOLE_SIZE);
     }

@@ -798,7 +798,7 @@ UnusedAttachmentTestInstance::UnusedAttachmentTestInstance(Context &context, con
         };
 
         VkPipelineColorBlendAttachmentState colorBlendAttachmentState;
-        deMemset(&colorBlendAttachmentState, 0x00, sizeof(VkPipelineColorBlendAttachmentState));
+        std::memset(&colorBlendAttachmentState, 0x00, sizeof(VkPipelineColorBlendAttachmentState));
         colorBlendAttachmentState.colorWriteMask = 0xF;
 
         uint32_t colorAttachmentsCount = (*m_renderPass == VK_NULL_HANDLE) ? 3u : 1u;
@@ -906,7 +906,7 @@ UnusedAttachmentTestInstance::UnusedAttachmentTestInstance(Context &context, con
                                      m_vertexBufferAlloc->getOffset()));
 
         // Upload vertex data
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
     }
 

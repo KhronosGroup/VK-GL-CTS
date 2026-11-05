@@ -51,6 +51,7 @@
 #include "tcuImageCompare.hpp"
 #include "tcuTextureUtil.hpp"
 #include "tcuVectorUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -730,10 +731,10 @@ tcu::TestStatus PipelineLibraryInterpolateAtSampleTestInstance::iterate(void)
     void *indexBufferGPLData         = indexBufferGPLAlloc.getHostPtr();
     void *valuesBufferGPLData        = valuesBufferGPLAlloc.getHostPtr();
 
-    deMemset(indexBufferMonolithicData, 0, sizeof(uint32_t));
-    deMemset(valuesBufferMonolithicData, 0, sizeof(ValueBuffer));
-    deMemset(indexBufferGPLData, 0, sizeof(uint32_t));
-    deMemset(valuesBufferGPLData, 0, sizeof(ValueBuffer));
+    std::memset(indexBufferMonolithicData, 0, sizeof(uint32_t));
+    std::memset(valuesBufferMonolithicData, 0, sizeof(ValueBuffer));
+    std::memset(indexBufferGPLData, 0, sizeof(uint32_t));
+    std::memset(valuesBufferGPLData, 0, sizeof(ValueBuffer));
 
     flushAlloc(vkd, device, indexBufferMonolithicAlloc);
     flushAlloc(vkd, device, valuesBufferMonolithicAlloc);
@@ -1450,7 +1451,7 @@ tcu::TestStatus varyingSamplesFragTest(Context &context, VaryingSamplesFragParam
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vbAlloc); // strictly speaking, not needed.
 
     // Storage buffers used in the fragment shader: atomic buffer and positions buffer.
@@ -1766,10 +1767,10 @@ tcu::TestStatus varyingSamplesFragTest(Context &context, VaryingSamplesFragParam
         invocationCount = 0;
         std::fill(begin(samplePositions), end(samplePositions), tcu::Vec2(0.0f, 0.0f));
 
-        deMemcpy(abData, &invocationCount, sizeof(invocationCount));
+        std::memcpy(abData, &invocationCount, sizeof(invocationCount));
         flushAlloc(ctx.vkd, ctx.device, abAlloc);
 
-        deMemcpy(pbData, de::dataOrNull(samplePositions), de::dataSize(samplePositions));
+        std::memcpy(pbData, de::dataOrNull(samplePositions), de::dataSize(samplePositions));
         flushAlloc(ctx.vkd, ctx.device, pbAlloc);
 
         CommandPoolWithBuffer cmd(ctx.vkd, ctx.device, ctx.qfIndex);
@@ -1797,7 +1798,7 @@ tcu::TestStatus varyingSamplesFragTest(Context &context, VaryingSamplesFragParam
         invalidateAlloc(ctx.vkd, ctx.device, abAlloc);
         invalidateAlloc(ctx.vkd, ctx.device, pbAlloc);
 
-        deMemcpy(&invocationCount, abData, sizeof(invocationCount));
+        std::memcpy(&invocationCount, abData, sizeof(invocationCount));
         if (invocationCount <= 0 || invocationCount > sampleCount)
         {
             const auto prefix = (multiSample ? "[MultiSample]" : "[Single-Sample]");
@@ -1811,7 +1812,7 @@ tcu::TestStatus varyingSamplesFragTest(Context &context, VaryingSamplesFragParam
         DE_ASSERT(itr != locationsByCount.end());
         const auto expectedLocations = itr->second;
 
-        deMemcpy(de::dataOrNull(samplePositions), pbData, de::dataSize(samplePositions));
+        std::memcpy(de::dataOrNull(samplePositions), pbData, de::dataSize(samplePositions));
         for (int32_t invocationIdx = 0; invocationIdx < invocationCount; ++invocationIdx)
         {
             DE_ASSERT(expectedLocations->size() == static_cast<size_t>(vkSampleCount));

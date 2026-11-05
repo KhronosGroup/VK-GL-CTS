@@ -108,6 +108,7 @@
 #include <utility>
 #include <stack>
 #include <cassert>
+#include <cstring>
 
 namespace vkt
 {
@@ -12211,7 +12212,7 @@ BufferSp makeBitcastTypedBuffer(const vector<uint64_t> &rawValues)
 {
     vector<T> values(rawValues.size());
     for (size_t i = 0; i < rawValues.size(); ++i)
-        deMemcpy(&values[i], &rawValues[i], sizeof(T));
+        std::memcpy(&values[i], &rawValues[i], sizeof(T));
     return BufferSp(new Buffer<T>(values));
 }
 
@@ -17914,9 +17915,9 @@ struct fp16Transpose : public fp16MatrixBase
             for (size_t colNdx = 0; colNdx < cols; ++colNdx)
                 output[rowNdx * alignedCols + colNdx] = in[0][colNdx * alignedRows + rowNdx];
 
-        deMemcpy(out, &output[0], sizeof(deFloat16) * output.size());
-        deMemcpy(min, &output[0], sizeof(deFloat16) * output.size());
-        deMemcpy(max, &output[0], sizeof(deFloat16) * output.size());
+        std::memcpy(out, &output[0], sizeof(deFloat16) * output.size());
+        std::memcpy(min, &output[0], sizeof(deFloat16) * output.size());
+        std::memcpy(max, &output[0], sizeof(deFloat16) * output.size());
 
         return true;
     }

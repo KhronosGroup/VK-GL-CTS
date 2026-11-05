@@ -44,6 +44,7 @@
 #include <algorithm>
 #include <iterator>
 #include <iomanip>
+#include <cstring>
 
 namespace vkt
 {
@@ -262,7 +263,7 @@ public:
     static VkClearValue getClearValue(void)
     {
         VkClearValue clearValue;
-        deMemset(&clearValue, 0, sizeof(clearValue));
+        std::memset(&clearValue, 0, sizeof(clearValue));
         return clearValue;
     }
 

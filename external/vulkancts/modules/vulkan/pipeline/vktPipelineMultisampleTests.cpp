@@ -57,7 +57,6 @@
 #include "deUniquePtr.hpp"
 #include "deSharedPtr.hpp"
 #include "deStringUtil.hpp"
-#include "deMemory.h"
 
 #include <sstream>
 #include <vector>
@@ -68,6 +67,7 @@
 #include <array>
 #include <utility>
 #include <cmath>
+#include <cstring>
 
 namespace vkt
 {
@@ -5302,18 +5302,18 @@ void MultisampleRenderer::initialize(Context &context, const uint32_t numTopolog
                 for (size_t i = 0; i < vertices.size(); i++)
                     vertices[i].color.w() = 0.0f;
 
-                deMemcpy(pDst, &vertices[0], vertices.size() * sizeof(Vertex4RGBA));
+                std::memcpy(pDst, &vertices[0], vertices.size() * sizeof(Vertex4RGBA));
 
                 pDst += vertices.size();
 
                 // The second draw uses original vertices which are pure red.
-                deMemcpy(pDst, &pVertices[0][0], pVertices[0].size() * sizeof(Vertex4RGBA));
+                std::memcpy(pDst, &pVertices[0][0], pVertices[0].size() * sizeof(Vertex4RGBA));
             }
             else
             {
                 for (uint32_t i = 0u; i < numTopologies; ++i)
                 {
-                    deMemcpy(pDst, &pVertices[i][0], pVertices[i].size() * sizeof(Vertex4RGBA));
+                    std::memcpy(pDst, &pVertices[i][0], pVertices[i].size() * sizeof(Vertex4RGBA));
                     pDst += pVertices[i].size();
                 }
             }
@@ -5855,7 +5855,7 @@ void zeroOutAndFlush(const vk::DeviceInterface &vkd, vk::VkDevice device, vk::Bu
                      vk::VkDeviceSize size)
 {
     auto &alloc = buffer.getAllocation();
-    deMemset(alloc.getHostPtr(), 0, static_cast<size_t>(size));
+    std::memset(alloc.getHostPtr(), 0, static_cast<size_t>(size));
     vk::flushAlloc(vkd, device, alloc);
 }
 
@@ -6192,7 +6192,7 @@ tcu::TestStatus VariableRateTestInstance::iterate(void)
     vk::BufferWithMemory vertexBuffer{vkd, device, allocator, vertexBufferCreateInfo, MemoryRequirement::HostVisible};
     auto &vertexAlloc = vertexBuffer.getAllocation();
 
-    deMemcpy(vertexAlloc.getHostPtr(), vertices.data(), vertexBufferSize);
+    std::memcpy(vertexAlloc.getHostPtr(), vertices.data(), vertexBufferSize);
     vk::flushAlloc(vkd, device, vertexAlloc);
 
     for (size_t i = 0; i < referenceBuffers.size(); ++i)
@@ -6320,7 +6320,7 @@ tcu::TestStatus VariableRateTestInstance::iterate(void)
 
 #ifdef LOG_BUFFER_CONTENTS
         std::vector<int32_t> bufferValues(bufferNumElements[i]);
-        deMemcpy(bufferValues.data(), alloc.getHostPtr(), bufferSizes[i]);
+        std::memcpy(bufferValues.data(), alloc.getHostPtr(), bufferSizes[i]);
 
         std::ostringstream msg;
         for (const auto value : bufferValues)
@@ -6338,7 +6338,7 @@ tcu::TestStatus VariableRateTestInstance::iterate(void)
 
 #ifdef LOG_BUFFER_CONTENTS
         std::vector<int32_t> bufferValues(bufferNumElements[i]);
-        deMemcpy(bufferValues.data(), alloc.getHostPtr(), bufferSizes[i]);
+        std::memcpy(bufferValues.data(), alloc.getHostPtr(), bufferSizes[i]);
 
         std::ostringstream msg;
         for (const auto value : bufferValues)
@@ -6347,8 +6347,8 @@ tcu::TestStatus VariableRateTestInstance::iterate(void)
             << tcu::TestLog::EndMessage;
 #endif
 
-        if (deMemCmp(alloc.getHostPtr(), referenceBuffers[i]->getAllocation().getHostPtr(),
-                     static_cast<size_t>(bufferSizes[i])) != 0)
+        if (std::memcmp(alloc.getHostPtr(), referenceBuffers[i]->getAllocation().getHostPtr(),
+                        static_cast<size_t>(bufferSizes[i])) != 0)
             return tcu::TestStatus::fail("Buffer mismatch in output buffer " + de::toString(i));
     }
 
@@ -7256,7 +7256,7 @@ tcu::TestStatus SampleRateAlphaToCoverageInstance::iterate(void)
     {
         auto &alloc   = coverageBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, de::dataOrNull(coverage), de::dataSize(coverage));
+        std::memcpy(dataPtr, de::dataOrNull(coverage), de::dataSize(coverage));
         flushAlloc(ctx.vkd, ctx.device, alloc);
     }
 

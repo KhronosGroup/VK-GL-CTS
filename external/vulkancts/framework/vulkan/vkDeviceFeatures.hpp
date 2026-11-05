@@ -29,8 +29,8 @@
 #include <utility>
 #include <vector>
 
-#include "deMemory.h"
 #include "vkDefs.hpp"
+#include <cstring>
 
 namespace vk
 {
@@ -187,7 +187,7 @@ class FeatureStructWrapper : public FeatureStructWrapperBase
 public:
     FeatureStructWrapper(const FeatureDesc &featureDesc) : m_featureDesc(featureDesc)
     {
-        deMemset(&m_featureType, 0, sizeof(m_featureType));
+        std::memset(&m_featureType, 0, sizeof(m_featureType));
         m_featureType.sType = featureDesc.sType;
     }
 

@@ -47,6 +47,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <cstring>
 
 namespace vkt
 {
@@ -788,7 +789,7 @@ MovePtr<BufferWithMemory> FragmentShadingBarycentricDataTestInstance::createVert
     Allocation &vertexBufferAlloc = vertexBuffer->getAllocation();
 
     // Initialize vertex data
-    deMemcpy(vertexBufferAlloc.getHostPtr(), vertices.data(), (size_t)vertexBufferSize);
+    std::memcpy(vertexBufferAlloc.getHostPtr(), vertices.data(), (size_t)vertexBufferSize);
     flushAlloc(vkd, device, vertexBufferAlloc);
 
     return vertexBuffer;
@@ -1280,7 +1281,7 @@ MovePtr<BufferWithMemory> FragmentShadingBarycentricWeightTestInstance::createVe
     Allocation &vertexBufferAlloc = vertexBuffer->getAllocation();
 
     // Initialize vertex data
-    deMemcpy(vertexBufferAlloc.getHostPtr(), vertices.data(), (size_t)vertexBufferSize);
+    std::memcpy(vertexBufferAlloc.getHostPtr(), vertices.data(), (size_t)vertexBufferSize);
     flushAlloc(vkd, device, vertexBufferAlloc);
 
     return vertexBuffer;
@@ -1544,7 +1545,7 @@ void FragmentShadingBarycentricTestCase::checkSupport(Context &context) const
         (m_testParams.dataType == glu::TYPE_DOUBLE_VEC3) || (m_testParams.dataType == glu::TYPE_DOUBLE_VEC4))
     {
         VkPhysicalDeviceFeatures2 features2;
-        deMemset(&features2, 0, sizeof(features2));
+        std::memset(&features2, 0, sizeof(features2));
         features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         features2.pNext = nullptr;
         vki.getPhysicalDeviceFeatures2(physicalDevice, &features2);

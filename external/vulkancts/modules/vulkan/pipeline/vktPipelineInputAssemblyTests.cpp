@@ -43,7 +43,6 @@
 #include "vkBuilderUtil.hpp"
 #include "tcuImageCompare.hpp"
 #include "deMath.h"
-#include "deMemory.h"
 #include "deRandom.hpp"
 #include "deStringUtil.hpp"
 #include "deUniquePtr.hpp"
@@ -53,6 +52,7 @@
 #include <string>
 #include <vector>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -1422,7 +1422,7 @@ InputAssemblyInstance::InputAssemblyInstance(Context &context, PipelineConstruct
         // Load vertices into index buffer
         if (m_indexType == VK_INDEX_TYPE_UINT32)
         {
-            deMemcpy(m_indexBufferAlloc->getHostPtr(), m_indices.data(), m_indices.size() * sizeof(uint32_t));
+            std::memcpy(m_indexBufferAlloc->getHostPtr(), m_indices.data(), m_indices.size() * sizeof(uint32_t));
         }
         else if (m_indexType == VK_INDEX_TYPE_UINT8_EXT)
         {
@@ -1434,7 +1434,7 @@ InputAssemblyInstance::InputAssemblyInstance(Context &context, PipelineConstruct
         }
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
 
         flushAlloc(vk, vkDevice, *m_indexBufferAlloc);
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);

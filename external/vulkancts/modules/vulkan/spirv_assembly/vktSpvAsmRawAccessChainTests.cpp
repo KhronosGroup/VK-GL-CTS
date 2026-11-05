@@ -37,6 +37,7 @@
 #include <string>
 #include <vector>
 #include <set>
+#include <cstring>
 
 namespace vkt
 {
@@ -298,8 +299,8 @@ tcu::TestStatus SpvAsmRawAccessChainInstance::iterate(void)
         vkdi, device, allocator, m_spec.inputData.size(), &inputAlloc, m_spec.usesPhysicalBuffers));
     Unique<VkBuffer> outputBuffer = Unique<VkBuffer>(createBufferAndBindMemory(
         vkdi, device, allocator, m_spec.outputData.size(), &outputAlloc, m_spec.usesPhysicalBuffers));
-    deMemcpy(inputAlloc->getHostPtr(), m_spec.inputData.data(), m_spec.inputData.size());
-    deMemcpy(outputAlloc->getHostPtr(), m_spec.outputData.data(), m_spec.outputData.size());
+    std::memcpy(inputAlloc->getHostPtr(), m_spec.inputData.data(), m_spec.inputData.size());
+    std::memcpy(outputAlloc->getHostPtr(), m_spec.outputData.data(), m_spec.outputData.size());
 
     // Query memory addresses
     const VkBufferDeviceAddressInfo inputBufferDeviceAddressInfo = {
@@ -399,7 +400,7 @@ tcu::TestStatus SpvAsmRawAccessChainInstance::iterate(void)
     submitCommandsAndWait(vkdi, device, queue, *cmdBuffer);
     m_context.resetCommandPoolForVKSC(device, *cmdPool);
 
-    if (deMemCmp(outputAlloc->getHostPtr(), m_spec.expectedOutput.data(), m_spec.expectedOutput.size()) != 0)
+    if (std::memcmp(outputAlloc->getHostPtr(), m_spec.expectedOutput.data(), m_spec.expectedOutput.size()) != 0)
     {
         const size_t errorsMax     = 16u;
         const uint8_t *ptrHost     = static_cast<const uint8_t *>(outputAlloc->getHostPtr());
@@ -509,7 +510,7 @@ template <typename T>
 vector<uint8_t> castVector(const vector<T> &input)
 {
     vector<uint8_t> result(input.size() * sizeof(T));
-    deMemcpy(result.data(), input.data(), result.size());
+    std::memcpy(result.data(), input.data(), result.size());
     return result;
 }
 

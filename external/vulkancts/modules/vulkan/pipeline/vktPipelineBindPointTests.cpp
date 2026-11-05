@@ -43,6 +43,7 @@
 #include <sstream>
 #include <type_traits>
 #include <utility>
+#include <cstring>
 
 namespace vkt
 {
@@ -308,7 +309,7 @@ void zeroOutAndFlush(const DeviceInterface &vkd, VkDevice device, BufferWithMemo
     auto &alloc   = buffer.getAllocation();
     void *hostPtr = alloc.getHostPtr();
 
-    deMemset(hostPtr, 0, static_cast<size_t>(bufferSize));
+    std::memset(hostPtr, 0, static_cast<size_t>(bufferSize));
     flushAlloc(vkd, device, alloc);
 }
 
@@ -380,7 +381,7 @@ void verifyBufferContents(const DeviceInterface &vkd, VkDevice device, const Buf
     uint32_t data;
 
     invalidateAlloc(vkd, device, bufferAlloc);
-    deMemcpy(&data, dataPtr, sizeof(data));
+    std::memcpy(&data, dataPtr, sizeof(data));
 
     if (data != expected)
     {

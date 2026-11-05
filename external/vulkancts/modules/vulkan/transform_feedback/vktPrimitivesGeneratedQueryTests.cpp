@@ -41,6 +41,7 @@
 #include <functional>
 #include <map>
 #include <set>
+#include <cstring>
 
 namespace vkt
 {
@@ -765,12 +766,12 @@ tcu::TestStatus PrimitivesGeneratedQueryTestInstance::iterate(void)
     if (m_parameters.queryReadType == QUERY_READ_TYPE_COPY)
     {
         invalidateAlloc(vk, device, *pgqResultsBufferAlloc);
-        deMemcpy(pgqResults.data(), pgqResultsBufferAlloc->getHostPtr(), pgqResults.size());
+        std::memcpy(pgqResults.data(), pgqResultsBufferAlloc->getHostPtr(), pgqResults.size());
 
         if (m_parameters.transformFeedback)
         {
             invalidateAlloc(vk, device, *xfbResultsBufferAlloc);
-            deMemcpy(xfbResults.data(), xfbResultsBufferAlloc->getHostPtr(), xfbResults.size());
+            std::memcpy(xfbResults.data(), xfbResultsBufferAlloc->getHostPtr(), xfbResults.size());
         }
     }
 

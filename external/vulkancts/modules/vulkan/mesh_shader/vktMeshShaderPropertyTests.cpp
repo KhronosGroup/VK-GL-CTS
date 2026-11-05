@@ -40,6 +40,7 @@
 #include <string>
 #include <map>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -153,7 +154,7 @@ tcu::TestStatus MeshShaderPropertyInstance::iterate()
     void *storageBufferDataPtr       = storageBufferAlloc.getHostPtr();
     const auto storageBufferDescInfo = makeDescriptorBufferInfo(storageBuffer.get(), 0ull, storageBufferSize);
 
-    deMemset(storageBufferDataPtr, 0xFF, static_cast<size_t>(storageBufferSize));
+    std::memset(storageBufferDataPtr, 0xFF, static_cast<size_t>(storageBufferSize));
     flushAlloc(vkd, device, storageBufferAlloc);
 
     // Descriptor pool.
@@ -219,7 +220,7 @@ tcu::TestStatus MeshShaderPropertyInstance::iterate()
     invalidateAlloc(vkd, device, storageBufferAlloc);
 
     std::vector<uint32_t> bufferData(m_params.bufferElements);
-    deMemcpy(bufferData.data(), storageBufferDataPtr, de::dataSize(bufferData));
+    std::memcpy(bufferData.data(), storageBufferDataPtr, de::dataSize(bufferData));
 
     for (size_t idx = 0u; idx < bufferData.size(); ++idx)
     {

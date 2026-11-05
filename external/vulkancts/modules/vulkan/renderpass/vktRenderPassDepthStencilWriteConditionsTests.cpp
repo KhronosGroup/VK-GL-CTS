@@ -35,6 +35,7 @@
 #include "vktTestCaseUtil.hpp"
 
 #include <string>
+#include <cstring>
 
 using namespace vk;
 
@@ -186,7 +187,7 @@ tcu::TestStatus DepthStencilWriteConditionsInstance::iterate(void)
         bindBuffer(vk, device, allocator, *vertexBuffer, MemoryRequirement::HostVisible);
     const VkDeviceSize vertexBufferOffset = 0ull;
 
-    deMemcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], sizeInBytes(vertices));
+    std::memcpy(vertexBufferAlloc->getHostPtr(), &vertices[0], sizeInBytes(vertices));
     flushAlloc(vk, device, *vertexBufferAlloc);
 
     const VkImageUsageFlags colorImageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;

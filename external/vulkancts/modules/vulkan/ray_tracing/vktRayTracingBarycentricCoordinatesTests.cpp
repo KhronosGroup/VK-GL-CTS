@@ -38,6 +38,7 @@
 
 #include <sstream>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -341,7 +342,7 @@ tcu::TestStatus BarycentricCoordinatesInstance::iterate(void)
             expectedOutputCoordinates.push_back(tcu::Vec4(b, c, 0.0f, 0.0f));
     }
 
-    deMemcpy(directionsBufferData, directions.data(), directionsBufferSize);
+    std::memcpy(directionsBufferData, directions.data(), directionsBufferSize);
     flushAlloc(vkd, device, directionsBufferAlloc);
 
     // Storage buffer for output barycentric coordinates.
@@ -350,7 +351,7 @@ tcu::TestStatus BarycentricCoordinatesInstance::iterate(void)
     BufferWithMemory barycoordsBuffer(vkd, device, alloc, barycoordsBufferInfo, MemoryRequirement::HostVisible);
     auto &barycoordsBufferAlloc = barycoordsBuffer.getAllocation();
     void *barycoordsBufferData  = barycoordsBufferAlloc.getHostPtr();
-    deMemset(barycoordsBufferData, 0, static_cast<size_t>(barycoordsBufferSize));
+    std::memset(barycoordsBufferData, 0, static_cast<size_t>(barycoordsBufferSize));
     flushAlloc(vkd, device, barycoordsBufferAlloc);
 
     // Descriptor set layout.
@@ -474,7 +475,7 @@ tcu::TestStatus BarycentricCoordinatesInstance::iterate(void)
 
     invalidateAlloc(vkd, device, barycoordsBufferAlloc);
     DE_ASSERT(de::dataSize(outputData) == barycoordsBufferSizeSz);
-    deMemcpy(outputData.data(), barycoordsBufferData, barycoordsBufferSizeSz);
+    std::memcpy(outputData.data(), barycoordsBufferData, barycoordsBufferSizeSz);
 
     for (size_t i = 0; i < outputData.size(); ++i)
     {

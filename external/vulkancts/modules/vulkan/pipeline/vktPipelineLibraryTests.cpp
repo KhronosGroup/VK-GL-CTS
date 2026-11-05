@@ -61,6 +61,7 @@
 #include <set>
 #include <any>
 #include <limits>
+#include <cstring>
 
 namespace vkt::pipeline
 {
@@ -714,7 +715,7 @@ de::MovePtr<BufferWithMemory> PipelineLibraryTestInstance::makeVertexBuffer(void
     de::MovePtr<BufferWithMemory> buffer      = de::MovePtr<BufferWithMemory>(
         new BufferWithMemory(vk, device, allocator, bufferCreateInfo, MemoryRequirement::HostVisible));
 
-    deMemcpy(buffer->getAllocation().getHostPtr(), m_vertexData.data(), bufferDataSize);
+    std::memcpy(buffer->getAllocation().getHostPtr(), m_vertexData.data(), bufferDataSize);
     flushAlloc(vk, device, buffer->getAllocation());
 
     return buffer;
@@ -731,7 +732,7 @@ de::MovePtr<BufferWithMemory> PipelineLibraryTestInstance::makeZCoordBuffer(void
     de::MovePtr<BufferWithMemory> buffer = de::MovePtr<BufferWithMemory>(
         new BufferWithMemory(vk, device, allocator, bufferCreateInfo, MemoryRequirement::HostVisible));
 
-    deMemcpy(buffer->getAllocation().getHostPtr(), m_zCoordData.data(), bufferDataSize);
+    std::memcpy(buffer->getAllocation().getHostPtr(), m_zCoordData.data(), bufferDataSize);
     flushAlloc(vk, device, buffer->getAllocation());
 
     return buffer;
@@ -748,7 +749,7 @@ de::MovePtr<BufferWithMemory> PipelineLibraryTestInstance::makePaletteBuffer(voi
     de::MovePtr<BufferWithMemory> buffer = de::MovePtr<BufferWithMemory>(
         new BufferWithMemory(vk, device, allocator, bufferCreateInfo, MemoryRequirement::HostVisible));
 
-    deMemcpy(buffer->getAllocation().getHostPtr(), m_paletteData.data(), bufferDataSize);
+    std::memcpy(buffer->getAllocation().getHostPtr(), m_paletteData.data(), bufferDataSize);
     flushAlloc(vk, device, buffer->getAllocation());
 
     return buffer;
@@ -1569,8 +1570,8 @@ tcu::TestStatus PipelineLibraryMiscTestInstance::runNullDescriptorSet(void)
     {
         uniformBuffer[i] = de::MovePtr<BufferWithMemory>(
             new BufferWithMemory(vk, device, allocator, uniformBufferCreateInfo, MemoryRequirement::HostVisible));
-        deMemcpy(uniformBuffer[i]->getAllocation().getHostPtr(), uniformBuffData[i].getPtr(),
-                 (size_t)uniformBufferDataSize);
+        std::memcpy(uniformBuffer[i]->getAllocation().getHostPtr(), uniformBuffData[i].getPtr(),
+                    (size_t)uniformBufferDataSize);
         flushAlloc(vk, device, uniformBuffer[i]->getAllocation());
     }
 
@@ -1581,8 +1582,8 @@ tcu::TestStatus PipelineLibraryMiscTestInstance::runNullDescriptorSet(void)
     VkDescriptorSetLayout allDescriptorSetLayouts[maxBitsCount];
 
     // set all layouts to NULL
-    deMemset(&vertDescriptorSetLayouts, 0, maxBitsCount * sizeof(VkDescriptorSetLayout));
-    deMemset(&fragDescriptorSetLayouts, 0, maxBitsCount * sizeof(VkDescriptorSetLayout));
+    std::memset(&vertDescriptorSetLayouts, 0, maxBitsCount * sizeof(VkDescriptorSetLayout));
+    std::memset(&fragDescriptorSetLayouts, 0, maxBitsCount * sizeof(VkDescriptorSetLayout));
 
     // create used descriptor set layouts
     Move<VkDescriptorSetLayout> usedDescriptorSetLayouts[]{
@@ -1810,7 +1811,7 @@ tcu::TestStatus PipelineLibraryMiscTestInstance::runNullDescriptorSetInMonolithi
 
     de::MovePtr<BufferWithMemory> uniformBuffer = de::MovePtr<BufferWithMemory>(
         new BufferWithMemory(vk, device, allocator, uniformBufferCreateInfo, MemoryRequirement::HostVisible));
-    deMemcpy(uniformBuffer->getAllocation().getHostPtr(), uniformBuffData.getPtr(), (size_t)uniformBufferDataSize);
+    std::memcpy(uniformBuffer->getAllocation().getHostPtr(), uniformBuffData.getPtr(), (size_t)uniformBufferDataSize);
     flushAlloc(vk, device, uniformBuffer->getAllocation());
 
     // create descriptor set layouts - first unused, second used
@@ -1943,8 +1944,8 @@ tcu::TestStatus PipelineLibraryMiscTestInstance::runIndependentPipelineLayoutSet
     {
         uniformBuffer[i] = de::MovePtr<BufferWithMemory>(
             new BufferWithMemory(vk, device, allocator, uniformBufferCreateInfo, MemoryRequirement::HostVisible));
-        deMemcpy(uniformBuffer[i]->getAllocation().getHostPtr(), uniformBuffData[i].getPtr(),
-                 (size_t)uniformBufferDataSize);
+        std::memcpy(uniformBuffer[i]->getAllocation().getHostPtr(), uniformBuffData[i].getPtr(),
+                    (size_t)uniformBufferDataSize);
         flushAlloc(vk, device, uniformBuffer[i]->getAllocation());
     }
 
@@ -2303,7 +2304,7 @@ de::MovePtr<BufferWithMemory> makeVertexBuffer(const DeviceInterface &vk, const 
     de::MovePtr<BufferWithMemory> buffer      = de::MovePtr<BufferWithMemory>(
         new BufferWithMemory(vk, device, allocator, bufferCreateInfo, MemoryRequirement::HostVisible));
 
-    deMemcpy(buffer->getAllocation().getHostPtr(), vertexData.data(), bufferDataSize);
+    std::memcpy(buffer->getAllocation().getHostPtr(), vertexData.data(), bufferDataSize);
     flushAlloc(vk, device, buffer->getAllocation());
 
     return buffer;
@@ -2983,7 +2984,7 @@ void PipelineLibraryShaderModuleInfoInstance::verifyOutputBuffer(void)
     auto &allocation = m_outputBuffer->getAllocation();
 
     invalidateAlloc(m_vkd, m_device, allocation);
-    deMemcpy(m_outVector.data(), allocation.getHostPtr(), de::dataSize(m_outVector));
+    std::memcpy(m_outVector.data(), allocation.getHostPtr(), de::dataSize(m_outVector));
 
     for (uint32_t i = 0; i < static_cast<uint32_t>(m_outVector.size()); ++i)
     {
@@ -3537,7 +3538,7 @@ tcu::TestStatus CreateViewIndexFromDeviceIndexInstance::iterate()
     const VkPipelineDepthStencilStateCreateInfo depthStencilStateInfo = initVulkanStructure();
 
     VkPipelineColorBlendAttachmentState colorBlendAttachmentState;
-    deMemset(&colorBlendAttachmentState, 0x00, sizeof(VkPipelineColorBlendAttachmentState));
+    std::memset(&colorBlendAttachmentState, 0x00, sizeof(VkPipelineColorBlendAttachmentState));
     colorBlendAttachmentState.colorWriteMask = 0xFu;
     VkPipelineColorBlendAttachmentState colorBlendAttachmentStates[viewCount];
     std::fill(colorBlendAttachmentStates, colorBlendAttachmentStates + viewCount, colorBlendAttachmentState);
@@ -3746,7 +3747,7 @@ tcu::TestStatus CreateViewIndexFromDeviceIndexInstance::iterate()
             for (uint8_t d = 0; d < static_cast<uint8_t>(deviceCount); ++d)
             {
                 uint8_t *allowedValuesPtr = allowedValueSets.data() + d * componentCount;
-                resurtIsCorrect           = (deMemCmp(fragmentColor, allowedValuesPtr, componentCount) == 0);
+                resurtIsCorrect           = (std::memcmp(fragmentColor, allowedValuesPtr, componentCount) == 0);
 
                 // when fragment is corret we can skip checking other allowed values
                 if (resurtIsCorrect)
@@ -3919,7 +3920,7 @@ tcu::TestStatus CreateUnusualMultisampleStatesInstance::iterate()
     const VkPipelineDepthStencilStateCreateInfo depthStencilStateInfo = initVulkanStructure();
 
     VkPipelineColorBlendAttachmentState colorBlendAttachmentState;
-    deMemset(&colorBlendAttachmentState, 0x00, sizeof(VkPipelineColorBlendAttachmentState));
+    std::memset(&colorBlendAttachmentState, 0x00, sizeof(VkPipelineColorBlendAttachmentState));
     colorBlendAttachmentState.colorWriteMask = 0xFu;
 
     VkPipelineColorBlendStateCreateInfo colorBlendStateInfo = initVulkanStructure();
@@ -3961,7 +3962,7 @@ tcu::TestStatus CreateUnusualMultisampleStatesInstance::iterate()
         VK_IMAGE_LAYOUT_GENERAL // VkImageLayout    layout
     };
     VkSubpassDescription subpassDescriptions[2];
-    deMemset(&subpassDescriptions, 0x00, 2 * sizeof(VkSubpassDescription));
+    std::memset(&subpassDescriptions, 0x00, 2 * sizeof(VkSubpassDescription));
     subpassDescriptions[0].pipelineBindPoint    = VK_PIPELINE_BIND_POINT_GRAPHICS;
     subpassDescriptions[0].colorAttachmentCount = 1;
     subpassDescriptions[0].pColorAttachments    = &attachmentRef;

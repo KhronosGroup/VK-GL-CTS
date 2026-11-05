@@ -43,6 +43,7 @@
 
 #include "deSharedPtr.hpp"
 #include "deRandom.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -196,7 +197,7 @@ NegativeViewportHeightTestInstance::NegativeViewportHeightTestInstance(Context &
             Buffer::createAndAlloc(vk, device, BufferCreateInfo(dataSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT),
                                    m_context.getDefaultAllocator(), MemoryRequirement::HostVisible);
 
-        deMemcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), &vertexData[0], static_cast<std::size_t>(dataSize));
+        std::memcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), &vertexData[0], static_cast<std::size_t>(dataSize));
         flushMappedMemoryRange(vk, device, m_vertexBuffer->getBoundMemory().getMemory(),
                                m_vertexBuffer->getBoundMemory().getOffset(), VK_WHOLE_SIZE);
     }

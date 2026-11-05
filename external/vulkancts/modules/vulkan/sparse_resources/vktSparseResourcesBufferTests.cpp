@@ -55,6 +55,7 @@
 #include <vector>
 #include <map>
 #include <memory>
+#include <cstring>
 
 using namespace vk;
 using de::MovePtr;
@@ -653,7 +654,7 @@ public:
         m_colorBufferAlloc =
             bindBuffer(vk, getDevice(), getAllocator(), *m_colorBuffer, MemoryRequirement::HostVisible);
 
-        deMemset(m_colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(m_colorBufferSize));
+        std::memset(m_colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(m_colorBufferSize));
         flushAlloc(vk, getDevice(), *m_colorBufferAlloc);
     }
 
@@ -1037,7 +1038,7 @@ public:
                 m_vertexBufferAlloc =
                     bindBuffer(vk, getDevice(), getAllocator(), *m_vertexBuffer, MemoryRequirement::HostVisible);
 
-                deMemcpy(m_vertexBufferAlloc->getHostPtr(), &vertexData[0], vertexBufferSize);
+                std::memcpy(m_vertexBufferAlloc->getHostPtr(), &vertexData[0], vertexBufferSize);
                 flushAlloc(vk, getDevice(), *m_vertexBufferAlloc);
             }
 
@@ -1598,8 +1599,8 @@ public:
                                                    MemoryRequirement::HostVisible);
 
             // Copy data from original staging buffer
-            deMemcpy(stagingBufferWithAddressAlloc->getHostPtr(), m_stagingBufferAlloc->getHostPtr(),
-                     static_cast<size_t>(m_stagingBufferSize));
+            std::memcpy(stagingBufferWithAddressAlloc->getHostPtr(), m_stagingBufferAlloc->getHostPtr(),
+                        static_cast<size_t>(m_stagingBufferSize));
             flushAlloc(vk, getDevice(), *stagingBufferWithAddressAlloc);
 
             // Create an indirect buffer for memory copy commands
@@ -1898,7 +1899,7 @@ tcu::TestStatus IndirectDispatchTestInstance::iterate(void)
 
     // copy data for indirect dispatch to output buffer
     const VkDispatchIndirectCommand indirectCommand{1u, outputItemCount, 1u};
-    deMemcpy(inoutBufferAlloc->getHostPtr(), &indirectCommand, sizeof(indirectCommand));
+    std::memcpy(inoutBufferAlloc->getHostPtr(), &indirectCommand, sizeof(indirectCommand));
     flushAlloc(vk, device, *inoutBufferAlloc);
 
     // create descriptor set

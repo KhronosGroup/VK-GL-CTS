@@ -46,7 +46,6 @@
 #include "tcuTestLog.hpp"
 #include "tcuImageCompare.hpp"
 
-#include "deMemory.h"
 #include "deRandom.hpp"
 #include "deStringUtil.hpp"
 #include "deUniquePtr.hpp"
@@ -54,6 +53,7 @@
 #include <algorithm>
 #include <sstream>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -462,7 +462,7 @@ tcu::TestStatus testStencilExportReplace(Context &context, TestParams params)
         bindBuffer(vk, device, allocator, *colorBuffer, MemoryRequirement::HostVisible));
 
     // Zero color buffer.
-    deMemset(colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
+    std::memset(colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(colorBufferSize));
     flushAlloc(vk, device, *colorBufferAlloc);
 
     // Draw two subpasses: first write the stencil data, then use that data when writing color.

@@ -46,6 +46,7 @@
 #include <vector>
 #include <string>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -206,14 +207,14 @@ MultipleClearsTest::MultipleClearsTest(Context &context, const TestParams &param
         for (size_t i = 0; i < m_params.steps.size(); ++i)
         {
             const size_t start = i * verticesCount;
-            deMemcpy(&m_vertices[start], vertexData.vertices, static_cast<size_t>(dataSize));
+            std::memcpy(&m_vertices[start], vertexData.vertices, static_cast<size_t>(dataSize));
             for (size_t j = 0; j < verticesCount; ++j)
                 m_vertices[start + j][2] = m_params.steps[i].depth;
         }
         m_vertexBuffer =
             Buffer::createAndAlloc(vk, device, BufferCreateInfo(totalDataSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT),
                                    m_context.getDefaultAllocator(), MemoryRequirement::HostVisible);
-        deMemcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), m_vertices, static_cast<std::size_t>(totalDataSize));
+        std::memcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), m_vertices, static_cast<std::size_t>(totalDataSize));
         flushMappedMemoryRange(vk, device, m_vertexBuffer->getBoundMemory().getMemory(),
                                m_vertexBuffer->getBoundMemory().getOffset(), VK_WHOLE_SIZE);
     }

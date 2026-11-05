@@ -21,11 +21,11 @@ tcu::TestStatus testPhysicalDeviceFeature16BitStorageFeatures (Context& context)
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&device16BitStorageFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDevice16BitStorageFeatures));
+        std::memset(&device16BitStorageFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDevice16BitStorageFeatures));
         device16BitStorageFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES;
         device16BitStorageFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &device16BitStorageFeatures[ndx];
 
@@ -63,11 +63,11 @@ tcu::TestStatus testPhysicalDeviceFeature4444FormatsFeaturesEXT (Context& contex
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&device4444FormatsFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDevice4444FormatsFeaturesEXT));
+        std::memset(&device4444FormatsFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDevice4444FormatsFeaturesEXT));
         device4444FormatsFeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_4444_FORMATS_FEATURES_EXT;
         device4444FormatsFeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &device4444FormatsFeaturesEXT[ndx];
 
@@ -103,11 +103,11 @@ tcu::TestStatus testPhysicalDeviceFeature8BitStorageFeatures (Context& context)
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&device8BitStorageFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDevice8BitStorageFeatures));
+        std::memset(&device8BitStorageFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDevice8BitStorageFeatures));
         device8BitStorageFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_8BIT_STORAGE_FEATURES;
         device8BitStorageFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &device8BitStorageFeatures[ndx];
 
@@ -144,11 +144,11 @@ tcu::TestStatus testPhysicalDeviceFeatureASTCDecodeFeaturesEXT (Context& context
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceASTCDecodeFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceASTCDecodeFeaturesEXT));
+        std::memset(&deviceASTCDecodeFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceASTCDecodeFeaturesEXT));
         deviceASTCDecodeFeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ASTC_DECODE_FEATURES_EXT;
         deviceASTCDecodeFeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceASTCDecodeFeaturesEXT[ndx];
 
@@ -183,11 +183,11 @@ tcu::TestStatus testPhysicalDeviceFeatureBlendOperationAdvancedFeaturesEXT (Cont
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceBlendOperationAdvancedFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceBlendOperationAdvancedFeaturesEXT));
+        std::memset(&deviceBlendOperationAdvancedFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceBlendOperationAdvancedFeaturesEXT));
         deviceBlendOperationAdvancedFeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BLEND_OPERATION_ADVANCED_FEATURES_EXT;
         deviceBlendOperationAdvancedFeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceBlendOperationAdvancedFeaturesEXT[ndx];
 
@@ -222,11 +222,11 @@ tcu::TestStatus testPhysicalDeviceFeatureBufferDeviceAddressFeatures (Context& c
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceBufferDeviceAddressFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceBufferDeviceAddressFeatures));
+        std::memset(&deviceBufferDeviceAddressFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceBufferDeviceAddressFeatures));
         deviceBufferDeviceAddressFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES;
         deviceBufferDeviceAddressFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceBufferDeviceAddressFeatures[ndx];
 
@@ -263,11 +263,11 @@ tcu::TestStatus testPhysicalDeviceFeatureColorWriteEnableFeaturesEXT (Context& c
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceColorWriteEnableFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceColorWriteEnableFeaturesEXT));
+        std::memset(&deviceColorWriteEnableFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceColorWriteEnableFeaturesEXT));
         deviceColorWriteEnableFeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COLOR_WRITE_ENABLE_FEATURES_EXT;
         deviceColorWriteEnableFeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceColorWriteEnableFeaturesEXT[ndx];
 
@@ -302,11 +302,11 @@ tcu::TestStatus testPhysicalDeviceFeatureCustomBorderColorFeaturesEXT (Context& 
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceCustomBorderColorFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceCustomBorderColorFeaturesEXT));
+        std::memset(&deviceCustomBorderColorFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceCustomBorderColorFeaturesEXT));
         deviceCustomBorderColorFeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_FEATURES_EXT;
         deviceCustomBorderColorFeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceCustomBorderColorFeaturesEXT[ndx];
 
@@ -342,11 +342,11 @@ tcu::TestStatus testPhysicalDeviceFeatureDepthClipEnableFeaturesEXT (Context& co
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceDepthClipEnableFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceDepthClipEnableFeaturesEXT));
+        std::memset(&deviceDepthClipEnableFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceDepthClipEnableFeaturesEXT));
         deviceDepthClipEnableFeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_CLIP_ENABLE_FEATURES_EXT;
         deviceDepthClipEnableFeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceDepthClipEnableFeaturesEXT[ndx];
 
@@ -381,11 +381,11 @@ tcu::TestStatus testPhysicalDeviceFeatureDescriptorIndexingFeatures (Context& co
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceDescriptorIndexingFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceDescriptorIndexingFeatures));
+        std::memset(&deviceDescriptorIndexingFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceDescriptorIndexingFeatures));
         deviceDescriptorIndexingFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES;
         deviceDescriptorIndexingFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceDescriptorIndexingFeatures[ndx];
 
@@ -439,11 +439,11 @@ tcu::TestStatus testPhysicalDeviceFeatureDynamicRenderingFeatures (Context& cont
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceDynamicRenderingFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceDynamicRenderingFeatures));
+        std::memset(&deviceDynamicRenderingFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceDynamicRenderingFeatures));
         deviceDynamicRenderingFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES;
         deviceDynamicRenderingFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceDynamicRenderingFeatures[ndx];
 
@@ -478,11 +478,11 @@ tcu::TestStatus testPhysicalDeviceFeatureDynamicRenderingLocalReadFeatures (Cont
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceDynamicRenderingLocalReadFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceDynamicRenderingLocalReadFeatures));
+        std::memset(&deviceDynamicRenderingLocalReadFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceDynamicRenderingLocalReadFeatures));
         deviceDynamicRenderingLocalReadFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_LOCAL_READ_FEATURES;
         deviceDynamicRenderingLocalReadFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceDynamicRenderingLocalReadFeatures[ndx];
 
@@ -517,11 +517,11 @@ tcu::TestStatus testPhysicalDeviceFeatureExtendedDynamicState2FeaturesEXT (Conte
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceExtendedDynamicState2FeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceExtendedDynamicState2FeaturesEXT));
+        std::memset(&deviceExtendedDynamicState2FeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceExtendedDynamicState2FeaturesEXT));
         deviceExtendedDynamicState2FeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT;
         deviceExtendedDynamicState2FeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceExtendedDynamicState2FeaturesEXT[ndx];
 
@@ -558,11 +558,11 @@ tcu::TestStatus testPhysicalDeviceFeatureExtendedDynamicStateFeaturesEXT (Contex
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceExtendedDynamicStateFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceExtendedDynamicStateFeaturesEXT));
+        std::memset(&deviceExtendedDynamicStateFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceExtendedDynamicStateFeaturesEXT));
         deviceExtendedDynamicStateFeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT;
         deviceExtendedDynamicStateFeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceExtendedDynamicStateFeaturesEXT[ndx];
 
@@ -597,11 +597,11 @@ tcu::TestStatus testPhysicalDeviceFeatureFragmentShaderInterlockFeaturesEXT (Con
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceFragmentShaderInterlockFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT));
+        std::memset(&deviceFragmentShaderInterlockFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT));
         deviceFragmentShaderInterlockFeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT;
         deviceFragmentShaderInterlockFeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceFragmentShaderInterlockFeaturesEXT[ndx];
 
@@ -638,11 +638,11 @@ tcu::TestStatus testPhysicalDeviceFeatureFragmentShadingRateFeaturesKHR (Context
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceFragmentShadingRateFeaturesKHR[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceFragmentShadingRateFeaturesKHR));
+        std::memset(&deviceFragmentShadingRateFeaturesKHR[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceFragmentShadingRateFeaturesKHR));
         deviceFragmentShadingRateFeaturesKHR[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR;
         deviceFragmentShadingRateFeaturesKHR[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceFragmentShadingRateFeaturesKHR[ndx];
 
@@ -679,11 +679,11 @@ tcu::TestStatus testPhysicalDeviceFeatureGlobalPriorityQueryFeatures (Context& c
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceGlobalPriorityQueryFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceGlobalPriorityQueryFeatures));
+        std::memset(&deviceGlobalPriorityQueryFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceGlobalPriorityQueryFeatures));
         deviceGlobalPriorityQueryFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GLOBAL_PRIORITY_QUERY_FEATURES;
         deviceGlobalPriorityQueryFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceGlobalPriorityQueryFeatures[ndx];
 
@@ -718,11 +718,11 @@ tcu::TestStatus testPhysicalDeviceFeatureHostImageCopyFeatures (Context& context
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceHostImageCopyFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceHostImageCopyFeatures));
+        std::memset(&deviceHostImageCopyFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceHostImageCopyFeatures));
         deviceHostImageCopyFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_IMAGE_COPY_FEATURES;
         deviceHostImageCopyFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceHostImageCopyFeatures[ndx];
 
@@ -757,11 +757,11 @@ tcu::TestStatus testPhysicalDeviceFeatureHostQueryResetFeatures (Context& contex
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceHostQueryResetFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceHostQueryResetFeatures));
+        std::memset(&deviceHostQueryResetFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceHostQueryResetFeatures));
         deviceHostQueryResetFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_QUERY_RESET_FEATURES;
         deviceHostQueryResetFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceHostQueryResetFeatures[ndx];
 
@@ -796,11 +796,11 @@ tcu::TestStatus testPhysicalDeviceFeatureImageRobustnessFeatures (Context& conte
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceImageRobustnessFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceImageRobustnessFeatures));
+        std::memset(&deviceImageRobustnessFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceImageRobustnessFeatures));
         deviceImageRobustnessFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_ROBUSTNESS_FEATURES;
         deviceImageRobustnessFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceImageRobustnessFeatures[ndx];
 
@@ -835,11 +835,11 @@ tcu::TestStatus testPhysicalDeviceFeatureImagelessFramebufferFeatures (Context& 
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceImagelessFramebufferFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceImagelessFramebufferFeatures));
+        std::memset(&deviceImagelessFramebufferFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceImagelessFramebufferFeatures));
         deviceImagelessFramebufferFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGELESS_FRAMEBUFFER_FEATURES;
         deviceImagelessFramebufferFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceImagelessFramebufferFeatures[ndx];
 
@@ -874,11 +874,11 @@ tcu::TestStatus testPhysicalDeviceFeatureIndexTypeUint8Features (Context& contex
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceIndexTypeUint8Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceIndexTypeUint8Features));
+        std::memset(&deviceIndexTypeUint8Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceIndexTypeUint8Features));
         deviceIndexTypeUint8Features[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_INDEX_TYPE_UINT8_FEATURES;
         deviceIndexTypeUint8Features[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceIndexTypeUint8Features[ndx];
 
@@ -913,11 +913,11 @@ tcu::TestStatus testPhysicalDeviceFeatureInlineUniformBlockFeatures (Context& co
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceInlineUniformBlockFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceInlineUniformBlockFeatures));
+        std::memset(&deviceInlineUniformBlockFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceInlineUniformBlockFeatures));
         deviceInlineUniformBlockFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_INLINE_UNIFORM_BLOCK_FEATURES;
         deviceInlineUniformBlockFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceInlineUniformBlockFeatures[ndx];
 
@@ -953,11 +953,11 @@ tcu::TestStatus testPhysicalDeviceFeatureLineRasterizationFeatures (Context& con
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceLineRasterizationFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceLineRasterizationFeatures));
+        std::memset(&deviceLineRasterizationFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceLineRasterizationFeatures));
         deviceLineRasterizationFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_LINE_RASTERIZATION_FEATURES;
         deviceLineRasterizationFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceLineRasterizationFeatures[ndx];
 
@@ -997,11 +997,11 @@ tcu::TestStatus testPhysicalDeviceFeatureMaintenance4Features (Context& context)
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceMaintenance4Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceMaintenance4Features));
+        std::memset(&deviceMaintenance4Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceMaintenance4Features));
         deviceMaintenance4Features[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_4_FEATURES;
         deviceMaintenance4Features[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceMaintenance4Features[ndx];
 
@@ -1036,11 +1036,11 @@ tcu::TestStatus testPhysicalDeviceFeatureMaintenance5Features (Context& context)
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceMaintenance5Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceMaintenance5Features));
+        std::memset(&deviceMaintenance5Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceMaintenance5Features));
         deviceMaintenance5Features[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES;
         deviceMaintenance5Features[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceMaintenance5Features[ndx];
 
@@ -1075,11 +1075,11 @@ tcu::TestStatus testPhysicalDeviceFeatureMaintenance6Features (Context& context)
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceMaintenance6Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceMaintenance6Features));
+        std::memset(&deviceMaintenance6Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceMaintenance6Features));
         deviceMaintenance6Features[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_6_FEATURES;
         deviceMaintenance6Features[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceMaintenance6Features[ndx];
 
@@ -1114,11 +1114,11 @@ tcu::TestStatus testPhysicalDeviceFeatureMultiviewFeatures (Context& context)
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceMultiviewFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceMultiviewFeatures));
+        std::memset(&deviceMultiviewFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceMultiviewFeatures));
         deviceMultiviewFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES;
         deviceMultiviewFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceMultiviewFeatures[ndx];
 
@@ -1155,11 +1155,11 @@ tcu::TestStatus testPhysicalDeviceFeaturePerformanceQueryFeaturesKHR (Context& c
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&devicePerformanceQueryFeaturesKHR[ndx], 0xFF * ndx, sizeof(VkPhysicalDevicePerformanceQueryFeaturesKHR));
+        std::memset(&devicePerformanceQueryFeaturesKHR[ndx], 0xFF * ndx, sizeof(VkPhysicalDevicePerformanceQueryFeaturesKHR));
         devicePerformanceQueryFeaturesKHR[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PERFORMANCE_QUERY_FEATURES_KHR;
         devicePerformanceQueryFeaturesKHR[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &devicePerformanceQueryFeaturesKHR[ndx];
 
@@ -1195,11 +1195,11 @@ tcu::TestStatus testPhysicalDeviceFeaturePipelineCreationCacheControlFeatures (C
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&devicePipelineCreationCacheControlFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDevicePipelineCreationCacheControlFeatures));
+        std::memset(&devicePipelineCreationCacheControlFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDevicePipelineCreationCacheControlFeatures));
         devicePipelineCreationCacheControlFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_CREATION_CACHE_CONTROL_FEATURES;
         devicePipelineCreationCacheControlFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &devicePipelineCreationCacheControlFeatures[ndx];
 
@@ -1234,11 +1234,11 @@ tcu::TestStatus testPhysicalDeviceFeaturePipelineProtectedAccessFeatures (Contex
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&devicePipelineProtectedAccessFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDevicePipelineProtectedAccessFeatures));
+        std::memset(&devicePipelineProtectedAccessFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDevicePipelineProtectedAccessFeatures));
         devicePipelineProtectedAccessFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_PROTECTED_ACCESS_FEATURES;
         devicePipelineProtectedAccessFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &devicePipelineProtectedAccessFeatures[ndx];
 
@@ -1273,11 +1273,11 @@ tcu::TestStatus testPhysicalDeviceFeaturePipelineRobustnessFeatures (Context& co
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&devicePipelineRobustnessFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDevicePipelineRobustnessFeatures));
+        std::memset(&devicePipelineRobustnessFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDevicePipelineRobustnessFeatures));
         devicePipelineRobustnessFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_ROBUSTNESS_FEATURES;
         devicePipelineRobustnessFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &devicePipelineRobustnessFeatures[ndx];
 
@@ -1312,11 +1312,11 @@ tcu::TestStatus testPhysicalDeviceFeaturePrivateDataFeatures (Context& context)
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&devicePrivateDataFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDevicePrivateDataFeatures));
+        std::memset(&devicePrivateDataFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDevicePrivateDataFeatures));
         devicePrivateDataFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRIVATE_DATA_FEATURES;
         devicePrivateDataFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &devicePrivateDataFeatures[ndx];
 
@@ -1351,11 +1351,11 @@ tcu::TestStatus testPhysicalDeviceFeatureProtectedMemoryFeatures (Context& conte
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceProtectedMemoryFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceProtectedMemoryFeatures));
+        std::memset(&deviceProtectedMemoryFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceProtectedMemoryFeatures));
         deviceProtectedMemoryFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROTECTED_MEMORY_FEATURES;
         deviceProtectedMemoryFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceProtectedMemoryFeatures[ndx];
 
@@ -1390,11 +1390,11 @@ tcu::TestStatus testPhysicalDeviceFeatureRobustness2FeaturesKHR (Context& contex
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceRobustness2FeaturesKHR[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceRobustness2FeaturesKHR));
+        std::memset(&deviceRobustness2FeaturesKHR[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceRobustness2FeaturesKHR));
         deviceRobustness2FeaturesKHR[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_KHR;
         deviceRobustness2FeaturesKHR[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceRobustness2FeaturesKHR[ndx];
 
@@ -1431,11 +1431,11 @@ tcu::TestStatus testPhysicalDeviceFeatureSamplerYcbcrConversionFeatures (Context
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceSamplerYcbcrConversionFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceSamplerYcbcrConversionFeatures));
+        std::memset(&deviceSamplerYcbcrConversionFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceSamplerYcbcrConversionFeatures));
         deviceSamplerYcbcrConversionFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES;
         deviceSamplerYcbcrConversionFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceSamplerYcbcrConversionFeatures[ndx];
 
@@ -1470,11 +1470,11 @@ tcu::TestStatus testPhysicalDeviceFeatureScalarBlockLayoutFeatures (Context& con
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceScalarBlockLayoutFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceScalarBlockLayoutFeatures));
+        std::memset(&deviceScalarBlockLayoutFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceScalarBlockLayoutFeatures));
         deviceScalarBlockLayoutFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SCALAR_BLOCK_LAYOUT_FEATURES;
         deviceScalarBlockLayoutFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceScalarBlockLayoutFeatures[ndx];
 
@@ -1509,11 +1509,11 @@ tcu::TestStatus testPhysicalDeviceFeatureSeparateDepthStencilLayoutsFeatures (Co
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceSeparateDepthStencilLayoutsFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceSeparateDepthStencilLayoutsFeatures));
+        std::memset(&deviceSeparateDepthStencilLayoutsFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceSeparateDepthStencilLayoutsFeatures));
         deviceSeparateDepthStencilLayoutsFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SEPARATE_DEPTH_STENCIL_LAYOUTS_FEATURES;
         deviceSeparateDepthStencilLayoutsFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceSeparateDepthStencilLayoutsFeatures[ndx];
 
@@ -1548,11 +1548,11 @@ tcu::TestStatus testPhysicalDeviceFeatureShaderAtomicFloatFeaturesEXT (Context& 
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceShaderAtomicFloatFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderAtomicFloatFeaturesEXT));
+        std::memset(&deviceShaderAtomicFloatFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderAtomicFloatFeaturesEXT));
         deviceShaderAtomicFloatFeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_FLOAT_FEATURES_EXT;
         deviceShaderAtomicFloatFeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceShaderAtomicFloatFeaturesEXT[ndx];
 
@@ -1598,11 +1598,11 @@ tcu::TestStatus testPhysicalDeviceFeatureShaderAtomicInt64Features (Context& con
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceShaderAtomicInt64Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderAtomicInt64Features));
+        std::memset(&deviceShaderAtomicInt64Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderAtomicInt64Features));
         deviceShaderAtomicInt64Features[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES;
         deviceShaderAtomicInt64Features[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceShaderAtomicInt64Features[ndx];
 
@@ -1638,11 +1638,11 @@ tcu::TestStatus testPhysicalDeviceFeatureShaderClockFeaturesKHR (Context& contex
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceShaderClockFeaturesKHR[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderClockFeaturesKHR));
+        std::memset(&deviceShaderClockFeaturesKHR[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderClockFeaturesKHR));
         deviceShaderClockFeaturesKHR[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_CLOCK_FEATURES_KHR;
         deviceShaderClockFeaturesKHR[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceShaderClockFeaturesKHR[ndx];
 
@@ -1678,11 +1678,11 @@ tcu::TestStatus testPhysicalDeviceFeatureShaderDemoteToHelperInvocationFeatures 
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceShaderDemoteToHelperInvocationFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderDemoteToHelperInvocationFeatures));
+        std::memset(&deviceShaderDemoteToHelperInvocationFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderDemoteToHelperInvocationFeatures));
         deviceShaderDemoteToHelperInvocationFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DEMOTE_TO_HELPER_INVOCATION_FEATURES;
         deviceShaderDemoteToHelperInvocationFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceShaderDemoteToHelperInvocationFeatures[ndx];
 
@@ -1717,11 +1717,11 @@ tcu::TestStatus testPhysicalDeviceFeatureShaderDrawParametersFeatures (Context& 
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceShaderDrawParametersFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderDrawParametersFeatures));
+        std::memset(&deviceShaderDrawParametersFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderDrawParametersFeatures));
         deviceShaderDrawParametersFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETERS_FEATURES;
         deviceShaderDrawParametersFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceShaderDrawParametersFeatures[ndx];
 
@@ -1756,11 +1756,11 @@ tcu::TestStatus testPhysicalDeviceFeatureShaderExpectAssumeFeatures (Context& co
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceShaderExpectAssumeFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderExpectAssumeFeatures));
+        std::memset(&deviceShaderExpectAssumeFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderExpectAssumeFeatures));
         deviceShaderExpectAssumeFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_EXPECT_ASSUME_FEATURES;
         deviceShaderExpectAssumeFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceShaderExpectAssumeFeatures[ndx];
 
@@ -1795,11 +1795,11 @@ tcu::TestStatus testPhysicalDeviceFeatureShaderFloat16Int8Features (Context& con
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceShaderFloat16Int8Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderFloat16Int8Features));
+        std::memset(&deviceShaderFloat16Int8Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderFloat16Int8Features));
         deviceShaderFloat16Int8Features[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES;
         deviceShaderFloat16Int8Features[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceShaderFloat16Int8Features[ndx];
 
@@ -1835,11 +1835,11 @@ tcu::TestStatus testPhysicalDeviceFeatureShaderFloatControls2Features (Context& 
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceShaderFloatControls2Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderFloatControls2Features));
+        std::memset(&deviceShaderFloatControls2Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderFloatControls2Features));
         deviceShaderFloatControls2Features[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT_CONTROLS_2_FEATURES;
         deviceShaderFloatControls2Features[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceShaderFloatControls2Features[ndx];
 
@@ -1874,11 +1874,11 @@ tcu::TestStatus testPhysicalDeviceFeatureShaderImageAtomicInt64FeaturesEXT (Cont
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceShaderImageAtomicInt64FeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderImageAtomicInt64FeaturesEXT));
+        std::memset(&deviceShaderImageAtomicInt64FeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderImageAtomicInt64FeaturesEXT));
         deviceShaderImageAtomicInt64FeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_IMAGE_ATOMIC_INT64_FEATURES_EXT;
         deviceShaderImageAtomicInt64FeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceShaderImageAtomicInt64FeaturesEXT[ndx];
 
@@ -1914,11 +1914,11 @@ tcu::TestStatus testPhysicalDeviceFeatureShaderIntegerDotProductFeatures (Contex
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceShaderIntegerDotProductFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderIntegerDotProductFeatures));
+        std::memset(&deviceShaderIntegerDotProductFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderIntegerDotProductFeatures));
         deviceShaderIntegerDotProductFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_INTEGER_DOT_PRODUCT_FEATURES;
         deviceShaderIntegerDotProductFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceShaderIntegerDotProductFeatures[ndx];
 
@@ -1953,11 +1953,11 @@ tcu::TestStatus testPhysicalDeviceFeatureShaderSubgroupExtendedTypesFeatures (Co
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceShaderSubgroupExtendedTypesFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderSubgroupExtendedTypesFeatures));
+        std::memset(&deviceShaderSubgroupExtendedTypesFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderSubgroupExtendedTypesFeatures));
         deviceShaderSubgroupExtendedTypesFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_SUBGROUP_EXTENDED_TYPES_FEATURES;
         deviceShaderSubgroupExtendedTypesFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceShaderSubgroupExtendedTypesFeatures[ndx];
 
@@ -1992,11 +1992,11 @@ tcu::TestStatus testPhysicalDeviceFeatureShaderSubgroupRotateFeatures (Context& 
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceShaderSubgroupRotateFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderSubgroupRotateFeatures));
+        std::memset(&deviceShaderSubgroupRotateFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderSubgroupRotateFeatures));
         deviceShaderSubgroupRotateFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_SUBGROUP_ROTATE_FEATURES;
         deviceShaderSubgroupRotateFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceShaderSubgroupRotateFeatures[ndx];
 
@@ -2032,11 +2032,11 @@ tcu::TestStatus testPhysicalDeviceFeatureShaderTerminateInvocationFeatures (Cont
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceShaderTerminateInvocationFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderTerminateInvocationFeatures));
+        std::memset(&deviceShaderTerminateInvocationFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderTerminateInvocationFeatures));
         deviceShaderTerminateInvocationFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_TERMINATE_INVOCATION_FEATURES;
         deviceShaderTerminateInvocationFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceShaderTerminateInvocationFeatures[ndx];
 
@@ -2071,11 +2071,11 @@ tcu::TestStatus testPhysicalDeviceFeatureSubgroupSizeControlFeatures (Context& c
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceSubgroupSizeControlFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceSubgroupSizeControlFeatures));
+        std::memset(&deviceSubgroupSizeControlFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceSubgroupSizeControlFeatures));
         deviceSubgroupSizeControlFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_FEATURES;
         deviceSubgroupSizeControlFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceSubgroupSizeControlFeatures[ndx];
 
@@ -2111,11 +2111,11 @@ tcu::TestStatus testPhysicalDeviceFeatureSynchronization2Features (Context& cont
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceSynchronization2Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceSynchronization2Features));
+        std::memset(&deviceSynchronization2Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceSynchronization2Features));
         deviceSynchronization2Features[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES;
         deviceSynchronization2Features[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceSynchronization2Features[ndx];
 
@@ -2150,11 +2150,11 @@ tcu::TestStatus testPhysicalDeviceFeatureTexelBufferAlignmentFeaturesEXT (Contex
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceTexelBufferAlignmentFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceTexelBufferAlignmentFeaturesEXT));
+        std::memset(&deviceTexelBufferAlignmentFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceTexelBufferAlignmentFeaturesEXT));
         deviceTexelBufferAlignmentFeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TEXEL_BUFFER_ALIGNMENT_FEATURES_EXT;
         deviceTexelBufferAlignmentFeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceTexelBufferAlignmentFeaturesEXT[ndx];
 
@@ -2189,11 +2189,11 @@ tcu::TestStatus testPhysicalDeviceFeatureTextureCompressionASTCHDRFeatures (Cont
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceTextureCompressionASTCHDRFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceTextureCompressionASTCHDRFeatures));
+        std::memset(&deviceTextureCompressionASTCHDRFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceTextureCompressionASTCHDRFeatures));
         deviceTextureCompressionASTCHDRFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TEXTURE_COMPRESSION_ASTC_HDR_FEATURES;
         deviceTextureCompressionASTCHDRFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceTextureCompressionASTCHDRFeatures[ndx];
 
@@ -2228,11 +2228,11 @@ tcu::TestStatus testPhysicalDeviceFeatureTimelineSemaphoreFeatures (Context& con
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceTimelineSemaphoreFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceTimelineSemaphoreFeatures));
+        std::memset(&deviceTimelineSemaphoreFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceTimelineSemaphoreFeatures));
         deviceTimelineSemaphoreFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES;
         deviceTimelineSemaphoreFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceTimelineSemaphoreFeatures[ndx];
 
@@ -2267,11 +2267,11 @@ tcu::TestStatus testPhysicalDeviceFeatureUniformBufferStandardLayoutFeatures (Co
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceUniformBufferStandardLayoutFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceUniformBufferStandardLayoutFeatures));
+        std::memset(&deviceUniformBufferStandardLayoutFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceUniformBufferStandardLayoutFeatures));
         deviceUniformBufferStandardLayoutFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES;
         deviceUniformBufferStandardLayoutFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceUniformBufferStandardLayoutFeatures[ndx];
 
@@ -2306,11 +2306,11 @@ tcu::TestStatus testPhysicalDeviceFeatureVariablePointersFeatures (Context& cont
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceVariablePointersFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVariablePointersFeatures));
+        std::memset(&deviceVariablePointersFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVariablePointersFeatures));
         deviceVariablePointersFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VARIABLE_POINTERS_FEATURES;
         deviceVariablePointersFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceVariablePointersFeatures[ndx];
 
@@ -2346,11 +2346,11 @@ tcu::TestStatus testPhysicalDeviceFeatureVertexAttributeDivisorFeatures (Context
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceVertexAttributeDivisorFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVertexAttributeDivisorFeatures));
+        std::memset(&deviceVertexAttributeDivisorFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVertexAttributeDivisorFeatures));
         deviceVertexAttributeDivisorFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_ATTRIBUTE_DIVISOR_FEATURES;
         deviceVertexAttributeDivisorFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceVertexAttributeDivisorFeatures[ndx];
 
@@ -2386,11 +2386,11 @@ tcu::TestStatus testPhysicalDeviceFeatureVertexInputDynamicStateFeaturesEXT (Con
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceVertexInputDynamicStateFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT));
+        std::memset(&deviceVertexInputDynamicStateFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT));
         deviceVertexInputDynamicStateFeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_INPUT_DYNAMIC_STATE_FEATURES_EXT;
         deviceVertexInputDynamicStateFeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceVertexInputDynamicStateFeaturesEXT[ndx];
 
@@ -2425,11 +2425,11 @@ tcu::TestStatus testPhysicalDeviceFeatureVulkan11Features (Context& context)
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceVulkan11Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan11Features));
+        std::memset(&deviceVulkan11Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan11Features));
         deviceVulkan11Features[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES;
         deviceVulkan11Features[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceVulkan11Features[ndx];
 
@@ -2475,11 +2475,11 @@ tcu::TestStatus testPhysicalDeviceFeatureVulkan12Features (Context& context)
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceVulkan12Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan12Features));
+        std::memset(&deviceVulkan12Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan12Features));
         deviceVulkan12Features[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
         deviceVulkan12Features[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceVulkan12Features[ndx];
 
@@ -2560,11 +2560,11 @@ tcu::TestStatus testPhysicalDeviceFeatureVulkan13Features (Context& context)
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceVulkan13Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan13Features));
+        std::memset(&deviceVulkan13Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan13Features));
         deviceVulkan13Features[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
         deviceVulkan13Features[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceVulkan13Features[ndx];
 
@@ -2613,11 +2613,11 @@ tcu::TestStatus testPhysicalDeviceFeatureVulkan14Features (Context& context)
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceVulkan14Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan14Features));
+        std::memset(&deviceVulkan14Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkan14Features));
         deviceVulkan14Features[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES;
         deviceVulkan14Features[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceVulkan14Features[ndx];
 
@@ -2672,11 +2672,11 @@ tcu::TestStatus testPhysicalDeviceFeatureVulkanMemoryModelFeatures (Context& con
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceVulkanMemoryModelFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkanMemoryModelFeatures));
+        std::memset(&deviceVulkanMemoryModelFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkanMemoryModelFeatures));
         deviceVulkanMemoryModelFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_MEMORY_MODEL_FEATURES;
         deviceVulkanMemoryModelFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceVulkanMemoryModelFeatures[ndx];
 
@@ -2713,11 +2713,11 @@ tcu::TestStatus testPhysicalDeviceFeatureVulkanSC10Features (Context& context)
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceVulkanSC10Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkanSC10Features));
+        std::memset(&deviceVulkanSC10Features[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceVulkanSC10Features));
         deviceVulkanSC10Features[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_SC_1_0_FEATURES;
         deviceVulkanSC10Features[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceVulkanSC10Features[ndx];
 
@@ -2752,11 +2752,11 @@ tcu::TestStatus testPhysicalDeviceFeatureYcbcr2Plane444FormatsFeaturesEXT (Conte
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceYcbcr2Plane444FormatsFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceYcbcr2Plane444FormatsFeaturesEXT));
+        std::memset(&deviceYcbcr2Plane444FormatsFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceYcbcr2Plane444FormatsFeaturesEXT));
         deviceYcbcr2Plane444FormatsFeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_YCBCR_2_PLANE_444_FORMATS_FEATURES_EXT;
         deviceYcbcr2Plane444FormatsFeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceYcbcr2Plane444FormatsFeaturesEXT[ndx];
 
@@ -2791,11 +2791,11 @@ tcu::TestStatus testPhysicalDeviceFeatureYcbcrImageArraysFeaturesEXT (Context& c
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceYcbcrImageArraysFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceYcbcrImageArraysFeaturesEXT));
+        std::memset(&deviceYcbcrImageArraysFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceYcbcrImageArraysFeaturesEXT));
         deviceYcbcrImageArraysFeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_YCBCR_IMAGE_ARRAYS_FEATURES_EXT;
         deviceYcbcrImageArraysFeaturesEXT[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceYcbcrImageArraysFeaturesEXT[ndx];
 
@@ -2830,11 +2830,11 @@ tcu::TestStatus testPhysicalDeviceFeatureZeroInitializeWorkgroupMemoryFeatures (
 
     for (int ndx = 0; ndx < count; ++ndx)
     {
-        deMemset(&deviceZeroInitializeWorkgroupMemoryFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceZeroInitializeWorkgroupMemoryFeatures));
+        std::memset(&deviceZeroInitializeWorkgroupMemoryFeatures[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceZeroInitializeWorkgroupMemoryFeatures));
         deviceZeroInitializeWorkgroupMemoryFeatures[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ZERO_INITIALIZE_WORKGROUP_MEMORY_FEATURES;
         deviceZeroInitializeWorkgroupMemoryFeatures[ndx].pNext = nullptr;
 
-        deMemset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
         extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         extFeatures.pNext = &deviceZeroInitializeWorkgroupMemoryFeatures[ndx];
 

@@ -47,6 +47,7 @@
 #include <utility>
 #include <algorithm>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -198,7 +199,7 @@ VkTransformMatrixKHR toTransformMatrixKHR(const tcu::Mat3 &mat3)
 {
     VkTransformMatrixKHR result;
 
-    deMemset(result.matrix, 0, sizeof(result.matrix));
+    std::memset(result.matrix, 0, sizeof(result.matrix));
     for (int y = 0; y < 3; ++y)
         for (int x = 0; x < 3; ++x)
             result.matrix[x][y] = mat3[x][y];
@@ -384,7 +385,7 @@ tcu::TestStatus DirectionTestInstance::iterate(void)
     auto &bufferAlloc = buffer.getAllocation();
 
     // Fill output buffer with an initial value.
-    deMemset(bufferAlloc.getHostPtr(), 0, sizeof(float));
+    std::memset(bufferAlloc.getHostPtr(), 0, sizeof(float));
     flushAlloc(vkd, device, bufferAlloc);
 
     // Descriptor set layout and pipeline layout.
@@ -475,7 +476,7 @@ tcu::TestStatus DirectionTestInstance::iterate(void)
     // Read value back from the buffer.
     float bufferValue = 0.0f;
     invalidateAlloc(vkd, device, bufferAlloc);
-    deMemcpy(&bufferValue, bufferAlloc.getHostPtr(), sizeof(bufferValue));
+    std::memcpy(&bufferValue, bufferAlloc.getHostPtr(), sizeof(bufferValue));
 
     if (m_params.rayEndtype == RayEndType::CROSS)
     {

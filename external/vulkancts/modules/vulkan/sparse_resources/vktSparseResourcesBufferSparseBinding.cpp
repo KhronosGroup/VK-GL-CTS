@@ -44,6 +44,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 using namespace vk;
 
@@ -262,7 +263,7 @@ tcu::TestStatus BufferSparseBindingInstance::iterate(void)
             referenceData[valueNdx] = static_cast<uint8_t>((valueNdx % bufferMemRequirement.alignment) + 1u);
         }
 
-        deMemcpy(inputBufferAlloc->getHostPtr(), &referenceData[0], m_bufferSize);
+        std::memcpy(inputBufferAlloc->getHostPtr(), &referenceData[0], m_bufferSize);
 
         flushAlloc(deviceInterface, getDevice(), *inputBufferAlloc);
 
@@ -331,7 +332,7 @@ tcu::TestStatus BufferSparseBindingInstance::iterate(void)
         deviceInterface.queueWaitIdle(sparseQueue.queueHandle);
 
         // Compare output data with reference data
-        if (deMemCmp(&referenceData[0], outputData, m_bufferSize) != 0)
+        if (std::memcmp(&referenceData[0], outputData, m_bufferSize) != 0)
             return tcu::TestStatus::fail("Failed");
     }
     return tcu::TestStatus::pass("Passed");

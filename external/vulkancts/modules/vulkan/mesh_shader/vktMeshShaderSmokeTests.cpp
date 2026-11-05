@@ -44,6 +44,7 @@
 #include <vector>
 #include <string>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -409,7 +410,7 @@ tcu::TestStatus MeshTriangleRenderer::iterate()
     auto &vertexBufferAlloc   = vertexBuffer.getAllocation();
     void *vertexBufferDataPtr = vertexBufferAlloc.getHostPtr();
 
-    deMemcpy(vertexBufferDataPtr, m_params.vertexCoords.data(), static_cast<size_t>(vertexBufferSize));
+    std::memcpy(vertexBufferDataPtr, m_params.vertexCoords.data(), static_cast<size_t>(vertexBufferSize));
     flushAlloc(vkd, device, vertexBufferAlloc);
 
     // Index buffer.
@@ -418,7 +419,7 @@ tcu::TestStatus MeshTriangleRenderer::iterate()
     auto &indexBufferAlloc   = indexBuffer.getAllocation();
     void *indexBufferDataPtr = indexBufferAlloc.getHostPtr();
 
-    deMemcpy(indexBufferDataPtr, m_params.vertexIndices.data(), static_cast<size_t>(indexBufferSize));
+    std::memcpy(indexBufferDataPtr, m_params.vertexIndices.data(), static_cast<size_t>(indexBufferSize));
     flushAlloc(vkd, device, indexBufferAlloc);
 
     // Color buffer.

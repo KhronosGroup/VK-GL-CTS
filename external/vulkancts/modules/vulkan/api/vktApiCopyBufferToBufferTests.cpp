@@ -23,6 +23,7 @@
 
 #include "vktApiCopyBufferToBufferTests.hpp"
 #include <optional>
+#include <cstring>
 
 namespace vkt::api
 {
@@ -273,8 +274,8 @@ void CopyBufferToBuffer::copyRegionToTextureLevel(tcu::ConstPixelBufferAccess sr
 {
     DE_UNREF(mipLevel);
 
-    deMemcpy((uint8_t *)dst.getDataPtr() + region.bufferCopy.dstOffset,
-             (uint8_t *)src.getDataPtr() + region.bufferCopy.srcOffset, (size_t)region.bufferCopy.size);
+    std::memcpy((uint8_t *)dst.getDataPtr() + region.bufferCopy.dstOffset,
+                (uint8_t *)src.getDataPtr() + region.bufferCopy.srcOffset, (size_t)region.bufferCopy.size);
 }
 
 class BufferToBufferTestCase : public vkt::TestCase
@@ -348,7 +349,7 @@ tcu::TestStatus bufferOffsetTest(Context &ctx, BufferOffsetParams params)
     auto &dstAlloc = dstBuffer.getAllocation();
 
     // Zero-out destination buffer.
-    deMemset(dstAlloc.getHostPtr(), 0, kBufferSize);
+    std::memset(dstAlloc.getHostPtr(), 0, kBufferSize);
     flushAlloc(vkd, device, dstAlloc);
 
     // Fill source buffer with nonzero bytes.
@@ -356,7 +357,7 @@ tcu::TestStatus bufferOffsetTest(Context &ctx, BufferOffsetParams params)
     srcData.reserve(kBufferSize);
     for (uint32_t i = 0; i < kBufferSize; ++i)
         srcData.push_back(static_cast<uint8_t>(100u + i));
-    deMemcpy(srcAlloc.getHostPtr(), srcData.data(), de::dataSize(srcData));
+    std::memcpy(srcAlloc.getHostPtr(), srcData.data(), de::dataSize(srcData));
     flushAlloc(vkd, device, srcAlloc);
 
     // Copy regions.
@@ -385,7 +386,7 @@ tcu::TestStatus bufferOffsetTest(Context &ctx, BufferOffsetParams params)
 
     // Verify destination buffer data.
     std::vector<uint8_t> dstData(kBufferSize);
-    deMemcpy(dstData.data(), dstAlloc.getHostPtr(), de::dataSize(dstData));
+    std::memcpy(dstData.data(), dstAlloc.getHostPtr(), de::dataSize(dstData));
 
     for (uint32_t blockIdx = 0; blockIdx < kMaxOffset; ++blockIdx)
     {

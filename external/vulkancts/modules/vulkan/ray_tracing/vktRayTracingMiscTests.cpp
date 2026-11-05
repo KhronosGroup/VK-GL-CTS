@@ -41,6 +41,7 @@
 #include <algorithm>
 #include <memory>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -8736,7 +8737,7 @@ de::MovePtr<BufferWithMemory> createEmptySBT(const DeviceInterface &vkd, VkDevic
     auto &sbtAlloc = sbtBuffer->getAllocation();
     void *sbtData  = sbtAlloc.getHostPtr();
 
-    deMemset(sbtData, 0, static_cast<size_t>(sbtSize));
+    std::memset(sbtData, 0, static_cast<size_t>(sbtSize));
     flushAlloc(vkd, device, sbtAlloc);
 
     return sbtBuffer;
@@ -8787,7 +8788,7 @@ tcu::TestStatus nullMissInstance(Context &context)
     auto &bufferAlloc = buffer.getAllocation();
 
     // Fill output buffer with an initial value.
-    deMemset(bufferAlloc.getHostPtr(), 0, sizeof(float));
+    std::memset(bufferAlloc.getHostPtr(), 0, sizeof(float));
     flushAlloc(vkd, device, bufferAlloc);
 
     // Descriptor set layout and pipeline layout.
@@ -8891,7 +8892,7 @@ tcu::TestStatus nullMissInstance(Context &context)
     // Read value back from the buffer. No write should have taken place.
     float bufferValue = 0.0f;
     invalidateAlloc(vkd, device, bufferAlloc);
-    deMemcpy(&bufferValue, bufferAlloc.getHostPtr(), sizeof(bufferValue));
+    std::memcpy(&bufferValue, bufferAlloc.getHostPtr(), sizeof(bufferValue));
 
     if (bufferValue != 0.0f)
         TCU_FAIL("Unexpected value found in buffer: " + de::toString(bufferValue));
@@ -9106,7 +9107,7 @@ tcu::TestStatus reuseCreationBufferInstance(Context &context, const bool disturb
     auto &bufferAlloc = buffer.getAllocation();
 
     // Fill output buffer with an initial value.
-    deMemset(bufferAlloc.getHostPtr(), 0, sizeof(float));
+    std::memset(bufferAlloc.getHostPtr(), 0, sizeof(float));
     flushAlloc(vkd, device, bufferAlloc);
 
     // Descriptor set layout and pipeline layout.
@@ -9208,7 +9209,7 @@ tcu::TestStatus reuseCreationBufferInstance(Context &context, const bool disturb
     // Read value back from the buffer.
     float bufferValue = 0.0f;
     invalidateAlloc(vkd, device, bufferAlloc);
-    deMemcpy(&bufferValue, bufferAlloc.getHostPtr(), sizeof(bufferValue));
+    std::memcpy(&bufferValue, bufferAlloc.getHostPtr(), sizeof(bufferValue));
 
     if (bufferValue != 1.0f)
         TCU_FAIL("Unexpected value found in buffer: " + de::toString(bufferValue));

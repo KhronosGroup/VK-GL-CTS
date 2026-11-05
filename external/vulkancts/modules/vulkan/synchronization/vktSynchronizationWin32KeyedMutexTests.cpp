@@ -39,6 +39,7 @@
 #include "tcuResultCollector.hpp"
 #include "tcuTestLog.hpp"
 #include "tcuCommandLine.hpp"
+#include <cstring>
 
 #if (DE_OS == DE_OS_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -1243,7 +1244,7 @@ public:
             DXGI_ADAPTER_DESC desc;
             pAdapter->GetDesc(&desc);
 
-            if (deMemCmp(&desc.AdapterLuid, propertiesId.deviceLUID, VK_LUID_SIZE) == 0)
+            if (std::memcmp(&desc.AdapterLuid, propertiesId.deviceLUID, VK_LUID_SIZE) == 0)
                 break;
         }
         pFactory->Release();
@@ -1633,7 +1634,7 @@ tcu::TestStatus Win32KeyedMutexTestInstance::iterate(void)
 
             DE_ASSERT(expected.size == actual.size);
 
-            if (0 != deMemCmp(expected.data, actual.data, expected.size))
+            if (0 != std::memcmp(expected.data, actual.data, expected.size))
             {
                 const size_t maxBytesLogged = 256;
                 std::ostringstream expectedData;

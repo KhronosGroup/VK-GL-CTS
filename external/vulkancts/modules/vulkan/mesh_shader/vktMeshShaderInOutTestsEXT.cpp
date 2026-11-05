@@ -46,6 +46,7 @@
 #include <vector>
 #include <sstream>
 #include <memory>
+#include <cstring>
 
 namespace vkt
 {
@@ -1489,8 +1490,8 @@ for line in sys.stdin:
     auto &ppdAlloc = ppdData.getAllocation();
     void *ppdPtr   = ppdAlloc.getHostPtr();
 
-    deMemcpy(pvdPtr, &perVertexData, sizeof(perVertexData));
-    deMemcpy(ppdPtr, &perPrimitiveData, sizeof(perPrimitiveData));
+    std::memcpy(pvdPtr, &perVertexData, sizeof(perVertexData));
+    std::memcpy(ppdPtr, &perPrimitiveData, sizeof(perPrimitiveData));
 
     flushAlloc(vkd, device, pvdAlloc);
     flushAlloc(vkd, device, ppdAlloc);

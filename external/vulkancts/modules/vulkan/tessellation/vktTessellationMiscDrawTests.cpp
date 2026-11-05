@@ -55,6 +55,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <cstring>
 
 namespace vkt
 {
@@ -168,7 +169,7 @@ tcu::TestStatus runTest(Context &context, const CaseDefinition caseDef)
     {
         const Allocation &alloc = vertexBuffer.getAllocation();
 
-        deMemcpy(alloc.getHostPtr(), &vertexData[0], static_cast<std::size_t>(vertexDataSizeBytes));
+        std::memcpy(alloc.getHostPtr(), &vertexData[0], static_cast<std::size_t>(vertexDataSizeBytes));
         flushAlloc(vk, device, alloc);
         // No barrier needed, flushed memory is automatically visible
     }
@@ -189,7 +190,7 @@ tcu::TestStatus runTest(Context &context, const CaseDefinition caseDef)
     {
         const Allocation &alloc = indirectBuffer.getAllocation();
 
-        deMemcpy(alloc.getHostPtr(), &drawIndirectArgs, sizeof(drawIndirectArgs));
+        std::memcpy(alloc.getHostPtr(), &drawIndirectArgs, sizeof(drawIndirectArgs));
         flushAlloc(vk, device, alloc);
         // No barrier needed, flushed memory is automatically visible
     }
@@ -891,7 +892,7 @@ tcu::TestStatus TessStateSwitchInstance::iterate(void)
     void *vertexBufferData        = vertexBufferAlloc.getHostPtr();
     const auto vertexBufferOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vertexBufferData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vertexBufferData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vertexBufferAlloc);
 
     const auto pcSize   = static_cast<uint32_t>(sizeof(tcu::Vec2));
@@ -1344,7 +1345,7 @@ tcu::TestStatus TessInstancedDrawTestInstance::iterate(void)
         createBufferAndBindMemory(perVertexVBSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, &perVertexVBMemory));
 
     {
-        deMemcpy(perVertexVBMemory->getHostPtr(), perVertexVertices.data(), perVertexVBSize);
+        std::memcpy(perVertexVBMemory->getHostPtr(), perVertexVertices.data(), perVertexVBSize);
         flushAlloc(devInterface, dev, *perVertexVBMemory);
         // No barrier needed, flushed memory is automatically visible
     }
@@ -1360,7 +1361,7 @@ tcu::TestStatus TessInstancedDrawTestInstance::iterate(void)
         createBufferAndBindMemory(perInstanceVBSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, &perInstanceVBMemory));
 
     {
-        deMemcpy(perInstanceVBMemory->getHostPtr(), perInstanceVertices.data(), perInstanceVBSize);
+        std::memcpy(perInstanceVBMemory->getHostPtr(), perInstanceVertices.data(), perInstanceVBSize);
         flushAlloc(devInterface, dev, *perInstanceVBMemory);
         // No barrier needed, flushed memory is automatically visible
     }
@@ -2323,7 +2324,7 @@ tcu::TestStatus UnusedBuiltinOutputInstance::iterate(void)
     auto &vertexBufferAlloc       = vertexBuffer.getAllocation();
     const auto vertexBufferOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vertexBufferAlloc.getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vertexBufferAlloc.getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vertexBufferAlloc);
 
     const PipelineLayoutWrapper pipelineLayout(m_params.pipelineConstructionType, ctx.vkd, ctx.device);

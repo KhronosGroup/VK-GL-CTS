@@ -41,6 +41,7 @@
 #include "vkImageUtil.hpp"
 
 #include <algorithm>
+#include <cstring>
 
 namespace vkt
 {
@@ -159,7 +160,7 @@ BindingCaseParameters makeBindingCaseParameters(uint32_t targetsCount, uint32_t 
                                                 bool checkIndividualResult, double overallocationFactor = 1.0)
 {
     BindingCaseParameters params;
-    deMemset(&params, 0, sizeof(BindingCaseParameters));
+    std::memset(&params, 0, sizeof(BindingCaseParameters));
     params.imageSize.width  = width;
     params.imageSize.height = height;
     params.imageSize.depth  = 1;
@@ -439,7 +440,7 @@ public:
                 pageableDeviceLocalMemoryFeature.pNext = &maintenance6Feature;
 
             VkPhysicalDeviceFeatures features;
-            deMemset(&features, 0, sizeof(vk::VkPhysicalDeviceFeatures));
+            std::memset(&features, 0, sizeof(vk::VkPhysicalDeviceFeatures));
 
             VkPhysicalDeviceFeatures2 features2 = {
                 VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, // VkStructureType                    sType

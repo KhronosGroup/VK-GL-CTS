@@ -41,6 +41,7 @@
 
 #include <set>
 #include <cmath>
+#include <cstring>
 
 using std::set;
 
@@ -93,8 +94,8 @@ void uploadVertexDataNdc(const Allocation &vertexBufferAllocation,
     vertices.push_back(VertexDataNdc(tcu::Vec4(-1.0f, 1.0f, 0.0f, 1.0f)));
     vertices.push_back(VertexDataNdc(tcu::Vec4(1.0f, 1.0f, 0.0f, 1.0f)));
 
-    deMemcpy(vertexBufferAllocation.getHostPtr(), dataPointer(vertices),
-             static_cast<std::size_t>(vertexDataDescripton.dataSize));
+    std::memcpy(vertexBufferAllocation.getHostPtr(), dataPointer(vertices),
+                static_cast<std::size_t>(vertexDataDescripton.dataSize));
 }
 
 struct VertexDataNdcScreen
@@ -151,8 +152,8 @@ void uploadVertexDataNdcScreen(const Allocation &vertexBufferAllocation,
     vertices.push_back(
         VertexDataNdcScreen(tcu::Vec4(1.0f, 1.0f, 0.0f, 1.0f), tcu::Vec2(screenSize.x(), screenSize.y())));
 
-    deMemcpy(vertexBufferAllocation.getHostPtr(), dataPointer(vertices),
-             static_cast<std::size_t>(vertexDataDescripton.dataSize));
+    std::memcpy(vertexBufferAllocation.getHostPtr(), dataPointer(vertices),
+                static_cast<std::size_t>(vertexDataDescripton.dataSize));
 }
 
 bool checkForErrorMS(const vk::VkImageCreateInfo &imageMSInfo,
@@ -758,7 +759,7 @@ const VkDescriptorSet *MSInstanceSampleMaskPattern::createMSPassDescSet(const Im
     m_buffer = de::MovePtr<BufferWithMemory>(
         new BufferWithMemory(deviceInterface, device, allocator, bufferSampleMaskInfo, MemoryRequirement::HostVisible));
 
-    deMemcpy(m_buffer->getAllocation().getHostPtr(), &m_sampleMask, sizeof(VkSampleMask));
+    std::memcpy(m_buffer->getAllocation().getHostPtr(), &m_sampleMask, sizeof(VkSampleMask));
 
     flushAlloc(deviceInterface, device, m_buffer->getAllocation());
 
@@ -1612,8 +1613,8 @@ tcu::TestStatus WriteSampleTestInstance::iterate(void)
     tcu::TextureLevel texture{tcuFormat, static_cast<int>(extent3D.width), static_cast<int>(extent3D.height),
                               static_cast<int>(extent3D.depth)};
     const auto access = texture.getAccess();
-    deMemcpy(access.getDataPtr(), reinterpret_cast<char *>(bufferAlloc.getHostPtr()) + bufferAlloc.getOffset(),
-             static_cast<size_t>(bufferSize));
+    std::memcpy(access.getDataPtr(), reinterpret_cast<char *>(bufferAlloc.getHostPtr()) + bufferAlloc.getOffset(),
+                static_cast<size_t>(bufferSize));
 
     for (int i = 0; i < access.getWidth(); ++i)
         for (int j = 0; j < access.getHeight(); ++j)
@@ -1867,7 +1868,7 @@ tcu::TestStatus WriteSampleMaskTestInstance::iterate(void)
     const auto &vertexBufferAlloc             = vertexBuffer.getAllocation();
     void *vertexBufferPtr                     = vertexBufferAlloc.getHostPtr();
     const vk::VkDeviceSize vertexBufferOffset = 0;
-    deMemcpy(vertexBufferPtr, quadVertices.data(), static_cast<size_t>(vertexBufferSize));
+    std::memcpy(vertexBufferPtr, quadVertices.data(), static_cast<size_t>(vertexBufferSize));
     vk::flushAlloc(vkd, device, vertexBufferAlloc);
 
     // Descriptor set layout.
@@ -2181,7 +2182,7 @@ tcu::TestStatus WriteSampleMaskTestInstance::iterate(void)
     std::vector<int32_t> bufferContents(kBufferElems, 0);
 
     vk::invalidateAlloc(vkd, device, bufferAlloc);
-    deMemcpy(bufferContents.data(), bufferPtr, static_cast<size_t>(kBufferSize));
+    std::memcpy(bufferContents.data(), bufferPtr, static_cast<size_t>(kBufferSize));
 
     const auto sampleCount = static_cast<uint32_t>(m_params.sampleCount);
     const auto bpc         = bitsPerCoord(sampleCount);

@@ -29,7 +29,6 @@
 #include "amber/vktAmberTestCase.hpp"
 
 #include "deMath.h"
-#include "deMemory.h"
 #include "deFloat16.h"
 #include "deDefs.hpp"
 #include "deRandom.hpp"
@@ -64,6 +63,7 @@
 #include <limits>
 #include <tuple>
 #include <valarray>
+#include <cstring>
 
 // Uncomment this to get evaluation trace dumps to std::cerr
 //#define GLS_ENABLE_TRACE

@@ -37,6 +37,7 @@
 #include <sstream>
 #include <vector>
 #include <cstdlib>
+#include <cstring>
 
 namespace vkt
 {
@@ -246,7 +247,7 @@ struct CellOutput
 
     CellOutput(void)
     {
-        deMemset(static_cast<void *>(this), 0, sizeof(*this));
+        std::memset(static_cast<void *>(this), 0, sizeof(*this));
     }
 };
 
@@ -892,7 +893,7 @@ char *SBTSet::getDataPtr(const BufferWithMemory &buffer, uint32_t index) const
 void SBTSet::storeDataAt(const BufferWithMemory &buffer, uint32_t index, const tcu::Vec4 &data) const
 {
     char *bufferData = getDataPtr(buffer, index);
-    deMemcpy(bufferData, &data, sizeof(data));
+    std::memcpy(bufferData, &data, sizeof(data));
 }
 
 const tcu::Vec4 &SBTSet::getDataAt(const BufferWithMemory &buffer, uint32_t index) const
@@ -1040,14 +1041,14 @@ tcu::TestStatus RayTracingInstance::iterate(void)
     BufferWithMemory inputBuffer(ctx.vkd, ctx.device, ctx.allocator, inputBufferInfo, MemoryRequirement::HostVisible);
     auto &inputBufferAlloc = inputBuffer.getAllocation();
     void *inputBufferPtr   = inputBufferAlloc.getHostPtr();
-    deMemcpy(inputBufferPtr, de::dataOrNull(cellParams), de::dataSize(cellParams));
+    std::memcpy(inputBufferPtr, de::dataOrNull(cellParams), de::dataSize(cellParams));
 
     const auto outputBufferSize = static_cast<VkDeviceSize>(de::dataSize(cellOutputs));
     const auto outputBufferInfo = makeBufferCreateInfo(outputBufferSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     BufferWithMemory outputBuffer(ctx.vkd, ctx.device, ctx.allocator, outputBufferInfo, MemoryRequirement::HostVisible);
     auto &outputBufferAlloc = outputBuffer.getAllocation();
     void *outputBufferPtr   = outputBufferAlloc.getHostPtr();
-    deMemset(outputBufferPtr, 0, de::dataSize(cellOutputs));
+    std::memset(outputBufferPtr, 0, de::dataSize(cellOutputs));
 
     // Descriptor pool and set.
     DescriptorPoolBuilder poolBuilder;
@@ -1367,7 +1368,7 @@ tcu::TestStatus RayTracingInstance::iterate(void)
     }
 
     DE_ASSERT(dgcDataSize == de::dataSize(dgcData));
-    deMemcpy(dgcBufferPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
+    std::memcpy(dgcBufferPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
     flushAlloc(ctx.vkd, ctx.device, dgcBufferAlloc);
 
     // Create preprocess buffer and execute commands.
@@ -1405,7 +1406,7 @@ tcu::TestStatus RayTracingInstance::iterate(void)
     //ctx.vkd.deviceWaitIdle(ctx.device); // For debugPrintf.
 
     invalidateAlloc(ctx.vkd, ctx.device, outputBuffer.getAllocation());
-    deMemcpy(de::dataOrNull(cellOutputs), outputBuffer.getAllocation().getHostPtr(), de::dataSize(cellOutputs));
+    std::memcpy(de::dataOrNull(cellOutputs), outputBuffer.getAllocation().getHostPtr(), de::dataSize(cellOutputs));
 
     // Verify cell outputs.
     bool fail = false;

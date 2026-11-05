@@ -48,6 +48,7 @@
 
 #include <limits>
 #include <iterator>
+#include <cstring>
 
 namespace vkt::synchronization
 {
@@ -251,7 +252,7 @@ MovePtr<MultiQueues> createQueues(const VkQueueFlags &queueFlag, const InstanceW
         VkDeviceQueueCreateInfo queueInfo;
         const uint32_t queueCount = static_cast<uint32_t>(queues.getQueues(queueFamilyIndexNdx).queues.size());
 
-        deMemset(&queueInfo, 0, sizeof(queueInfo));
+        std::memset(&queueInfo, 0, sizeof(queueInfo));
 
         queueInfo.sType            = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
         queueInfo.pNext            = nullptr;
@@ -263,7 +264,7 @@ MovePtr<MultiQueues> createQueues(const VkQueueFlags &queueFlag, const InstanceW
         queueInfos.push_back(queueInfo);
     }
 
-    deMemset(&deviceInfo, 0, sizeof(deviceInfo));
+    std::memset(&deviceInfo, 0, sizeof(deviceInfo));
     vki.getPhysicalDeviceFeatures(physicalDevice, &deviceFeatures);
 
     deviceInfo.sType                   = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
@@ -325,7 +326,7 @@ TestStatus executeComputePipeline(const Context &context, const VkPipeline &pipe
 
         {
             const Allocation &alloc = resultBuffer.getAllocation();
-            deMemset(alloc.getHostPtr(), 0, BUFFER_SIZE);
+            std::memset(alloc.getHostPtr(), 0, BUFFER_SIZE);
             flushAlloc(vk, device, alloc);
         }
 
@@ -428,7 +429,7 @@ TestStatus executeGraphicPipeline(const Context &context, const VkPipeline &pipe
 
         {
             const Allocation &alloc = resultBuffer.getAllocation();
-            deMemset(alloc.getHostPtr(), 0, BUFFER_SIZE);
+            std::memset(alloc.getHostPtr(), 0, BUFFER_SIZE);
             flushAlloc(vk, device, alloc);
         }
 

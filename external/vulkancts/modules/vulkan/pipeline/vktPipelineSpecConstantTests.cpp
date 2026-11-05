@@ -53,6 +53,7 @@
 
 #include <limits>
 #include <cmath>
+#include <cstring>
 
 namespace vkt
 {
@@ -83,7 +84,7 @@ public:
     {
         DE_ASSERT(size <= sizeof(m_data));
         clear();
-        deMemcpy(&m_data, data, size);
+        std::memcpy(&m_data, data, size);
     }
 
 private:
@@ -192,7 +193,7 @@ uint64_t memoryAsInteger(const void *memory, const uint32_t size)
 {
     DE_ASSERT(size <= sizeof(uint64_t));
     uint64_t value = 0;
-    deMemcpy(&value, memory, size);
+    std::memcpy(&value, memory, size);
     return value;
 }
 
@@ -223,7 +224,7 @@ bool verifyValues(tcu::TestLog &log, const void *memory, const std::vector<Offse
     for (std::vector<OffsetValue>::const_iterator it = expectedValues.begin(); it < expectedValues.end(); ++it)
     {
         const char *const valuePtr = static_cast<const char *>(memory) + it->offset;
-        if (deMemCmp(valuePtr, &it->value, it->size) != 0)
+        if (std::memcmp(valuePtr, &it->value, it->size) != 0)
         {
             ok = false;
             logValueMismatch(log, &it->value, valuePtr, it->offset, it->size);
@@ -283,7 +284,7 @@ Specialization::Specialization(const std::vector<SpecConstant> &specConstants, b
         if (sc.size != 0u || sc.forceUse)
         {
             if (sc.size > 0u)
-                deMemcpy(&m_data[offset], &sc.specValue, sc.size);
+                std::memcpy(&m_data[offset], &sc.specValue, sc.size);
             m_entries.push_back(makeSpecializationMapEntry(sc.specID, offset, sc.size));
             offset += (packData ? sc.size : kGenericValueSize);
         }
@@ -297,7 +298,7 @@ Specialization::Specialization(const std::vector<SpecConstant> &specConstants, b
         m_specialization.pData         = m_data.data();
     }
     else
-        deMemset(&m_specialization, 0, sizeof(m_specialization));
+        std::memset(&m_specialization, 0, sizeof(m_specialization));
 }
 
 class SpecConstantTest : public TestCase

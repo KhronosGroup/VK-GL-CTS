@@ -27,6 +27,7 @@
 #include "vkObjUtil.hpp"
 #include "vkBarrierUtil.hpp"
 #include "vkBufferWithMemory.hpp"
+#include <cstring>
 
 using namespace vk;
 
@@ -621,7 +622,7 @@ void SparseShaderIntrinsicsInstanceSampledBase::recordCommands(const VkCommandBu
     m_vertexBufferAlloc =
         bindBuffer(deviceInterface, getDevice(), getAllocator(), *m_vertexBuffer, MemoryRequirement::HostVisible);
 
-    deMemcpy(m_vertexBufferAlloc->getHostPtr(), &vertexData[0], static_cast<std::size_t>(vertexDataSizeInBytes));
+    std::memcpy(m_vertexBufferAlloc->getHostPtr(), &vertexData[0], static_cast<std::size_t>(vertexDataSizeInBytes));
     flushAlloc(deviceInterface, getDevice(), *m_vertexBufferAlloc);
 
     // Create render pass

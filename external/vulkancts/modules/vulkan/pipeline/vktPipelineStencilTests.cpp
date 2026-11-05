@@ -42,12 +42,12 @@
 #include "vkFormatLists.hpp"
 #include "vkBarrierUtil.hpp"
 #include "tcuImageCompare.hpp"
-#include "deMemory.h"
 #include "deStringUtil.hpp"
 #include "deUniquePtr.hpp"
 
 #include <sstream>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -664,7 +664,7 @@ StencilTestInstance::StencilTestInstance(Context &context, PipelineConstructionT
                 m_vertices[quadNdx * 6 + vertexNdx].position.z() = StencilTest::s_quadDepths[quadNdx];
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
         flushAlloc(vk, vkDevice, *m_vertexBufferAlloc);
     }
 

@@ -46,6 +46,7 @@
 #include "vkBarrierUtil.hpp"
 #include "vkBufferWithMemory.hpp"
 #include "vkBuilderUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -195,7 +196,7 @@ tcu::TestStatus SampleShadingSampleAttributeTestInstance::iterate(void)
     auto &bufferAlloc = buffer.getAllocation();
     void *bufferData  = bufferAlloc.getHostPtr();
 
-    deMemset(bufferData, 0, static_cast<size_t>(bufferSize));
+    std::memset(bufferData, 0, static_cast<size_t>(bufferSize));
     flushAlloc(ctx.vkd, ctx.device, bufferAlloc);
 
     // Color attachment.
@@ -484,7 +485,7 @@ tcu::TestStatus SampleShadingSampleAttributeTestInstance::iterate(void)
     invalidateAlloc(ctx.vkd, ctx.device, bufferAlloc);
 
     uint32_t result = 0;
-    deMemcpy(&result, bufferData, sizeof(result));
+    std::memcpy(&result, bufferData, sizeof(result));
 
     if (result < expectedCounter)
     {

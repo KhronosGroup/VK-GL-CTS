@@ -48,6 +48,7 @@
 #include <algorithm>
 #include <iterator>
 #include <utility>
+#include <cstring>
 
 namespace vkt
 {
@@ -510,7 +511,7 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
     auto &vertexBufferAlloc = vertexBuffer.getAllocation();
     void *vertexBufferData  = vertexBufferAlloc.getHostPtr();
 
-    deMemcpy(vertexBufferData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vertexBufferData, de::dataOrNull(vertices), de::dataSize(vertices));
 
     // Divide pixels in chunks of pseudorandom sizes.
     std::vector<uint32_t> chunkSizes(kChunkCount, 0u);
@@ -614,7 +615,7 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
             auto &bufferAlloc = seqInfo.buffer->getAllocation();
             char *bufferData  = reinterpret_cast<char *>(bufferAlloc.getHostPtr());
 
-            deMemset(bufferData, 0, static_cast<size_t>(seqInfo.buffer->getSize()));
+            std::memset(bufferData, 0, static_cast<size_t>(seqInfo.buffer->getSize()));
             uint32_t vertexCount = 0u;
 
             for (uint32_t j = 0; j < seqInfo.chunkCount; ++j)
@@ -627,7 +628,7 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
                 const auto chunkVertexCount =
                     ((params.testType == TestType::DRAW_COUNT) ? chunkDraws.at(chunkIdx).vertexCount :
                                                                  chunkIndexedDraws.at(chunkIdx).indexCount);
-                deMemcpy(dstPtr, srcPtr, structSize);
+                std::memcpy(dstPtr, srcPtr, structSize);
                 vertexCount += chunkVertexCount;
             }
 
@@ -701,14 +702,14 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
             char *indexBufferBasePtr = reinterpret_cast<char *>(indexBufferAlloc.getHostPtr());
 
             // Zero-out the whole buffer first.
-            deMemset(indexBufferBasePtr, 0, de::dataSize(indices));
+            std::memset(indexBufferBasePtr, 0, de::dataSize(indices));
 
             // Copy the chunk to its own index buffer.
             {
                 const auto chunkSizeBytes = chunkIndexCount * DE_SIZEOF32(uint32_t);
                 const auto srcPtr         = &indices.at(processedCount);
                 const auto dstPtr         = indexBufferBasePtr + processedCount * DE_SIZEOF32(uint32_t);
-                deMemcpy(dstPtr, srcPtr, chunkSizeBytes);
+                std::memcpy(dstPtr, srcPtr, chunkSizeBytes);
             }
 
             processedCount += chunkIndexCount;
@@ -847,7 +848,7 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
 
             auto &bufferAlloc   = vertBuffers.back()->getAllocation();
             void *bufferDataPtr = bufferAlloc.getHostPtr();
-            deMemcpy(bufferDataPtr, de::dataOrNull(inputBuffer), de::dataSize(inputBuffer));
+            std::memcpy(bufferDataPtr, de::dataOrNull(inputBuffer), de::dataSize(inputBuffer));
         }
 
         if (params.useExecutionSet)
@@ -908,7 +909,7 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
 
             auto &bufferAlloc   = fragBuffers.back()->getAllocation();
             void *bufferDataPtr = bufferAlloc.getHostPtr();
-            deMemcpy(bufferDataPtr, de::dataOrNull(expectedAccums), de::dataSize(expectedAccums));
+            std::memcpy(bufferDataPtr, de::dataOrNull(expectedAccums), de::dataSize(expectedAccums));
         }
 
         if (params.checkDrawParams)
@@ -953,7 +954,7 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
 
             auto &bufferAlloc   = fragBuffers.back()->getAllocation();
             void *bufferDataPtr = bufferAlloc.getHostPtr();
-            deMemcpy(bufferDataPtr, de::dataOrNull(expectedDrawIndices), de::dataSize(expectedDrawIndices));
+            std::memcpy(bufferDataPtr, de::dataOrNull(expectedDrawIndices), de::dataSize(expectedDrawIndices));
         }
 
         // Update descriptors with each buffer.
@@ -1202,7 +1203,7 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
     auto &dgcBufferAlloc = dgcBuffer.getAllocation();
     void *dgcBufferData  = dgcBufferAlloc.getHostPtr();
 
-    deMemcpy(dgcBufferData, de::dataOrNull(dgcData), de::dataSize(dgcData));
+    std::memcpy(dgcBufferData, de::dataOrNull(dgcData), de::dataSize(dgcData));
 
     // Preprocess buffer.
     const auto prepPipeline =

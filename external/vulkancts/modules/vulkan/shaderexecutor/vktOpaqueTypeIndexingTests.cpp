@@ -45,6 +45,7 @@
 #include "vktShaderExecutor.hpp"
 
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -613,7 +614,7 @@ TestImage::TestImage(Context &context, TextureType texType, tcu::TextureFormat f
     VK_CHECK(vkd.bindBufferMemory(device, *stagingBuffer, alloc->getMemory(), alloc->getOffset()));
 
     for (size_t ndx = 0; ndx < numReplicas; ++ndx)
-        deMemcpy((uint8_t *)alloc->getHostPtr() + ndx * pixelSize, colorValue, pixelSize);
+        std::memcpy((uint8_t *)alloc->getHostPtr() + ndx * pixelSize, colorValue, pixelSize);
 
     flushMappedMemoryRange(vkd, device, alloc->getMemory(), alloc->getOffset(), VK_WHOLE_SIZE);
 
@@ -1603,7 +1604,7 @@ tcu::TestStatus AtomicCounterIndexingCaseInstance::queuePass(const vkt::QueueDat
 
     checkSupported(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
 
-    deMemset(atomicOpBuffer.getHostPtr(), 0, sizeof(uint32_t) * numCounters);
+    std::memset(atomicOpBuffer.getHostPtr(), 0, sizeof(uint32_t) * numCounters);
     atomicOpBuffer.flush();
 
     if (m_indexExprType == INDEX_EXPR_TYPE_UNIFORM)

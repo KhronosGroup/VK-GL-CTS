@@ -45,6 +45,7 @@
 #include <vector>
 #include <sstream>
 #include <string>
+#include <cstring>
 
 namespace vkt
 {
@@ -1244,7 +1245,7 @@ tcu::TestStatus DepthStencilDescriptorInstance::iterate()
             tcu::TextureLevel clearLevel(tcuDepthFormat, extent.width, extent.height, extent.depth);
             tcu::clearDepth(clearLevel.getAccess(), depthClearValue);
 
-            deMemcpy(depthClearBuf->getAllocation().getHostPtr(), clearLevel.getAccess().getDataPtr(), size);
+            std::memcpy(depthClearBuf->getAllocation().getHostPtr(), clearLevel.getAccess().getDataPtr(), size);
             flushAlloc(vkd, device, depthClearBuf->getAllocation());
         }
         if (hasStencil)
@@ -1257,7 +1258,7 @@ tcu::TestStatus DepthStencilDescriptorInstance::iterate()
             tcu::TextureLevel clearLevel(tcuStencilFormat, extent.width, extent.height, extent.depth);
             tcu::clearStencil(clearLevel.getAccess(), stencilClearVal);
 
-            deMemcpy(stencilClearBuf->getAllocation().getHostPtr(), clearLevel.getAccess().getDataPtr(), size);
+            std::memcpy(stencilClearBuf->getAllocation().getHostPtr(), clearLevel.getAccess().getDataPtr(), size);
             flushAlloc(vkd, device, stencilClearBuf->getAllocation());
         }
     }

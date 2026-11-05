@@ -52,6 +52,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <cstring>
 
 using tcu::Maybe;
 using tcu::TestLog;
@@ -181,7 +182,7 @@ public:
 
             if (ndx < endOfFullBlockNdx)
             {
-                deMemset(&m_data[ndx / BLOCK_BIT_SIZE], (value ? 0xFF : 0x0), (endOfFullBlockNdx - ndx) / 8);
+                std::memset(&m_data[ndx / BLOCK_BIT_SIZE], (value ? 0xFF : 0x0), (endOfFullBlockNdx - ndx) / 8);
                 ndx = endOfFullBlockNdx;
             }
         }

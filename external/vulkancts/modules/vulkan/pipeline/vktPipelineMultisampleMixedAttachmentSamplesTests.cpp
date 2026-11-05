@@ -56,6 +56,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -1264,8 +1265,8 @@ void createPerSubpassData(Context &context, const TestParams &params, WorkingDat
         subpassData.compareBufferAlloc =
             bindBuffer(vk, device, *allocator, *subpassData.compareBuffer, MemoryRequirement::HostVisible);
 
-        deMemcpy(subpassData.compareBufferAlloc->getHostPtr(), dataOrNullPtr(compareData),
-                 static_cast<std::size_t>(subpassData.compareBufferSize));
+        std::memcpy(subpassData.compareBufferAlloc->getHostPtr(), dataOrNullPtr(compareData),
+                    static_cast<std::size_t>(subpassData.compareBufferSize));
         flushMappedMemoryRange(vk, device, subpassData.compareBufferAlloc->getMemory(),
                                subpassData.compareBufferAlloc->getOffset(), VK_WHOLE_SIZE);
 
@@ -1276,8 +1277,8 @@ void createPerSubpassData(Context &context, const TestParams &params, WorkingDat
         subpassData.resultBufferAlloc =
             bindBuffer(vk, device, *allocator, *subpassData.resultBuffer, MemoryRequirement::HostVisible);
 
-        deMemset(subpassData.resultBufferAlloc->getHostPtr(), 0,
-                 static_cast<std::size_t>(subpassData.resultBufferSize));
+        std::memset(subpassData.resultBufferAlloc->getHostPtr(), 0,
+                    static_cast<std::size_t>(subpassData.resultBufferSize));
         flushMappedMemoryRange(vk, device, subpassData.resultBufferAlloc->getMemory(),
                                subpassData.resultBufferAlloc->getOffset(), VK_WHOLE_SIZE);
 
@@ -1309,8 +1310,8 @@ void createPerSubpassData(Context &context, const TestParams &params, WorkingDat
         subpassData.vertexBufferAlloc =
             bindBuffer(vk, device, *allocator, *subpassData.vertexBuffer, MemoryRequirement::HostVisible);
 
-        deMemcpy(subpassData.vertexBufferAlloc->getHostPtr(), dataOrNullPtr(vertices),
-                 static_cast<std::size_t>(vertexBufferSize));
+        std::memcpy(subpassData.vertexBufferAlloc->getHostPtr(), dataOrNullPtr(vertices),
+                    static_cast<std::size_t>(vertexBufferSize));
         flushMappedMemoryRange(vk, device, subpassData.vertexBufferAlloc->getMemory(),
                                subpassData.vertexBufferAlloc->getOffset(), VK_WHOLE_SIZE);
     }
@@ -1863,7 +1864,7 @@ tcu::TestStatus test(Context &context, const TestParams params)
         wd.colorBuffer      = makeBuffer(vk, device, wd.colorBufferSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
         wd.colorBufferAlloc = bindBuffer(vk, device, *allocator, *wd.colorBuffer, MemoryRequirement::HostVisible);
 
-        deMemset(wd.colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(wd.colorBufferSize));
+        std::memset(wd.colorBufferAlloc->getHostPtr(), 0, static_cast<std::size_t>(wd.colorBufferSize));
         flushMappedMemoryRange(vk, device, wd.colorBufferAlloc->getMemory(), wd.colorBufferAlloc->getOffset(),
                                VK_WHOLE_SIZE);
 

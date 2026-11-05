@@ -35,6 +35,7 @@
 
 #include "tcuTestLog.hpp"
 #include "tcuPlatform.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -402,7 +403,7 @@ template <typename T>
 T poisonVulkanStructure()
 {
     T s;
-    deMemset(&s, 0xDE, sizeof(T));
+    std::memset(&s, 0xDE, sizeof(T));
     s.sType = getStructureType<T>();
     s.pNext = nullptr;
     return s;
@@ -412,7 +413,7 @@ template <typename T>
 T poison()
 {
     T t;
-    deMemset(static_cast<void *>(&t), 0xDE, sizeof(T));
+    std::memset(static_cast<void *>(&t), 0xDE, sizeof(T));
     return t;
 }
 
@@ -504,7 +505,7 @@ void validateArray(tcu::TestLog &log, size_t implementionCount, size_t writtenCo
     for (size_t i = 0; i < writtenCount; i++)
     {
         // The poison is a byte pattern, so comparing object representations, padding included, is intended.
-        if (deMemCmp(static_cast<const void *>(&array[i]), static_cast<const void *>(&poisonValue), sizeof(R)) == 0)
+        if (std::memcmp(static_cast<const void *>(&array[i]), static_cast<const void *>(&poisonValue), sizeof(R)) == 0)
         {
             log << tcu::TestLog::Message << "array[" << i << "] = " << array[i] << tcu::TestLog::EndMessage;
             TCU_FAIL("Implementation did not write entry " + std::to_string(i) + " in the array");
@@ -579,7 +580,7 @@ void oversizedArrayTestImpl(Context &context, T handle)
     const R poisonValue = poison<R>();
     std::vector<R> array(arraySize);
     for (auto &entry : array)
-        deMemcpy(static_cast<void *>(&entry), static_cast<const void *>(&poisonValue), sizeof(R));
+        std::memcpy(static_cast<void *>(&entry), static_cast<const void *>(&poisonValue), sizeof(R));
 
     // Query 2 which the implementation should only be writting a subset of the array
     size_t writtenCount = arraySize;

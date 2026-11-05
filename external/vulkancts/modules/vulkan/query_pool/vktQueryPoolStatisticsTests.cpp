@@ -53,6 +53,7 @@
 #include <utility>
 #include <algorithm>
 #include <numeric>
+#include <cstring>
 
 using std::pair;
 using std::vector;
@@ -302,7 +303,7 @@ void cmdCopyQueryPoolResultsVector(ResultsVector &output, const DeviceInterface 
         constexpr size_t stride = sizeof(ResultsVector::value_type);
         const size_t totalSize  = stride * output.size();
         const uint32_t offset   = dstOffset ? 1u : 0u;
-        deMemcpy(output.data(), (reinterpret_cast<ResultsVector::value_type *>(allocationData) + offset), totalSize);
+        std::memcpy(output.data(), (reinterpret_cast<ResultsVector::value_type *>(allocationData) + offset), totalSize);
     }
     else
     {
@@ -318,8 +319,8 @@ void cmdCopyQueryPoolResultsVector(ResultsVector &output, const DeviceInterface 
         const size_t totalSize  = stride * intermediate.size();
         const uint32_t offset   = dstOffset ? 1u : 0u;
         // Get and copy results.
-        deMemcpy(intermediate.data(), (reinterpret_cast<decltype(intermediate)::value_type *>(allocationData) + offset),
-                 totalSize);
+        std::memcpy(intermediate.data(),
+                    (reinterpret_cast<decltype(intermediate)::value_type *>(allocationData) + offset), totalSize);
         std::copy(begin(intermediate), end(intermediate), begin(output));
     }
 }
@@ -342,8 +343,9 @@ void cmdCopyQueryPoolResultsVector(ResultsVectorWithAvailability &output, const 
         constexpr size_t stride = sizeof(ResultsVectorWithAvailability::value_type);
         const size_t totalSize  = stride * output.size();
         const uint32_t offset   = dstOffset ? 1u : 0u;
-        deMemcpy(static_cast<void *>(output.data()),
-                 (reinterpret_cast<ResultsVectorWithAvailability::value_type *>(allocationData) + offset), totalSize);
+        std::memcpy(static_cast<void *>(output.data()),
+                    (reinterpret_cast<ResultsVectorWithAvailability::value_type *>(allocationData) + offset),
+                    totalSize);
     }
     else
     {
@@ -362,8 +364,8 @@ void cmdCopyQueryPoolResultsVector(ResultsVectorWithAvailability &output, const 
         const uint32_t offset   = dstOffset ? 1u : 0u;
 
         // Get and copy.
-        deMemcpy(static_cast<void *>(intermediate.data()),
-                 (reinterpret_cast<decltype(intermediate)::value_type *>(allocationData) + offset), totalSize);
+        std::memcpy(static_cast<void *>(intermediate.data()),
+                    (reinterpret_cast<decltype(intermediate)::value_type *>(allocationData) + offset), totalSize);
         std::transform(begin(intermediate), end(intermediate), begin(output),
                        [](const Pair32 &p) {
                            return Pair64{p.first, p.second};
@@ -499,7 +501,7 @@ void clearBuffer(const DeviceInterface &vk, const VkDevice device, const BufferP
     const Allocation &allocation = buffer->getBoundMemory();
     void *allocationData         = allocation.getHostPtr();
     invalidateAlloc(vk, device, allocation);
-    deMemcpy(allocationData, &data[0], (size_t)bufferSizeBytes);
+    std::memcpy(allocationData, &data[0], (size_t)bufferSizeBytes);
     flushAlloc(vk, device, allocation);
 }
 
@@ -562,7 +564,7 @@ void StatisticQueryTestInstance::fillResetBuffer(const BufferPtr &buffer) const
 {
     const vk::Allocation &allocation = buffer->getBoundMemory();
     void *allocationData             = allocation.getHostPtr();
-    deMemset(allocationData, 0xff, static_cast<size_t>(m_resetBufferSize));
+    std::memset(allocationData, 0xff, static_cast<size_t>(m_resetBufferSize));
     flushAlloc(m_context.getDeviceInterface(), m_context.getDevice(), allocation);
 }
 
@@ -596,7 +598,7 @@ tcu::TestStatus StatisticQueryTestInstance::verifyUnavailable()
     va.resize(size);
 
     vk::invalidateAlloc(m_context.getDeviceInterface(), m_context.getDevice(), allocation);
-    deMemcpy(va.data(), allocationData, size * sizeof(ValueAndAvailability));
+    std::memcpy(va.data(), allocationData, size * sizeof(ValueAndAvailability));
 
     bool failed = false;
     for (uint32_t idx = 0u; idx < size; idx++)
@@ -1556,7 +1558,7 @@ BufferPtr GraphicBasicTestInstance::creatAndFillVertexBuffer(void)
                                m_context.getDefaultAllocator(), MemoryRequirement::HostVisible);
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(vertexBuffer->getBoundMemory().getHostPtr());
-    deMemcpy(ptr, &m_data[0], static_cast<size_t>(m_data.size() * sizeof(VertexData)));
+    std::memcpy(ptr, &m_data[0], static_cast<size_t>(m_data.size() * sizeof(VertexData)));
 
     flushMappedMemoryRange(vk, device, vertexBuffer->getBoundMemory().getMemory(),
                            vertexBuffer->getBoundMemory().getOffset(), dataSize);
@@ -1579,7 +1581,7 @@ BufferPtr GraphicBasicTestInstance::creatAndFillIndexBuffer(void)
                                m_context.getDefaultAllocator(), MemoryRequirement::HostVisible);
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(indexBuffer->getBoundMemory().getHostPtr());
-    deMemcpy(ptr, m_indexData->data(), static_cast<size_t>(m_indexData->size() * sizeof(uint32_t)));
+    std::memcpy(ptr, m_indexData->data(), static_cast<size_t>(m_indexData->size() * sizeof(uint32_t)));
 
     flushMappedMemoryRange(vk, device, indexBuffer->getBoundMemory().getMemory(),
                            indexBuffer->getBoundMemory().getOffset(), dataSize);
@@ -2040,7 +2042,7 @@ tcu::TestStatus VertexShaderTestInstance::executeTest(void)
     beginCommandBuffer(vk, *cmdBuffer);
     {
         std::vector<VkClearValue> renderPassClearValues(2);
-        deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+        std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
         if (!m_parametersGraphic.noColorAttachments)
             initialTransitionColor2DImage(
@@ -2470,7 +2472,7 @@ tcu::TestStatus VertexShaderSecondaryTestInstance::executeTest(void)
     beginCommandBuffer(vk, *primaryCmdBuffer);
     {
         std::vector<VkClearValue> renderPassClearValues(2);
-        deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+        std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
         if (!m_parametersGraphic.noColorAttachments)
             initialTransitionColor2DImage(
@@ -2620,7 +2622,7 @@ tcu::TestStatus VertexShaderSecondaryInheritedTestInstance::executeTest(void)
     beginCommandBuffer(vk, *primaryCmdBuffer);
     {
         std::vector<VkClearValue> renderPassClearValues(2);
-        deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+        std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
         if (!m_parametersGraphic.noColorAttachments)
             initialTransitionColor2DImage(
@@ -2816,7 +2818,7 @@ tcu::TestStatus GeometryShaderTestInstance::executeTest(void)
     beginCommandBuffer(vk, *cmdBuffer);
     {
         std::vector<VkClearValue> renderPassClearValues(2);
-        deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+        std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
         if (!m_parametersGraphic.noColorAttachments)
             initialTransitionColor2DImage(
@@ -3133,7 +3135,7 @@ tcu::TestStatus GeometryShaderSecondaryTestInstance::executeTest(void)
     beginCommandBuffer(vk, *primaryCmdBuffer);
     {
         std::vector<VkClearValue> renderPassClearValues(2);
-        deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+        std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
         if (!m_parametersGraphic.noColorAttachments)
             initialTransitionColor2DImage(
@@ -3258,7 +3260,7 @@ tcu::TestStatus GeometryShaderSecondaryInheritedTestInstance::executeTest(void)
     beginCommandBuffer(vk, *primaryCmdBuffer);
     {
         std::vector<VkClearValue> renderPassClearValues(2);
-        deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+        std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
         if (!m_parametersGraphic.noColorAttachments)
             initialTransitionColor2DImage(
@@ -3451,7 +3453,7 @@ tcu::TestStatus TessellationShaderTestInstance::executeTest(void)
     beginCommandBuffer(vk, *cmdBuffer);
     {
         std::vector<VkClearValue> renderPassClearValues(2);
-        deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+        std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
         if (!m_parametersGraphic.noColorAttachments)
             initialTransitionColor2DImage(
@@ -3773,7 +3775,7 @@ tcu::TestStatus TessellationShaderSecondrayTestInstance::executeTest(void)
     beginCommandBuffer(vk, *primaryCmdBuffer);
     {
         std::vector<VkClearValue> renderPassClearValues(2);
-        deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+        std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
         if (!m_parametersGraphic.noColorAttachments)
             initialTransitionColor2DImage(
@@ -3904,7 +3906,7 @@ tcu::TestStatus TessellationShaderSecondrayInheritedTestInstance::executeTest(vo
     beginCommandBuffer(vk, *primaryCmdBuffer);
     {
         std::vector<VkClearValue> renderPassClearValues(2);
-        deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+        std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
         if (!m_parametersGraphic.noColorAttachments)
             initialTransitionColor2DImage(
@@ -4127,7 +4129,7 @@ StatisticMultipleQueryTestInstance::StatisticMultipleQueryTestInstance(Context &
 {
     const vk::Allocation &allocation = m_queryBuffer->getBoundMemory();
     void *allocationData             = allocation.getHostPtr();
-    deMemset(allocationData, 0xff, NUM_QUERY_STATISTICS * sizeof(uint64_t) * queryCount);
+    std::memset(allocationData, 0xff, NUM_QUERY_STATISTICS * sizeof(uint64_t) * queryCount);
 }
 
 class GraphicBasicMultipleQueryTestInstance : public StatisticMultipleQueryTestInstance
@@ -4223,7 +4225,7 @@ BufferPtr GraphicBasicMultipleQueryTestInstance::creatAndFillVertexBuffer(void)
                                m_context.getDefaultAllocator(), MemoryRequirement::HostVisible);
 
     uint8_t *ptr = reinterpret_cast<uint8_t *>(vertexBuffer->getBoundMemory().getHostPtr());
-    deMemcpy(ptr, &m_data[0], static_cast<size_t>(m_data.size() * sizeof(VertexData)));
+    std::memcpy(ptr, &m_data[0], static_cast<size_t>(m_data.size() * sizeof(VertexData)));
 
     flushMappedMemoryRange(vk, device, vertexBuffer->getBoundMemory().getMemory(),
                            vertexBuffer->getBoundMemory().getOffset(), dataSize);
@@ -4427,7 +4429,7 @@ tcu::TestStatus VertexShaderMultipleQueryTestInstance::executeTest(void)
     beginCommandBuffer(vk, *cmdBuffer);
     {
         std::vector<VkClearValue> renderPassClearValues(2);
-        deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+        std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
         initialTransitionColor2DImage(vk, *cmdBuffer, m_colorAttachmentImage->object(),
                                       VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
@@ -4567,7 +4569,7 @@ tcu::TestStatus VertexShaderMultipleQueryTestInstance::checkResult(VkQueryPool q
         const void *allocationData       = allocation.getHostPtr();
 
         vk::invalidateAlloc(m_context.getDeviceInterface(), m_context.getDevice(), allocation);
-        deMemcpy(results.data(), allocationData, size * sizeof(uint64_t));
+        std::memcpy(results.data(), allocationData, size * sizeof(uint64_t));
     }
     else
     {
@@ -4880,7 +4882,7 @@ tcu::TestStatus MultipleGeomStatsTestInstance::iterate(void)
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vbAlloc); // strictly speaking, not needed.
 
     const auto pipelineLayout = makePipelineLayout(ctx.vkd, ctx.device);
@@ -4929,7 +4931,7 @@ tcu::TestStatus MultipleGeomStatsTestInstance::iterate(void)
                                                                   VK_BUFFER_USAGE_TRANSFER_DST_BIT);
         resultsBuffer.reset(new BufferWithMemory(ctx.vkd, ctx.device, ctx.allocator, resultsBufferCreateInfo,
                                                  MemoryRequirement::HostVisible));
-        deMemset(resultsBuffer->getAllocation().getHostPtr(), 0xFF, de::dataSize(queryResults));
+        std::memset(resultsBuffer->getAllocation().getHostPtr(), 0xFF, de::dataSize(queryResults));
         flushAlloc(ctx.vkd, ctx.device, resultsBuffer->getAllocation());
     }
 
@@ -4998,7 +5000,8 @@ tcu::TestStatus MultipleGeomStatsTestInstance::iterate(void)
     if (m_params.copy)
     {
         invalidateAlloc(ctx.vkd, ctx.device, resultsBuffer->getAllocation());
-        deMemcpy(de::dataOrNull(queryResults), resultsBuffer->getAllocation().getHostPtr(), de::dataSize(queryResults));
+        std::memcpy(de::dataOrNull(queryResults), resultsBuffer->getAllocation().getHostPtr(),
+                    de::dataSize(queryResults));
     }
     else
     {
@@ -5152,7 +5155,7 @@ tcu::TestStatus TessellationGeometryShaderTestInstance::executeTest(void)
     beginCommandBuffer(vk, *cmdBuffer);
     {
         std::vector<VkClearValue> renderPassClearValues(2);
-        deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+        std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
         if (!m_parametersGraphic.noColorAttachments)
             initialTransitionColor2DImage(
@@ -5451,7 +5454,7 @@ tcu::TestStatus TessellationGeometryShaderSecondaryTestInstance::executeTest(voi
     beginCommandBuffer(vk, *primaryCmdBuffer);
     {
         std::vector<VkClearValue> renderPassClearValues(2);
-        deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+        std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
         if (!m_parametersGraphic.noColorAttachments)
             initialTransitionColor2DImage(
@@ -5581,7 +5584,7 @@ tcu::TestStatus TessellationGeometryShaderSecondaryInheritedTestInstance::execut
     beginCommandBuffer(vk, *primaryCmdBuffer);
     {
         std::vector<VkClearValue> renderPassClearValues(2);
-        deMemset(&renderPassClearValues[0], 0, static_cast<int>(renderPassClearValues.size()) * sizeof(VkClearValue));
+        std::memset(&renderPassClearValues[0], 0, renderPassClearValues.size() * sizeof(VkClearValue));
 
         if (!m_parametersGraphic.noColorAttachments)
             initialTransitionColor2DImage(

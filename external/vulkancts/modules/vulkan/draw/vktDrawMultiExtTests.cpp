@@ -46,6 +46,7 @@
 #include <algorithm>
 #include <iterator>
 #include <limits>
+#include <cstring>
 
 using namespace vk;
 
@@ -319,12 +320,12 @@ public:
             const auto usedOffset =
                 ((*m_offsetType == VertexOffsetType::CONSTANT_RANDOM) ? m_random.getInt32() : offset);
             const VkMultiDrawIndexedInfoEXT info = {first, count, usedOffset};
-            deMemcpy(entry.data(), &info, sizeof(info));
+            std::memcpy(entry.data(), &info, sizeof(info));
         }
         else
         {
             const VkMultiDrawInfoEXT info = {first, count};
-            deMemcpy(entry.data(), &info, sizeof(info));
+            std::memcpy(entry.data(), &info, sizeof(info));
         }
 
         std::copy(begin(entry), end(entry), std::back_inserter(m_dataVec));
@@ -1087,7 +1088,7 @@ tcu::TestStatus MultiDrawInstance::iterate(void)
     const auto vertexBufferOffset = vertexBufferAlloc.getOffset();
     void *vertexBufferData        = vertexBufferAlloc.getHostPtr();
 
-    deMemcpy(vertexBufferData, triangleVertices.data(), de::dataSize(triangleVertices));
+    std::memcpy(vertexBufferData, triangleVertices.data(), de::dataSize(triangleVertices));
     flushAlloc(vkd, device, vertexBufferAlloc);
 
     // Index buffer if needed.
@@ -1111,7 +1112,7 @@ tcu::TestStatus MultiDrawInstance::iterate(void)
         indexBufferOffset      = indexBufferAlloc.getOffset();
         void *indexBufferData  = indexBufferAlloc.getHostPtr();
 
-        deMemcpy(indexBufferData, indices.data(), de::dataSize(indices));
+        std::memcpy(indexBufferData, indices.data(), de::dataSize(indices));
         flushAlloc(vkd, device, indexBufferAlloc);
         indexBufferHandle = indexBuffer->get();
     }

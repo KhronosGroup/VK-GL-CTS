@@ -47,6 +47,7 @@
 #include "vktTestCase.hpp"
 #include "vktTestCaseUtil.hpp"
 #include "vktTestGroupUtil.hpp"
+#include <cstring>
 
 using namespace vk;
 using namespace std;
@@ -1404,7 +1405,7 @@ void AttachmentAccessOrderTestInstance::createVertexBuffer()
     }
 
     /* Load vertices into vertex buffer */
-    deMemcpy(m_vertexBufferMemory->getHostPtr(), vbo.data(), dataSize);
+    std::memcpy(m_vertexBufferMemory->getHostPtr(), vbo.data(), dataSize);
     flushAlloc(m_vk, device, *m_vertexBufferMemory);
 }
 

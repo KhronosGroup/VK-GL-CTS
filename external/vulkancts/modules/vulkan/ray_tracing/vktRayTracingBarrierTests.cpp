@@ -44,6 +44,7 @@
 #include <numeric>
 #include <vector>
 #include <algorithm>
+#include <cstring>
 
 namespace vkt
 {
@@ -822,7 +823,7 @@ void fillStd140Buffer(const DeviceInterface &vkd, VkDevice device, const BufferW
     std::vector<tcu::UVec4> bufferData(kBufferElements, tcu::UVec4(kValuesOffset, 0u, 0u, 0u));
     for (size_t i = 0; i < bufferData.size(); ++i)
         bufferData[i].x() += static_cast<uint32_t>(i);
-    deMemcpy(bufferPtr, bufferData.data(), static_cast<size_t>(kBufferSize));
+    std::memcpy(bufferPtr, bufferData.data(), static_cast<size_t>(kBufferSize));
     flushAlloc(vkd, device, bufferAlloc);
 }
 
@@ -836,7 +837,7 @@ void fillStd430Buffer(const DeviceInterface &vkd, VkDevice device, const BufferW
     // Fill buffer with data. This uses the same strategy as the writer shaders.
     std::vector<uint32_t> bufferData(kBufferElements);
     std::iota(begin(bufferData), end(bufferData), kValuesOffset);
-    deMemcpy(bufferPtr, bufferData.data(), static_cast<size_t>(kBufferSize430));
+    std::memcpy(bufferPtr, bufferData.data(), static_cast<size_t>(kBufferSize430));
     flushAlloc(vkd, device, bufferAlloc);
 }
 
@@ -1074,7 +1075,7 @@ void createGraphicsPipelineObjects(const DeviceInterface &vkd, VkDevice device, 
         new BufferWithMemory(vkd, device, alloc, vertexBufferInfo, MemoryRequirement::HostVisible));
     const auto &vertexBufferAlloc = stageData.vertexBuffer->getAllocation();
 
-    deMemcpy(vertexBufferAlloc.getHostPtr(), kFullScreenQuad.data(), static_cast<size_t>(vertexBufferSize));
+    std::memcpy(vertexBufferAlloc.getHostPtr(), kFullScreenQuad.data(), static_cast<size_t>(vertexBufferSize));
     flushAlloc(vkd, device, vertexBufferAlloc);
 }
 
@@ -1706,7 +1707,7 @@ tcu::TestStatus BarrierTestInstance::iterate(void)
 
         std::vector<tcu::UVec4> resourceData(kBufferElements);
         invalidateAlloc(vkd, device, resourceBufferAlloc);
-        deMemcpy(resourceData.data(), resourceBufferPtr, static_cast<size_t>(kBufferElements) * sizeof(tcu::UVec4));
+        std::memcpy(resourceData.data(), resourceBufferPtr, static_cast<size_t>(kBufferElements) * sizeof(tcu::UVec4));
 
         // Convert from std140 to std430 on the host.
         std::vector<uint32_t> verificationData(kBufferElements);
@@ -1715,8 +1716,8 @@ tcu::TestStatus BarrierTestInstance::iterate(void)
 
         auto &verificationBufferAlloc = verificationBuffer->getAllocation();
         auto *verificationBufferPtr   = verificationBufferAlloc.getHostPtr();
-        deMemcpy(verificationBufferPtr, verificationData.data(),
-                 static_cast<size_t>(kBufferElements) * sizeof(uint32_t));
+        std::memcpy(verificationBufferPtr, verificationData.data(),
+                    static_cast<size_t>(kBufferElements) * sizeof(uint32_t));
         flushAlloc(vkd, device, verificationBufferAlloc);
     }
 
@@ -1725,7 +1726,7 @@ tcu::TestStatus BarrierTestInstance::iterate(void)
         auto &verificationAlloc = verificationBuffer->getAllocation();
         auto *verificationPtr   = verificationAlloc.getHostPtr();
         std::vector<uint32_t> verificationData(kBufferElements);
-        deMemcpy(verificationData.data(), verificationPtr, static_cast<size_t>(kBufferElements) * sizeof(uint32_t));
+        std::memcpy(verificationData.data(), verificationPtr, static_cast<size_t>(kBufferElements) * sizeof(uint32_t));
 
         for (size_t i = 0; i < verificationData.size(); ++i)
         {

@@ -50,6 +50,7 @@
 #include <array>
 #include <memory>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -625,7 +626,7 @@ void MeshQueryInstance::recordDraws(const VkCommandBuffer cmdBuffer, const VkPip
         auto &indirectBufferAlloc = m_indirectBuffer->getAllocation();
         void *indirectBufferData  = indirectBufferAlloc.getHostPtr();
 
-        deMemcpy(indirectBufferData, indirectCommands.data(), indirectBufferSize);
+        std::memcpy(indirectBufferData, indirectCommands.data(), indirectBufferSize);
         flushAlloc(vkd, device, indirectBufferAlloc);
 
         if (m_params->drawCall == DrawCallType::INDIRECT)
@@ -652,7 +653,7 @@ void MeshQueryInstance::recordDraws(const VkCommandBuffer cmdBuffer, const VkPip
             auto &indirectCountBufferAlloc = m_indirectCountBuffer->getAllocation();
             void *indirectCountBufferData  = indirectCountBufferAlloc.getHostPtr();
 
-            deMemcpy(indirectCountBufferData, m_params->drawBlocks.data(), indirectCountBufferSize);
+            std::memcpy(indirectCountBufferData, m_params->drawBlocks.data(), indirectCountBufferSize);
             flushAlloc(vkd, device, indirectCountBufferAlloc);
 
             // Record indirect draws with count.
@@ -738,12 +739,12 @@ uint64_t readFromPtrAndAdvance(uint8_t **const ptr, VkDeviceSize itemSize)
 
     if (itemSize == k64sz)
     {
-        deMemcpy(&result, *ptr, itemSizeSz);
+        std::memcpy(&result, *ptr, itemSizeSz);
     }
     else if (itemSize == k32sz)
     {
         uint32_t aux = std::numeric_limits<uint32_t>::max();
-        deMemcpy(&aux, *ptr, itemSizeSz);
+        std::memcpy(&aux, *ptr, itemSizeSz);
         result = static_cast<uint64_t>(aux);
     }
     else

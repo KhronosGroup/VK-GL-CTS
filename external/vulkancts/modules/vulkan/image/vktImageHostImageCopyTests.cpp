@@ -48,6 +48,7 @@
 #include "tcuTexture.hpp"
 
 #include <set>
+#include <cstring>
 
 namespace vkt
 {
@@ -166,7 +167,7 @@ void getHostImageCopyProperties(const vk::InstanceDriver &instanceDriver, VkPhys
                                 vk::VkPhysicalDeviceHostImageCopyPropertiesEXT *hostImageCopyProperties)
 {
     vk::VkPhysicalDeviceProperties properties;
-    deMemset(&properties, 0, sizeof(vk::VkPhysicalDeviceProperties));
+    std::memset(&properties, 0, sizeof(vk::VkPhysicalDeviceProperties));
     vk::VkPhysicalDeviceProperties2 properties2 = {
         vk::VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, // VkStructureType                    sType
         hostImageCopyProperties,                            // const void*                        pNext
@@ -1162,7 +1163,7 @@ tcu::TestStatus HostImageCopyTestInstance::iterate(void)
     {
         std::vector<uint8_t> resultData(sampledBufferSize);
         const Allocation &outputAlloc = colorOutputBuffer->getAllocation();
-        deMemcpy(resultData.data(), outputAlloc.getHostPtr(), sampledBufferSize);
+        std::memcpy(resultData.data(), outputAlloc.getHostPtr(), sampledBufferSize);
 
         bool match = true;
         if (m_parameters.imageOutputFormat == VK_FORMAT_R10X6_UNORM_PACK16)
@@ -1249,7 +1250,7 @@ void HostImageCopyTestCase::checkSupport(vkt::Context &context) const
     };
 
     vk::VkPhysicalDeviceFeatures features;
-    deMemset(&features, 0, sizeof(vk::VkPhysicalDeviceFeatures));
+    std::memset(&features, 0, sizeof(vk::VkPhysicalDeviceFeatures));
     vk::VkPhysicalDeviceFeatures2 features2 = {
         vk::VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, // VkStructureType                    sType
         &hostImageCopyFeatures,                           // const void*                        pNext
@@ -1829,7 +1830,7 @@ void PreinitializedTestCase::checkSupport(vkt::Context &context) const
     };
 
     vk::VkPhysicalDeviceFeatures features;
-    deMemset(&features, 0, sizeof(vk::VkPhysicalDeviceFeatures));
+    std::memset(&features, 0, sizeof(vk::VkPhysicalDeviceFeatures));
     vk::VkPhysicalDeviceFeatures2 features2 = {
         vk::VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, // VkStructureType                    sType
         &hostImageCopyFeatures,                           // const void*                        pNext
@@ -2304,7 +2305,7 @@ void generateImageData(const DeviceInterface &vkd, VkDevice device, vk::Allocato
                 auto &srcBufferAlloc = srcBuffer.getAllocation();
                 void *srcBufferData  = srcBufferAlloc.getHostPtr();
 
-                deMemcpy(srcBufferData, copyAccess.getDataPtr(), static_cast<size_t>(bufferSize));
+                std::memcpy(srcBufferData, copyAccess.getDataPtr(), static_cast<size_t>(bufferSize));
                 flushAlloc(vkd, device, srcBufferAlloc);
 
                 const auto cmdPool   = makeCommandPool(vkd, device, qfIndex);
@@ -2338,7 +2339,7 @@ void generateImageData(const DeviceInterface &vkd, VkDevice device, vk::Allocato
         auto &srcBufferAlloc = srcBuffer.getAllocation();
         void *srcBufferData  = srcBufferAlloc.getHostPtr();
 
-        deMemcpy(srcBufferData, access.getDataPtr(), static_cast<size_t>(bufferSize));
+        std::memcpy(srcBufferData, access.getDataPtr(), static_cast<size_t>(bufferSize));
         flushAlloc(vkd, device, srcBufferAlloc);
 
         const auto cmdPool   = makeCommandPool(vkd, device, qfIndex);
@@ -2375,7 +2376,7 @@ void generateCompressedImageData(const DeviceInterface &vkd, VkDevice device, vk
     auto &srcBufferAlloc = srcBuffer.getAllocation();
     void *srcBufferData  = srcBufferAlloc.getHostPtr();
 
-    deMemcpy(srcBufferData, texture.getData(), static_cast<size_t>(dataSize));
+    std::memcpy(srcBufferData, texture.getData(), static_cast<size_t>(dataSize));
     flushAlloc(vkd, device, srcBufferAlloc);
 
     // Transfer buffer to compressed image.
@@ -3459,7 +3460,7 @@ void HostImageArrayCopyTestCase::checkSupport(vkt::Context &context) const
     };
 
     vk::VkPhysicalDeviceFeatures features;
-    deMemset(&features, 0, sizeof(vk::VkPhysicalDeviceFeatures));
+    std::memset(&features, 0, sizeof(vk::VkPhysicalDeviceFeatures));
     vk::VkPhysicalDeviceFeatures2 features2 = {
         vk::VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, // VkStructureType                    sType
         &hostImageCopyFeatures,                           // const void*                        pNext
@@ -3979,8 +3980,8 @@ tcu::TestStatus SimpleHostImageCopyTestInstance::iterate(void)
         const uint32_t rowCount       = imageSize.height / blockHeight;
 
         for (uint32_t row = 0u; row < rowCount; ++row)
-            deMemset(testData.data() + row * rowExtent + imageRowExtent, 0, rowExtent - imageRowExtent);
-        deMemset(testData.data() + rowCount * rowExtent, 0, sliceExtent - rowCount * rowExtent);
+            std::memset(testData.data() + row * rowExtent + imageRowExtent, 0, rowExtent - imageRowExtent);
+        std::memset(testData.data() + rowCount * rowExtent, 0, sliceExtent - rowCount * rowExtent);
     }
 
     const vk::VkImageUsageFlags usage =
@@ -4016,7 +4017,7 @@ tcu::TestStatus SimpleHostImageCopyTestInstance::iterate(void)
                              MemoryRequirement::HostVisible));
 
     void *srcBufferData = srcBuffer->getAllocation().getHostPtr();
-    deMemcpy(srcBufferData, testData.data(), static_cast<size_t>(bufferSize));
+    std::memcpy(srcBufferData, testData.data(), static_cast<size_t>(bufferSize));
     flushAlloc(vk, device, srcBuffer->getAllocation());
 
     const Move<vk::VkCommandPool> cmdPool(
@@ -4299,7 +4300,7 @@ void SimpleHostImageCopyTestCase::checkSupport(vkt::Context &context) const
     };
 
     vk::VkPhysicalDeviceFeatures features;
-    deMemset(&features, 0, sizeof(vk::VkPhysicalDeviceFeatures));
+    std::memset(&features, 0, sizeof(vk::VkPhysicalDeviceFeatures));
     vk::VkPhysicalDeviceFeatures2 features2 = {
         vk::VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, // VkStructureType                    sType
         &hostImageCopyFeatures,                           // const void*                        pNext

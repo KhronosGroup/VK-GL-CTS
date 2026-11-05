@@ -46,6 +46,7 @@
 #include <cmath>
 #include <sstream>
 #include <type_traits>
+#include <cstring>
 
 // Uncomment below to dump shaders code to hard drive
 // #define DUMP_SHADERS
@@ -1022,7 +1023,7 @@ tcu::TestStatus ShaderComponentDecoratedIterfaceMatchingTestInstance::iterate(vo
         std::vector<float> vertices{-1.0f, +1.0f, 0.0f, 0.0f, -1.0f, -1.0f, 0.0f, 0.0f, +1.0f, -1.0f, 0.0f, 0.0f,
                                     +1.0f, -1.0f, 0.0f, 0.0f, +1.0f, +1.0f, 0.0f, 0.0f, -1.0f, +1.0f, 0.0f, 0.0f};
         DE_ASSERT((vertices.size() / 4) == vertexCount);
-        deMemcpy(vertexBuffer.getAllocation().getHostPtr(), vertices.data(), vertices.size() * sizeof(float));
+        std::memcpy(vertexBuffer.getAllocation().getHostPtr(), vertices.data(), vertices.size() * sizeof(float));
         flushAlloc(vkd, device, vertexBuffer.getAllocation());
     }
 

@@ -57,6 +57,7 @@
 #include <map>
 #include <type_traits>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -2570,8 +2571,8 @@ tcu::TestStatus CustomAttributesInstance::iterate()
     auto &ppdAlloc = ppdData.getAllocation();
     void *ppdPtr   = ppdAlloc.getHostPtr();
 
-    deMemcpy(pvdPtr, &perVertexData, sizeof(perVertexData));
-    deMemcpy(ppdPtr, &perPrimitiveData, sizeof(perPrimitiveData));
+    std::memcpy(pvdPtr, &perVertexData, sizeof(perVertexData));
+    std::memcpy(ppdPtr, &perPrimitiveData, sizeof(perPrimitiveData));
 
     flushAlloc(vkd, device, pvdAlloc);
     flushAlloc(vkd, device, ppdAlloc);
@@ -3274,8 +3275,8 @@ tcu::TestStatus ClipInstance::iterate()
     auto &ppdAlloc = ppdData.getAllocation();
     void *ppdPtr   = ppdAlloc.getHostPtr();
 
-    deMemcpy(pvdPtr, &perVertexData, sizeof(perVertexData));
-    deMemcpy(ppdPtr, &perPrimitiveData, sizeof(perPrimitiveData));
+    std::memcpy(pvdPtr, &perVertexData, sizeof(perVertexData));
+    std::memcpy(ppdPtr, &perPrimitiveData, sizeof(perPrimitiveData));
 
     flushAlloc(vkd, device, pvdAlloc);
     flushAlloc(vkd, device, ppdAlloc);
@@ -5529,7 +5530,7 @@ tcu::TestStatus RebindSetsInstance::iterate(void)
         ssbos.emplace_back(new BufferWithMemory(vkd, device, alloc, ssboCreateInfo, MemoryRequirement::HostVisible));
         void *data              = ssbos.back()->getAllocation().getHostPtr();
         const auto redComponent = quadrantInfo.color.x();
-        deMemcpy(data, &redComponent, sizeof(redComponent));
+        std::memcpy(data, &redComponent, sizeof(redComponent));
     }
 
     // Textures.

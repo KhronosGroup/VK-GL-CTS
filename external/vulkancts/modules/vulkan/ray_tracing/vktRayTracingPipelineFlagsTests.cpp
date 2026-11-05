@@ -48,6 +48,7 @@
 #include <memory>
 #include <set>
 #include <tuple>
+#include <cstring>
 
 #ifdef INTERNAL_DEBUG
 #include <iostream>
@@ -376,8 +377,8 @@ public:
         {
             DE_ASSERT(index < m_groupCount);
             uint8_t *groupPos = m_content + index * m_alignment;
-            deMemcpy(groupPos, handle, m_handleSize);
-            deMemcpy(groupPos + m_handleSize, &rec, recordSize);
+            std::memcpy(groupPos, handle, m_handleSize);
+            std::memcpy(groupPos + m_handleSize, &rec, recordSize);
         }
 
         void flush()

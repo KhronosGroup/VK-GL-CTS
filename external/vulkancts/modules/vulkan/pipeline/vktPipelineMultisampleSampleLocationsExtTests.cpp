@@ -56,6 +56,7 @@
 #include <set>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace vkt
 {
@@ -250,7 +251,7 @@ VkPhysicalDeviceSampleLocationsPropertiesEXT getSampleLocationsPropertiesEXT(Con
     const VkPhysicalDevice physicalDevice = context.getPhysicalDevice();
 
     VkPhysicalDeviceSampleLocationsPropertiesEXT sampleLocationsProperties;
-    deMemset(&sampleLocationsProperties, 0, sizeof(sampleLocationsProperties));
+    std::memset(&sampleLocationsProperties, 0, sizeof(sampleLocationsProperties));
 
     sampleLocationsProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLE_LOCATIONS_PROPERTIES_EXT;
     sampleLocationsProperties.pNext = nullptr;
@@ -1820,8 +1821,8 @@ protected:
         m_vertexBuffer      = makeBuffer(vk, device, vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
         m_vertexBufferAlloc = bindBuffer(vk, device, allocator, *m_vertexBuffer, MemoryRequirement::HostVisible);
 
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), dataOrNullPtr(vertices),
-                 static_cast<std::size_t>(vertexBufferSize));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), dataOrNullPtr(vertices),
+                    static_cast<std::size_t>(vertexBufferSize));
         flushAlloc(vk, device, *m_vertexBufferAlloc);
     }
 
@@ -1955,7 +1956,7 @@ void addCases(tcu::TestCaseGroup *group, const VkSampleCountFlagBits numSamples,
               const ProgramsFunc initPrograms, bool usesPrimitiveID)
 {
     TestParams params;
-    deMemset(&params, 0, sizeof(params));
+    std::memset(&params, 0, sizeof(params));
 
     params.pipelineConstructionType = pipelineConstructionType;
     params.numSamples               = numSamples;
@@ -2331,8 +2332,8 @@ public:
             m_vertexBuffer      = makeBuffer(vk, device, vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
             m_vertexBufferAlloc = bindBuffer(vk, device, allocator, *m_vertexBuffer, MemoryRequirement::HostVisible);
 
-            deMemcpy(m_vertexBufferAlloc->getHostPtr(), dataOrNullPtr(vertices),
-                     static_cast<std::size_t>(vertexBufferSize));
+            std::memcpy(m_vertexBufferAlloc->getHostPtr(), dataOrNullPtr(vertices),
+                        static_cast<std::size_t>(vertexBufferSize));
             flushAlloc(vk, device, *m_vertexBufferAlloc);
         }
 

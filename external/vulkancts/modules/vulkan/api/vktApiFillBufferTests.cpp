@@ -43,6 +43,7 @@
 #include "tcuTextureUtil.hpp"
 #include "tcuVectorType.hpp"
 #include <limits>
+#include <cstring>
 
 namespace vkt::api
 {
@@ -157,7 +158,7 @@ tcu::TestStatus FillWholeBufferTestInstance::iterate(void)
 
     // Fill buffer from the host and flush buffer memory.
     uint8_t *bytes = reinterpret_cast<uint8_t *>(m_destinationBufferAlloc->getHostPtr());
-    deMemset(bytes, 0xff, static_cast<size_t>(m_params.dstSize));
+    std::memset(bytes, 0xff, static_cast<size_t>(m_params.dstSize));
     flushAlloc(vk, m_device, *m_destinationBufferAlloc);
 
     const VkBufferMemoryBarrier gpuToHostBarrier{
@@ -469,7 +470,7 @@ void FillBufferTestInstance::uploadBuffer(tcu::ConstPixelBufferAccess bufferAcce
     const uint32_t bufferSize = calculateSize(bufferAccess);
 
     // Write buffer data
-    deMemcpy(bufferAlloc.getHostPtr(), bufferAccess.getDataPtr(), bufferSize);
+    std::memcpy(bufferAlloc.getHostPtr(), bufferAccess.getDataPtr(), bufferSize);
     flushAlloc(vk, m_device, bufferAlloc);
 }
 
@@ -624,7 +625,7 @@ void UpdateBufferTestInstance::generateExpectedResult(void)
 
     uint32_t *currentPtr = (uint32_t *)m_expectedTextureLevel->getAccess().getDataPtr() + m_params.dstOffset / 4;
 
-    deMemcpy(currentPtr, m_params.testData, (size_t)m_params.size);
+    std::memcpy(currentPtr, m_params.testData, (size_t)m_params.size);
 }
 
 class UpdateBufferTestCase : public vkt::TestCase

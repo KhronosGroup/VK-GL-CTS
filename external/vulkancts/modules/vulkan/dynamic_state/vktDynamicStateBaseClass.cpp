@@ -32,6 +32,7 @@
 #include "vkObjUtil.hpp"
 #include "vkBuilderUtil.hpp"
 #include "vkBarrierUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -136,7 +137,7 @@ void DynamicStateBaseClass::initialize(void)
                                             m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
 
     uint8_t *ptr = reinterpret_cast<unsigned char *>(m_vertexBuffer->getBoundMemory().getHostPtr());
-    deMemcpy(ptr, &m_data[0], (size_t)dataSize);
+    std::memcpy(ptr, &m_data[0], (size_t)dataSize);
 
     vk::flushAlloc(m_vk, device, m_vertexBuffer->getBoundMemory());
 

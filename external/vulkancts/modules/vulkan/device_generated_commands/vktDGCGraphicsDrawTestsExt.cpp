@@ -46,6 +46,7 @@
 #include <iterator>
 #include <bitset>
 #include <utility>
+#include <cstring>
 
 namespace vkt
 {
@@ -749,7 +750,7 @@ std::vector<VertexBufferInfo> makeVertexBuffers(const DeviceInterface &vkd, cons
         auto &vertexBufferAlloc = vertexBuffer->getAllocation();
         void *vertexBufferData  = vertexBufferAlloc.getHostPtr();
 
-        deMemcpy(vertexBufferData, de::dataOrNull(vertices), de::dataSize(vertices));
+        std::memcpy(vertexBufferData, de::dataOrNull(vertices), de::dataSize(vertices));
 
         ret.resize(1u);
         auto &bufferInfo = ret.at(0u);
@@ -926,7 +927,7 @@ std::vector<IndexBufferInfo> makeIndexBuffers(const DeviceInterface &vkd, const 
 
         auto &alloc   = indexBuffers.back()->getAllocation();
         void *dataPtr = alloc.getHostPtr();
-        deMemcpy(dataPtr, bufferDataPtrs.at(i), static_cast<size_t>(bufferSizes.at(i)));
+        std::memcpy(dataPtr, bufferDataPtrs.at(i), static_cast<size_t>(bufferSizes.at(i)));
         flushAlloc(vkd, device, alloc);
     }
 
@@ -1296,7 +1297,7 @@ tcu::TestStatus DGCDrawInstance::iterate(void)
     auto &dgcBufferAlloc   = dgcBuffer.getAllocation();
     void *dgcBufferDataPtr = dgcBufferAlloc.getHostPtr();
 
-    deMemcpy(dgcBufferDataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
+    std::memcpy(dgcBufferDataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
     flushAlloc(ctx.vkd, ctx.device, dgcBufferAlloc);
 
     // Prepare single pipeline, shaders or indirect execution set.
@@ -1899,7 +1900,7 @@ tcu::TestStatus indexedDrawWithoutIndexTokenRun(Context &context, bool pcToken)
     void *vbData        = vbAlloc.getHostPtr();
     const auto vbOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vbData, de::dataOrNull(vertices), de::dataSize(vertices));
 
     // Indices. To make sure these are used we're going duplicate every even index and skip odd indices. And, on top
     // of that, we're going to apply an offset to each point.
@@ -1919,7 +1920,7 @@ tcu::TestStatus indexedDrawWithoutIndexTokenRun(Context &context, bool pcToken)
     const auto &ibAlloc = indexBuffer.getAllocation();
     void *ibData        = ibAlloc.getHostPtr();
 
-    deMemcpy(ibData, de::dataOrNull(indices), de::dataSize(indices));
+    std::memcpy(ibData, de::dataOrNull(indices), de::dataSize(indices));
 
     // Pipeline, render pass, framebuffer...
     std::vector<VkPushConstantRange> pcRanges;
@@ -1981,7 +1982,7 @@ tcu::TestStatus indexedDrawWithoutIndexTokenRun(Context &context, bool pcToken)
     DGCBuffer dgcBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcBufferSize);
     auto &dgcBufferAlloc = dgcBuffer.getAllocation();
     void *dgcBufferData  = dgcBufferAlloc.getHostPtr();
-    deMemcpy(dgcBufferData, de::dataOrNull(dgcData), de::dataSize(dgcData));
+    std::memcpy(dgcBufferData, de::dataOrNull(dgcData), de::dataSize(dgcData));
 
     // Preprocess buffer.
     PreprocessBufferExt preprocessBuffer(ctx.vkd, ctx.device, ctx.allocator, VK_NULL_HANDLE, *cmdsLayout,

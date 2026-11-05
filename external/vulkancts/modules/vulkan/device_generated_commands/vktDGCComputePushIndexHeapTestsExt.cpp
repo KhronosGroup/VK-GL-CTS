@@ -41,6 +41,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace vkt
 {
@@ -257,14 +258,14 @@ tcu::TestStatus PushIndexHeapInstance::iterate()
         uint8_t *const base                  = cmdData.data() + i * stride;
         const uint32_t index                 = i;
         const VkDispatchIndirectCommand disp = {1u, 1u, 1u};
-        deMemcpy(base, &index, sizeof(index));
-        deMemcpy(base + dispatchTokenOffset, &disp, sizeof(disp));
+        std::memcpy(base, &index, sizeof(index));
+        std::memcpy(base + dispatchTokenOffset, &disp, sizeof(disp));
     }
 
     const auto cmdDataSize = static_cast<VkDeviceSize>(de::dataSize(cmdData));
     DGCBuffer indirectBuffer(vkd, device, ctx.allocator, cmdDataSize);
     auto &indirectAlloc = indirectBuffer.getAllocation();
-    deMemcpy(indirectAlloc.getHostPtr(), de::dataOrNull(cmdData), de::dataSize(cmdData));
+    std::memcpy(indirectAlloc.getHostPtr(), de::dataOrNull(cmdData), de::dataSize(cmdData));
     flushAlloc(vkd, device, indirectAlloc);
 
     PreprocessBufferExt preprocessBuffer(vkd, device, ctx.allocator, VK_NULL_HANDLE, *cmdsLayout, kNumSlots, 0u,

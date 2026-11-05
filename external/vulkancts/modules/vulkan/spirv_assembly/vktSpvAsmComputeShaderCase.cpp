@@ -38,6 +38,7 @@
 #include "vkImageUtil.hpp"
 
 #include <cassert>
+#include <cstring>
 
 namespace
 {
@@ -177,7 +178,7 @@ void setMemory(const DeviceInterface &vkdi, const VkDevice &device, Allocation *
 {
     void *const hostPtr = destAlloc->getHostPtr();
 
-    deMemcpy((uint8_t *)hostPtr, data, numBytes);
+    std::memcpy(hostPtr, data, numBytes);
 
     if (!coherent)
         flushAlloc(vkdi, device, *destAlloc);
@@ -188,7 +189,7 @@ void fillMemoryWithValue(const DeviceInterface &vkdi, const VkDevice &device, Al
 {
     void *const hostPtr = destAlloc->getHostPtr();
 
-    deMemset((uint8_t *)hostPtr, value, numBytes);
+    std::memset(hostPtr, value, numBytes);
 
     if (!coherent)
         flushAlloc(vkdi, device, *destAlloc);
@@ -954,7 +955,7 @@ tcu::TestStatus SpvAsmComputeShaderInstance::queuePass(const vkt::QueueData &que
             vector<uint8_t> expectedBytes;
             m_shaderSpec.outputs[outputNdx].buffer->getBytes(expectedBytes);
 
-            if (deMemCmp(&expectedBytes.front(), outputAllocs[outputNdx]->getHostPtr(), expectedBytes.size()))
+            if (std::memcmp(&expectedBytes.front(), outputAllocs[outputNdx]->getHostPtr(), expectedBytes.size()))
             {
                 const size_t errorsMax     = 16u;
                 const uint8_t *ptrHost     = static_cast<uint8_t *>(outputAllocs[outputNdx]->getHostPtr());

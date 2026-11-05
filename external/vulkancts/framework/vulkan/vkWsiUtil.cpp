@@ -31,10 +31,10 @@
 #include "vkBarrierUtil.hpp"
 
 #include "deArrayUtil.hpp"
-#include "deMemory.h"
 
 #include <limits>
 #include <vector>
+#include <cstring>
 
 using std::vector;
 
@@ -431,7 +431,7 @@ VkSurfaceCapabilitiesKHR getPhysicalDeviceSurfaceCapabilities(const InstanceInte
 {
     VkSurfaceCapabilitiesKHR capabilities;
 
-    deMemset(&capabilities, 0, sizeof(capabilities));
+    std::memset(&capabilities, 0, sizeof(capabilities));
 
     VK_CHECK(vki.getPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, &capabilities));
 
@@ -444,7 +444,7 @@ VkSurfaceCapabilities2EXT getPhysicalDeviceSurfaceCapabilities2EXT(const Instanc
 {
     VkSurfaceCapabilities2EXT capabilities;
 
-    deMemset(&capabilities, 0, sizeof(capabilities));
+    std::memset(&capabilities, 0, sizeof(capabilities));
     capabilities.sType = VK_STRUCTURE_TYPE_SURFACE_CAPABILITIES_2_EXT;
 
     VK_CHECK(vki.getPhysicalDeviceSurfaceCapabilities2EXT(physicalDevice, surface, &capabilities));
@@ -990,7 +990,7 @@ WsiTriangleRenderer::WsiTriangleRenderer(const DeviceInterface &vkd, const VkDev
                                               tcu::Vec4(0.0f, +0.5f, 0.0f, 1.0f)};
         DE_STATIC_ASSERT(sizeof(vertices) == sizeof(float) * 4 * 3);
 
-        deMemcpy(m_vertexBufferMemory->getHostPtr(), &vertices[0], sizeof(vertices));
+        std::memcpy(m_vertexBufferMemory->getHostPtr(), &vertices[0], sizeof(vertices));
         VK_CHECK(vkd.flushMappedMemoryRanges(device, 1u, &memRange));
     }
 }

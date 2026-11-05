@@ -38,6 +38,7 @@
 #include "deArrayUtil.hpp"
 #include "vkBuilderUtil.hpp"
 #include "vkCmdUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -246,7 +247,7 @@ VulkanDrawContext::VulkanDrawContext(Context &context, const FrameBufferState &f
 
         {
             const Allocation &alloc = m_colorAttachmentBuffer->getAllocation();
-            deMemset(alloc.getHostPtr(), 0, (size_t)bitmapSize);
+            std::memset(alloc.getHostPtr(), 0, (size_t)bitmapSize);
             flushAlloc(vk, device, alloc);
         }
     }
@@ -411,7 +412,7 @@ void VulkanDrawContext::registerDrawObject(const PipelineState &pipelineState, c
             MemoryRequirement::HostVisible));
         object->vertexCount           = static_cast<uint32_t>(drawCallData.vertices.size());
         const Allocation &alloc       = object->vertexBuffer->getAllocation();
-        deMemcpy(alloc.getHostPtr(), &drawCallData.vertices[0], (size_t)bufferSize);
+        std::memcpy(alloc.getHostPtr(), &drawCallData.vertices[0], (size_t)bufferSize);
         flushAlloc(vk, device, alloc);
     }
 

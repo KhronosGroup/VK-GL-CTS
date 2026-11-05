@@ -56,6 +56,7 @@
 #include "tcuTestLog.hpp"
 
 #include <string>
+#include <cstring>
 
 using namespace vk;
 
@@ -486,7 +487,7 @@ tcu::TestStatus SampleDrawnTextureTestInstance::iterate(void)
     de::MovePtr<Allocation> vertexBufferAlloc =
         bindBuffer(vk, device, allocator, *vertexBuffer, MemoryRequirement::HostVisible);
     const VkDeviceSize vertexBufferOffset = 0ull;
-    deMemcpy(vertexBufferAlloc->getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vertexBufferAlloc->getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(vk, device, *vertexBufferAlloc);
 
     const auto vtxBindingDescription = Vertex::getBindingDescription();

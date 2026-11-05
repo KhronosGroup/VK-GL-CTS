@@ -52,6 +52,7 @@
 
 #include <limits>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -137,13 +138,13 @@ void populateBufferWithValues(void *buffer, VkDeviceSize size, const void *const
 void populateBufferWithFiller(void *buffer, VkDeviceSize size, const void *const blob)
 {
     DE_UNREF(blob);
-    deMemset(buffer, 0xBA, static_cast<size_t>(size));
+    std::memset(buffer, 0xBA, static_cast<size_t>(size));
 }
 
 // An adapter function matching FillBufferProcPtr interface. Fills a buffer with a copy of memory contents pointed to by blob.
 void populateBufferWithCopy(void *buffer, VkDeviceSize size, const void *const blob)
 {
-    deMemcpy(buffer, blob, static_cast<size_t>(size));
+    std::memcpy(buffer, blob, static_cast<size_t>(size));
 }
 
 // A composite types used in test
@@ -1469,19 +1470,19 @@ bool AccessInstance::isExpectedValueFromInBuffer(VkDeviceSize offsetInBytes, con
     if (isUintFormat(m_bufferFormat))
     {
         const uint32_t expectedValues[2] = {valueIndex, valueIndex + 1u};
-        return !deMemCmp(valuePtr, &expectedValues, (size_t)valueSize);
+        return !std::memcmp(valuePtr, &expectedValues, (size_t)valueSize);
     }
     else if (isIntFormat(m_bufferFormat))
     {
         const int32_t value             = -int32_t(valueIndex);
         const int32_t expectedValues[2] = {value, value - 1};
-        return !deMemCmp(valuePtr, &expectedValues, (size_t)valueSize);
+        return !std::memcmp(valuePtr, &expectedValues, (size_t)valueSize);
     }
     else if (isFloatFormat(m_bufferFormat))
     {
         DE_ASSERT(valueSize == 4ull);
         const float value = float(valueIndex);
-        return !deMemCmp(valuePtr, &value, (size_t)valueSize);
+        return !std::memcmp(valuePtr, &value, (size_t)valueSize);
     }
     else
     {
@@ -1496,7 +1497,7 @@ bool AccessInstance::isOutBufferValueUnchanged(VkDeviceSize offsetInBytes, VkDev
     const uint8_t *const outValuePtr = (uint8_t *)m_outBufferAlloc->getHostPtr() + offsetInBytes;
     const uint64_t defaultValue      = 0xBABABABABABABABAull;
 
-    return !deMemCmp(outValuePtr, &defaultValue, (size_t)valueSize);
+    return !std::memcmp(outValuePtr, &defaultValue, (size_t)valueSize);
 }
 
 tcu::TestStatus AccessInstance::iterate(void)

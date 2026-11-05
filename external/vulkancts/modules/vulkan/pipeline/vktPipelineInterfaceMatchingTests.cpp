@@ -41,6 +41,7 @@
 #include "tcuStringTemplate.hpp"
 
 #include <set>
+#include <cstring>
 
 namespace vkt
 {
@@ -335,7 +336,7 @@ tcu::TestStatus InterfaceMatchingTestInstance::iterate(void)
         VK_CHECK(vk.bindBufferMemory(device, *m_vertexBuffer, m_vertexBufferAlloc->getMemory(),
                                      m_vertexBufferAlloc->getOffset()));
 
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
         flushAlloc(vk, device, *m_vertexBufferAlloc);
     }
 

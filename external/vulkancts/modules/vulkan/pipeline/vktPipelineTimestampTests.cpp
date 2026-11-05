@@ -40,7 +40,6 @@
 #include "vkDeviceUtil.hpp"
 #include "tcuCommandLine.hpp"
 #include "deUniquePtr.hpp"
-#include "deMemory.h"
 
 #include <sstream>
 #include <vector>
@@ -54,6 +53,7 @@
 #include <algorithm>
 #include <memory>
 #include <array>
+#include <cstring>
 
 #if (DE_OS == DE_OS_WIN32)
 #define VC_EXTRALEAN
@@ -696,7 +696,7 @@ tcu::TestStatus TimestampTestInstance::iterate(void)
     if (m_hostQueryReset)
     {
         // Initialize timestampValuesHostQueryReset values
-        deMemset(m_timestampValuesHostQueryReset, 0, sizeof(uint64_t) * stageSize * 2);
+        std::memset(m_timestampValuesHostQueryReset, 0, sizeof(uint64_t) * stageSize * 2);
 
         for (uint32_t ndx = 0; ndx < stageSize; ndx++)
         {
@@ -1525,7 +1525,7 @@ void BasicGraphicsTestInstance::buildVertexBuffer(void)
         m_vertices     = createOverlappingQuads();
 
         // Load vertices into vertex buffer
-        deMemcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
+        std::memcpy(m_vertexBufferAlloc->getHostPtr(), m_vertices.data(), m_vertices.size() * sizeof(Vertex4RGBA));
         flushAlloc(ctx.vkd, ctx.device, *m_vertexBufferAlloc);
     }
 }
@@ -1979,7 +1979,7 @@ AdvGraphicsTestInstance::AdvGraphicsTestInstance(Context &context,
     };
 
     // Load data into indirect draw buffer
-    deMemcpy(m_indirectBufferAlloc->getHostPtr(), indirectCmds, m_draw_count * sizeof(VkDrawIndirectCommand));
+    std::memcpy(m_indirectBufferAlloc->getHostPtr(), indirectCmds, m_draw_count * sizeof(VkDrawIndirectCommand));
     flushAlloc(ctx.vkd, ctx.device, *m_indirectBufferAlloc);
 }
 
@@ -2370,7 +2370,7 @@ TransferTestInstance::TransferTestInstance(Context &context, const StageFlagVect
 
     // Init the source buffer memory
     char *pBuf = reinterpret_cast<char *>(m_srcBufferAlloc->getHostPtr());
-    deMemset(pBuf, 0xFF, sizeof(char) * (size_t)m_bufSize);
+    std::memset(pBuf, 0xFF, sizeof(char) * (size_t)m_bufSize);
     flushAlloc(ctx.vkd, ctx.device, *m_srcBufferAlloc);
 
     // Create dst buffer
@@ -2778,7 +2778,7 @@ tcu::TestStatus FillBufferBeforeCopyTestInstance::iterate(void)
 
     submitCommandsAndWait(vk, vkDevice, queue, m_cmdBuffer.get());
     invalidateAlloc(vk, vkDevice, *m_resultBufferMemory);
-    deMemcpy(&ta, m_resultBufferMemory->getHostPtr(), sizeof(ta));
+    std::memcpy(&ta, m_resultBufferMemory->getHostPtr(), sizeof(ta));
     if (ta.availability)
     {
         if (ta.timestamp == 0)
@@ -3042,7 +3042,7 @@ tcu::TestStatus ResetTimestampQueryBeforeCopyTestInstance::iterate(void)
 
     submitCommandsAndWait(vk, vkDevice, queue, m_cmdBuffer.get());
     invalidateAlloc(vk, vkDevice, *m_resultBufferMemory);
-    deMemcpy(&ta, m_resultBufferMemory->getHostPtr(), sizeof(ta));
+    std::memcpy(&ta, m_resultBufferMemory->getHostPtr(), sizeof(ta));
     return ((ta.availability != 0) ? tcu::TestStatus::fail("Availability bit nonzero after resetting query") :
                                      tcu::TestStatus::pass("Pass"));
 }
@@ -3377,8 +3377,8 @@ tcu::TestStatus ConsistentQueryResultsTestInstance::iterate(void)
     // Get results from buffers.
     invalidateAlloc(vk, vkDevice, *m_resultBufferMemory32Bits);
     invalidateAlloc(vk, vkDevice, *m_resultBufferMemory64Bits);
-    deMemcpy(&tsBuffer32Bits, m_resultBufferMemory32Bits->getHostPtr(), sizeof(tsBuffer32Bits));
-    deMemcpy(&tsBuffer64Bits, m_resultBufferMemory64Bits->getHostPtr(), sizeof(tsBuffer64Bits));
+    std::memcpy(&tsBuffer32Bits, m_resultBufferMemory32Bits->getHostPtr(), sizeof(tsBuffer32Bits));
+    std::memcpy(&tsBuffer64Bits, m_resultBufferMemory64Bits->getHostPtr(), sizeof(tsBuffer64Bits));
 
     // Get results with vkGetQueryPoolResults().
     VK_CHECK(vk.getQueryPoolResults(vkDevice, *m_queryPool, 0u, 1u, sizeof(tsGet32Bits), &tsGet32Bits,

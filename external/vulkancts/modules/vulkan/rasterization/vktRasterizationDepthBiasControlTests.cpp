@@ -439,7 +439,7 @@ tcu::TestStatus DepthBiasControlInstance::iterate(void)
     auto &vertexAlloc             = vertexBuffer.getAllocation();
     const auto vertexBufferOffset = static_cast<VkDeviceSize>(0);
 
-    deMemcpy(vertexAlloc.getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vertexAlloc.getHostPtr(), de::dataOrNull(vertices), de::dataSize(vertices));
     flushAlloc(ctx.vkd, ctx.device, vertexAlloc);
 
     // Render pass with depth attachment.

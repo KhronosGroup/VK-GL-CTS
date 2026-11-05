@@ -46,6 +46,7 @@
 #include <map>
 #include <utility>
 #include <sstream>
+#include <cstring>
 
 namespace vkt
 {
@@ -413,7 +414,7 @@ tcu::TestStatus MeshShaderBuiltinInstance::iterate()
         auto &indirectBufferAlloc = indirectBuffer->getAllocation();
         void *indirectBufferData  = indirectBufferAlloc.getHostPtr();
 
-        deMemcpy(indirectBufferData, m_params.drawArgs.data(), static_cast<size_t>(indirectBufferSize));
+        std::memcpy(indirectBufferData, m_params.drawArgs.data(), static_cast<size_t>(indirectBufferSize));
         flushAlloc(vkd, device, indirectBufferAlloc);
     }
 

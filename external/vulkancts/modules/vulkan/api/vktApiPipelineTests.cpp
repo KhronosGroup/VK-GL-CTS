@@ -43,6 +43,7 @@
 #include <sstream>
 #include <atomic>
 #include <thread>
+#include <cstring>
 
 namespace vkt
 {
@@ -1277,7 +1278,7 @@ tcu::TestStatus destroyEarlyTest(Context &context, DestroyPipelineLayoutMode mod
     void *bufferPtr   = bufferAlloc.getHostPtr();
     {
         const std::vector<uint32_t> bufferValues(kBufferElements, kInitialValue);
-        deMemcpy(bufferPtr, bufferValues.data(), kBufferSize);
+        std::memcpy(bufferPtr, bufferValues.data(), kBufferSize);
         vk::flushAlloc(vkd, device, bufferAlloc);
     }
 
@@ -1392,7 +1393,7 @@ tcu::TestStatus destroyEarlyTest(Context &context, DestroyPipelineLayoutMode mod
     // Check buffer.
     vk::invalidateAlloc(vkd, device, bufferAlloc);
     std::vector<uint32_t> outputData(kBufferElements);
-    deMemcpy(outputData.data(), bufferPtr, kBufferSize);
+    std::memcpy(outputData.data(), bufferPtr, kBufferSize);
 
     for (uint32_t i = 0; i < kBufferElements; ++i)
     {

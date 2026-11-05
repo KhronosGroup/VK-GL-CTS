@@ -37,6 +37,7 @@
 #include "vkTypeUtil.hpp"
 
 #include <iostream>
+#include <cstring>
 
 namespace vkt
 {
@@ -129,7 +130,8 @@ DynamicRenderingTestInstance::DynamicRenderingTestInstance(Context &context, con
         m_vertexBuffer =
             Draw::Buffer::createAndAlloc(vk, device, bufferInfo, allocator, MemoryRequirement::HostVisible);
 
-        deMemcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), vertices.data(), static_cast<std::size_t>(bufferSize));
+        std::memcpy(m_vertexBuffer->getBoundMemory().getHostPtr(), vertices.data(),
+                    static_cast<std::size_t>(bufferSize));
         flushAlloc(vk, device, m_vertexBuffer->getBoundMemory());
     }
 
@@ -173,7 +175,7 @@ DynamicRenderingTestInstance::DynamicRenderingTestInstance(Context &context, con
                                               m_parameters.imageFormat, imageSubresource);
 
         const Allocation alloc = m_imageBuffer->getBoundMemory();
-        deMemset(alloc.getHostPtr(), 0, static_cast<std::size_t>(imageBufferSize));
+        std::memset(alloc.getHostPtr(), 0, static_cast<std::size_t>(imageBufferSize));
         flushAlloc(vk, device, alloc);
     }
 

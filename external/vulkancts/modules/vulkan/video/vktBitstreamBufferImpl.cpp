@@ -102,7 +102,7 @@ VkResult BitstreamBufferImpl::CopyDataToBuffer(const uint8_t *pData, VkDeviceSiz
     DE_ASSERT((dstBufferOffset + size) <= m_bufferSize);
 
     auto *bitstreamBasePtr = static_cast<uint8_t *>(m_bitstreamBuffer->getAllocation().getHostPtr());
-    deMemcpy(bitstreamBasePtr + dstBufferOffset, pData, size);
+    std::memcpy(bitstreamBasePtr + dstBufferOffset, pData, size);
     vk::flushAlloc(m_devctx->getDeviceDriver(), m_devctx->device, m_bitstreamBuffer->getAllocation());
 
     return VK_SUCCESS;
@@ -151,7 +151,7 @@ int64_t BitstreamBufferImpl::MemsetData(uint32_t value, VkDeviceSize offset, VkD
         return 0;
     }
     auto *bitstreamBasePtr = static_cast<uint8_t *>(m_bitstreamBuffer->getAllocation().getHostPtr());
-    deMemset(bitstreamBasePtr + offset, value, size);
+    std::memset(bitstreamBasePtr + offset, value, size);
     vk::flushAlloc(m_devctx->getDeviceDriver(), m_devctx->device, m_bitstreamBuffer->getAllocation());
     return size;
 }
@@ -164,7 +164,7 @@ int64_t BitstreamBufferImpl::CopyDataToBuffer(uint8_t *dstBuffer, VkDeviceSize d
         return 0;
     }
     auto *bitstreamBasePtr = static_cast<uint8_t *>(m_bitstreamBuffer->getAllocation().getHostPtr());
-    deMemcpy(dstBuffer + dstOffset, bitstreamBasePtr + srcOffset, size);
+    std::memcpy(dstBuffer + dstOffset, bitstreamBasePtr + srcOffset, size);
     return size;
 }
 
@@ -188,7 +188,7 @@ int64_t BitstreamBufferImpl::CopyDataFromBuffer(const uint8_t *sourceBuffer, VkD
         return 0;
     }
     auto *bitstreamBasePtr = static_cast<uint8_t *>(m_bitstreamBuffer->getAllocation().getHostPtr());
-    deMemcpy(bitstreamBasePtr + dstOffset, sourceBuffer + srcOffset, size);
+    std::memcpy(bitstreamBasePtr + dstOffset, sourceBuffer + srcOffset, size);
     return size;
 }
 
@@ -205,7 +205,7 @@ int64_t BitstreamBufferImpl::CopyDataFromBuffer(const VkSharedBaseObj<VulkanBits
     DE_ASSERT(readData);
     size                   = std::min(size, maxSize);
     auto *bitstreamBasePtr = static_cast<uint8_t *>(m_bitstreamBuffer->getAllocation().getHostPtr());
-    deMemcpy(bitstreamBasePtr + dstOffset, readData, size);
+    std::memcpy(bitstreamBasePtr + dstOffset, readData, size);
     return size;
 }
 

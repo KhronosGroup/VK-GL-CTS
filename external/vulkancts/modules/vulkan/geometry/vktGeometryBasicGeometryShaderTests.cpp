@@ -45,6 +45,7 @@
 #include "tcuImageCompare.hpp"
 
 #include <string>
+#include <cstring>
 
 using namespace vk;
 
@@ -323,7 +324,7 @@ void VaryingOutputCountTestInstance::bindDescriptorSets(const DeviceInterface &v
 
         VK_CHECK(vk.bindBufferMemory(device, *m_buffer, m_allocation->getMemory(), m_allocation->getOffset()));
         {
-            deMemcpy(m_allocation->getHostPtr(), &emitCount[0], sizeof(emitCount));
+            std::memcpy(m_allocation->getHostPtr(), &emitCount[0], sizeof(emitCount));
             flushAlloc(vk, device, *m_allocation);
 
             const VkDescriptorBufferInfo bufferDescriptorInfo =

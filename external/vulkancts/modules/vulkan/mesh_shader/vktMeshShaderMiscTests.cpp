@@ -54,6 +54,7 @@
 #include <sstream>
 #include <map>
 #include <limits>
+#include <cstring>
 
 namespace vkt
 {
@@ -2220,8 +2221,8 @@ tcu::TestStatus CustomAttributesInstance::iterate()
     auto &ppdAlloc = ppdData.getAllocation();
     void *ppdPtr   = ppdAlloc.getHostPtr();
 
-    deMemcpy(pvdPtr, &perVertexData, sizeof(perVertexData));
-    deMemcpy(ppdPtr, &perPrimitiveData, sizeof(perPrimitiveData));
+    std::memcpy(pvdPtr, &perVertexData, sizeof(perVertexData));
+    std::memcpy(ppdPtr, &perPrimitiveData, sizeof(perPrimitiveData));
 
     flushAlloc(vkd, device, pvdAlloc);
     flushAlloc(vkd, device, ppdAlloc);
@@ -4274,8 +4275,8 @@ for line in sys.stdin:
     auto &ppdAlloc = ppdData.getAllocation();
     void *ppdPtr   = ppdAlloc.getHostPtr();
 
-    deMemcpy(pvdPtr, &perVertexData, sizeof(perVertexData));
-    deMemcpy(ppdPtr, &perPrimitiveData, sizeof(perPrimitiveData));
+    std::memcpy(pvdPtr, &perVertexData, sizeof(perVertexData));
+    std::memcpy(ppdPtr, &perPrimitiveData, sizeof(perPrimitiveData));
 
     flushAlloc(vkd, device, pvdAlloc);
     flushAlloc(vkd, device, ppdAlloc);
@@ -4529,7 +4530,7 @@ tcu::TestStatus testMixedPipelines(Context &context)
     auto &vertexBufferAlloc     = vertexBuffer.getAllocation();
     tcu::Vec4 *vertexBufferData = reinterpret_cast<tcu::Vec4 *>(vertexBufferAlloc.getHostPtr());
 
-    deMemcpy(vertexBufferData, vertexBufferSrc.data(), vertexBufferSize);
+    std::memcpy(vertexBufferData, vertexBufferSrc.data(), vertexBufferSize);
     flushAlloc(vkd, device, vertexBufferAlloc);
 
     // Index buffer, only used for the classic pipeline.
@@ -4543,7 +4544,7 @@ tcu::TestStatus testMixedPipelines(Context &context)
     auto &indexBufferAlloc = indexBuffer.getAllocation();
     void *indexBufferData  = indexBufferAlloc.getHostPtr();
 
-    deMemcpy(indexBufferData, vertexIndices.data(), indexBufferSize);
+    std::memcpy(indexBufferData, vertexIndices.data(), indexBufferSize);
     flushAlloc(vkd, device, indexBufferAlloc);
 
     // Color attachment.

@@ -36,6 +36,7 @@
 #include <vector>
 #include <memory>
 #include <map>
+#include <cstring>
 
 namespace vkt
 {
@@ -149,7 +150,7 @@ tcu::TestStatus parallelPreprocessRun(Context &context, PreprocessParams params)
             void *dataPtr    = allocation.getHostPtr();
 
             const uint32_t count = ((params.countBuffer == CountBuffer::YES_BUT_ZERO) ? 0u : realCount);
-            deMemcpy(dataPtr, &count, sizeof(count));
+            std::memcpy(dataPtr, &count, sizeof(count));
             flushAlloc(ctx.vkd, ctx.device, allocation);
         }
     }
@@ -169,7 +170,7 @@ tcu::TestStatus parallelPreprocessRun(Context &context, PreprocessParams params)
         auto &allocation = buffer.getAllocation();
         void *data       = allocation.getHostPtr();
 
-        deMemset(data, 0, static_cast<size_t>(u32Size));
+        std::memset(data, 0, static_cast<size_t>(u32Size));
         flushAlloc(ctx.vkd, ctx.device, allocation);
     }
 
@@ -256,7 +257,7 @@ tcu::TestStatus parallelPreprocessRun(Context &context, PreprocessParams params)
         auto &alloc      = cmdsBuffer.getAllocation();
         void *ptr        = alloc.getHostPtr();
 
-        deMemcpy(ptr, de::dataOrNull(cmdData), de::dataSize(cmdData));
+        std::memcpy(ptr, de::dataOrNull(cmdData), de::dataSize(cmdData));
         flushAlloc(ctx.vkd, ctx.device, alloc);
     }
 
@@ -476,7 +477,7 @@ tcu::TestStatus parallelPreprocessRun(Context &context, PreprocessParams params)
         invalidateAlloc(ctx.vkd, ctx.device, alloc);
 
         void *data = alloc.getHostPtr();
-        deMemcpy(&outputBufferValue, data, sizeof(outputBufferValue));
+        std::memcpy(&outputBufferValue, data, sizeof(outputBufferValue));
         const auto reference = (execution ? getPushConstant(static_cast<uint32_t>(i)) : 0u);
 
         if (outputBufferValue != reference)

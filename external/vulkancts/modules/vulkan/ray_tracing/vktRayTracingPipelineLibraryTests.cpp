@@ -42,6 +42,7 @@
 #include "vkRayTracingUtil.hpp"
 
 #include "tcuCommandLine.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -984,7 +985,7 @@ std::vector<uint32_t> RayTracingPipelineLibraryTestInstance::runTest(bool replay
     invalidateAlloc(vkd, device, resultBufferAlloc);
 
     std::vector<uint32_t> resultVector(pixelCount);
-    deMemcpy(resultVector.data(), resultBufferAlloc.getHostPtr(), de::dataSize(resultVector));
+    std::memcpy(resultVector.data(), resultBufferAlloc.getHostPtr(), de::dataSize(resultVector));
 
     return resultVector;
 }

@@ -45,6 +45,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 using namespace vk;
 
@@ -471,7 +472,7 @@ tcu::TestStatus MipmapSparseResidencyInstance::iterate(void)
         }
 
         {
-            deMemcpy(inputBufferAlloc->getHostPtr(), referenceData.data(), imageSizeInBytes);
+            std::memcpy(inputBufferAlloc->getHostPtr(), referenceData.data(), imageSizeInBytes);
             flushAlloc(deviceInterface, getDevice(), *inputBufferAlloc);
 
             const VkBufferMemoryBarrier inputBufferBarrier = makeBufferMemoryBarrier(
@@ -583,7 +584,7 @@ tcu::TestStatus MipmapSparseResidencyInstance::iterate(void)
 
                 if (!ignoreLsb6Bits && !ignoreLsb4Bits)
                 {
-                    if (deMemCmp(outPtr, refPtr, mipLevelSizeInBytes) != 0)
+                    if (std::memcmp(outPtr, refPtr, mipLevelSizeInBytes) != 0)
                         return tcu::TestStatus::fail("Failed");
                 }
                 else

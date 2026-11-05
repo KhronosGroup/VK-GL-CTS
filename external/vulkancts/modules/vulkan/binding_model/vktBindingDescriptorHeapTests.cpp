@@ -1397,7 +1397,7 @@ tcu::TestStatus DescriptorHeapTestInstanceYcbcr::iterate()
     for (uint32_t i = 0; i < numPixels; ++i)
     {
         tcu::Vec4 result{};
-        deMemcpy(&result, outputBufferPtr + i * sizeof(tcu::Vec4), sizeof(result));
+        std::memcpy(&result, outputBufferPtr + i * sizeof(tcu::Vec4), sizeof(result));
 
         const float tolerance = 0.005f;
 
@@ -1805,7 +1805,7 @@ tcu::TestStatus DescriptorHeapTestInstanceCustomBorderColor::iterate()
     invalidateAlloc(vkd, device, *outputBuffer->memory);
 
     tcu::Vec4 result{};
-    deMemcpy(&result, outputBuffer->memory->getHostPtr(), sizeof(result));
+    std::memcpy(&result, outputBuffer->memory->getHostPtr(), sizeof(result));
 
     vkd.unregisterCustomBorderColorEXT(device, borderColorIndex);
 
@@ -2078,7 +2078,7 @@ tcu::TestStatus DescriptorHeapTestInstanceDifferentMappingsPerShader::iterate()
     VK_CHECK(vkd.deviceWaitIdle(*m_device));
 
     float result{};
-    deMemcpy(&result, outputBuffer->memory->getHostPtr(), sizeof(result));
+    std::memcpy(&result, outputBuffer->memory->getHostPtr(), sizeof(result));
 
     const float expectedResult = pushData[0] + pushData[1];
 
@@ -2212,8 +2212,8 @@ tcu::TestStatus DescriptorHeapTestInstanceGPL::iterate()
         tcu::Vec4{0.75f, 0.25f, 0.0f, 1.0f},
         tcu::Vec4{1.00f, 0.25f, 0.0f, 1.0f},
     };
-    deMemcpy(positionBuffer->memory->getHostPtr(), &positions, sizeof(positions));
-    deMemcpy(colorBuffer->memory->getHostPtr(), &colors, sizeof(colors));
+    std::memcpy(positionBuffer->memory->getHostPtr(), &positions, sizeof(positions));
+    std::memcpy(colorBuffer->memory->getHostPtr(), &colors, sizeof(colors));
 
     VkBindHeapInfoEXT resourceHeapBindInfo   = initVulkanStructure();
     resourceHeapBindInfo.heapRange.address   = imageHeap->address;
@@ -2660,7 +2660,7 @@ tcu::TestStatus DescriptorHeapTestInstanceGPL::iterate()
     VK_CHECK(vkd.deviceWaitIdle(*m_device));
 
     std::array<tcu::Vec4, 4> result;
-    deMemcpy(&result, outputBuffer->memory->getHostPtr(), sizeof(result));
+    std::memcpy(&result, outputBuffer->memory->getHostPtr(), sizeof(result));
 
     for (size_t i = 0; i < result.size(); ++i)
     {
@@ -2947,7 +2947,7 @@ void DescriptorHeapTestInstanceSwitchHeaps::setup()
 
     for (auto &dataBuffer : m_dataBuffers)
     {
-        deMemset(dataBuffer->memory->getHostPtr(), 0, dataBufferSizeWords * sizeof(uint32_t));
+        std::memset(dataBuffer->memory->getHostPtr(), 0, dataBufferSizeWords * sizeof(uint32_t));
     }
 
     m_resourceHeapDescriptorTracking.resize(numResourceHeaps,
@@ -3057,7 +3057,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSwitchHeaps::check()
     {
         const size_t size = m_expectedDataBuffer[buffer].size();
         std::vector<uint32_t> gpuMemory(size);
-        deMemcpy(gpuMemory.data(), m_dataBuffers[buffer]->memory->getHostPtr(), size * sizeof(uint32_t));
+        std::memcpy(gpuMemory.data(), m_dataBuffers[buffer]->memory->getHostPtr(), size * sizeof(uint32_t));
 
         for (size_t i = 0; i < size; ++i)
         {
@@ -3516,7 +3516,7 @@ VkDescriptorBufferInfo DescriptorHeapTestInstanceSwitchHeaps::createInlineUnifor
 {
     auto &buffer =
         m_helperBuffer.emplace_back(createBufferAndMemory(dataSize, VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT_KHR));
-    deMemcpy(buffer->memory->getHostPtr(), data, dataSize);
+    std::memcpy(buffer->memory->getHostPtr(), data, dataSize);
     return makeDescriptorBufferInfo(*buffer->buffer, 0, VK_WHOLE_SIZE);
 }
 
@@ -3602,8 +3602,8 @@ tcu::TestStatus DescriptorHeapTestInstanceConcurrentHeapSet::iterate()
         value = rnd.getInt32();
     }
 
-    deMemcpy(inputBufferHeap->memory->getHostPtr(), inputData.data(), bufferMemorySize);
-    deMemcpy(inputBufferRegular->memory->getHostPtr(), inputData.data(), bufferMemorySize);
+    std::memcpy(inputBufferHeap->memory->getHostPtr(), inputData.data(), bufferMemorySize);
+    std::memcpy(inputBufferRegular->memory->getHostPtr(), inputData.data(), bufferMemorySize);
 
     // Create texel buffer views
     VkBufferViewCreateInfo inputBufferViewCreateInfo = {};
@@ -3828,8 +3828,8 @@ tcu::TestStatus DescriptorHeapTestInstanceConcurrentHeapSet::iterate()
     std::vector<int32_t> outputDataHeap(bufferSize);
     std::vector<int32_t> outputDataRegular(bufferSize);
 
-    deMemcpy(outputDataHeap.data(), outputBufferHeap->memory->getHostPtr(), bufferMemorySize);
-    deMemcpy(outputDataRegular.data(), outputBufferRegular->memory->getHostPtr(), bufferMemorySize);
+    std::memcpy(outputDataHeap.data(), outputBufferHeap->memory->getHostPtr(), bufferMemorySize);
+    std::memcpy(outputDataRegular.data(), outputBufferRegular->memory->getHostPtr(), bufferMemorySize);
 
     if ((outputDataHeap != inputData) || (outputDataRegular != inputData))
     {
@@ -3922,7 +3922,7 @@ tcu::TestStatus DescriptorHeapTestInstanceStateInvalidation::iterate()
                               VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT_KHR | VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT);
 
     // Initialize buffers
-    deMemset(outputBuffer->memory->getHostPtr(), 0, bufferSize * sizeof(uint32_t));
+    std::memset(outputBuffer->memory->getHostPtr(), 0, bufferSize * sizeof(uint32_t));
     m_expectedOutput.resize(bufferSize, 0);
 
     // Create descriptor set layout and pipeline layout for old descriptor sets
@@ -4074,7 +4074,7 @@ tcu::TestStatus DescriptorHeapTestInstanceStateInvalidation::iterate()
 
     // Verify results
     std::vector<uint32_t> outputData(bufferSize);
-    deMemcpy(outputData.data(), outputBuffer->memory->getHostPtr(), bufferSize * sizeof(uint32_t));
+    std::memcpy(outputData.data(), outputBuffer->memory->getHostPtr(), bufferSize * sizeof(uint32_t));
     if (outputData != m_expectedOutput)
     {
         return tcu::TestStatus::fail("Output data does not match expected data");
@@ -4270,7 +4270,7 @@ tcu::TestStatus DescriptorHeapTestInstanceWriteAfterRecord::iterate()
 
     // Check the results
     uint32_t result = 0;
-    deMemcpy(&result, outputBuffer->memory->getHostPtr(), sizeof(result));
+    std::memcpy(&result, outputBuffer->memory->getHostPtr(), sizeof(result));
     if (result != expectedValue)
     {
         throw tcu::TestError("Unexpected result in output buffer");
@@ -5096,7 +5096,7 @@ tcu::TestStatus DescriptorHeapTestInstanceBasic::iterate()
         const int randomIndex = rnd.getInt(0, index);
         std::swap(swizzlerData[index], swizzlerData[randomIndex]);
     }
-    deMemcpy(swizzlerBuffer->memory->getHostPtr(), swizzlerData.data(), m_params.dimension * sizeof(uint32_t));
+    std::memcpy(swizzlerBuffer->memory->getHostPtr(), swizzlerData.data(), m_params.dimension * sizeof(uint32_t));
 
     std::vector<std::unique_ptr<Buffer>> outputBuffers;
     std::vector<std::vector<int32_t>> expectedResults;
@@ -5552,10 +5552,10 @@ tcu::TestStatus DescriptorHeapTestInstanceBasic::iterate()
                 static_cast<char *>(samplerHeapBuffers[queueIndex]->memory->getHostPtr()) + samplerHeapBindOffset;
         }
 
-        deMemcpy(resourceDstAddress, resourceHeapDataVectors[queueIndex].data(),
-                 resourceHeapDataVectors[queueIndex].size());
-        deMemcpy(samplerDstAddress, samplerHeapDataVectors[queueIndex].data(),
-                 samplerHeapDataVectors[queueIndex].size());
+        std::memcpy(resourceDstAddress, resourceHeapDataVectors[queueIndex].data(),
+                    resourceHeapDataVectors[queueIndex].size());
+        std::memcpy(samplerDstAddress, samplerHeapDataVectors[queueIndex].data(),
+                    samplerHeapDataVectors[queueIndex].size());
     }
 
     // Ensure sparse binds have finished.
@@ -5564,8 +5564,8 @@ tcu::TestStatus DescriptorHeapTestInstanceBasic::iterate()
         VK_CHECK(vk.deviceWaitIdle(*m_device));
     }
 
-    deMemcpy(m_indirectAddressBuffer->memory->getHostPtr(), m_deferredIndirectAddressBuffer.data(),
-             m_deferredIndirectAddressBuffer.size());
+    std::memcpy(m_indirectAddressBuffer->memory->getHostPtr(), m_deferredIndirectAddressBuffer.data(),
+                m_deferredIndirectAddressBuffer.size());
 
     for (uint32_t index = 0; index < m_params.queueCount; ++index)
     {
@@ -5599,8 +5599,8 @@ tcu::TestStatus DescriptorHeapTestInstanceBasic::iterate()
         const uint8_t *outputBufferPtr = static_cast<uint8_t *>(outputBuffers[queueIndex]->memory->getHostPtr());
 
         if (hasBorderOutput)
-            deMemcpy(results.borderColor.data(), outputBufferPtr, results.borderColor.size() * sizeof(int32_t));
-        deMemcpy(results.result.data(), outputBufferPtr + resultOffset, results.result.size() * sizeof(int32_t));
+            std::memcpy(results.borderColor.data(), outputBufferPtr, results.borderColor.size() * sizeof(int32_t));
+        std::memcpy(results.result.data(), outputBufferPtr + resultOffset, results.result.size() * sizeof(int32_t));
 
         for (size_t i = 0; i < results.result.size(); ++i)
         {
@@ -5775,8 +5775,8 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
         {
             const uint32_t indirectData =
                 (binding.heapIndex - sourceData.indirectIndex.heapOffset / stride) * heapIndexStride;
-            deMemcpy(indirectAddressBufferHostPtr + sourceData.indirectIndex.addressOffset, &indirectData,
-                     sizeof(indirectData));
+            std::memcpy(indirectAddressBufferHostPtr + sourceData.indirectIndex.addressOffset, &indirectData,
+                        sizeof(indirectData));
 
             VkPushDataInfoEXT pushDataInfo = initVulkanStructure();
             pushDataInfo.offset            = sourceData.indirectIndex.pushOffset;
@@ -5789,8 +5789,8 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
         {
             const uint32_t shaderRecordData =
                 (binding.heapIndex - sourceData.shaderRecordIndex.heapOffset / stride) * heapIndexStride;
-            deMemcpy(m_shaderRecordData.data() + sourceData.shaderRecordIndex.shaderRecordOffset, &shaderRecordData,
-                     sizeof(shaderRecordData));
+            std::memcpy(m_shaderRecordData.data() + sourceData.shaderRecordIndex.shaderRecordOffset, &shaderRecordData,
+                        sizeof(shaderRecordData));
             break;
         }
         case VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_INDIRECT_INDEX_ARRAY_EXT:
@@ -5803,8 +5803,8 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
                 value += binding.heapIndex - sourceData.indirectIndexArray.heapOffset / stride;
             }
 
-            deMemcpy(indirectAddressBufferHostPtr + sourceData.indirectIndexArray.addressOffset, indirect.data(),
-                     indirect.size() * sizeof(uint32_t));
+            std::memcpy(indirectAddressBufferHostPtr + sourceData.indirectIndexArray.addressOffset, indirect.data(),
+                        indirect.size() * sizeof(uint32_t));
 
             VkPushDataInfoEXT pushDataInfo = initVulkanStructure();
             pushDataInfo.offset            = sourceData.indirectIndexArray.pushOffset;
@@ -5843,7 +5843,7 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
                 indirectData |= (binding.samplerHeapIndex - samplerBaseHandleOffset) << 20;
             }
 
-            deMemcpy(indirectAddressBufferHostPtr + sourceData.addressOffset, &indirectData, sizeof(indirectData));
+            std::memcpy(indirectAddressBufferHostPtr + sourceData.addressOffset, &indirectData, sizeof(indirectData));
 
             VkPushDataInfoEXT pushDataInfo = initVulkanStructure();
             pushDataInfo.offset            = sourceData.pushOffset;
@@ -5855,8 +5855,8 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
             {
                 const uint32_t samplerIndirectData =
                     binding.samplerHeapIndex - sourceData.samplerHeapOffset / samplerStride;
-                deMemcpy(indirectAddressBufferHostPtr + sourceData.samplerAddressOffset, &samplerIndirectData,
-                         sizeof(samplerIndirectData));
+                std::memcpy(indirectAddressBufferHostPtr + sourceData.samplerAddressOffset, &samplerIndirectData,
+                            sizeof(samplerIndirectData));
 
                 VkPushDataInfoEXT samplerPushDataInfo = initVulkanStructure();
                 samplerPushDataInfo.offset            = sourceData.samplerPushOffset;
@@ -5878,15 +5878,15 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
                 sbtData |= (binding.samplerHeapIndex - samplerBaseHandleOffset) << 20;
             }
 
-            deMemcpy(m_shaderRecordData.data() + sourceData.shaderRecordIndex.shaderRecordOffset, &sbtData,
-                     sizeof(sbtData));
+            std::memcpy(m_shaderRecordData.data() + sourceData.shaderRecordIndex.shaderRecordOffset, &sbtData,
+                        sizeof(sbtData));
 
             if (!sourceData.shaderRecordIndex.useCombinedImageSamplerIndex && !m_params.embeddedSamplers)
             {
                 const uint32_t samplerSbtData =
                     binding.samplerHeapIndex - sourceData.shaderRecordIndex.samplerHeapOffset / samplerStride;
-                deMemcpy(m_shaderRecordData.data() + sourceData.shaderRecordIndex.samplerShaderRecordOffset,
-                         &samplerSbtData, sizeof(samplerSbtData));
+                std::memcpy(m_shaderRecordData.data() + sourceData.shaderRecordIndex.samplerShaderRecordOffset,
+                            &samplerSbtData, sizeof(samplerSbtData));
             }
             break;
         }
@@ -5909,8 +5909,8 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
                 }
             }
 
-            deMemcpy(indirectAddressBufferHostPtr + sourceData.addressOffset, indirect.data(),
-                     indirect.size() * sizeof(uint32_t));
+            std::memcpy(indirectAddressBufferHostPtr + sourceData.addressOffset, indirect.data(),
+                        indirect.size() * sizeof(uint32_t));
 
             VkPushDataInfoEXT pushDataInfo = initVulkanStructure();
             pushDataInfo.offset            = sourceData.pushOffset;
@@ -5926,8 +5926,8 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
                     indirectData = binding.samplerHeapIndex - samplerBaseHandleOffset;
                 }
 
-                deMemcpy(indirectAddressBufferHostPtr + sourceData.samplerAddressOffset, samplerIndirect.data(),
-                         samplerIndirect.size() * sizeof(uint32_t));
+                std::memcpy(indirectAddressBufferHostPtr + sourceData.samplerAddressOffset, samplerIndirect.data(),
+                            samplerIndirect.size() * sizeof(uint32_t));
 
                 VkPushDataInfoEXT samplerPushDataInfo = initVulkanStructure();
                 samplerPushDataInfo.offset            = sourceData.samplerPushOffset;
@@ -6098,9 +6098,9 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
                     pushDataInfo.data.address      = &customPushOffset;
                     vk.cmdPushDataEXT(cmdBuf, &pushDataInfo);
 
-                    deMemcpy(resourceDescriptorHeapHostPtr + binding.mapping.sourceData.heapData.heapOffset +
-                                 customPushOffset,
-                             &descriptorValue, sizeof(descriptorValue));
+                    std::memcpy(resourceDescriptorHeapHostPtr + binding.mapping.sourceData.heapData.heapOffset +
+                                    customPushOffset,
+                                &descriptorValue, sizeof(descriptorValue));
                     break;
                 }
                 case VK_DESCRIPTOR_MAPPING_SOURCE_PUSH_DATA_EXT:
@@ -6117,8 +6117,8 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
                 case VK_DESCRIPTOR_MAPPING_SOURCE_SHADER_RECORD_DATA_EXT:
                 {
                     descriptorValue = rnd.getInt32();
-                    deMemcpy(m_shaderRecordData.data() + binding.mapping.sourceData.shaderRecordDataOffset,
-                             &descriptorValue, sizeof(descriptorValue));
+                    std::memcpy(m_shaderRecordData.data() + binding.mapping.sourceData.shaderRecordDataOffset,
+                                &descriptorValue, sizeof(descriptorValue));
                     break;
                 }
                 default:
@@ -6157,7 +6157,7 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
             std::memset(buffer->memory->getHostPtr(), 0, bufferSize);
 
             const int32_t randomValue = rnd.getInt32();
-            deMemcpy(buffer->memory->getHostPtr(), &randomValue, sizeof(randomValue));
+            std::memcpy(buffer->memory->getHostPtr(), &randomValue, sizeof(randomValue));
             descriptorValue = randomValue;
 
             switch (binding.descriptorType)
@@ -6213,7 +6213,7 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
 
                     const auto &bufferData = m_stagingBuffers.emplace_back(
                         createBufferAndMemory(256, VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR | bufferUsage));
-                    deMemcpy(bufferData->memory->getHostPtr(), &randomValue, sizeof(randomValue));
+                    std::memcpy(bufferData->memory->getHostPtr(), &randomValue, sizeof(randomValue));
 
                     if (binding.mapping.source == VK_DESCRIPTOR_MAPPING_SOURCE_PUSH_ADDRESS_EXT)
                     {
@@ -6237,12 +6237,13 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
                         if (binding.recursiveAddress)
                         {
                             DE_ASSERT(binding.mapping.sourceData.indirectAddress.addressOffset >= sizeof(randomValue));
-                            deMemcpy(indirectBuffer->memory->getHostPtr(), &randomValue, sizeof(randomValue));
-                            deMemcpy(indirectBufferHostPtr, &indirectBuffer->address, sizeof(indirectBuffer->address));
+                            std::memcpy(indirectBuffer->memory->getHostPtr(), &randomValue, sizeof(randomValue));
+                            std::memcpy(indirectBufferHostPtr, &indirectBuffer->address,
+                                        sizeof(indirectBuffer->address));
                         }
                         else
                         {
-                            deMemcpy(indirectBufferHostPtr, &bufferData->address, sizeof(bufferData->address));
+                            std::memcpy(indirectBufferHostPtr, &bufferData->address, sizeof(bufferData->address));
                         }
 
                         VkPushDataInfoEXT pushDataInfo = initVulkanStructure();
@@ -6253,8 +6254,8 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
                     }
                     else if (binding.mapping.source == VK_DESCRIPTOR_MAPPING_SOURCE_SHADER_RECORD_ADDRESS_EXT)
                     {
-                        deMemcpy(m_shaderRecordData.data() + binding.mapping.sourceData.shaderRecordAddressOffset,
-                                 &bufferData->address, sizeof(bufferData->address));
+                        std::memcpy(m_shaderRecordData.data() + binding.mapping.sourceData.shaderRecordAddressOffset,
+                                    &bufferData->address, sizeof(bufferData->address));
                     }
                     else
                     {
@@ -6342,7 +6343,7 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
                     256, VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR));
                 auto indirectBufferHostPtr = static_cast<char *>(indirectBuffer->memory->getHostPtr()) +
                                              binding.mapping.sourceData.indirectAddress.addressOffset;
-                deMemcpy(indirectBufferHostPtr, &accelerationStructureAddress, sizeof(accelerationStructureAddress));
+                std::memcpy(indirectBufferHostPtr, &accelerationStructureAddress, sizeof(accelerationStructureAddress));
 
                 VkPushDataInfoEXT pushDataInfo = initVulkanStructure();
                 pushDataInfo.offset            = binding.mapping.sourceData.indirectAddress.pushOffset;
@@ -6352,8 +6353,8 @@ void DescriptorHeapTestInstanceBasic::setupDescriptors(
             }
             else if (binding.mapping.source == VK_DESCRIPTOR_MAPPING_SOURCE_SHADER_RECORD_ADDRESS_EXT)
             {
-                deMemcpy(m_shaderRecordData.data() + binding.mapping.sourceData.shaderRecordAddressOffset,
-                         &accelerationStructureAddress, sizeof(accelerationStructureAddress));
+                std::memcpy(m_shaderRecordData.data() + binding.mapping.sourceData.shaderRecordAddressOffset,
+                            &accelerationStructureAddress, sizeof(accelerationStructureAddress));
             }
             else
             {
@@ -6894,7 +6895,7 @@ de::MovePtr<BufferWithMemory> DescriptorHeapTestInstanceBasic::createShaderBindi
 
         auto dataPtr =
             reinterpret_cast<uint8_t *>(shaderBindingTable->getAllocation().getHostPtr()) + shaderGroupHandleSize;
-        deMemcpy(dataPtr, m_shaderRecordData.data(), m_shaderRecordData.size());
+        std::memcpy(dataPtr, m_shaderRecordData.data(), m_shaderRecordData.size());
     }
 
     return shaderBindingTable;
@@ -6926,7 +6927,7 @@ VkImageViewCreateInfo DescriptorHeapTestInstanceBasic::createTestImageViewInfo(i
 
     auto &stagingBuffer =
         m_stagingBuffers.emplace_back(createBufferAndMemory(sizeof(int32_t), VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT_KHR));
-    deMemcpy(stagingBuffer->memory->getHostPtr(), &value, sizeof(value));
+    std::memcpy(stagingBuffer->memory->getHostPtr(), &value, sizeof(value));
 
     VkBufferImageCopy region{};
     region.bufferOffset                    = 0;
@@ -7607,7 +7608,7 @@ tcu::TestStatus DescriptorHeapTestInstanceReservedHeap::iterate()
     auto atomicCounterBuffer =
         createBufferAndMemory(vki, m_physDevice, vk, m_memoryProperties, *m_device, atomicCounterBufferSize,
                               VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT);
-    deMemset(atomicCounterBuffer->memory->getHostPtr(), 0, static_cast<size_t>(atomicCounterBufferSize));
+    std::memset(atomicCounterBuffer->memory->getHostPtr(), 0, static_cast<size_t>(atomicCounterBufferSize));
 
     const uint32_t imageExtent = m_params.imageExtent;
 
@@ -7665,8 +7666,9 @@ tcu::TestStatus DescriptorHeapTestInstanceReservedHeap::iterate()
     m_samplerDescriptorHeap.reservedRangeSize   = m_descriptorHeapProperties.minSamplerHeapReservedRange;
 
     // Fill application region of the image and sampler heaps with garbage.
-    deMemset(resourceDescriptorHeapBuffer->memory->getHostPtr(), 0xcc, static_cast<size_t>(userResourceHeapSize));
-    deMemset(samplerDescriptorHeapBuffer->memory->getHostPtr(), 0xcc, static_cast<size_t>(dummySamplerDescriptorsSize));
+    std::memset(resourceDescriptorHeapBuffer->memory->getHostPtr(), 0xcc, static_cast<size_t>(userResourceHeapSize));
+    std::memset(samplerDescriptorHeapBuffer->memory->getHostPtr(), 0xcc,
+                static_cast<size_t>(dummySamplerDescriptorsSize));
 
     // Write atomic buffer descriptor
     {
@@ -7986,7 +7988,7 @@ tcu::TestStatus DescriptorHeapTestInstanceReservedHeap::iterate()
         for (size_t queue = 0; queue < m_queues.size(); ++queue)
         {
             uint32_t atomicCounterValue = 0;
-            deMemcpy(&atomicCounterValue, atomicCounterData + queue * sizeof(uint32_t), sizeof(uint32_t));
+            std::memcpy(&atomicCounterValue, atomicCounterData + queue * sizeof(uint32_t), sizeof(uint32_t));
 
             if (atomicCounterValue != 0x3)
             {
@@ -8106,9 +8108,9 @@ void DescriptorHeapTestInstanceReservedHeap::recordQueueCommandBuffer(VkCommandB
             copyRegion.imageExtent                     = {1, 1, 1};
 
             const int setValue = m_rnd.getUint32() & 0xFF;
-            deMemset(&m_expectedResult[static_cast<size_t>(copyRegion.bufferOffset)], setValue, sizeof(uint8_t));
-            deMemset(reinterpret_cast<char *>(m_srcBuffer->memory->getHostPtr()) + copyRegion.bufferOffset, setValue,
-                     sizeof(uint8_t));
+            std::memset(&m_expectedResult[static_cast<size_t>(copyRegion.bufferOffset)], setValue, sizeof(uint8_t));
+            std::memset(reinterpret_cast<char *>(m_srcBuffer->memory->getHostPtr()) + copyRegion.bufferOffset, setValue,
+                        sizeof(uint8_t));
         }
 
         vk.cmdCopyBufferToImage(cmdBuf, *m_srcBuffer->buffer, *m_dstImage->image, VK_IMAGE_LAYOUT_GENERAL,
@@ -8174,8 +8176,8 @@ void DescriptorHeapTestInstanceReservedHeap::recordQueueCommandBuffer(VkCommandB
         auto &interBuffer = m_stagingBuffers.emplace_back(
             createBufferAndMemory(vki, m_physDevice, vk, m_memoryProperties, *m_device, area, usageBits));
 
-        deMemcpy(srcBuffer->memory->getHostPtr(), contents.data(), contents.size());
-        deMemcpy(&m_expectedResult[area * globalQueueIndex], contents.data(), contents.size());
+        std::memcpy(srcBuffer->memory->getHostPtr(), contents.data(), contents.size());
+        std::memcpy(&m_expectedResult[area * globalQueueIndex], contents.data(), contents.size());
 
         VkBufferImageCopy initCopyRegion{};
         initCopyRegion.imageSubresource.aspectMask     = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -8276,7 +8278,7 @@ void DescriptorHeapTestInstanceReservedHeap::recordQueueCommandBuffer(VkCommandB
     case CopyMethod::ClearColorImage:
     {
         const uint8_t clearValue = m_rnd.getUint32() & 0xFF;
-        deMemset(&m_expectedResult[globalQueueIndex * area], clearValue, area);
+        std::memset(&m_expectedResult[globalQueueIndex * area], clearValue, area);
 
         VkClearColorValue clearColor{};
         clearColor.uint32[0] = clearValue;
@@ -10159,7 +10161,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSpirv::iterate()
     if (resourceHeap)
     {
         heapContents = static_cast<uint32_t *>(resourceHeap->memory->getHostPtr());
-        deMemset(heapContents, 0xcc, static_cast<size_t>(heapUserSize));
+        std::memset(heapContents, 0xcc, static_cast<size_t>(heapUserSize));
     }
 
     const VkDeviceSize outputBufferSize = alignUp(static_cast<VkDeviceSize>(de::dataSize(expectedOutput)),
@@ -10167,7 +10169,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSpirv::iterate()
     auto outputBuffer                   = createBufferAndMemory(
         outputBufferSize, VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT |
                               VK_BUFFER_USAGE_2_TRANSFER_DST_BIT | VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
-    deMemset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
 
     auto computeModule = createShaderModule(vkd, device, getShaderBinary("compute"));
 
@@ -10198,7 +10200,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSpirv::iterate()
         mappings[0].sourceData.pushAddressOffset = 0;
 
         pushData.resize(sizeof(VkDeviceAddress));
-        deMemcpy(pushData.data(), &outputBuffer->address, sizeof(VkDeviceAddress));
+        std::memcpy(pushData.data(), &outputBuffer->address, sizeof(VkDeviceAddress));
         break;
     }
     case SpirvTestType::UntypedStorageBuffer:
@@ -10314,7 +10316,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSpirv::iterate()
         const auto descriptorSize = m_descriptorHeapProperties.bufferDescriptorSize;
 
         pushData.resize(sizeof(uint32_t));
-        deMemcpy(pushData.data(), &heapIndex, sizeof(uint32_t));
+        std::memcpy(pushData.data(), &heapIndex, sizeof(uint32_t));
 
         VkDeviceAddressRangeEXT ssboAddressRange{};
         ssboAddressRange.address = outputBuffer->address;
@@ -10451,13 +10453,13 @@ tcu::TestStatus DescriptorHeapTestInstanceSpirv::iterate()
         mappings[1].sourceData.pushAddressOffset = 0;
 
         pushData.resize(sizeof(VkDeviceAddress));
-        deMemcpy(pushData.data(), &outputBuffer->address, sizeof(VkDeviceAddress));
+        std::memcpy(pushData.data(), &outputBuffer->address, sizeof(VkDeviceAddress));
 
         auto &inputBuffer       = stagingBuffers.emplace_back(createBufferAndMemory(
             256, VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT));
         auto inputBufferHostPtr = static_cast<char *>(inputBuffer->memory->getHostPtr());
 
-        deMemset(inputBufferHostPtr, 0xee, 256);
+        std::memset(inputBufferHostPtr, 0xee, 256);
 
         std::array<VkHostAddressRangeEXT, 2> hostAddressRanges{};
         std::array<VkResourceDescriptorInfoEXT, 2> resourceInfos{};
@@ -10468,7 +10470,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSpirv::iterate()
             hostAddressRanges[i].address = reinterpret_cast<char *>(heapContents) + i * resourceDescriptorStride;
             hostAddressRanges[i].size    = static_cast<size_t>(resourceDescriptorStride);
 
-            deMemcpy(inputBufferHostPtr + i * 128, &expectedOutput[i], sizeof(uint32_t));
+            std::memcpy(inputBufferHostPtr + i * 128, &expectedOutput[i], sizeof(uint32_t));
             texelBufferDescriptorInfo[i]                      = initVulkanStructure();
             texelBufferDescriptorInfo[i].addressRange.address = inputBuffer->address + VkDeviceSize{i} * 128;
             texelBufferDescriptorInfo[i].addressRange.size    = sizeof(uint32_t);
@@ -10500,7 +10502,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSpirv::iterate()
         {
             auto &inputBuffer = stagingBuffers.emplace_back(createBufferAndMemory(
                 inputBufferSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT));
-            deMemcpy(inputBuffer->memory->getHostPtr(), &inputValues[i], inputBufferSize);
+            std::memcpy(inputBuffer->memory->getHostPtr(), &inputValues[i], inputBufferSize);
 
             addressRanges[i + 1].address = inputBuffer->address;
             addressRanges[i + 1].size    = inputBufferSize;
@@ -10521,7 +10523,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSpirv::iterate()
                                                  hostAddressRanges.data()));
 
         pushData.resize(sizeof(uint32_t));
-        deMemcpy(pushData.data(), &pushIndex, sizeof(pushIndex));
+        std::memcpy(pushData.data(), &pushIndex, sizeof(pushIndex));
         break;
     }
     case SpirvTestType::StorageTexelBufferAtomic64:
@@ -10591,7 +10593,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSpirv::iterate()
                 alignUp(VkDeviceSize{sizeof(uint32_t)}, physDevProps.limits.minStorageBufferOffsetAlignment);
             auto &inputBuffer = stagingBuffers.emplace_back(createBufferAndMemory(
                 inputBufferSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT));
-            deMemcpy(inputBuffer->memory->getHostPtr(), &values[i], sizeof(uint32_t));
+            std::memcpy(inputBuffer->memory->getHostPtr(), &values[i], sizeof(uint32_t));
 
             addressRanges[i].address = inputBuffer->address;
             addressRanges[i].size    = inputBufferSize;
@@ -10624,7 +10626,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSpirv::iterate()
                 alignUp(VkDeviceSize{sizeof(uint32_t)}, physDevProps.limits.minStorageBufferOffsetAlignment);
             auto &inputBuffer = stagingBuffers.emplace_back(createBufferAndMemory(
                 inputBufferSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT));
-            deMemcpy(inputBuffer->memory->getHostPtr(), &values[i], sizeof(uint32_t));
+            std::memcpy(inputBuffer->memory->getHostPtr(), &values[i], sizeof(uint32_t));
 
             addressRanges[i].address = inputBuffer->address;
             addressRanges[i].size    = inputBufferSize;
@@ -10860,7 +10862,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSpirv::iterate()
         mappings[0].sourceData.pushAddressOffset = 0u;
 
         pushData.resize(sizeof(VkDeviceAddress));
-        deMemcpy(pushData.data(), &outputBuffer->address, sizeof(VkDeviceAddress));
+        std::memcpy(pushData.data(), &outputBuffer->address, sizeof(VkDeviceAddress));
         break;
     }
     case SpirvTestType::SplitAccessChain:
@@ -10869,7 +10871,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSpirv::iterate()
         const VkDeviceSize uniformBufferSize = static_cast<VkDeviceSize>(sizeof(uniformValues));
         auto &uniformBuffer                  = stagingBuffers.emplace_back(createBufferAndMemory(
             uniformBufferSize, VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT));
-        deMemcpy(uniformBuffer->memory->getHostPtr(), uniformValues, sizeof(uniformValues));
+        std::memcpy(uniformBuffer->memory->getHostPtr(), uniformValues, sizeof(uniformValues));
 
         mappings.resize(2);
         mappings[0]                              = initVulkanStructure();
@@ -10886,8 +10888,8 @@ tcu::TestStatus DescriptorHeapTestInstanceSpirv::iterate()
         mappings[1].sourceData.pushAddressOffset = static_cast<uint32_t>(sizeof(VkDeviceAddress));
 
         pushData.resize(sizeof(VkDeviceAddress) * 2u);
-        deMemcpy(pushData.data(), &outputBuffer->address, sizeof(VkDeviceAddress));
-        deMemcpy(pushData.data() + sizeof(VkDeviceAddress), &uniformBuffer->address, sizeof(VkDeviceAddress));
+        std::memcpy(pushData.data(), &outputBuffer->address, sizeof(VkDeviceAddress));
+        std::memcpy(pushData.data() + sizeof(VkDeviceAddress), &uniformBuffer->address, sizeof(VkDeviceAddress));
         break;
     }
     case SpirvTestType::MultidimensionalStructOfDescriptorsPacked:
@@ -10989,7 +10991,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSpirv::iterate()
 
     // Read contents
     std::vector<uint32_t> result(expectedOutput.size());
-    deMemcpy(result.data(), outputBuffer->memory->getHostPtr(), de::dataSize(expectedOutput));
+    std::memcpy(result.data(), outputBuffer->memory->getHostPtr(), de::dataSize(expectedOutput));
 
     // Compare contents
     for (size_t index = 0; index < result.size(); ++index)
@@ -11198,9 +11200,9 @@ tcu::TestStatus DescriptorHeapTestInstanceResourceMasking::iterate()
     const int32_t uniformBufferValue  = 1 << 4;
     const int32_t readonlyBufferValue = 1 << 5;
 
-    deMemcpy(uniformBuffer->memory->getHostPtr(), &uniformBufferValue, sizeof(uniformBufferValue));
-    deMemcpy(readonlyStorageBuffer->memory->getHostPtr(), &readonlyBufferValue, sizeof(readonlyBufferValue));
-    deMemset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(storageBufferSize));
+    std::memcpy(uniformBuffer->memory->getHostPtr(), &uniformBufferValue, sizeof(uniformBufferValue));
+    std::memcpy(readonlyStorageBuffer->memory->getHostPtr(), &readonlyBufferValue, sizeof(readonlyBufferValue));
+    std::memset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(storageBufferSize));
 
     VkImageDescriptorInfoEXT sampledImageDescriptorInfo = initVulkanStructure();
     sampledImageDescriptorInfo.layout                   = VK_IMAGE_LAYOUT_GENERAL;
@@ -11361,7 +11363,7 @@ tcu::TestStatus DescriptorHeapTestInstanceResourceMasking::iterate()
     VK_CHECK(vkd.deviceWaitIdle(device));
 
     int32_t result = 0;
-    deMemcpy(&result, outputBuffer->memory->getHostPtr(), sizeof(result));
+    std::memcpy(&result, outputBuffer->memory->getHostPtr(), sizeof(result));
     if (result != outputValue)
     {
         std::stringstream msg;
@@ -11648,7 +11650,7 @@ tcu::TestStatus DescriptorHeapTestInstanceInputAttachment::iterate()
                                                                     VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
 
     auto outputBuffer = createBufferAndMemory(sizeof(float), VK_BUFFER_USAGE_2_TRANSFER_DST_BIT);
-    deMemset(outputBuffer->memory->getHostPtr(), 0, sizeof(float));
+    std::memset(outputBuffer->memory->getHostPtr(), 0, sizeof(float));
     flushAlloc(vkd, *m_device, *outputBuffer->memory);
 
     VkImageCreateInfo imageCreateInfo = initVulkanStructure();
@@ -11885,7 +11887,7 @@ tcu::TestStatus DescriptorHeapTestInstanceInputAttachment::iterate()
     invalidateAlloc(vkd, *m_device, *outputBuffer->memory);
 
     float result;
-    deMemcpy(&result, outputBuffer->memory->getHostPtr(), sizeof(result));
+    std::memcpy(&result, outputBuffer->memory->getHostPtr(), sizeof(result));
 
     if (result != expectedValue)
     {
@@ -13906,12 +13908,12 @@ tcu::TestStatus DescriptorHeapTestInstanceGraphics::iterate()
                     physDevProps.limits.minStorageBufferOffsetAlignment);
 
         buffers[i] = createBufferAndMemory(bufferSize, usage);
-        deMemset(buffers[i]->memory->getHostPtr(), 0, static_cast<size_t>(bufferSize));
+        std::memset(buffers[i]->memory->getHostPtr(), 0, static_cast<size_t>(bufferSize));
 
         if (!isOutput)
         {
             const uint32_t value = rng.getUint32();
-            deMemcpy(buffers[i]->memory->getHostPtr(), &value, sizeof(value));
+            std::memcpy(buffers[i]->memory->getHostPtr(), &value, sizeof(value));
             expectedOutput[i / 2] = value;
         }
 
@@ -13958,7 +13960,7 @@ tcu::TestStatus DescriptorHeapTestInstanceGraphics::iterate()
         {
             vectorBuffers[i] = createBufferAndMemory(vectorBufferSize, VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR |
                                                                            VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT_KHR);
-            deMemset(vectorBuffers[i]->memory->getHostPtr(), 0, static_cast<size_t>(vectorBufferSize));
+            std::memset(vectorBuffers[i]->memory->getHostPtr(), 0, static_cast<size_t>(vectorBufferSize));
 
             VkDeviceAddressRangeEXT vectorAddressRange{};
             vectorAddressRange.address = vectorBuffers[i]->address;
@@ -14261,7 +14263,7 @@ tcu::TestStatus DescriptorHeapTestInstanceGraphics::iterate()
             continue;
 
         uint32_t outputValue{};
-        deMemcpy(&outputValue, buffers[i * 2]->memory->getHostPtr(), sizeof(outputValue));
+        std::memcpy(&outputValue, buffers[i * 2]->memory->getHostPtr(), sizeof(outputValue));
 
         if (outputValue != expectedOutput[i])
         {
@@ -14551,8 +14553,8 @@ tcu::TestStatus DescriptorHeapTestInstanceGraphicsAndCompute::iterate()
     uint32_t graphicsOutputValue = 0;
     uint32_t computeOutputValue  = 0;
 
-    deMemcpy(&graphicsOutputValue, outputBufferGraphics->memory->getHostPtr(), sizeof(uint32_t));
-    deMemcpy(&computeOutputValue, outputBufferCompute->memory->getHostPtr(), sizeof(uint32_t));
+    std::memcpy(&graphicsOutputValue, outputBufferGraphics->memory->getHostPtr(), sizeof(uint32_t));
+    std::memcpy(&computeOutputValue, outputBufferCompute->memory->getHostPtr(), sizeof(uint32_t));
 
     if (graphicsOutputValue != 42)
     {
@@ -14712,8 +14714,8 @@ tcu::TestStatus DescriptorHeapTestInstanceDifferentMappingsSameShader::iterate()
     VK_CHECK(vkd.deviceWaitIdle(*m_device));
 
     uint32_t resultA = 0, resultB = 0;
-    deMemcpy(&resultA, bufferA->memory->getHostPtr(), sizeof(resultA));
-    deMemcpy(&resultB, bufferB->memory->getHostPtr(), sizeof(resultB));
+    std::memcpy(&resultA, bufferA->memory->getHostPtr(), sizeof(resultA));
+    std::memcpy(&resultB, bufferB->memory->getHostPtr(), sizeof(resultB));
 
     if (resultA != 99 || resultB != 99)
     {
@@ -14811,7 +14813,7 @@ tcu::TestStatus DescriptorHeapTestInstanceNonUniformMappings::iterate()
             alignUp(VkDeviceSize{sizeof(uint32_t)}, physDevProps.limits.minStorageBufferOffsetAlignment);
         buffer = createBufferAndMemory(bufferSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT_KHR |
                                                        VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
-        deMemset(buffer->memory->getHostPtr(), 0, static_cast<size_t>(bufferSize));
+        std::memset(buffer->memory->getHostPtr(), 0, static_cast<size_t>(bufferSize));
 
         VkDeviceAddressRangeEXT &addressRange = addressRanges.emplace_back();
         addressRange.address                  = buffer->address;
@@ -14892,7 +14894,7 @@ tcu::TestStatus DescriptorHeapTestInstanceNonUniformMappings::iterate()
     for (uint32_t i = 0; i < workgroupSize; ++i)
     {
         uint32_t result = 0;
-        deMemcpy(&result, outputBuffers[i]->memory->getHostPtr(), sizeof(result));
+        std::memcpy(&result, outputBuffers[i]->memory->getHostPtr(), sizeof(result));
 
         // Expected value is invocation index + 0x1000 (from shader)
         uint32_t expectedValue = i + 0x1000;
@@ -15122,7 +15124,7 @@ tcu::TestStatus DescriptorHeapTestInstanceMSAAImageRead::iterate()
     const VkDeviceSize outputBufferSize = sampleCount * sizeof(tcu::UVec4);
     auto outputBuffer = createBufferAndMemory(outputBufferSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT_KHR |
                                                                     VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
-    deMemset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
 
     // Create descriptor heap
     const VkDeviceSize imageDescriptorStride  = getImageDescriptorStride(m_descriptorHeapProperties);
@@ -15435,7 +15437,7 @@ tcu::TestStatus DescriptorHeapTestInstanceMSAAImageRead::iterate()
 
     // Verify results
     std::array<tcu::UVec4, 4> result;
-    deMemcpy(&result, outputBuffer->memory->getHostPtr(), sizeof(result));
+    std::memcpy(&result, outputBuffer->memory->getHostPtr(), sizeof(result));
     for (uint32_t i = 0; i < sampleCount; ++i)
     {
         if (result[i] != sampleData[i])
@@ -15870,7 +15872,7 @@ tcu::TestStatus DescriptorHeapTestInstanceResourceHeapAccess::iterate()
                                                             VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
 
         // Initialize buffer to zero
-        deMemset(buffer->memory->getHostPtr(), 0, static_cast<size_t>(bufferSize));
+        std::memset(buffer->memory->getHostPtr(), 0, static_cast<size_t>(bufferSize));
 
         outputBuffers.push_back(std::move(buffer));
         expectedValues.push_back(rnd.getUint32());
@@ -16025,7 +16027,7 @@ tcu::TestStatus DescriptorHeapTestInstanceResourceHeapAccess::iterate()
     for (size_t i = 0; i < numBuffers; ++i)
     {
         uint32_t result = 0;
-        deMemcpy(&result, outputBuffers[i]->memory->getHostPtr(), sizeof(result));
+        std::memcpy(&result, outputBuffers[i]->memory->getHostPtr(), sizeof(result));
 
         if (result != expectedValues[i])
         {
@@ -16119,7 +16121,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSamplerHeapAccess::iterate()
                                                             VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
 
         // Initialize buffer to zero
-        deMemset(buffer->memory->getHostPtr(), 0, static_cast<size_t>(bufferSize));
+        std::memset(buffer->memory->getHostPtr(), 0, static_cast<size_t>(bufferSize));
 
         outputBuffers.push_back(std::move(buffer));
     }
@@ -16408,7 +16410,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSamplerHeapAccess::iterate()
     for (size_t i = 0; i < numSamplers; ++i)
     {
         std::array<float, 4> result{};
-        deMemcpy(&result, outputBuffers[i]->memory->getHostPtr(), sizeof(result));
+        std::memcpy(&result, outputBuffers[i]->memory->getHostPtr(), sizeof(result));
 
         if (result != expectedValues[i])
         {
@@ -16524,11 +16526,11 @@ tcu::TestStatus DescriptorHeapTestInstanceEmbeddedReservedRange::iterate()
     const auto outputUsage = VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR;
     const VkDeviceSize outputBufferSize = 2u * outputSize;
     auto outputBuffer                   = createBufferAndMemory(outputBufferSize, outputUsage);
-    deMemset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
     flushAlloc(vkd, device, *outputBuffer->memory);
 
     auto stagingBuffer = createBufferAndMemory(outputSize, VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT_KHR);
-    deMemcpy(stagingBuffer->memory->getHostPtr(), expected.data(), static_cast<size_t>(outputSize));
+    std::memcpy(stagingBuffer->memory->getHostPtr(), expected.data(), static_cast<size_t>(outputSize));
     flushAlloc(vkd, device, *stagingBuffer->memory);
 
     VkImageCreateInfo imageCreateInfo = initVulkanStructure();
@@ -17479,7 +17481,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSecondary::iterate()
         const uint32_t bufferSize = sizeof(float) * 4u;
         auto outputBuffer         = createBufferAndMemory(bufferSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT |
                                                                           VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
-        deMemset(outputBuffer->memory->getHostPtr(), 0, bufferSize);
+        std::memset(outputBuffer->memory->getHostPtr(), 0, bufferSize);
         flushAlloc(vkd, *m_device, *outputBuffer->memory);
 
         VkDeviceAddressRangeEXT outputBufferAddressRange{};
@@ -17775,7 +17777,7 @@ tcu::TestStatus DescriptorHeapTestInstanceSecondary::iterate()
 
         uint32_t outputBufferSize = imageSize * imageSize * 4;
         auto outputBuffer         = createBufferAndMemory(outputBufferSize, VK_BUFFER_USAGE_2_TRANSFER_DST_BIT_KHR);
-        deMemset(outputBuffer->memory->getHostPtr(), 0, outputBufferSize);
+        std::memset(outputBuffer->memory->getHostPtr(), 0, outputBufferSize);
 
         VkRenderPassBeginInfo renderPassBeginInfo = initVulkanStructure();
         renderPassBeginInfo.renderPass            = *renderPass;
@@ -18193,7 +18195,7 @@ tcu::TestStatus DescriptorHeapTestInstanceBindingCount::iterate()
         const VkDeviceSize storageBufferSize = sizeof(uint32_t);
         buffers[i] = createBufferAndMemory(storageBufferSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT_KHR |
                                                                   VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
-        deMemset(buffers[i]->memory->getHostPtr(), 0, static_cast<size_t>(storageBufferSize));
+        std::memset(buffers[i]->memory->getHostPtr(), 0, static_cast<size_t>(storageBufferSize));
         flushAlloc(vkd, *m_device, *buffers[i]->memory);
 
         VkDeviceAddressRangeEXT addressRange;
@@ -18644,7 +18646,7 @@ tcu::UVec4 DescriptorHeapTestInstanceShaderObjectInvariance::runShader(VkShaderE
     VK_CHECK(vkd.queueWaitIdle(m_queues.front()));
 
     tcu::UVec4 result{};
-    deMemcpy(&result, buffer->memory->getHostPtr(), sizeof(result));
+    std::memcpy(&result, buffer->memory->getHostPtr(), sizeof(result));
     return result;
 }
 
@@ -18835,7 +18837,7 @@ tcu::TestStatus DescriptorHeapTestInstancePushDataAccess::iterate()
 
     auto outputBuffer = createBufferAndMemory(pushDataSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT |
                                                                 VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
-    deMemset(outputBuffer->memory->getHostPtr(), 0xcc, static_cast<size_t>(pushDataSize));
+    std::memset(outputBuffer->memory->getHostPtr(), 0xcc, static_cast<size_t>(pushDataSize));
 
     VkDeviceAddressRangeEXT outputBufferAddressRange{};
     outputBufferAddressRange.address = outputBuffer->address;
@@ -18927,7 +18929,7 @@ tcu::TestStatus DescriptorHeapTestInstancePushDataAccess::iterate()
     for (uint32_t element = 0; element < pushDataElements; ++element)
     {
         uint32_t elementData = 0;
-        deMemcpy(&elementData, outputBufferData + element * sizeof(uint32_t), sizeof(uint32_t));
+        std::memcpy(&elementData, outputBufferData + element * sizeof(uint32_t), sizeof(uint32_t));
 
         if (elementData != pushData[element])
         {
@@ -19051,7 +19053,7 @@ tcu::TestStatus DescriptorHeapTestInstanceUniformBufferUnsizedArray::iterate()
 
     if (m_params.access == UnsizedArrayAccess::DYNAMIC_INDEX)
     {
-        deMemcpy(outputBuffer->memory->getHostPtr(), &accessIndex, sizeof(accessIndex));
+        std::memcpy(outputBuffer->memory->getHostPtr(), &accessIndex, sizeof(accessIndex));
         flushAlloc(vkd, *m_device, *outputBuffer->memory);
     }
 
@@ -19061,8 +19063,8 @@ tcu::TestStatus DescriptorHeapTestInstanceUniformBufferUnsizedArray::iterate()
 
     if (heapData)
     {
-        deMemcpy(static_cast<uint8_t *>(resourceHeap->memory->getHostPtr()) + heapDataOffset + sourceOffset,
-                 sourceData.data(), sourceData.size() * sizeof(uint32_t));
+        std::memcpy(static_cast<uint8_t *>(resourceHeap->memory->getHostPtr()) + heapDataOffset + sourceOffset,
+                    sourceData.data(), sourceData.size() * sizeof(uint32_t));
         flushAlloc(vkd, *m_device, *resourceHeap->memory);
     }
 
@@ -19071,7 +19073,7 @@ tcu::TestStatus DescriptorHeapTestInstanceUniformBufferUnsizedArray::iterate()
     {
         uniformBuffer = createBufferAndMemory(sourceSize, VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT |
                                                               VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
-        deMemcpy(uniformBuffer->memory->getHostPtr(), sourceData.data(), sourceData.size() * sizeof(uint32_t));
+        std::memcpy(uniformBuffer->memory->getHostPtr(), sourceData.data(), sourceData.size() * sizeof(uint32_t));
         flushAlloc(vkd, *m_device, *uniformBuffer->memory);
     }
 
@@ -19178,7 +19180,7 @@ tcu::TestStatus DescriptorHeapTestInstanceUniformBufferUnsizedArray::iterate()
 
         auto recordPtr =
             reinterpret_cast<uint8_t *>(raygenShaderBindingTable->getAllocation().getHostPtr()) + shaderGroupHandleSize;
-        deMemcpy(recordPtr + sourceOffset, sourceData.data(), sourceData.size() * sizeof(uint32_t));
+        std::memcpy(recordPtr + sourceOffset, sourceData.data(), sourceData.size() * sizeof(uint32_t));
         flushAlloc(vkd, *m_device, raygenShaderBindingTable->getAllocation());
     }
 
@@ -19252,7 +19254,7 @@ tcu::TestStatus DescriptorHeapTestInstanceUniformBufferUnsizedArray::iterate()
         const uint32_t sourceIndex = fullRange ? i : accessIndex;
 
         uint32_t data = 0;
-        deMemcpy(&data, outputData + i * sizeof(uint32_t), sizeof(uint32_t));
+        std::memcpy(&data, outputData + i * sizeof(uint32_t), sizeof(uint32_t));
 
         if (data != sourceData[sourceIndex])
         {
@@ -19492,7 +19494,7 @@ tcu::TestStatus DescriptorHeapTestInstanceNonUniformAccess::iterate()
     const VkDeviceSize outputBufferSize = descriptorCount * outputElementSize;
     auto outputBuffer                   = createBufferAndMemory(outputBufferSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT |
                                                                                       VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
-    deMemset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
 
     // Generate expected data and create resources
     de::Random rnd(m_params.seed);
@@ -19517,15 +19519,15 @@ tcu::TestStatus DescriptorHeapTestInstanceNonUniformAccess::iterate()
             auto &buffer = buffers.emplace_back(createBufferAndMemory(
                 bufferSize, VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT |
                                 VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR));
-            deMemset(buffer->memory->getHostPtr(), 0, static_cast<size_t>(bufferSize));
+            std::memset(buffer->memory->getHostPtr(), 0, static_cast<size_t>(bufferSize));
             if (m_params.use8BitAccess)
             {
                 const uint8_t byteValue = static_cast<uint8_t>(expectedData[i]);
-                deMemcpy(buffer->memory->getHostPtr(), &byteValue, sizeof(uint8_t));
+                std::memcpy(buffer->memory->getHostPtr(), &byteValue, sizeof(uint8_t));
             }
             else
             {
-                deMemcpy(buffer->memory->getHostPtr(), &expectedData[i], sizeof(uint32_t));
+                std::memcpy(buffer->memory->getHostPtr(), &expectedData[i], sizeof(uint32_t));
             }
         }
         else if (m_params.descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER ||
@@ -19534,8 +19536,8 @@ tcu::TestStatus DescriptorHeapTestInstanceNonUniformAccess::iterate()
             auto &buffer = buffers.emplace_back(createBufferAndMemory(
                 bufferSize, VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT |
                                 VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR));
-            deMemset(buffer->memory->getHostPtr(), 0, static_cast<size_t>(bufferSize));
-            deMemcpy(buffer->memory->getHostPtr(), &expectedData[i], sizeof(uint32_t));
+            std::memset(buffer->memory->getHostPtr(), 0, static_cast<size_t>(bufferSize));
+            std::memcpy(buffer->memory->getHostPtr(), &expectedData[i], sizeof(uint32_t));
         }
         else if (m_params.descriptorType == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE ||
                  m_params.descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE)
@@ -20067,7 +20069,7 @@ void DescriptorHeapTestInstanceDecoration::createDescriptors(std::vector<std::un
                     physDevProps.limits.minStorageBufferOffsetAlignment);
         buffers.emplace_back(createBufferAndMemory(
             outputBufferSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR));
-        deMemset(buffers.back()->memory->getHostPtr(), 15, (size_t)outputBufferSize);
+        std::memset(buffers.back()->memory->getHostPtr(), 15, (size_t)outputBufferSize);
         flushMappedMemoryRange(di, *m_device, buffers.back()->memory->getMemory(), 0, VK_WHOLE_SIZE);
     }
 
@@ -20082,8 +20084,8 @@ void DescriptorHeapTestInstanceDecoration::createDescriptors(std::vector<std::un
             buffers.emplace_back(createBufferAndMemory(
                 descsBufferSize, VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT |
                                      VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR));
-            deMemset(buffers.back()->memory->getHostPtr(), 0, static_cast<size_t>(descsBufferSize));
-            deMemcpy(buffers.back()->memory->getHostPtr(), &expectedData[i], sizeof(uint32_t));
+            std::memset(buffers.back()->memory->getHostPtr(), 0, static_cast<size_t>(descsBufferSize));
+            std::memcpy(buffers.back()->memory->getHostPtr(), &expectedData[i], sizeof(uint32_t));
             flushMappedMemoryRange(di, *m_device, buffers.back()->memory->getMemory(), 0, VK_WHOLE_SIZE);
         }
         else if (isTexelBuffer)
@@ -20092,8 +20094,8 @@ void DescriptorHeapTestInstanceDecoration::createDescriptors(std::vector<std::un
                 createBufferAndMemory(descsBufferSize, VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT |
                                                            VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT |
                                                            VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR));
-            deMemset(buffers.back()->memory->getHostPtr(), 0, static_cast<size_t>(descsBufferSize));
-            deMemcpy(buffers.back()->memory->getHostPtr(), &expectedData[i], sizeof(uint32_t));
+            std::memset(buffers.back()->memory->getHostPtr(), 0, static_cast<size_t>(descsBufferSize));
+            std::memcpy(buffers.back()->memory->getHostPtr(), &expectedData[i], sizeof(uint32_t));
             flushMappedMemoryRange(di, *m_device, buffers.back()->memory->getMemory(), 0, VK_WHOLE_SIZE);
         }
         else // image
@@ -20185,7 +20187,7 @@ std::unique_ptr<Buffer> DescriptorHeapTestInstanceDecoration::createDescriptorHe
     std::vector<VkHostAddressRangeEXT> hostRanges(allDescriptorCount);
 
     auto heapHostPtr = static_cast<std::byte *>(cpuDescriptorHeap->memory->getHostPtr());
-    deMemset(heapHostPtr, 0, (size_t)heapSize);
+    std::memset(heapHostPtr, 0, (size_t)heapSize);
     VkDeviceSize slotOffset = 0;
 
     if (m_params.stage == TestParamsDecoration::Stage::RayTracing)
@@ -20904,13 +20906,13 @@ tcu::TestStatus DescriptorHeapTestInstanceZeroStride::iterate()
     const VkDeviceSize outputBufferSize = sizeof(uint32_t);
     auto outputBuffer                   = createBufferAndMemory(outputBufferSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT |
                                                                                       VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
-    deMemset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
 
     const VkDeviceSize indirectBufferSize = samplerAddressOffset + sizeof(uint32_t);
     auto indirectBuffer                   = createBufferAndMemory(
         indirectBufferSize, VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT_KHR | VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
     uint8_t *indirectData = reinterpret_cast<uint8_t *>(indirectBuffer->memory->getHostPtr());
-    deMemset(indirectData, 0, static_cast<size_t>(indirectBufferSize));
+    std::memset(indirectData, 0, static_cast<size_t>(indirectBufferSize));
     uint32_t *indirectValue = reinterpret_cast<uint32_t *>(indirectData + addressOffset);
     indirectValue[0]        = 37;
     indirectValue[1]        = 71;
@@ -21983,7 +21985,7 @@ tcu::TestStatus DescriptorHeapTestInstanceLargeBinding::iterate()
     const VkDeviceSize outputBufferSize = uboCount * sizeof(uint32_t);
     auto outputBuffer = createBufferAndMemory(outputBufferSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT_KHR |
                                                                     VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
-    deMemset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
     flushAlloc(vkd, *m_device, *outputBuffer->memory);
 
     uint32_t inputValues[4] = {100, 200, 300, 400};
@@ -22004,7 +22006,7 @@ tcu::TestStatus DescriptorHeapTestInstanceLargeBinding::iterate()
         {
             inputBuffers[i - 1] = createBufferAndMemory(
                 sizeof(uint32_t), VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT);
-            deMemcpy(inputBuffers[i - 1]->memory->getHostPtr(), &inputValues[i - 1], sizeof(uint32_t));
+            std::memcpy(inputBuffers[i - 1]->memory->getHostPtr(), &inputValues[i - 1], sizeof(uint32_t));
             flushAlloc(vkd, *m_device, *inputBuffers[i - 1]->memory);
 
             addressRange.address = inputBuffers[i - 1]->address;
@@ -24598,7 +24600,7 @@ tcu::TestStatus DescriptorHeapTestInstanceShaderRecordNonUniform::iterate()
     const VkDeviceSize outputBufferSize = recordCount * sizeof(uint32_t);
     auto outputBuffer                   = createBufferAndMemory(outputBufferSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT |
                                                                                       VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
-    deMemset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
+    std::memset(outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(outputBufferSize));
 
     de::Random rnd(m_params.seed);
     std::vector<uint32_t> expectedData(recordCount);
@@ -24615,7 +24617,7 @@ tcu::TestStatus DescriptorHeapTestInstanceShaderRecordNonUniform::iterate()
         auto &buffer = buffers.emplace_back(
             createBufferAndMemory(sizeof(uint32_t), VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT |
                                                         VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR));
-        deMemcpy(buffer->memory->getHostPtr(), &value, sizeof(value));
+        std::memcpy(buffer->memory->getHostPtr(), &value, sizeof(value));
 
         VkTexelBufferDescriptorInfoEXT texelInfo = initVulkanStructure();
         texelInfo.format                         = VK_FORMAT_R32_UINT;
@@ -24730,13 +24732,13 @@ tcu::TestStatus DescriptorHeapTestInstanceShaderRecordNonUniform::iterate()
     const auto hitHandle = rtPipeline->getShaderGroupHandles(vkd, device, *pipeline, handleSize, hitGroup, 1u);
     std::vector<uint8_t> hitHandles(recordCount * handleSize);
     for (uint32_t r = 0; r < recordCount; ++r)
-        deMemcpy(hitHandles.data() + r * handleSize, hitHandle.data(), handleSize);
+        std::memcpy(hitHandles.data() + r * handleSize, hitHandle.data(), handleSize);
 
     std::vector<std::vector<uint8_t>> recordBlobs(recordCount, std::vector<uint8_t>(recordSize, 0u));
     std::vector<const void *> recordPtrs(recordCount);
     for (uint32_t r = 0; r < recordCount; ++r)
     {
-        deMemcpy(recordBlobs[r].data(), &r, sizeof(r));
+        std::memcpy(recordBlobs[r].data(), &r, sizeof(r));
         recordPtrs[r] = recordBlobs[r].data();
     }
 

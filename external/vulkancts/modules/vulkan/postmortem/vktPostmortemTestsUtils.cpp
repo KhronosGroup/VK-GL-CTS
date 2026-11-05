@@ -41,6 +41,7 @@
 
 #include <sstream>
 #include <vector>
+#include <cstring>
 
 #define ARRAY_LENGTH(a_) std::extent<decltype(a_)>::value
 
@@ -59,7 +60,7 @@ struct Header : vk::VkDeviceFaultVendorBinaryHeaderVersionOneEXT
         vendorID      = 0x9876;
         deviceID      = 0x5432;
         driverVersion = VK_MAKE_VERSION(3, 4, 5);
-        deMemcpy(pipelineCacheUUID, this, sizeof(pipelineCacheUUID));
+        std::memcpy(pipelineCacheUUID, this, sizeof(pipelineCacheUUID));
         applicationNameOffset = uint32_t(sizeof(vk::VkDeviceFaultVendorBinaryHeaderVersionOneEXT));
         applicationVersion    = VK_MAKE_API_VERSION(1, 7, 3, 11);
         engineNameOffset      = uint32_t(applicationNameOffset + sizeof(applicationName));
@@ -128,13 +129,13 @@ vk::VkResult getDeviceFaultInfoKHR(vk::VkDevice, vk::VkDeviceFaultCountsEXT *pFa
                 vk::VkDeviceFaultVendorInfoEXT &info = vendorInfos[i];
                 info.vendorFaultCode                 = vendorFaultCodes[i % ARRAY_LENGTH(vendorFaultCodes)];
                 info.vendorFaultData                 = (i + 1) % ARRAY_LENGTH(vendorFaultCodes);
-                deMemset(info.description, 0, sizeof(info.description));
+                std::memset(info.description, 0, sizeof(info.description));
 
                 std::stringstream s;
                 s << "VendorFaultDescription" << info.vendorFaultData;
                 s.sync();
                 const auto &str = s.str();
-                deMemcpy(info.description, str.c_str(), str.length());
+                std::memcpy(info.description, str.c_str(), str.length());
 
                 pFaultInfo->pVendorInfos[i] = info;
             }
@@ -143,8 +144,8 @@ vk::VkResult getDeviceFaultInfoKHR(vk::VkDevice, vk::VkDeviceFaultCountsEXT *pFa
         if (pFaultCounts->vendorBinarySize && pFaultInfo->pVendorBinaryData)
         {
             DE_ASSERT(pFaultCounts->vendorBinarySize >= sizeof(vk::VkDeviceFaultVendorBinaryHeaderVersionOneEXT));
-            deMemcpy(pFaultInfo->pVendorBinaryData, &vendorBinaryData,
-                     deMaxu32(sizeof(Header), uint32_t(pFaultCounts->vendorBinarySize)));
+            std::memcpy(pFaultInfo->pVendorBinaryData, &vendorBinaryData,
+                        deMaxu32(sizeof(Header), uint32_t(pFaultCounts->vendorBinarySize)));
         }
     }
 

@@ -43,6 +43,7 @@
 #include "deUniquePtr.hpp"
 
 #include <limits>
+#include <cstring>
 
 namespace vkt::synchronization
 {
@@ -790,7 +791,7 @@ public:
             }
             else
             {
-                if (0 != deMemCmp(expected.data, actual.data, expected.size))
+                if (0 != std::memcmp(expected.data, actual.data, expected.size))
                     return tcu::TestStatus::fail("Memory contents don't match");
             }
         }
@@ -1432,7 +1433,7 @@ public:
             }
             else
             {
-                if (0 != deMemCmp(expected.data, actual.data, expected.size))
+                if (0 != std::memcmp(expected.data, actual.data, expected.size))
                     return tcu::TestStatus::fail("Memory contents don't match");
             }
         }

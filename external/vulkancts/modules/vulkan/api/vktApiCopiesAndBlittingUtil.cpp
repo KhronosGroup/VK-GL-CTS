@@ -24,6 +24,7 @@
 #include "vktApiCopiesAndBlittingUtil.hpp"
 #include "vkFormatLists.hpp"
 #include "deSTLUtil.hpp"
+#include <cstring>
 
 namespace vkt
 {
@@ -1309,7 +1310,7 @@ void CopiesAndBlittingTestInstance::uploadBuffer(const tcu::ConstPixelBufferAcce
     const uint32_t bufferSize = calculateSize(bufferAccess);
 
     // Write buffer data
-    deMemcpy(bufferAlloc.getHostPtr(), bufferAccess.getDataPtr(), bufferSize);
+    std::memcpy(bufferAlloc.getHostPtr(), bufferAccess.getDataPtr(), bufferSize);
     flushAlloc(vk, m_device, bufferAlloc);
 }
 
@@ -1437,7 +1438,7 @@ void CopiesAndBlittingTestInstance::uploadImageAspect(const tcu::ConstPixelBuffe
     }
 
     // Write buffer data
-    deMemcpy(bufferAlloc->getHostPtr(), imageAccess.getDataPtr(), bufferSize);
+    std::memcpy(bufferAlloc->getHostPtr(), imageAccess.getDataPtr(), bufferSize);
     flushAlloc(vk, vkDevice, *bufferAlloc);
 
     // Copy buffer to image on the universal queue, since not all image aspects may be transferred on dedicated queues.
@@ -1574,7 +1575,7 @@ void CopiesAndBlittingTestInstance::readImageAspect(vk::VkImage image, const tcu
                                      m_params.allocationKind);
         VK_CHECK(vk.bindBufferMemory(device, *buffer, bufferAlloc->getMemory(), bufferAlloc->getOffset()));
 
-        deMemset(bufferAlloc->getHostPtr(), 0, static_cast<size_t>(pixelDataSize));
+        std::memset(bufferAlloc->getHostPtr(), 0, static_cast<size_t>(pixelDataSize));
         flushAlloc(vk, device, *bufferAlloc);
     }
 
