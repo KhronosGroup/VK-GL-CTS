@@ -25054,6 +25054,7 @@ dEQP-VK.api.descriptor_pool.out_of_bounds_set_count_256_uniform_buffer
 dEQP-VK.api.descriptor_pool.out_of_bounds_set_count_64_combined_sampler
 dEQP-VK.api.descriptor_pool.out_of_bounds_set_count_64_storage_buffer
 dEQP-VK.api.descriptor_pool.out_of_bounds_set_count_64_uniform_buffer
+dEQP-VK.api.device_address.misc.aliased_buffer_address_after_destroy
 dEQP-VK.api.device_address.misc.basic_set_stride
 dEQP-VK.api.device_address.misc.complex_set_stride
 dEQP-VK.api.device_address.misc.copy_from_memory_with_unbound_ranges

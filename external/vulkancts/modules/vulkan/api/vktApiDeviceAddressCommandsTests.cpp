@@ -50,6 +50,7 @@ enum class CommandFlagTestMode
     COMPLEX_SET_STRIDE,
 
     MEMORY_RANGE_BARRIER,
+    ALIASED_BUFFER_ADDRESS_AFTER_DESTROY,
 };
 
 struct TestParams
@@ -826,6 +827,76 @@ tcu::TestStatus MemoryRangeBarrierBetweenOperationsTestInstance::iterate()
     return tcu::TestStatus::pass("Pass");
 }
 
+class AliasedBufferAddressAfterDestroyTestInstance : public vkt::TestInstance
+{
+public:
+    AliasedBufferAddressAfterDestroyTestInstance(Context &context) : vkt::TestInstance(context)
+    {
+    }
+    ~AliasedBufferAddressAfterDestroyTestInstance() = default;
+
+    tcu::TestStatus iterate() override;
+};
+
+tcu::TestStatus AliasedBufferAddressAfterDestroyTestInstance::iterate()
+{
+    const DeviceInterface &vk = m_context.getDeviceInterface();
+    const VkDevice device     = m_context.getDevice();
+    Allocator &allocator      = m_context.getDefaultAllocator();
+    auto &log                 = m_context.getTestContext().getLog();
+
+    const uint32_t count = 64u;
+    const uint32_t value = 0x01020304u;
+
+    const VkDeviceSize bufferSize  = count * sizeof(uint32_t);
+    const VkBufferUsageFlags usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+    const auto bufferCreateInfo    = makeBufferCreateInfo(bufferSize, usage);
+    const auto bufferA             = createBuffer(vk, device, &bufferCreateInfo);
+    auto bufferB                   = createBuffer(vk, device, &bufferCreateInfo);
+
+    const auto allocation = allocator.allocate(getBufferMemoryRequirements(vk, device, *bufferA),
+                                               MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
+    VK_CHECK(vk.bindBufferMemory(device, *bufferA, allocation->getMemory(), allocation->getOffset()));
+    VK_CHECK(vk.bindBufferMemory(device, *bufferB, allocation->getMemory(), allocation->getOffset()));
+    std::memset(allocation->getHostPtr(), 0, static_cast<size_t>(bufferSize));
+    flushAlloc(vk, device, *allocation);
+
+    const auto addressA = getBufferDeviceAddress(vk, device, *bufferA);
+    getBufferDeviceAddress(vk, device, *bufferB);
+
+    bufferB = Move<VkBuffer>();
+
+    VkDeviceAddressRangeKHR fillRange;
+    fillRange.address      = addressA;
+    fillRange.size         = bufferSize;
+    const auto hostBarrier = makeMemoryBarrier(VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT);
+
+    const auto cmdPool   = makeCommandPool(vk, device, m_context.getUniversalQueueFamilyIndex());
+    const auto cmdBuffer = allocateCommandBuffer(vk, device, *cmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+
+    beginCommandBuffer(vk, *cmdBuffer);
+    vk.cmdFillMemoryKHR(*cmdBuffer, &fillRange, 0, value);
+    cmdPipelineMemoryBarrier(vk, *cmdBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, &hostBarrier);
+    endCommandBuffer(vk, *cmdBuffer);
+
+    submitCommandsAndWait(vk, device, m_context.getUniversalQueue(), *cmdBuffer);
+
+    invalidateAlloc(vk, device, *allocation);
+
+    const uint32_t *bufferPtr = static_cast<uint32_t *>(allocation->getHostPtr());
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        if (bufferPtr[i] != value)
+        {
+            log << tcu::TestLog::Message << "At index " << i << " expected " << value << ", but was " << bufferPtr[i]
+                << tcu::TestLog::EndMessage;
+            return tcu::TestStatus::fail("Fail");
+        }
+    }
+
+    return tcu::TestStatus::pass("Pass");
+}
+
 class BufferAddressCommandTestCase : public vkt::TestCase
 {
 public:
@@ -919,6 +990,9 @@ TestInstance *BufferAddressCommandTestCase::createInstance(Context &context) con
     if (m_params.mode == CommandFlagTestMode::MEMORY_RANGE_BARRIER)
         return new MemoryRangeBarrierBetweenOperationsTestInstance(context);
 
+    if (m_params.mode == CommandFlagTestMode::ALIASED_BUFFER_ADDRESS_AFTER_DESTROY)
+        return new AliasedBufferAddressAfterDestroyTestInstance(context);
+
     return new VertexIndexBindingTestInstance(context, m_params);
 }
 
@@ -936,7 +1010,9 @@ tcu::TestCaseGroup *createDeviceAddressCommandsTests(tcu::TestContext &testCtx)
         {"use_all_vertex_index_binds", TM::USE_ALL_VERTEX_INDEX_BINDS},
         {"basic_set_stride", TM::BASIC_SET_STRIDE},
         {"complex_set_stride", TM::COMPLEX_SET_STRIDE},
-        {"memory_range_barrier", TM::MEMORY_RANGE_BARRIER}};
+        {"memory_range_barrier", TM::MEMORY_RANGE_BARRIER},
+        {"aliased_buffer_address_after_destroy", TM::ALIASED_BUFFER_ADDRESS_AFTER_DESTROY},
+    };
     for (auto &[name, mode] : caseVect)
     {
         TestParams params{

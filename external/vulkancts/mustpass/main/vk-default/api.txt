@@ -207008,6 +207008,7 @@ dEQP-VK.api.descriptor_set.descriptor_set_layout_binding.layout_binding_order
 dEQP-VK.api.descriptor_set.descriptor_set_layout_binding.update_subsequent_binding
 dEQP-VK.api.descriptor_set.descriptor_set_layout_lifetime.compute
 dEQP-VK.api.descriptor_set.descriptor_set_layout_lifetime.graphics
+dEQP-VK.api.device_address.misc.aliased_buffer_address_after_destroy
 dEQP-VK.api.device_address.misc.basic_set_stride
 dEQP-VK.api.device_address.misc.complex_set_stride
 dEQP-VK.api.device_address.misc.copy_from_memory_with_unbound_ranges
