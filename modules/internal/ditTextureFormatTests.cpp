@@ -36,6 +36,7 @@
 
 #include <sstream>
 #include <cmath>
+#include <cstring>
 
 namespace dit
 {
@@ -821,7 +822,7 @@ void getReferenceValues(TextureFormat storageFormat, TextureFormat viewFormat, v
             case tcu::TextureSwizzle::CHANNEL_1:
             case tcu::TextureSwizzle::CHANNEL_2:
             case tcu::TextureSwizzle::CHANNEL_3:
-                deMemcpy(dstPixPtr + c, srcPixPtr + (int)swizzle.components[c], sizeof(uint32_t));
+                std::memcpy(dstPixPtr + c, srcPixPtr + (int)swizzle.components[c], sizeof(uint32_t));
                 break;
 
             case tcu::TextureSwizzle::CHANNEL_ZERO:
