@@ -38,6 +38,7 @@
 #include "vkRefUtil.hpp"
 #include "vkTypeUtil.hpp"
 #include "vkImageUtil.hpp"
+#include "vkPipelineConstructionUtil.hpp"
 #include "vkRayTracingUtil.hpp"
 
 #include <algorithm>
@@ -7366,6 +7367,212 @@ TestInstance *EmptySetLayoutTestCase::createInstance(Context &context) const
     return new EmptySetLayoutTestInstance(context, m_params);
 }
 
+struct NullSetLayoutParams
+{
+    PipelineConstructionType constructionType;
+    bool bindNullSet;
+};
+
+class NullSetLayoutTestInstance : public TestInstance
+{
+public:
+    NullSetLayoutTestInstance(Context &context, const NullSetLayoutParams &params)
+        : TestInstance(context)
+        , m_params(params)
+    {
+    }
+
+    tcu::TestStatus iterate() override;
+
+private:
+    const NullSetLayoutParams m_params;
+};
+
+tcu::TestStatus NullSetLayoutTestInstance::iterate()
+{
+    const auto &vki           = m_context.getInstanceInterface();
+    const auto physicalDevice = m_context.getPhysicalDevice();
+    const auto &vk            = m_context.getDeviceInterface();
+    const auto device         = m_context.getDevice();
+    auto &allocator           = m_context.getDefaultAllocator();
+    const auto &dbProperties  = m_context.getDescriptorBufferPropertiesEXT();
+
+    const auto setLayout = DescriptorSetLayoutBuilder()
+                               .addSingleBinding(VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+                                                 VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT)
+                               .build(vk, device, VK_DESCRIPTOR_SET_LAYOUT_CREATE_DESCRIPTOR_BUFFER_BIT_EXT);
+
+    const VkDescriptorSetLayout setLayouts[] = {VK_NULL_HANDLE, *setLayout};
+    VkPipelineLayoutCreateFlags layoutFlags  = 0u;
+    if (m_params.constructionType != PIPELINE_CONSTRUCTION_TYPE_MONOLITHIC)
+        layoutFlags = VK_PIPELINE_LAYOUT_CREATE_INDEPENDENT_SETS_BIT_EXT;
+    const PipelineLayoutWrapper pipelineLayout(m_params.constructionType, vk, device, 2u, setLayouts, 0u, nullptr,
+                                               layoutFlags);
+
+    const tcu::Vec4 uniformData[2][2] = {
+        {tcu::Vec4(0.0f), tcu::Vec4(0.0f)},
+        {tcu::Vec4(0.5f, 0.0f, 0.25f, 0.5f), tcu::Vec4(0.25f, 0.75f, 0.25f, 0.5f)},
+    };
+    const tcu::Vec4 expectedColor = uniformData[1][0] + uniformData[1][1];
+
+    const VkDeviceSize uniformRange = sizeof(uniformData[0]);
+    const VkDeviceSize uniformStride =
+        deAlign64(uniformRange, m_context.getDeviceProperties().limits.minUniformBufferOffsetAlignment);
+    const auto uniformBufferInfo = makeBufferCreateInfo(
+        2u * uniformStride, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT);
+    BufferWithMemory uniformBuffer(vk, device, allocator, uniformBufferInfo,
+                                   MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
+    const auto uniformBufferAddress = getBufferDeviceAddress(vk, device, *uniformBuffer, 0);
+    auto uniformBufferPtr           = reinterpret_cast<char *>(uniformBuffer.getAllocation().getHostPtr());
+
+    VkDeviceSize setSize       = 0u;
+    VkDeviceSize bindingOffset = 0u;
+    vk.getDescriptorSetLayoutSizeEXT(device, *setLayout, &setSize);
+    vk.getDescriptorSetLayoutBindingOffsetEXT(device, *setLayout, 0u, &bindingOffset);
+
+    const VkDeviceSize setStride    = deAlign64(setSize, dbProperties.descriptorBufferOffsetAlignment);
+    const auto descriptorBufferInfo = makeBufferCreateInfo(
+        2u * setStride, VK_BUFFER_USAGE_RESOURCE_DESCRIPTOR_BUFFER_BIT_EXT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT);
+    BufferWithMemory descriptorBuffer(vk, device, allocator, descriptorBufferInfo,
+                                      MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
+    auto descriptorBufferPtr = reinterpret_cast<char *>(descriptorBuffer.getAllocation().getHostPtr());
+
+    for (uint32_t i = 0u; i < 2u; ++i)
+    {
+        std::memcpy(uniformBufferPtr + i * uniformStride, uniformData[i], sizeof(uniformData[i]));
+
+        VkDescriptorAddressInfoEXT addressInfo = initVulkanStructure();
+        addressInfo.address                    = uniformBufferAddress + i * uniformStride;
+        addressInfo.range                      = uniformRange;
+
+        VkDescriptorGetInfoEXT getInfo = initVulkanStructure();
+        getInfo.type                   = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        getInfo.data.pUniformBuffer    = &addressInfo;
+        vk.getDescriptorEXT(device, &getInfo, dbProperties.uniformBufferDescriptorSize,
+                            descriptorBufferPtr + i * setStride + bindingOffset);
+    }
+    flushAlloc(vk, device, uniformBuffer.getAllocation());
+    flushAlloc(vk, device, descriptorBuffer.getAllocation());
+
+    const VkExtent3D extent    = makeExtent3D(16u, 16u, 1u);
+    const VkFormat colorFormat = VK_FORMAT_R8G8B8A8_UNORM;
+    const std::vector<VkViewport> viewports{makeViewport(extent)};
+    const std::vector<VkRect2D> scissors{makeRect2D(extent)};
+
+    ImageWithBuffer colorImage(vk, device, allocator, extent, colorFormat,
+                               VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_IMAGE_TYPE_2D);
+    const auto renderPass = makeRenderPass(vk, device, colorFormat);
+    const auto framebuffer =
+        makeFramebuffer(vk, device, *renderPass, colorImage.getImageView(), extent.width, extent.height);
+
+    const auto &binaries = m_context.getBinaryCollection();
+    const ShaderWrapper vertShader(vk, device, binaries.get("vert"));
+    const ShaderWrapper fragShader(vk, device, binaries.get("frag"));
+    const VkPipelineVertexInputStateCreateInfo vertexInputState = initVulkanStructure();
+
+    GraphicsPipelineWrapper pipeline(vki, vk, physicalDevice, device, m_context.getDeviceExtensions(),
+                                     m_params.constructionType, VK_PIPELINE_CREATE_DESCRIPTOR_BUFFER_BIT_EXT);
+    pipeline.setDefaultRasterizationState()
+        .setDefaultDepthStencilState()
+        .setDefaultColorBlendState()
+        .setDefaultMultisampleState()
+        .setDefaultTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP)
+        .setupVertexInputState(&vertexInputState)
+        .setupPreRasterizationShaderState(viewports, scissors, pipelineLayout, *renderPass, 0u, vertShader)
+        .setupFragmentShaderState(pipelineLayout, *renderPass, 0u, fragShader)
+        .setupFragmentOutputState(*renderPass)
+        .buildPipeline();
+
+    VkDescriptorBufferBindingInfoEXT bindingInfo = initVulkanStructure();
+    bindingInfo.address                          = getBufferDeviceAddress(vk, device, *descriptorBuffer, 0);
+    bindingInfo.usage                            = VK_BUFFER_USAGE_RESOURCE_DESCRIPTOR_BUFFER_BIT_EXT;
+
+    const uint32_t bufferIndices[] = {0u, 0u};
+    const VkDeviceSize offsets[]   = {0u, setStride};
+    const uint32_t firstSet        = m_params.bindNullSet ? 0u : 1u;
+
+    const auto cmdPool   = makeCommandPool(vk, device, m_context.getUniversalQueueFamilyIndex());
+    const auto cmdBuffer = allocateCommandBuffer(vk, device, *cmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+
+    beginCommandBuffer(vk, *cmdBuffer);
+    vk.cmdBindDescriptorBuffersEXT(*cmdBuffer, 1u, &bindingInfo);
+    vk.cmdSetDescriptorBufferOffsetsEXT(*cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *pipelineLayout, firstSet,
+                                        2u - firstSet, &bufferIndices[firstSet], &offsets[firstSet]);
+    beginRenderPass(vk, *cmdBuffer, *renderPass, *framebuffer, scissors[0], tcu::Vec4(0.0f));
+    pipeline.bind(*cmdBuffer);
+    vk.cmdDraw(*cmdBuffer, 4u, 1u, 0u, 0u);
+    endRenderPass(vk, *cmdBuffer);
+    copyImageToBuffer(vk, *cmdBuffer, colorImage.getImage(), colorImage.getBuffer(),
+                      tcu::IVec2(extent.width, extent.height));
+    endCommandBuffer(vk, *cmdBuffer);
+    submitCommandsAndWait(vk, device, m_context.getUniversalQueue(), *cmdBuffer);
+
+    invalidateAlloc(vk, device, colorImage.getBufferAllocation());
+    const tcu::ConstPixelBufferAccess result(mapVkFormat(colorFormat), extent.width, extent.height, 1,
+                                             colorImage.getBufferAllocation().getHostPtr());
+
+    if (!tcu::floatThresholdCompare(m_context.getTestContext().getLog(), "Result", "", expectedColor, result,
+                                    tcu::Vec4(1.0f / 255.0f), tcu::COMPARE_LOG_ON_ERROR))
+        return tcu::TestStatus::fail("Unexpected color in the rendered image");
+
+    return tcu::TestStatus::pass("Pass");
+}
+
+class NullSetLayoutTestCase : public TestCase
+{
+public:
+    NullSetLayoutTestCase(tcu::TestContext &testCtx, const std::string &name, const NullSetLayoutParams &params)
+        : TestCase(testCtx, name)
+        , m_params(params)
+    {
+    }
+
+    void initPrograms(vk::SourceCollections &programCollection) const override;
+    void checkSupport(Context &context) const override;
+    TestInstance *createInstance(Context &context) const override
+    {
+        return new NullSetLayoutTestInstance(context, m_params);
+    }
+
+private:
+    const NullSetLayoutParams m_params;
+};
+
+void NullSetLayoutTestCase::initPrograms(vk::SourceCollections &programCollection) const
+{
+    const char *vert = "#version 450\n"
+                       "layout(set = 1, binding = 0) uniform Block {\n"
+                       "    vec4 vertColor;\n"
+                       "    vec4 fragColor;\n"
+                       "};\n"
+                       "layout(location = 0) out vec4 outColor;\n"
+                       "void main() {\n"
+                       "    vec2 pos = vec2(float(gl_VertexIndex & 1), float((gl_VertexIndex >> 1) & 1));\n"
+                       "    gl_Position = vec4(pos * 2.0f - 1.0f, 0.0f, 1.0f);\n"
+                       "    outColor = vertColor;\n"
+                       "}\n";
+
+    const char *frag = "#version 450\n"
+                       "layout(set = 1, binding = 0) uniform Block {\n"
+                       "    vec4 vertColor;\n"
+                       "    vec4 fragColor;\n"
+                       "};\n"
+                       "layout(location = 0) in vec4 inColor;\n"
+                       "layout(location = 0) out vec4 outColor;\n"
+                       "void main() {\n"
+                       "    outColor = inColor + fragColor;\n"
+                       "}\n";
+
+    programCollection.glslSources.add("vert") << glu::VertexSource(vert);
+    programCollection.glslSources.add("frag") << glu::FragmentSource(frag);
+}
+
+void NullSetLayoutTestCase::checkSupport(Context &context) const
+{
+    context.requireDeviceFunctionality("VK_EXT_descriptor_buffer");
+    context.requireDeviceFunctionality("VK_EXT_graphics_pipeline_library");
+}
+
 void populateDescriptorBufferTestGroup(tcu::TestCaseGroup *topGroup, ResourceResidency resourceResidency)
 {
     tcu::TestContext &testCtx = topGroup->getTestContext();
@@ -7925,6 +8132,29 @@ void populateDescriptorBufferTestGroup(tcu::TestCaseGroup *topGroup, ResourceRes
         };
         for (auto [name, mode] : invalidationCases)
             subGroup->addChild(new InvalidationRulesTestCase(testCtx, name, mode));
+
+        topGroup->addChild(subGroup.release());
+    }
+
+    if (resourceResidency == ResourceResidency::TRADITIONAL)
+    {
+        MovePtr<tcu::TestCaseGroup> subGroup(new tcu::TestCaseGroup(testCtx, "null_set_layout"));
+
+        std::pair<std::string, PipelineConstructionType> constructionTypes[]{
+            {"monolithic", PIPELINE_CONSTRUCTION_TYPE_MONOLITHIC},
+            {"pipeline_library", PIPELINE_CONSTRUCTION_TYPE_LINK_TIME_OPTIMIZED_LIBRARY},
+            {"fast_linked_library", PIPELINE_CONSTRUCTION_TYPE_FAST_LINKED_LIBRARY},
+        };
+        for (const auto &[name, constructionType] : constructionTypes)
+        {
+            NullSetLayoutParams params = {};
+            params.constructionType    = constructionType;
+            params.bindNullSet         = false;
+            subGroup->addChild(new NullSetLayoutTestCase(testCtx, name, params));
+
+            params.bindNullSet = true;
+            subGroup->addChild(new NullSetLayoutTestCase(testCtx, name + "_bind_null_set", params));
+        }
 
         topGroup->addChild(subGroup.release());
     }
