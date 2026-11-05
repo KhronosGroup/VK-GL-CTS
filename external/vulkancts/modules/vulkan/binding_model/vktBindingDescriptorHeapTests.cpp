@@ -18351,6 +18351,524 @@ void main()
     programCollection.glslSources.add("compute") << glu::ComputeSource(computeShader);
 }
 
+enum class EmbeddedSamplerAllocation
+{
+    NONE,
+    DESTROY_SINGLE_SAMPLER_PIPELINES,
+    DESTROY_TEST_PIPELINES,
+};
+
+struct TestParamsEmbeddedSamplerStress : TestParams
+{
+    uint32_t samplerCount                = 0u;
+    bool singlePipeline                  = false;
+    EmbeddedSamplerAllocation allocation = EmbeddedSamplerAllocation::NONE;
+};
+
+class DescriptorHeapTestInstanceEmbeddedSamplerStress final : public DescriptorHeapTestInstanceBase
+{
+    const uint32_t m_imageSize = 2048u;
+    const uint32_t m_mipLevels = 12u;
+
+    std::vector<VkSamplerCreateInfo> m_samplerCreateInfos;
+    std::unique_ptr<Buffer> m_outputBuffer;
+    VkDeviceSize m_outputBufferSize;
+    VkDeviceSize m_outputStride;
+    VkBindHeapInfoEXT m_resourceHeapBindInfo;
+    VkBindHeapInfoEXT m_samplerHeapBindInfo;
+    Move<VkCommandPool> m_cmdPool;
+
+public:
+    explicit DescriptorHeapTestInstanceEmbeddedSamplerStress(Context &context,
+                                                             const TestParamsEmbeddedSamplerStress &params)
+        : DescriptorHeapTestInstanceBase(context, params)
+        , m_params(params)
+    {
+    }
+
+    tcu::TestStatus iterate() override;
+
+private:
+    uint8_t getTexelValue(uint32_t level, uint32_t x, uint32_t y) const;
+    int32_t getAddressedTexel(VkSamplerAddressMode addressMode, float coord, int32_t size) const;
+    tcu::UVec4 getExpectedValue(const VkSamplerCreateInfo &samplerCreateInfo, const tcu::Vec3 &coord) const;
+    Move<VkPipeline> createPipeline(VkShaderModule shaderModule, uint32_t firstSampler, uint32_t samplerCount);
+    bool runPipelines(const std::vector<Move<VkPipeline>> &pipelines, bool singlePipeline);
+
+    TestParamsEmbeddedSamplerStress m_params;
+};
+
+uint8_t DescriptorHeapTestInstanceEmbeddedSamplerStress::getTexelValue(uint32_t level, uint32_t x, uint32_t y) const
+{
+    const uint32_t size = m_imageSize >> level;
+    return static_cast<uint8_t>(1u + level * 16u + (y * 4u / size) * 4u + x * 4u / size);
+}
+
+int32_t DescriptorHeapTestInstanceEmbeddedSamplerStress::getAddressedTexel(VkSamplerAddressMode addressMode,
+                                                                           float coord, int32_t size) const
+{
+    const int32_t i = static_cast<int32_t>(coord * static_cast<float>(size));
+
+    if (addressMode == VK_SAMPLER_ADDRESS_MODE_REPEAT)
+    {
+        return i % size;
+    }
+    else if (addressMode == VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT)
+    {
+        const int32_t t = (i % (2 * size)) - size;
+        return size - 1 - ((t >= 0) ? t : -(1 + t));
+    }
+    else if (addressMode == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE)
+    {
+        return std::clamp(i, 0, size - 1);
+    }
+    else if (addressMode == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER)
+    {
+        return (i >= 0 && i < size) ? i : -1;
+    }
+    return 0;
+}
+
+tcu::UVec4 DescriptorHeapTestInstanceEmbeddedSamplerStress::getExpectedValue(
+    const VkSamplerCreateInfo &samplerCreateInfo, const tcu::Vec3 &coord) const
+{
+    const uint32_t level =
+        static_cast<uint32_t>(std::clamp(coord.z(), samplerCreateInfo.minLod, samplerCreateInfo.maxLod));
+    const int32_t size = static_cast<int32_t>(m_imageSize >> level);
+    const int32_t x    = getAddressedTexel(samplerCreateInfo.addressModeU, coord.x(), size);
+    const int32_t y    = getAddressedTexel(samplerCreateInfo.addressModeV, coord.y(), size);
+
+    if (x >= 0 && y >= 0)
+        return tcu::UVec4(getTexelValue(level, x, y), 0u, 0u, 1u);
+
+    if (samplerCreateInfo.borderColor == VK_BORDER_COLOR_INT_TRANSPARENT_BLACK)
+        return tcu::UVec4(0u, 0u, 0u, 0u);
+    if (samplerCreateInfo.borderColor == VK_BORDER_COLOR_INT_OPAQUE_BLACK)
+        return tcu::UVec4(0u, 0u, 0u, 1u);
+    if (samplerCreateInfo.borderColor == VK_BORDER_COLOR_INT_OPAQUE_WHITE)
+        return tcu::UVec4(1u, 1u, 1u, 1u);
+    return tcu::UVec4(0);
+}
+
+Move<VkPipeline> DescriptorHeapTestInstanceEmbeddedSamplerStress::createPipeline(VkShaderModule shaderModule,
+                                                                                 uint32_t firstSampler,
+                                                                                 uint32_t samplerCount)
+{
+    const auto &vkd = m_device.getDriver();
+
+    VkDescriptorSetAndBindingMappingEXT imageMapping  = initVulkanStructure();
+    imageMapping.descriptorSet                        = 0u;
+    imageMapping.firstBinding                         = 0u;
+    imageMapping.bindingCount                         = 1u;
+    imageMapping.resourceMask                         = VK_SPIRV_RESOURCE_TYPE_SAMPLED_IMAGE_BIT_EXT;
+    imageMapping.source                               = VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_CONSTANT_OFFSET_EXT;
+    imageMapping.sourceData.constantOffset.heapOffset = 0u;
+
+    VkDescriptorSetAndBindingMappingEXT outputMapping = initVulkanStructure();
+    outputMapping.descriptorSet                       = 0u;
+    outputMapping.firstBinding                        = 1u;
+    outputMapping.bindingCount                        = 1u;
+    outputMapping.resourceMask                        = VK_SPIRV_RESOURCE_TYPE_READ_WRITE_STORAGE_BUFFER_BIT_EXT;
+    outputMapping.source                              = VK_DESCRIPTOR_MAPPING_SOURCE_PUSH_ADDRESS_EXT;
+    outputMapping.sourceData.pushAddressOffset        = 0u;
+
+    std::vector<VkDescriptorSetAndBindingMappingEXT> mappings = {imageMapping, outputMapping};
+    for (uint32_t i = 0; i < samplerCount; ++i)
+    {
+        VkDescriptorSetAndBindingMappingEXT samplerMapping = initVulkanStructure();
+        samplerMapping.descriptorSet                       = 0u;
+        samplerMapping.firstBinding                        = 2u + i;
+        samplerMapping.bindingCount                        = 1u;
+        samplerMapping.resourceMask                        = VK_SPIRV_RESOURCE_TYPE_SAMPLER_BIT_EXT;
+        samplerMapping.source                              = VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_CONSTANT_OFFSET_EXT;
+        samplerMapping.sourceData.constantOffset.pEmbeddedSampler = &m_samplerCreateInfos[firstSampler + i];
+        mappings.push_back(samplerMapping);
+    }
+
+    VkShaderDescriptorSetAndBindingMappingInfoEXT mappingInfo = initVulkanStructure();
+    mappingInfo.mappingCount                                  = de::sizeU32(mappings);
+    mappingInfo.pMappings                                     = mappings.data();
+
+    VkPipelineCreateFlags2CreateInfoKHR pipelineCreateFlags2CreateInfo = initVulkanStructure();
+    pipelineCreateFlags2CreateInfo.flags                               = VK_PIPELINE_CREATE_2_DESCRIPTOR_HEAP_BIT_EXT;
+
+    VkComputePipelineCreateInfo pipelineCreateInfo = initVulkanStructure(&pipelineCreateFlags2CreateInfo);
+    pipelineCreateInfo.stage                       = initVulkanStructure(&mappingInfo);
+    pipelineCreateInfo.stage.stage                 = VK_SHADER_STAGE_COMPUTE_BIT;
+    pipelineCreateInfo.stage.module                = shaderModule;
+    pipelineCreateInfo.stage.pName                 = "main";
+
+    return createComputePipeline(vkd, *m_device, VK_NULL_HANDLE, &pipelineCreateInfo);
+}
+
+bool DescriptorHeapTestInstanceEmbeddedSamplerStress::runPipelines(const std::vector<Move<VkPipeline>> &pipelines,
+                                                                   bool singlePipeline)
+{
+    const auto &vkd = m_device.getDriver();
+
+    std::memset(m_outputBuffer->memory->getHostPtr(), 0, static_cast<size_t>(m_outputBufferSize));
+    flushAlloc(vkd, *m_device, *m_outputBuffer->memory);
+
+    auto cmdBufferPtr         = allocateCommandBuffer(vkd, *m_device, *m_cmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+    VkCommandBuffer cmdBuffer = *cmdBufferPtr;
+
+    const VkMemoryBarrier2 hostBarrier =
+        makeMemoryBarrier2(VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+                           VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT);
+
+    VkDependencyInfo hostDependency   = initVulkanStructure();
+    hostDependency.memoryBarrierCount = 1u;
+    hostDependency.pMemoryBarriers    = &hostBarrier;
+
+    beginCommandBuffer(vkd, cmdBuffer);
+    vkd.cmdBindResourceHeapEXT(cmdBuffer, &m_resourceHeapBindInfo);
+    vkd.cmdBindSamplerHeapEXT(cmdBuffer, &m_samplerHeapBindInfo);
+    for (uint32_t i = 0; i < de::sizeU32(pipelines); ++i)
+    {
+        const VkDeviceAddress outputAddress = m_outputBuffer->address + i * m_outputStride;
+
+        VkPushDataInfoEXT pushDataInfo = initVulkanStructure();
+        pushDataInfo.offset            = 0u;
+        pushDataInfo.data.address      = &outputAddress;
+        pushDataInfo.data.size         = sizeof(VkDeviceAddress);
+
+        vkd.cmdBindPipeline(cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, *pipelines[i]);
+        vkd.cmdPushDataEXT(cmdBuffer, &pushDataInfo);
+        vkd.cmdDispatch(cmdBuffer, 1u, 1u, 1u);
+    }
+    vkd.cmdPipelineBarrier2(cmdBuffer, &hostDependency);
+    endCommandBuffer(vkd, cmdBuffer);
+    submitCommandsAndWait(vkd, *m_device, m_queues.front(), cmdBuffer);
+    invalidateAlloc(vkd, *m_device, *m_outputBuffer->memory);
+
+    const tcu::Vec3 coords[4] = {
+        tcu::Vec3(1.375f, 0.375f, -32.0f),
+        tcu::Vec3(0.375f, 1.375f, -32.0f),
+        tcu::Vec3(0.375f, 0.375f, -32.0f),
+        tcu::Vec3(0.375f, 0.375f, 32.0f),
+    };
+
+    const char *const outputHostPtr = static_cast<const char *>(m_outputBuffer->memory->getHostPtr());
+    for (uint32_t i = 0; i < m_params.samplerCount; ++i)
+    {
+        const VkDeviceSize offset = singlePipeline ? i * 4u * sizeof(tcu::UVec4) : i * m_outputStride;
+        const tcu::UVec4 *result  = reinterpret_cast<const tcu::UVec4 *>(outputHostPtr + offset);
+
+        for (uint32_t j = 0; j < 4u; ++j)
+        {
+            const tcu::UVec4 expected = getExpectedValue(m_samplerCreateInfos[i], coords[j]);
+
+            if (result[j] != expected)
+            {
+                tcu::TestLog &log = m_context.getTestContext().getLog();
+                log << tcu::TestLog::Message << "Embedded sampler " << i << " coord " << j << " expected " << expected
+                    << ", but was " << result[j] << tcu::TestLog::EndMessage;
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+tcu::TestStatus DescriptorHeapTestInstanceEmbeddedSamplerStress::iterate()
+{
+    const auto &vkd = m_device.getDriver();
+
+    const VkFormat format                     = VK_FORMAT_R8G8B8A8_UINT;
+    const VkSamplerAddressMode addressModes[] = {
+        VK_SAMPLER_ADDRESS_MODE_REPEAT,
+        VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT,
+        VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+        VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER,
+    };
+    const VkBorderColor borderColors[] = {
+        VK_BORDER_COLOR_INT_TRANSPARENT_BLACK,
+        VK_BORDER_COLOR_INT_OPAQUE_BLACK,
+        VK_BORDER_COLOR_INT_OPAQUE_WHITE,
+    };
+
+    VkSamplerCreateInfo samplerCreateInfo     = initVulkanStructure();
+    samplerCreateInfo.magFilter               = VK_FILTER_NEAREST;
+    samplerCreateInfo.minFilter               = VK_FILTER_NEAREST;
+    samplerCreateInfo.mipmapMode              = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+    samplerCreateInfo.addressModeW            = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    samplerCreateInfo.maxAnisotropy           = 1.0f;
+    samplerCreateInfo.compareOp               = VK_COMPARE_OP_NEVER;
+    samplerCreateInfo.unnormalizedCoordinates = VK_FALSE;
+
+    for (uint32_t minLod = 0; minLod + 2u < m_mipLevels; ++minLod)
+    {
+        for (uint32_t maxLod = minLod; maxLod < m_mipLevels; ++maxLod)
+        {
+            for (const auto addressModeU : addressModes)
+            {
+                for (const auto addressModeV : addressModes)
+                {
+                    for (const auto borderColor : borderColors)
+                    {
+                        const bool usesBorder = addressModeU == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER ||
+                                                addressModeV == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
+                        if (!usesBorder && borderColor != VK_BORDER_COLOR_INT_TRANSPARENT_BLACK)
+                            continue;
+
+                        samplerCreateInfo.addressModeU = addressModeU;
+                        samplerCreateInfo.addressModeV = addressModeV;
+                        samplerCreateInfo.minLod       = static_cast<float>(minLod);
+                        samplerCreateInfo.maxLod       = static_cast<float>(maxLod);
+                        samplerCreateInfo.borderColor  = borderColor;
+                        m_samplerCreateInfos.push_back(samplerCreateInfo);
+                    }
+                }
+            }
+        }
+    }
+    DE_ASSERT(m_samplerCreateInfos.size() >= m_params.samplerCount);
+
+    VkImageCreateInfo imageCreateInfo = initVulkanStructure();
+    imageCreateInfo.imageType         = VK_IMAGE_TYPE_2D;
+    imageCreateInfo.format            = format;
+    imageCreateInfo.extent            = {m_imageSize, m_imageSize, 1u};
+    imageCreateInfo.mipLevels         = m_mipLevels;
+    imageCreateInfo.arrayLayers       = 1u;
+    imageCreateInfo.samples           = VK_SAMPLE_COUNT_1_BIT;
+    imageCreateInfo.tiling            = VK_IMAGE_TILING_OPTIMAL;
+    imageCreateInfo.usage             = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    auto image                        = createImageAndMemory(imageCreateInfo);
+
+    const VkImageSubresourceRange imageSubresourceRange =
+        makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, m_mipLevels, 0u, 1u);
+
+    VkImageViewCreateInfo imageViewCreateInfo = initVulkanStructure();
+    imageViewCreateInfo.image                 = *image->image;
+    imageViewCreateInfo.viewType              = VK_IMAGE_VIEW_TYPE_2D;
+    imageViewCreateInfo.format                = format;
+    imageViewCreateInfo.components            = makeComponentMappingRGBA();
+    imageViewCreateInfo.subresourceRange      = imageSubresourceRange;
+
+    std::vector<VkBufferImageCopy> regions;
+    VkDeviceSize stagingBufferSize = 0u;
+    for (uint32_t level = 0; level < m_mipLevels; ++level)
+    {
+        const uint32_t size = m_imageSize >> level;
+        regions.push_back(makeBufferImageCopy({size, size, 1u},
+                                              makeImageSubresourceLayers(VK_IMAGE_ASPECT_COLOR_BIT, level, 0u, 1u)));
+        regions.back().bufferOffset = stagingBufferSize;
+        stagingBufferSize += size * size * 4u;
+    }
+
+    auto stagingBuffer      = createBufferAndMemory(stagingBufferSize, VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT_KHR);
+    uint8_t *stagingHostPtr = static_cast<uint8_t *>(stagingBuffer->memory->getHostPtr());
+    for (uint32_t level = 0; level < m_mipLevels; ++level)
+    {
+        const uint32_t size = m_imageSize >> level;
+        for (uint32_t y = 0; y < size; ++y)
+        {
+            for (uint32_t x = 0; x < size; ++x)
+            {
+                uint8_t *texel = stagingHostPtr + regions[level].bufferOffset + (y * size + x) * 4u;
+                texel[0]       = getTexelValue(level, x, y);
+                texel[1]       = 0u;
+                texel[2]       = 0u;
+                texel[3]       = 1u;
+            }
+        }
+    }
+    flushAlloc(vkd, *m_device, *stagingBuffer->memory);
+
+    const VkDeviceSize imageDescriptorStride = getImageDescriptorStride(m_descriptorHeapProperties);
+    const VkDeviceSize resourceHeapUserSize =
+        alignUp(imageDescriptorStride, m_descriptorHeapProperties.resourceHeapAlignment);
+    const VkDeviceSize resourceHeapSize =
+        resourceHeapUserSize + m_descriptorHeapProperties.minResourceHeapReservedRange;
+    const VkDeviceSize samplerHeapSize = std::max(m_descriptorHeapProperties.samplerDescriptorSize,
+                                                  m_descriptorHeapProperties.minSamplerHeapReservedRangeWithEmbedded);
+
+    auto resourceHeap = createBufferAndMemory(resourceHeapSize, VK_BUFFER_USAGE_2_DESCRIPTOR_HEAP_BIT_EXT |
+                                                                    VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
+    auto samplerHeap  = createBufferAndMemory(samplerHeapSize, VK_BUFFER_USAGE_2_DESCRIPTOR_HEAP_BIT_EXT |
+                                                                   VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
+
+    VkImageDescriptorInfoEXT imageDescriptorInfo = initVulkanStructure();
+    imageDescriptorInfo.pView                    = &imageViewCreateInfo;
+    imageDescriptorInfo.layout                   = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+    VkResourceDescriptorInfoEXT resourceInfo = initVulkanStructure();
+    resourceInfo.type                        = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+    resourceInfo.data.pImage                 = &imageDescriptorInfo;
+
+    VkHostAddressRangeEXT descriptorRange;
+    descriptorRange.address = resourceHeap->memory->getHostPtr();
+    descriptorRange.size    = static_cast<size_t>(imageDescriptorStride);
+    VK_CHECK(vkd.writeResourceDescriptorsEXT(*m_device, 1u, &resourceInfo, &descriptorRange));
+    flushAlloc(vkd, *m_device, *resourceHeap->memory);
+
+    m_resourceHeapBindInfo                     = initVulkanStructure();
+    m_resourceHeapBindInfo.heapRange.address   = resourceHeap->address;
+    m_resourceHeapBindInfo.heapRange.size      = resourceHeapSize;
+    m_resourceHeapBindInfo.reservedRangeOffset = resourceHeapUserSize;
+    m_resourceHeapBindInfo.reservedRangeSize   = m_descriptorHeapProperties.minResourceHeapReservedRange;
+
+    m_samplerHeapBindInfo                     = initVulkanStructure();
+    m_samplerHeapBindInfo.heapRange.address   = samplerHeap->address;
+    m_samplerHeapBindInfo.heapRange.size      = samplerHeapSize;
+    m_samplerHeapBindInfo.reservedRangeOffset = 0u;
+    m_samplerHeapBindInfo.reservedRangeSize   = m_descriptorHeapProperties.minSamplerHeapReservedRangeWithEmbedded;
+
+    m_outputStride =
+        alignUp(4u * sizeof(tcu::UVec4), m_context.getDeviceProperties().limits.minStorageBufferOffsetAlignment);
+    m_outputBufferSize = m_params.samplerCount * m_outputStride;
+    m_outputBuffer     = createBufferAndMemory(m_outputBufferSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT_KHR |
+                                                                       VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR);
+
+    m_cmdPool = makeCommandPool(vkd, *m_device, m_queueFamilyIndex);
+
+    {
+        auto cmdBufferPtr         = allocateCommandBuffer(vkd, *m_device, *m_cmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+        VkCommandBuffer cmdBuffer = cmdBufferPtr.get();
+
+        const VkImageMemoryBarrier2 preCopyBarrier = makeImageMemoryBarrier2(
+            VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+            VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, *image->image, imageSubresourceRange);
+
+        VkDependencyInfo preCopyDependency        = initVulkanStructure();
+        preCopyDependency.imageMemoryBarrierCount = 1u;
+        preCopyDependency.pImageMemoryBarriers    = &preCopyBarrier;
+
+        const VkImageMemoryBarrier2 postCopyBarrier = makeImageMemoryBarrier2(
+            VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+            VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, *image->image, imageSubresourceRange);
+
+        VkDependencyInfo postCopyDependency        = initVulkanStructure();
+        postCopyDependency.imageMemoryBarrierCount = 1u;
+        postCopyDependency.pImageMemoryBarriers    = &postCopyBarrier;
+
+        beginCommandBuffer(vkd, cmdBuffer);
+        vkd.cmdPipelineBarrier2(cmdBuffer, &preCopyDependency);
+        vkd.cmdCopyBufferToImage(cmdBuffer, *stagingBuffer->buffer, *image->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                 de::sizeU32(regions), regions.data());
+        vkd.cmdPipelineBarrier2(cmdBuffer, &postCopyDependency);
+        endCommandBuffer(vkd, cmdBuffer);
+        submitCommandsAndWait(vkd, *m_device, m_queues.front(), cmdBuffer);
+    }
+
+    auto singleSamplerModule = createShaderModule(vkd, *m_device, getShaderBinary("single_sampler"));
+
+    std::vector<Move<VkPipeline>> singleSamplerPipelines;
+    if (m_params.allocation != EmbeddedSamplerAllocation::NONE)
+    {
+        for (uint32_t i = 0; i < m_params.samplerCount; ++i)
+            singleSamplerPipelines.emplace_back(createPipeline(*singleSamplerModule, i, 1u));
+    }
+
+    std::vector<Move<VkPipeline>> testPipelines;
+    if (m_params.singlePipeline)
+    {
+        auto allSamplersModule = createShaderModule(vkd, *m_device, getShaderBinary("all_samplers"));
+        testPipelines.emplace_back(createPipeline(*allSamplersModule, 0u, m_params.samplerCount));
+    }
+    else
+    {
+        for (uint32_t i = 0; i < m_params.samplerCount; ++i)
+            testPipelines.emplace_back(createPipeline(*singleSamplerModule, i, 1u));
+    }
+
+    if (m_params.allocation == EmbeddedSamplerAllocation::DESTROY_SINGLE_SAMPLER_PIPELINES)
+        singleSamplerPipelines.clear();
+
+    if (!runPipelines(testPipelines, m_params.singlePipeline))
+        return tcu::TestStatus::fail("Fail");
+
+    if (m_params.allocation == EmbeddedSamplerAllocation::DESTROY_TEST_PIPELINES)
+    {
+        testPipelines.clear();
+        if (!runPipelines(singleSamplerPipelines, false))
+            return tcu::TestStatus::fail("Fail");
+    }
+
+    return tcu::TestStatus::pass("Pass");
+}
+
+class DescriptorHeapTestCaseEmbeddedSamplerStress final : public DescriptorHeapTestCaseBase
+{
+public:
+    explicit DescriptorHeapTestCaseEmbeddedSamplerStress(tcu::TestContext &testCtx, const std::string &name,
+                                                         const TestParamsEmbeddedSamplerStress &params)
+        : DescriptorHeapTestCaseBase(testCtx, name, params)
+        , m_params(params)
+    {
+    }
+
+    void initPrograms(vk::SourceCollections &programCollection) const override;
+    TestInstance *createInstance(Context &context) const override
+    {
+        return new DescriptorHeapTestInstanceEmbeddedSamplerStress(context, m_params);
+    }
+
+private:
+    TestParamsEmbeddedSamplerStress m_params;
+};
+
+void DescriptorHeapTestCaseEmbeddedSamplerStress::initPrograms(vk::SourceCollections &programCollection) const
+{
+    const std::string singleSamplerShader = R"(#version 450
+layout(local_size_x = 1) in;
+layout(set = 0, binding = 0) uniform utexture2D tex;
+layout(set = 0, binding = 1, std430) buffer Output { uvec4 result[]; };
+layout(set = 0, binding = 2) uniform sampler s0;
+
+void main()
+{
+    result[0] = textureLod(usampler2D(tex, s0), vec2(1.375f, 0.375f), -32.0f);
+    result[1] = textureLod(usampler2D(tex, s0), vec2(0.375f, 1.375f), -32.0f);
+    result[2] = textureLod(usampler2D(tex, s0), vec2(0.375f, 0.375f), -32.0f);
+    result[3] = textureLod(usampler2D(tex, s0), vec2(0.375f, 0.375f), 32.0f);
+}
+)";
+
+    programCollection.glslSources.add("single_sampler") << glu::ComputeSource(singleSamplerShader);
+
+    if (m_params.singlePipeline)
+    {
+        std::string allSamplersShader = R"(#version 450
+layout(local_size_x = 1) in;
+layout(set = 0, binding = 0) uniform utexture2D tex;
+layout(set = 0, binding = 1, std430) buffer Output { uvec4 result[]; };
+)";
+
+        for (uint32_t i = 0; i < m_params.samplerCount; ++i)
+        {
+            allSamplersShader += "layout(set = 0, binding = " + std::to_string(2u + i) + ") uniform sampler s" +
+                                 std::to_string(i) + ";\n";
+        }
+
+        allSamplersShader += R"(
+void main()
+{
+)";
+
+        for (uint32_t i = 0; i < m_params.samplerCount; ++i)
+        {
+            const std::string tex   = "usampler2D(tex, s" + std::to_string(i) + ")";
+            const std::string index = std::to_string(i * 4u);
+
+            allSamplersShader +=
+                "    result[" + index + " + 0] = textureLod(" + tex + ", vec2(1.375f, 0.375f), -32.0f);\n";
+            allSamplersShader +=
+                "    result[" + index + " + 1] = textureLod(" + tex + ", vec2(0.375f, 1.375f), -32.0f);\n";
+            allSamplersShader +=
+                "    result[" + index + " + 2] = textureLod(" + tex + ", vec2(0.375f, 0.375f), -32.0f);\n";
+            allSamplersShader +=
+                "    result[" + index + " + 3] = textureLod(" + tex + ", vec2(0.375f, 0.375f), 32.0f);\n";
+        }
+
+        allSamplersShader += "}\n";
+
+        programCollection.glslSources.add("all_samplers") << glu::ComputeSource(allSamplersShader);
+    }
+}
+
 class DescriptorHeapTestInstanceShaderObjectInvariance final : public DescriptorHeapTestInstanceBase
 {
 public:
@@ -25470,6 +25988,45 @@ void populateUniformBufferUnsizedArrayTests(tcu::TestCaseGroup *topGroup, uint32
     topGroup->addChild(group.release());
 }
 
+void populateEmbeddedSamplerStressTests(tcu::TestCaseGroup *topGroup, uint32_t baseSeed)
+{
+    tcu::TestContext &testCtx = topGroup->getTestContext();
+    MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, "embedded_sampler_stress"));
+
+    const struct
+    {
+        const char *name;
+        EmbeddedSamplerAllocation allocation;
+    } allocationTests[] = {
+        {"basic", EmbeddedSamplerAllocation::NONE},
+        {"destroy_single_sampler_pipelines", EmbeddedSamplerAllocation::DESTROY_SINGLE_SAMPLER_PIPELINES},
+        {"destroy_test_pipelines", EmbeddedSamplerAllocation::DESTROY_TEST_PIPELINES},
+    };
+
+    for (const bool singlePipeline : {false, true})
+    {
+        const char *const groupName = singlePipeline ? "single_pipeline" : "per_sampler";
+        MovePtr<tcu::TestCaseGroup> pipelineGroup(new tcu::TestCaseGroup(testCtx, groupName));
+
+        for (const auto &allocationTest : allocationTests)
+        {
+            TestParamsEmbeddedSamplerStress params{};
+            params.queue          = VK_QUEUE_COMPUTE_BIT;
+            params.seed           = baseSeed ^ deStringHash("embedded_sampler_stress");
+            params.samplerCount   = 2032u;
+            params.singlePipeline = singlePipeline;
+            params.allocation     = allocationTest.allocation;
+
+            pipelineGroup->addChild(
+                new DescriptorHeapTestCaseEmbeddedSamplerStress(testCtx, allocationTest.name, params));
+        }
+
+        group->addChild(pipelineGroup.release());
+    }
+
+    topGroup->addChild(group.release());
+}
+
 void populateDescriptorPreciseSizeTests(tcu::TestCaseGroup *topGroup, uint32_t baseSeed)
 {
     tcu::TestContext &testCtx = topGroup->getTestContext();
@@ -25561,6 +26118,7 @@ void populateDescriptorHeapTests(tcu::TestCaseGroup *topGroup)
     populateBindingCountTests(topGroup, baseSeed);
     populateInputAttachmentTests(topGroup, baseSeed);
     populateUniformBufferUnsizedArrayTests(topGroup, baseSeed);
+    populateEmbeddedSamplerStressTests(topGroup, baseSeed);
 }
 
 } // namespace
