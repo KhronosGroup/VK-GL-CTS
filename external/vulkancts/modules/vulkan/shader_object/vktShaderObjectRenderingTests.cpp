@@ -382,9 +382,10 @@ void ShaderObjectRenderingInstance::createDummyImage(vk::VkCommandBuffer cmdBuff
     m_dummyImageView =
         vk::makeImageView(vk, device, **m_dummyImage, vk::VK_IMAGE_VIEW_TYPE_2D, format, colorSubresourceRange);
 
+    // The dummy render pass loads the attachment, so color attachment reads need to be covered too.
     vk::VkImageMemoryBarrier imageMemoryBarrier = vk::makeImageMemoryBarrier(
-        vk::VK_ACCESS_NONE, vk::VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, vk::VK_IMAGE_LAYOUT_UNDEFINED,
-        vk::VK_IMAGE_LAYOUT_GENERAL, **m_dummyImage, colorSubresourceRange);
+        vk::VK_ACCESS_NONE, (vk::VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | vk::VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT),
+        vk::VK_IMAGE_LAYOUT_UNDEFINED, vk::VK_IMAGE_LAYOUT_GENERAL, **m_dummyImage, colorSubresourceRange);
     vk.cmdPipelineBarrier(cmdBuffer, vk::VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                           vk::VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, (vk::VkDependencyFlags)0u, 0u, nullptr, 0u,
                           nullptr, 1u, &imageMemoryBarrier);
