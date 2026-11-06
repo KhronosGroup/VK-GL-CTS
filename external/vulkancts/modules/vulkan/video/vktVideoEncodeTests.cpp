@@ -4061,6 +4061,11 @@ void VideoEncodeTestInstance::encodeFrame(uint16_t gopIdx, uint32_t nalIdx, VkBu
     }
     m_lastEncodedDstBufferOffset = dstBufferOffset;
 
+    DE_ASSERT(dstBufferOffset < m_encodeBufferSize);
+    const VkDeviceSize sizeAlignment  = m_videoCapabilities->minBitstreamBufferSizeAlignment;
+    const VkDeviceSize dstBufferRange = ((m_encodeBufferSize - dstBufferOffset) / sizeAlignment) * sizeAlignment;
+    DE_ASSERT(dstBufferRange > 0u);
+
     // Set up the pNext chain for various features
     VkBaseInStructure *pStruct = (VkBaseInStructure *)videoEncodePictureInfoPtr;
 
@@ -4093,7 +4098,7 @@ void VideoEncodeTestInstance::encodeFrame(uint16_t gopIdx, uint32_t nalIdx, VkBu
     VkVideoEncodeFlagsKHR encodeFlags = getEncodeFlags(nalIdx);
 
     m_videoEncodeFrameInfos.push_back(
-        getVideoEncodeInfo(videoEncodePictureInfoPtr, encodeFlags, encodeBuffer, dstBufferOffset,
+        getVideoEncodeInfo(videoEncodePictureInfoPtr, encodeFlags, encodeBuffer, dstBufferOffset, dstBufferRange,
                            (*m_imagePictureResourceVector[srcPictureResourceIdx]), setupReferenceSlotPtr, refsCount,
                            (refsPool == 0) ? nullptr : referenceSlots));
 
