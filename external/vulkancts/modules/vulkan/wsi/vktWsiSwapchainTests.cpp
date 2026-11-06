@@ -1337,7 +1337,7 @@ tcu::TestStatus testImageSwapchainCreateInfo(Context &context, ImageSwapchainCre
         VK_NULL_HANDLE // oldSwapchain
     };
 
-    const Unique<VkSwapchainKHR> swapchain(createSwapchainKHR(vkd, device, &swapchainInfo));
+    const Unique<VkSwapchainKHR> swapchain(createWsiSwapchain(params.wsiType, vkd, device, &swapchainInfo));
     uint32_t numImages = 0;
     VK_CHECK(vkd.getSwapchainImagesKHR(device, *swapchain, &numImages, nullptr));
     if (numImages == 0)
