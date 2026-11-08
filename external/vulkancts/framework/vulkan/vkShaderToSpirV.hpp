@@ -33,6 +33,15 @@ namespace vk
 {
 
 /*--------------------------------------------------------------------*//*!
+ * \brief Free the process-wide data of the GLSL and HLSL compiler
+ *
+ * Frees the built-in symbol tables that glslang builds for the first
+ * compilations and keeps for the whole process. Call only when no thread
+ * is compiling; a later compilation initializes the compiler again.
+ *//*--------------------------------------------------------------------*/
+void finalizeGlslang(void);
+
+/*--------------------------------------------------------------------*//*!
  * \brief Compile GLSL program to SPIR-V binary
  * \param src
  * \param dst
