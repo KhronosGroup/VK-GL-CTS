@@ -1351,7 +1351,7 @@ void ResolveImageToImage::copyMSImageToMSImage(uint32_t copyArraySize)
     std::tie(queue, commandBuffer, commandPool) = activeExecutionCtx();
 
     // Queue family ownership transfer. Move ownership of the m_multisampledImage and m_multisampledImageCopy to the compute/transfer queue.
-    if (m_params.queueSelection != QueueSelectionOptions::Universal)
+    if (familyIndex != m_context.getUniversalQueueFamilyIndex())
     {
         // Release ownership from graphics queue.
         {
@@ -1507,7 +1507,7 @@ void ResolveImageToImage::copyMSImageToMSImage(uint32_t copyArraySize)
         }
     }
 
-    if (m_params.queueSelection != QueueSelectionOptions::Universal)
+    if (familyIndex != m_context.getUniversalQueueFamilyIndex())
     {
         endCommandBuffer(vk, commandBuffer);
         submitCommandsAndWaitWithTransferSync(vk, vkDevice, queue, commandBuffer, &m_sparseSemaphore);

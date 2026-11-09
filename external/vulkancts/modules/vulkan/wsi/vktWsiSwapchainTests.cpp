@@ -240,11 +240,13 @@ struct InstanceHelper
     }
 };
 
-uint32_t findSecondQueueFamilyIndex(Context &context)
+uint32_t findSecondQueueFamilyIndex(Context &context, uint32_t firstQueueFamilyIndex)
 {
-    if (context.getComputeQueueFamilyIndex() != -1)
+    if (context.getComputeQueueFamilyIndex() != -1 &&
+        (uint32_t)context.getComputeQueueFamilyIndex() != firstQueueFamilyIndex)
         return context.getComputeQueueFamilyIndex();
-    if (context.getTransferQueueFamilyIndex() != -1)
+    if (context.getTransferQueueFamilyIndex() != -1 &&
+        (uint32_t)context.getTransferQueueFamilyIndex() != firstQueueFamilyIndex)
         return context.getTransferQueueFamilyIndex();
 
     TCU_THROW(NotSupportedError, "Required queueFamilyIndex is not supported");
@@ -267,7 +269,7 @@ struct DeviceHelper
                  const VkAllocationCallbacks *pAllocator = nullptr, bool requestSecondQueue = false)
         : physicalDevice(instanceHelper.instance.getPhysicalDevice())
         , queueFamilyIndex(chooseQueueFamilyIndex(instanceHelper.vki, physicalDevice, surface))
-        , secondQueueFamilyIndex(requestSecondQueue ? findSecondQueueFamilyIndex(context) :
+        , secondQueueFamilyIndex(requestSecondQueue ? findSecondQueueFamilyIndex(context, queueFamilyIndex) :
                                                       std::numeric_limits<uint32_t>::max())
         , device(createDeviceWithWsi(instanceHelper.instance, physicalDevice,
                                      enumerateDeviceExtensionProperties(instanceHelper.vki, physicalDevice, nullptr),

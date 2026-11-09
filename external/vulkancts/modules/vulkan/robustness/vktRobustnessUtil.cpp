@@ -66,7 +66,8 @@ CustomDevice createRobustBufferAccessDevice(Context &context, const InstanceWrap
         1u,                                         // uint32_t queueCount;
         &queuePriority                              // const float* pQueuePriorities;
     };
-    if (context.getComputeQueueFamilyIndex() != -1)
+    if (context.getComputeQueueFamilyIndex() != -1 &&
+        (uint32_t)context.getComputeQueueFamilyIndex() != context.getUniversalQueueFamilyIndex())
     {
         queueParams[1] = {
             VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,     // VkStructureType sType;
