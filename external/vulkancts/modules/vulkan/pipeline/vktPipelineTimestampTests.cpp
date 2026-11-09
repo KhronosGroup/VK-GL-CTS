@@ -2096,7 +2096,8 @@ class BasicComputeTestInstance : public TimestampTestInstance
 {
 public:
     BasicComputeTestInstance(Context &context, const StageFlagVector stages, const bool inRenderPass,
-                             const bool hostQueryReset, VkQueryResultFlags VkQueryResultFlags);
+                             const bool hostQueryReset, const QueueType queueType,
+                             VkQueryResultFlags VkQueryResultFlags);
 
     virtual ~BasicComputeTestInstance(void) = default;
     virtual void configCommandBuffer(void);
@@ -2141,13 +2142,14 @@ void BasicComputeTest::initPrograms(SourceCollections &programCollection) const
 
 TestInstance *BasicComputeTest::createInstance(Context &context) const
 {
-    return new BasicComputeTestInstance(context, m_stages, m_inRenderPass, m_hostQueryReset, m_queryResultFlags);
+    return new BasicComputeTestInstance(context, m_stages, m_inRenderPass, m_hostQueryReset, m_queueType,
+                                        m_queryResultFlags);
 }
 
 BasicComputeTestInstance::BasicComputeTestInstance(Context &context, const StageFlagVector stages,
                                                    const bool inRenderPass, const bool hostQueryReset,
-                                                   VkQueryResultFlags VkQueryResultFlags)
-    : TimestampTestInstance(context, stages, inRenderPass, hostQueryReset, QueueType::UNIVERSAL, VkQueryResultFlags)
+                                                   const QueueType queueType, VkQueryResultFlags VkQueryResultFlags)
+    : TimestampTestInstance(context, stages, inRenderPass, hostQueryReset, queueType, VkQueryResultFlags)
 {
     const auto ctx = m_context.getContextCommonData();
 
@@ -4530,7 +4532,7 @@ tcu::TestCaseGroup *createTimestampTests(tcu::TestContext &testCtx_, PipelineCon
                                                                           queryResultsFlagsMiscTestsStr[flagsIdx],
                                                                       &twoCmdBuffersParamSecondaryHostQueryReset));
                             TwoCmdBuffersTestParam twoCmdBuffersParamSecondaryTransferQueue(
-                                pipelineConstructionType, miscStages, 1u, false, true, QueueType::UNIVERSAL,
+                                pipelineConstructionType, miscStages, 1u, false, true, QueueType::TRANSFER,
                                 VK_COMMAND_BUFFER_LEVEL_SECONDARY, queryResultFlagsMiscTests[flagsIdx]);
                             // Issue query in a secondary command buffer and copy it on a primary command buffer
                             miscTests->addChild(new TwoCmdBuffersTest(testCtx,
