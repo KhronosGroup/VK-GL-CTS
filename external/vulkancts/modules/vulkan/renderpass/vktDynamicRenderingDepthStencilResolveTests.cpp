@@ -60,6 +60,7 @@
 
 #include <limits>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <cstring>
 
@@ -70,7 +71,6 @@ using tcu::Vec4;
 
 typedef de::SharedPtr<vk::Unique<VkImage>> VkImageSp;
 typedef de::SharedPtr<vk::Unique<VkImageView>> VkImageViewSp;
-typedef de::SharedPtr<vk::Unique<VkBuffer>> VkBufferSp;
 typedef de::SharedPtr<vk::Unique<VkPipeline>> VkPipelineSp;
 typedef de::SharedPtr<Allocation> AllocationSp;
 
@@ -108,8 +108,19 @@ VkImageAspectFlags aspectFlagsForFormat(VkFormat vkformat)
 enum VerifyBuffer
 {
     VB_DEPTH = 0,
-    VB_STENCIL
+    VB_STENCIL,
+    VB_DEPTH_STENCIL, // Both aspects rendered and resolved in the same rendering.
 };
+
+bool testsDepth(VerifyBuffer verifyBuffer)
+{
+    return (verifyBuffer != VB_STENCIL);
+}
+
+bool testsStencil(VerifyBuffer verifyBuffer)
+{
+    return (verifyBuffer != VB_DEPTH);
+}
 
 struct TestConfig
 {
@@ -191,8 +202,7 @@ protected:
     AllocationSp createImageMemory(VkImageSp image);
     VkImageViewSp createImageView(VkImageSp image, VkFormat vkformat, uint32_t baseArrayLayer,
                                   VkImageAspectFlags viewAspect = VK_IMAGE_ASPECT_NONE);
-    AllocationSp createBufferMemory(void);
-    VkBufferSp createBuffer(void);
+    std::unique_ptr<BufferWithMemory> createReadbackBuffer(const tcu::TextureFormat &copyFormat);
 
     Move<VkPipelineLayout> createRenderPipelineLayout(void);
     Move<VkPipeline> createRenderPipeline(VkFormat vkformat, VkPipelineLayout renderPipelineLayout);
@@ -222,8 +232,9 @@ protected:
     VkImageSp m_singlesampleImage;
     AllocationSp m_singlesampleImageMemory;
     VkImageViewSp m_singlesampleImageView;
-    VkBufferSp m_buffer;
-    AllocationSp m_bufferMemory;
+    // Only created for the tested aspects.
+    std::unique_ptr<BufferWithMemory> m_depthBuffer;
+    std::unique_ptr<BufferWithMemory> m_stencilBuffer;
 
     uint32_t m_numRenderPasses;
     Unique<VkPipelineLayout> m_renderPipelineLayout;
@@ -251,8 +262,10 @@ DepthStencilResolveTest::DepthStencilResolveTest(Context &context, TestConfig co
     , m_singlesampleImageView(
           createImageView(m_singlesampleImage, m_config.format, m_config.resolveBaseLayer, m_config.viewAspect))
 
-    , m_buffer(createBuffer())
-    , m_bufferMemory(createBufferMemory())
+    , m_depthBuffer(testsDepth(m_config.verifyBuffer) ? createReadbackBuffer(getDepthCopyFormat(m_config.format)) :
+                                                        nullptr)
+    , m_stencilBuffer(
+          testsStencil(m_config.verifyBuffer) ? createReadbackBuffer(getStencilCopyFormat(m_config.format)) : nullptr)
 
     , m_numRenderPasses(m_config.verifyBuffer == VB_DEPTH ? 1u : m_config.sampleCount)
     , m_renderPipelineLayout(createRenderPipelineLayout())
@@ -335,7 +348,7 @@ Move<VkPipelineLayout> DepthStencilResolveTest::createRenderPipelineLayout(void)
 
     uint32_t pushConstantRangeCount          = 0u;
     VkPushConstantRange *pPushConstantRanges = nullptr;
-    if (m_config.verifyBuffer == VB_STENCIL)
+    if (testsStencil(m_config.verifyBuffer))
     {
         pushConstantRangeCount = 1u;
         pPushConstantRanges    = &pushConstant;
@@ -356,7 +369,7 @@ Move<VkPipelineLayout> DepthStencilResolveTest::createRenderPipelineLayout(void)
 
 Move<VkPipeline> DepthStencilResolveTest::createRenderPipeline(VkFormat format, VkPipelineLayout renderPipelineLayout)
 {
-    const bool testingStencil                    = (m_config.verifyBuffer == VB_STENCIL);
+    const bool testingStencil                    = testsStencil(m_config.verifyBuffer);
     const vk::BinaryCollection &binaryCollection = m_context.getBinaryCollection();
 
     const Unique<VkShaderModule> vertexShaderModule(
@@ -434,9 +447,9 @@ Move<VkPipeline> DepthStencilResolveTest::createRenderPipeline(VkFormat format, 
         VK_FORMAT_UNDEFINED                               // VkFormat           stencilAttachmentFormat;
     };
     const tcu::TextureFormat deFormat(mapVkFormat(format));
-    if (tcu::hasDepthComponent(deFormat.order) && m_config.verifyBuffer == VB_DEPTH)
+    if (tcu::hasDepthComponent(deFormat.order) && testsDepth(m_config.verifyBuffer))
         dynamicRenderingInfo.depthAttachmentFormat = format;
-    if (tcu::hasStencilComponent(deFormat.order) && m_config.verifyBuffer != VB_DEPTH)
+    if (tcu::hasStencilComponent(deFormat.order) && testsStencil(m_config.verifyBuffer))
         dynamicRenderingInfo.stencilAttachmentFormat = format;
 
     return makeGraphicsPipeline(
@@ -467,31 +480,13 @@ Move<VkPipeline> DepthStencilResolveTest::createRenderPipeline(VkFormat format, 
         static_cast<VkPipelineCreateFlags>(0)); // const VkPipelineCreateFlags                   pipelineCreateFlags
 }
 
-AllocationSp DepthStencilResolveTest::createBufferMemory(void)
+std::unique_ptr<BufferWithMemory> DepthStencilResolveTest::createReadbackBuffer(const tcu::TextureFormat &copyFormat)
 {
-    Allocator &allocator = m_context.getDefaultAllocator();
-    de::MovePtr<Allocation> allocation(
-        allocator.allocate(getBufferMemoryRequirements(m_vkd, m_device, **m_buffer), MemoryRequirement::HostVisible));
-    VK_CHECK(m_vkd.bindBufferMemory(m_device, **m_buffer, allocation->getMemory(), allocation->getOffset()));
-    return safeSharedPtr(allocation.release());
-}
-
-VkBufferSp DepthStencilResolveTest::createBuffer(void)
-{
-    const VkBufferUsageFlags bufferUsage(VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
-    const tcu::TextureFormat textureFormat(mapVkFormat(m_config.format));
-    const VkDeviceSize pixelSize(textureFormat.getPixelSize());
-    const VkBufferCreateInfo createInfo = {
-        VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,                                // VkStructureType        sType
-        nullptr,                                                             // const void*            pNext
-        0u,                                                                  // VkBufferCreateFlags    flags
-        m_config.width * m_config.height * m_config.imageLayers * pixelSize, // VkDeviceSize           size
-        bufferUsage,                                                         // VkBufferUsageFlags     usage
-        VK_SHARING_MODE_EXCLUSIVE,                                           // VkSharingMode          sharingMode
-        0u,     // uint32_t               queueFamilyIndexCount
-        nullptr // const uint32_t*        pQueueFamilyIndices
-    };
-    return safeSharedPtr(new Unique<VkBuffer>(vk::createBuffer(m_vkd, m_device, &createInfo)));
+    const VkDeviceSize bufferSize =
+        m_config.width * m_config.height * m_config.imageLayers * static_cast<VkDeviceSize>(copyFormat.getPixelSize());
+    const auto createInfo = makeBufferCreateInfo(bufferSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+    return std::make_unique<BufferWithMemory>(m_vkd, m_device, m_context.getDefaultAllocator(), createInfo,
+                                              HostIntent::R);
 }
 
 #ifndef CTS_USES_VULKANSC
@@ -499,8 +494,8 @@ void DepthStencilResolveTest::beginSecondaryCommandBuffer(VkCommandBuffer cmdBuf
                                                           VkRenderingFlagsKHR renderingFlags) const
 {
     const DeviceInterface &vkd = m_context.getDeviceInterface();
-    VkFormat depthFormat       = attachmentType == VB_DEPTH ? m_config.format : VK_FORMAT_UNDEFINED;
-    VkFormat stencilFormat     = attachmentType == VB_STENCIL ? m_config.format : VK_FORMAT_UNDEFINED;
+    VkFormat depthFormat       = testsDepth(attachmentType) ? m_config.format : VK_FORMAT_UNDEFINED;
+    VkFormat stencilFormat     = testsStencil(attachmentType) ? m_config.format : VK_FORMAT_UNDEFINED;
 
     VkCommandBufferInheritanceRenderingInfoKHR inheritanceRenderingInfo{
         VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_RENDERING_INFO_KHR, // VkStructureType                    sType
@@ -606,250 +601,122 @@ void DepthStencilResolveTest::submit(void)
         vk::submitCommandsAndWait(vkd, device, m_context.getUniversalQueue(), *clearCmdBuffer);
     }
 
-    bool testingDepth = (m_config.verifyBuffer == VB_DEPTH);
-    if (testingDepth)
-    {
-        // Begin rendering
-        VkClearValue clearVal;
-        clearVal.depthStencil = m_config.clearValue;
+    const bool testingDepth   = testsDepth(m_config.verifyBuffer);
+    const bool testingStencil = testsStencil(m_config.verifyBuffer);
 
-        const VkRenderingAttachmentInfo depthAttachment = {
+    VkClearValue clearVal;
+    clearVal.depthStencil = m_config.clearValue;
+
+    // Only the tested aspects get an attachment, so the resolve mode of an aspect that is not tested is not used. When
+    // testing both aspects, both attachments use the same image views, as required by
+    // VUID-VkRenderingInfo-pDepthAttachment-06085 and VUID-VkRenderingInfo-pDepthAttachment-06086.
+    const auto makeAttachmentInfo = [&](VkResolveModeFlagBits resolveMode)
+    {
+        const VkRenderingAttachmentInfo attachmentInfo = {
             VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,      // VkStructureType          sType
             nullptr,                                          // const void*              pNext
             **m_multisampleImageView,                         // VkImageView              imageView
             VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, // VkImageLayout            imageLayout
-            m_config.depthResolveMode,                        // VkResolveModeFlagBits    resolveMode
+            resolveMode,                                      // VkResolveModeFlagBits    resolveMode
             **m_singlesampleImageView,                        // VkImageView              resolveImageView
             VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, // VkImageLayout            resolveImageLayout
             VK_ATTACHMENT_LOAD_OP_CLEAR,                      // VkAttachmentLoadOp       loadOp
             VK_ATTACHMENT_STORE_OP_STORE,                     // VkAttachmentStoreOp      storeOp
             clearVal                                          // VkClearValue             clearValue
         };
+        return attachmentInfo;
+    };
 
-        VkRenderingInfoKHR renderingInfo = {
-            VK_STRUCTURE_TYPE_RENDERING_INFO, // VkStructureType                     sType
-            nullptr,                          // const void*                         pNext
-            static_cast<VkRenderingFlags>(0), // VkRenderingFlags                    flags
-            {
-                // VkRect2D                            renderArea
-                {0u, 0u},                         // VkOffset2D    offset;
-                {m_config.width, m_config.height} // VkExtent2D    extent
-            },
-            m_config.viewLayers, // uint32_t                            layerCount
-            0,                   // uint32_t                            viewMask
-            0,                   // uint32_t                            colorAttachmentCount
-            nullptr,             // const VkRenderingAttachmentInfo*    pColorAttachments
-            &depthAttachment,    // const VkRenderingAttachmentInfo*    pDepthAttachment
-            nullptr              // const VkRenderingAttachmentInfo*    pStencilAttachment
-        };
+    const auto depthAttachment   = makeAttachmentInfo(m_config.depthResolveMode);
+    const auto stencilAttachment = makeAttachmentInfo(m_config.stencilResolveMode);
 
-        if (m_config.groupParams->useSecondaryCmdBuffer)
+    VkRenderingInfoKHR renderingInfo = {
+        VK_STRUCTURE_TYPE_RENDERING_INFO, // VkStructureType                     sType
+        nullptr,                          // const void*                         pNext
+        static_cast<VkRenderingFlags>(0), // VkRenderingFlags                    flags
         {
-            secCmdBuffer = allocateCommandBuffer(vkd, device, *m_commandPool, VK_COMMAND_BUFFER_LEVEL_SECONDARY);
+            // VkRect2D                            renderArea
+            {0u, 0u},                         // VkOffset2D    offset;
+            {m_config.width, m_config.height} // VkExtent2D    extent
+        },
+        m_config.viewLayers,                            // uint32_t                            layerCount
+        0,                                              // uint32_t                            viewMask
+        0,                                              // uint32_t                            colorAttachmentCount
+        nullptr,                                        // const VkRenderingAttachmentInfo*    pColorAttachments
+        (testingDepth ? &depthAttachment : nullptr),    // const VkRenderingAttachmentInfo*    pDepthAttachment
+        (testingStencil ? &stencilAttachment : nullptr) // const VkRenderingAttachmentInfo*    pStencilAttachment
+    };
 
-            // Record secondary command buffer
-            if (m_config.groupParams->secondaryCmdBufferCompletelyContainsDynamicRenderpass)
-            {
-                beginSecondaryCommandBuffer(*secCmdBuffer, VB_DEPTH,
-                                            VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT);
-                vkd.cmdBeginRendering(*secCmdBuffer, &renderingInfo);
-            }
-            else
-                beginSecondaryCommandBuffer(*secCmdBuffer, VB_DEPTH);
-
-            vkd.cmdBindPipeline(*secCmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *m_renderPipeline);
-            vkd.cmdDraw(*secCmdBuffer, 6u, 1u, 0u, 0u);
-
-            if (m_config.groupParams->secondaryCmdBufferCompletelyContainsDynamicRenderpass)
-                vkd.cmdEndRendering(*secCmdBuffer);
-
-            vk::endCommandBuffer(vkd, *secCmdBuffer);
-
-            // Record primary command buffer
-            beginCommandBuffer(vkd, *cmdBuffer);
-            vkd.cmdPipelineBarrier(*cmdBuffer, vk::VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                   vk::VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
-                                       vk::VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-                                   0u, 0u, nullptr, 0u, nullptr, 2u, preRenderBarriers);
-
-            if (!m_config.groupParams->secondaryCmdBufferCompletelyContainsDynamicRenderpass)
-            {
-                renderingInfo.flags = vk::VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS;
-                vkd.cmdBeginRendering(*cmdBuffer, &renderingInfo);
-            }
-            vkd.cmdExecuteCommands(*cmdBuffer, 1u, &*secCmdBuffer);
-
-            if (!m_config.groupParams->secondaryCmdBufferCompletelyContainsDynamicRenderpass)
-                vkd.cmdEndRendering(*cmdBuffer);
-        }
-        else
-        {
-            // Record primary command buffer
-            beginCommandBuffer(vkd, *cmdBuffer);
-            vkd.cmdPipelineBarrier(*cmdBuffer, vk::VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                   vk::VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
-                                       vk::VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-                                   0u, 0u, nullptr, 0u, nullptr, 2u, preRenderBarriers);
-            vkd.cmdBeginRendering(*cmdBuffer, &renderingInfo);
-            vkd.cmdBindPipeline(*cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *m_renderPipeline);
-            vkd.cmdDraw(*cmdBuffer, 6u, 1u, 0u, 0u);
-            vkd.cmdEndRendering(*cmdBuffer);
-        }
-    }
-    else
+    // The shader can write a different depth value per sample in a single draw, but the stencil value comes from the
+    // stencil reference, so testing stencil needs one draw per sample. In that case, the first half of the samples get
+    // stencil value 1 and the second half get 255, and each draw also writes the depth of its sample when testing depth.
+    const auto recordRenderingContents = [&](VkCommandBuffer cmd)
     {
-        beginCommandBuffer(vkd, *cmdBuffer);
-        vkd.cmdPipelineBarrier(*cmdBuffer, vk::VK_PIPELINE_STAGE_TRANSFER_BIT,
-                               vk::VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
-                                   vk::VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-                               0u, 0u, nullptr, 0u, nullptr, 2u, preRenderBarriers);
-        if (m_config.groupParams->useSecondaryCmdBuffer)
-        {
-            secCmdBuffer = allocateCommandBuffer(vkd, device, *m_commandPool, VK_COMMAND_BUFFER_LEVEL_SECONDARY);
+        vkd.cmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, *m_renderPipeline);
 
+        if (testingStencil)
+        {
+            const uint32_t halfOfSamples = m_config.sampleCount >> 1;
             for (uint32_t i = 0; i < m_config.sampleCount; i++)
             {
-                if (i == 0)
-                {
-                    // Begin rendering
-                    VkClearValue clearVal;
-                    clearVal.depthStencil = m_config.clearValue;
-
-                    const VkRenderingAttachmentInfo stencilAttachment = {
-                        VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,      // VkStructureType          sType
-                        nullptr,                                          // const void*              pNext
-                        **m_multisampleImageView,                         // VkImageView              imageView
-                        VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, // VkImageLayout            imageLayout
-                        m_config.stencilResolveMode,                      // VkResolveModeFlagBits    resolveMode
-                        **m_singlesampleImageView,                        // VkImageView              resolveImageView
-                        VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, // VkImageLayout            resolveImageLayout
-                        VK_ATTACHMENT_LOAD_OP_CLEAR,                      // VkAttachmentLoadOp       loadOp
-                        VK_ATTACHMENT_STORE_OP_STORE,                     // VkAttachmentStoreOp      storeOp
-                        clearVal                                          // VkClearValue             clearValue
-                    };
-
-                    VkRenderingInfoKHR renderingInfo = {
-                        VK_STRUCTURE_TYPE_RENDERING_INFO, // VkStructureType                     sType
-                        nullptr,                          // const void*                         pNext
-                        static_cast<VkRenderingFlags>(0), // VkRenderingFlags                    flags
-                        {
-                            // VkRect2D                            renderArea
-                            {0u, 0u},                         // VkOffset2D    offset;
-                            {m_config.width, m_config.height} // VkExtent2D    extent
-                        },
-                        m_config.viewLayers, // uint32_t                            layerCount
-                        0,                   // uint32_t                            viewMask
-                        0,                   // uint32_t                            colorAttachmentCount
-                        nullptr,             // const VkRenderingAttachmentInfo*    pColorAttachments
-                        nullptr,             // const VkRenderingAttachmentInfo*    pDepthAttachment
-                        &stencilAttachment   // const VkRenderingAttachmentInfo*    pStencilAttachment
-                    };
-
-                    vkd.cmdPipelineBarrier(*cmdBuffer, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-                                           VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, 0, 0, 0, 0, 0, 0, 0);
-
-                    if (m_config.groupParams->secondaryCmdBufferCompletelyContainsDynamicRenderpass)
-                        beginSecondaryCommandBuffer(*secCmdBuffer, VB_STENCIL,
-                                                    VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT);
-                    else
-                        beginSecondaryCommandBuffer(*secCmdBuffer, VB_STENCIL);
-
-                    // Record secondary command buffer
-                    if (m_config.groupParams->secondaryCmdBufferCompletelyContainsDynamicRenderpass)
-                    {
-                        vkd.cmdBeginRendering(*secCmdBuffer, &renderingInfo);
-                    }
-                    else
-                    {
-                        renderingInfo.flags = vk::VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS;
-                        vkd.cmdBeginRendering(*cmdBuffer, &renderingInfo);
-                    }
-                }
-
-                // For stencil we can set reference value for just one sample at a time
-                // so we need to do as many passes as there are samples, first half
-                // of samples is initialized with 1 and second half with 255
-
-                const uint32_t halfOfSamples    = m_config.sampleCount >> 1;
-                const uint32_t stencilReference = 1 + 254 * (i >= halfOfSamples);
-
-                vkd.cmdBindPipeline(*secCmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *m_renderPipeline);
-                vkd.cmdPushConstants(*secCmdBuffer, *m_renderPipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0u,
-                                     sizeof(i), &i);
-                vkd.cmdSetStencilReference(*secCmdBuffer, VK_STENCIL_FACE_FRONT_AND_BACK, stencilReference);
-                vkd.cmdDraw(*secCmdBuffer, 6u, 1u, 0u, 0u);
-                if (i == m_config.sampleCount - 1)
-                {
-                    if (m_config.groupParams->secondaryCmdBufferCompletelyContainsDynamicRenderpass)
-                        vkd.cmdEndRendering(*secCmdBuffer);
-                    vk::endCommandBuffer(vkd, *secCmdBuffer);
-                    vkd.cmdExecuteCommands(*cmdBuffer, 1u, &*secCmdBuffer);
-                    if (!m_config.groupParams->secondaryCmdBufferCompletelyContainsDynamicRenderpass)
-                        vkd.cmdEndRendering(*cmdBuffer);
-                }
+                const uint32_t stencilReference = ((i < halfOfSamples) ? 1u : 255u);
+                vkd.cmdPushConstants(cmd, *m_renderPipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0u, sizeof(i), &i);
+                vkd.cmdSetStencilReference(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, stencilReference);
+                vkd.cmdDraw(cmd, 6u, 1u, 0u, 0u);
             }
         }
         else
         {
-            for (uint32_t i = 0; i < m_config.sampleCount; i++)
-            {
-                if (i == 0)
-                {
-                    // Begin rendering
-                    VkClearValue clearVal;
-                    clearVal.depthStencil = m_config.clearValue;
-
-                    const VkRenderingAttachmentInfo stencilAttachment = {
-                        VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,      // VkStructureType          sType
-                        nullptr,                                          // const void*              pNext
-                        **m_multisampleImageView,                         // VkImageView              imageView
-                        VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, // VkImageLayout            imageLayout
-                        m_config.stencilResolveMode,                      // VkResolveModeFlagBits    resolveMode
-                        **m_singlesampleImageView,                        // VkImageView              resolveImageView
-                        VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, // VkImageLayout            resolveImageLayout
-                        VK_ATTACHMENT_LOAD_OP_CLEAR,                      // VkAttachmentLoadOp       loadOp
-                        VK_ATTACHMENT_STORE_OP_STORE,                     // VkAttachmentStoreOp      storeOp
-                        clearVal                                          // VkClearValue             clearValue
-                    };
-
-                    VkRenderingInfoKHR renderingInfo = {
-                        VK_STRUCTURE_TYPE_RENDERING_INFO, // VkStructureType                     sType
-                        nullptr,                          // const void*                         pNext
-                        static_cast<VkRenderingFlags>(0), // VkRenderingFlags                    flags
-                        {
-                            // VkRect2D                            renderArea
-                            {0u, 0u},                         // VkOffset2D    offset
-                            {m_config.width, m_config.height} // VkExtent2D    extent
-                        },
-                        m_config.viewLayers, // uint32_t                            layerCount
-                        0,                   // uint32_t                            viewMask
-                        0,                   // uint32_t                            colorAttachmentCount
-                        nullptr,             // const VkRenderingAttachmentInfo*    pColorAttachments
-                        nullptr,             // const VkRenderingAttachmentInfo*    pDepthAttachment
-                        &stencilAttachment   // const VkRenderingAttachmentInfo*    pStencilAttachment
-                    };
-
-                    vkd.cmdPipelineBarrier(*cmdBuffer, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-                                           VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, 0, 0, 0, 0, 0, 0, 0);
-                    vkd.cmdBeginRendering(*cmdBuffer, &renderingInfo);
-                }
-
-                // For stencil we can set reference value for just one sample at a time
-                // so we need to do as many passes as there are samples, first half
-                // of samples is initialized with 1 and second half with 255
-
-                const uint32_t halfOfSamples = m_config.sampleCount >> 1;
-                uint32_t stencilReference    = 1 + 254 * (i >= halfOfSamples);
-                vkd.cmdBindPipeline(*cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *m_renderPipeline);
-                vkd.cmdPushConstants(*cmdBuffer, *m_renderPipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0u, sizeof(i),
-                                     &i);
-                vkd.cmdSetStencilReference(*cmdBuffer, VK_STENCIL_FACE_FRONT_AND_BACK, stencilReference);
-                vkd.cmdDraw(*cmdBuffer, 6u, 1u, 0u, 0u);
-                if (i == m_config.sampleCount - 1)
-                    vkd.cmdEndRendering(*cmdBuffer);
-            }
+            vkd.cmdDraw(cmd, 6u, 1u, 0u, 0u);
         }
+    };
+
+    // With secondary command buffers, the rendering is either begun in the secondary command buffer or in the primary
+    // one, depending on the group parameters.
+    const bool useSecondary = m_config.groupParams->useSecondaryCmdBuffer;
+    const bool renderingInSecondary =
+        (useSecondary && m_config.groupParams->secondaryCmdBufferCompletelyContainsDynamicRenderpass);
+    const bool renderingInPrimary = !renderingInSecondary;
+    const auto secondaryContentsFlag =
+        static_cast<VkRenderingFlags>(VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT);
+
+    if (useSecondary)
+    {
+        secCmdBuffer = allocateCommandBuffer(vkd, device, *m_commandPool, VK_COMMAND_BUFFER_LEVEL_SECONDARY);
+
+        beginSecondaryCommandBuffer(*secCmdBuffer, m_config.verifyBuffer,
+                                    (renderingInSecondary ? secondaryContentsFlag : 0u));
+        if (renderingInSecondary)
+            vkd.cmdBeginRendering(*secCmdBuffer, &renderingInfo);
+        recordRenderingContents(*secCmdBuffer);
+        if (renderingInSecondary)
+            vkd.cmdEndRendering(*secCmdBuffer);
+        endCommandBuffer(vkd, *secCmdBuffer);
     }
+
+    beginCommandBuffer(vkd, *cmdBuffer);
+    vkd.cmdPipelineBarrier(*cmdBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                           0u, 0u, nullptr, 0u, nullptr, DE_LENGTH_OF_ARRAY(preRenderBarriers), preRenderBarriers);
+
+    if (renderingInPrimary)
+    {
+        if (useSecondary)
+            renderingInfo.flags = secondaryContentsFlag;
+        vkd.cmdBeginRendering(*cmdBuffer, &renderingInfo);
+    }
+
+    if (useSecondary)
+        vkd.cmdExecuteCommands(*cmdBuffer, 1u, &*secCmdBuffer);
+    else
+        recordRenderingContents(*cmdBuffer);
+
+    if (renderingInPrimary)
+        vkd.cmdEndRendering(*cmdBuffer);
+
+    const VkImageAspectFlags testedAspects =
+        ((testingDepth ? static_cast<VkImageAspectFlags>(VK_IMAGE_ASPECT_DEPTH_BIT) : 0u) |
+         (testingStencil ? static_cast<VkImageAspectFlags>(VK_IMAGE_ASPECT_STENCIL_BIT) : 0u));
 
     // Memory barriers between rendering and copying
     {
@@ -868,49 +735,31 @@ void DepthStencilResolveTest::submit(void)
             VK_QUEUE_FAMILY_IGNORED,
 
             **m_singlesampleImage,
-            {(m_config.separateDepthStencilLayouts) ?
-                 VkImageAspectFlags(testingDepth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_STENCIL_BIT) :
-                 aspectFlagsForFormat(m_config.format),
-             0u, 1u, 0u, m_config.viewLayers}};
+            {(m_config.separateDepthStencilLayouts) ? testedAspects : aspectFlagsForFormat(m_config.format), 0u, 1u, 0u,
+             m_config.viewLayers}};
 
         vkd.cmdPipelineBarrier(*cmdBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0u, 0u,
                                nullptr, 0u, nullptr, 1u, &barrier);
     }
 
-    // Copy image memory to buffers
-    const VkBufferImageCopy region = {
-        0u,
-        0u,
-        0u,
-        {
-            VkImageAspectFlags(testingDepth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_STENCIL_BIT),
-            0u,
-            0u,
-            m_config.viewLayers,
-        },
-        {0u, 0u, 0u},
-        {m_config.width, m_config.height, 1u}};
-
-    vkd.cmdCopyImageToBuffer(*cmdBuffer, **m_singlesampleImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, **m_buffer, 1u,
-                             &region);
-
-    // Memory barriers between copies and host access
+    // Copy each tested aspect to its buffer
+    for (const auto aspect : {VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_ASPECT_STENCIL_BIT})
     {
-        const VkBufferMemoryBarrier barrier = {VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,
-                                               nullptr,
+        if ((testedAspects & aspect) == 0u)
+            continue;
 
-                                               VK_ACCESS_TRANSFER_WRITE_BIT,
-                                               VK_ACCESS_HOST_READ_BIT,
+        const auto subresourceLayers = makeImageSubresourceLayers(aspect, 0u, 0u, m_config.viewLayers);
+        const auto region  = makeBufferImageCopy(makeExtent3D(m_config.width, m_config.height, 1u), subresourceLayers);
+        const auto &buffer = ((aspect == VK_IMAGE_ASPECT_DEPTH_BIT) ? *m_depthBuffer : *m_stencilBuffer);
 
-                                               VK_QUEUE_FAMILY_IGNORED,
-                                               VK_QUEUE_FAMILY_IGNORED,
+        vkd.cmdCopyImageToBuffer(*cmdBuffer, **m_singlesampleImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, *buffer, 1u,
+                                 &region);
+    }
 
-                                               **m_buffer,
-                                               0u,
-                                               VK_WHOLE_SIZE};
-
-        vkd.cmdPipelineBarrier(*cmdBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0u, 0u, nullptr,
-                               1u, &barrier, 0u, nullptr);
+    // Memory barrier between copies and host access
+    {
+        const auto barrier = makeMemoryBarrier(VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT);
+        cmdPipelineMemoryBarrier(vkd, *cmdBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, &barrier);
     }
 
     vk::endCommandBuffer(vkd, *cmdBuffer);
@@ -921,15 +770,12 @@ void DepthStencilResolveTest::submit(void)
 bool DepthStencilResolveTest::verifyDepth(void)
 {
     // Invalidate allocation before attempting to read buffer memory.
-    invalidateAlloc(m_context.getDeviceInterface(), m_context.getDevice(), *m_bufferMemory);
+    auto &bufferAlloc = m_depthBuffer->getAllocation();
+    invalidateAlloc(m_context.getDeviceInterface(), m_context.getDevice(), bufferAlloc);
 
     uint32_t layerSize   = m_config.width * m_config.height;
     uint32_t valuesCount = layerSize * m_config.viewLayers;
-    uint8_t *pixelPtr    = static_cast<uint8_t *>(m_bufferMemory->getHostPtr());
-
-    const DeviceInterface &vkd(m_context.getDeviceInterface());
-    invalidateMappedMemoryRange(vkd, m_context.getDevice(), m_bufferMemory->getMemory(), m_bufferMemory->getOffset(),
-                                VK_WHOLE_SIZE);
+    uint8_t *pixelPtr    = static_cast<uint8_t *>(bufferAlloc.getHostPtr());
 
     float expectedValue = m_config.depthExpectedValue;
     if (m_config.depthResolveMode == VK_RESOLVE_MODE_NONE)
@@ -1005,18 +851,12 @@ bool DepthStencilResolveTest::verifyDepth(void)
 bool DepthStencilResolveTest::verifyStencil(void)
 {
     // Invalidate allocation before attempting to read buffer memory.
-    invalidateAlloc(m_context.getDeviceInterface(), m_context.getDevice(), *m_bufferMemory);
+    auto &bufferAlloc = m_stencilBuffer->getAllocation();
+    invalidateAlloc(m_context.getDeviceInterface(), m_context.getDevice(), bufferAlloc);
 
     uint32_t layerSize   = m_config.width * m_config.height;
     uint32_t valuesCount = layerSize * m_config.viewLayers;
-    uint8_t *pixelPtr    = static_cast<uint8_t *>(m_bufferMemory->getHostPtr());
-
-    const DeviceInterface &vkd(m_context.getDeviceInterface());
-    invalidateMappedMemoryRange(vkd, m_context.getDevice(), m_bufferMemory->getMemory(), m_bufferMemory->getOffset(),
-                                VK_WHOLE_SIZE);
-
-    // when stencil is tested we are discarding invocations and
-    // because of that depth and stencil need to be tested separately
+    uint8_t *pixelPtr    = static_cast<uint8_t *>(bufferAlloc.getHostPtr());
 
     uint8_t expectedValue = m_config.stencilExpectedValue;
     if (m_config.stencilResolveMode == VK_RESOLVE_MODE_NONE)
@@ -1067,11 +907,12 @@ tcu::TestStatus DepthStencilResolveTest::iterate(void)
 {
     submit();
 
-    bool result = false;
-    if (m_config.verifyBuffer == VB_DEPTH)
-        result = verifyDepth();
-    else
-        result = verifyStencil();
+    // Verify both aspects when needed, even if the first one fails, to log both results.
+    bool result = true;
+    if (testsDepth(m_config.verifyBuffer))
+        result = verifyDepth() && result;
+    if (testsStencil(m_config.verifyBuffer))
+        result = verifyStencil() && result;
 
     if (result)
         return tcu::TestStatus::pass("Pass");
@@ -1132,38 +973,46 @@ struct Programs
             "\t                   ((gl_VertexIndex + 1) / 3) % 2 == 0 ? -1.0 : 1.0, 0.0, 1.0);\n"
             "}\n");
 
-        if (config.verifyBuffer == VB_DEPTH)
+        // When testing stencil, there is one draw per sample and the push constant selects the sample. When testing
+        // depth, each sample gets a different depth value.
+        const bool testingDepth   = testsDepth(config.verifyBuffer);
+        const bool testingStencil = testsStencil(config.verifyBuffer);
+
+        std::ostringstream quadFrag;
+        quadFrag << "#version 450\n"
+                 << "precision highp float;\n"
+                 << "precision highp int;\n";
+        if (testingStencil)
         {
-            dst.glslSources.add("quad-frag") << glu::FragmentSource(
-                "#version 450\n"
-                "precision highp float;\n"
-                "precision highp int;\n"
-                "void main (void)\n"
-                "{\n"
-                "  float sampleIndex = float(gl_SampleID);\n"          // sampleIndex is integer in range <0, 63>
-                "  float valueIndex = round(mod(sampleIndex, 4.0));\n" // limit possible depth values - count to 4
-                "  float value = valueIndex + 2.0;\n"                  // value is one of [2, 3, 4, 5]
-                "  value = round(exp2(value));\n"                      // value is one of [4, 8, 16, 32]
-                "  bool condition = (int(value) == 8);\n"            // select second sample value (to make it smallest)
-                "  value = round(value - float(condition) * 6.0);\n" // value is one of [4, 2, 16, 32]
-                "  gl_FragDepth = value / 100.0;\n"                  // sample depth is one of [0.04, 0.02, 0.16, 0.32]
-                "}\n");
+            quadFrag << "layout(push_constant) uniform PushConstant {\n"
+                     << "  highp int sampleID;\n"
+                     << "} pushConstants;\n";
+        }
+        quadFrag << "void main (void)\n"
+                 << "{\n";
+        if (testingStencil)
+        {
+            quadFrag << "  if (gl_SampleID != pushConstants.sampleID)\n"
+                     << "    discard;\n";
+        }
+        if (testingDepth)
+        {
+            // The sample index (0 to 63) modulo 4 selects the sample depth among [0.04, 0.02, 0.16, 0.32]: the values
+            // start as 2^(index+2), and the second one is changed from 8 to 2 to make it the smallest.
+            quadFrag << "  float sampleIndex = float(gl_SampleID);\n"
+                     << "  float valueIndex = round(mod(sampleIndex, 4.0));\n"
+                     << "  float value = valueIndex + 2.0;\n"
+                     << "  value = round(exp2(value));\n"
+                     << "  bool condition = (int(value) == 8);\n"
+                     << "  value = round(value - float(condition) * 6.0);\n"
+                     << "  gl_FragDepth = value / 100.0;\n";
         }
         else
         {
-            dst.glslSources.add("quad-frag") << glu::FragmentSource("#version 450\n"
-                                                                    "precision highp float;\n"
-                                                                    "precision highp int;\n"
-                                                                    "layout(push_constant) uniform PushConstant {\n"
-                                                                    "  highp int sampleID;\n"
-                                                                    "} pushConstants;\n"
-                                                                    "void main (void)\n"
-                                                                    "{\n"
-                                                                    "  if(gl_SampleID != pushConstants.sampleID)\n"
-                                                                    "    discard;\n"
-                                                                    "  gl_FragDepth = 0.5;\n"
-                                                                    "}\n");
+            quadFrag << "  gl_FragDepth = 0.5;\n";
         }
+        quadFrag << "}\n";
+        dst.glslSources.add("quad-frag") << glu::FragmentSource(quadFrag.str());
 
         if (config.enablePushConsts)
         {
@@ -1229,30 +1078,35 @@ void checkSupport(Context &context, TestConfig config)
     const vk::InstanceInterface &instanceInterface = context.getInstanceInterface();
     instanceInterface.getPhysicalDeviceProperties2(physicalDevice, &deviceProperties);
 
-    // check if both modes are supported
-    VkResolveModeFlagBits depthResolveMode   = config.depthResolveMode;
-    VkResolveModeFlagBits stencilResolveMode = config.stencilResolveMode;
+    // Check the resolve modes of the tested aspects are supported. The resolve mode of an aspect that is not tested is not
+    // used, as that aspect gets no attachment, so it does not need to be supported.
+    const auto &depthResolveMode   = config.depthResolveMode;
+    const auto &stencilResolveMode = config.stencilResolveMode;
+    const bool testingDepth        = testsDepth(config.verifyBuffer);
+    const bool testingStencil      = testsStencil(config.verifyBuffer);
 
-    if ((depthResolveMode != VK_RESOLVE_MODE_NONE) &&
+    if (testingDepth && (depthResolveMode != VK_RESOLVE_MODE_NONE) &&
         !(depthResolveMode & dsResolveProperties.supportedDepthResolveModes))
         TCU_THROW(NotSupportedError, "Depth resolve mode not supported");
 
-    if ((stencilResolveMode != VK_RESOLVE_MODE_NONE) &&
+    if (testingStencil && (stencilResolveMode != VK_RESOLVE_MODE_NONE) &&
         !(stencilResolveMode & dsResolveProperties.supportedStencilResolveModes))
         TCU_THROW(NotSupportedError, "Stencil resolve mode not supported");
 
-    // check if the implementation supports setting the depth and stencil resolve
-    // modes to different values when one of those modes is VK_RESOLVE_MODE_NONE
-    if (dsResolveProperties.independentResolveNone)
+    // independentResolve and independentResolveNone only matter when both aspects are used in the same rendering (see
+    // VUID-VkRenderingInfo-pDepthAttachment-06104 and VUID-VkRenderingInfo-pDepthAttachment-06105).
+    if (testingDepth && testingStencil && (depthResolveMode != stencilResolveMode))
     {
-        if ((!dsResolveProperties.independentResolve) && (depthResolveMode != stencilResolveMode) &&
-            (depthResolveMode != VK_RESOLVE_MODE_NONE) && (stencilResolveMode != VK_RESOLVE_MODE_NONE))
-            TCU_THROW(NotSupportedError, "Implementation doesn't support diferent resolve modes");
-    }
-    else if (!dsResolveProperties.independentResolve && (depthResolveMode != stencilResolveMode))
-    {
-        // when independentResolveNone and independentResolve are VK_FALSE then both modes must be the same
-        TCU_THROW(NotSupportedError, "Implementation doesn't support diferent resolve modes");
+        if (depthResolveMode == VK_RESOLVE_MODE_NONE || stencilResolveMode == VK_RESOLVE_MODE_NONE)
+        {
+            if (!dsResolveProperties.independentResolveNone)
+                TCU_THROW(NotSupportedError, "independentResolveNone not supported");
+        }
+        else
+        {
+            if (!dsResolveProperties.independentResolve)
+                TCU_THROW(NotSupportedError, "independentResolve not supported");
+        }
     }
 
     const tcu::TextureFormat format(mapVkFormat(config.format));
@@ -1622,8 +1476,8 @@ void DepthStencilPushConstResolveTest::submit(void)
             {0u, 0u, 0u},
             {m_config.width, m_config.height, 1u}};
 
-        vkd.cmdCopyImageToBuffer(*cmdBuffer, **m_singlesampleImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, **m_buffer,
-                                 1u, &region);
+        vkd.cmdCopyImageToBuffer(*cmdBuffer, **m_singlesampleImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                                 **m_depthBuffer, 1u, &region);
 
         // Memory barriers between copies and host access
         {
@@ -1636,7 +1490,7 @@ void DepthStencilPushConstResolveTest::submit(void)
                                                    VK_QUEUE_FAMILY_IGNORED,
                                                    VK_QUEUE_FAMILY_IGNORED,
 
-                                                   **m_buffer,
+                                                   **m_depthBuffer,
                                                    0u,
                                                    VK_WHOLE_SIZE};
 
@@ -1700,6 +1554,23 @@ tcu::TestStatus DepthStencilPushConstResolveTest::iterate(void)
     return tcu::TestStatus::pass("Pass");
 }
 
+// TEST MECHANISM:
+//
+// Each case renders to a multisample depth/stencil image with different values per sample, resolves it with
+// vkCmdBeginRendering/vkCmdEndRendering and checks the resolved values. The case name says the depth and stencil
+// resolve modes and which aspects are tested:
+//
+// - depth_<D>_stencil_none_testing_depth: renders and resolves depth only. depth_none_testing_depth checks depth is not
+//   resolved.
+// - depth_none_stencil_<S>_testing_stencil: renders and resolves stencil only, using one draw per sample to set
+//   different stencil values per sample. stencil_none_testing_stencil checks stencil is not resolved.
+// - depth_<D>_stencil_<S>_testing_depth_and_stencil (formats with depth and stencil): both aspects are rendered and
+//   resolved in the same rendering, with one draw per sample, and both are checked. Different resolve modes need
+//   independentResolve or independentResolveNone.
+// - <single-aspect name>_ignore_<other>_aspect (D32S8, up to 8 samples): like the single-aspect cases, but the image
+//   views are created with the other aspect only, which must be ignored for depth/stencil attachments.
+// - depth_average_stencil_none_testing_pushconsts (depth-only formats, primary command buffers): resolves 2-layer depth
+//   and then renders color with push constants in a separate rendering.
 void initTests(tcu::TestCaseGroup *group, const SharedGroupParams groupParams)
 {
     typedef FunctionSupport1<TestConfig> CheckSupport;
@@ -1817,11 +1688,7 @@ void initTests(tcu::TestCaseGroup *group, const SharedGroupParams groupParams)
                         if (sResolve.flag == VK_RESOLVE_MODE_AVERAGE_BIT)
                             continue;
 
-                        // if pDepthStencilResolveAttachment is not NULL and does not have the value VK_ATTACHMENT_UNUSED,
-                        // depthResolveMode and stencilResolveMode must not both be VK_RESOLVE_MODE_NONE_KHR
                         ResolveModeData &dResolve = resolveModes[depthResolveModeNdx];
-                        if ((dResolve.flag == VK_RESOLVE_MODE_NONE) && (sResolve.flag == VK_RESOLVE_MODE_NONE))
-                            continue;
 
                         // If there is no depth, the depth resolve mode should be NONE, or
                         // match the stencil resolve mode.
@@ -1835,9 +1702,19 @@ void initTests(tcu::TestCaseGroup *group, const SharedGroupParams groupParams)
 
                         std::string baseName = "depth_" + dResolve.name + "_stencil_" + sResolve.name;
 
-                        if (hasDepth)
+                        // Cases testing a single aspect do not use the resolve mode of the other aspect, so they are
+                        // only created with NONE for it to avoid duplicates. When both modes are NONE, the case checks
+                        // the tested aspect is not resolved, and its name only mentions that aspect.
+                        const bool bothNone =
+                            (dResolve.flag == VK_RESOLVE_MODE_NONE && sResolve.flag == VK_RESOLVE_MODE_NONE);
+                        const bool keepDepthCase          = (sResolve.flag == VK_RESOLVE_MODE_NONE);
+                        const bool keepStencilCase        = (dResolve.flag == VK_RESOLVE_MODE_NONE);
+                        const std::string depthCaseBase   = (bothNone ? "depth_none" : baseName);
+                        const std::string stencilCaseBase = (bothNone ? "stencil_none" : baseName);
+
+                        if (hasDepth && keepDepthCase)
                         {
-                            std::string name     = baseName + "_testing_depth";
+                            std::string name     = depthCaseBase + "_testing_depth";
                             const char *testName = name.c_str();
                             float expectedValue  = depthExpectedValue[depthResolveModeNdx][sampleCountNdx];
 
@@ -1864,9 +1741,9 @@ void initTests(tcu::TestCaseGroup *group, const SharedGroupParams groupParams)
                                                                     CheckSupport::Args(checkSupport, testConfig)));
                         }
 
-                        if (hasStencil)
+                        if (hasStencil && keepStencilCase)
                         {
-                            std::string name      = baseName + "_testing_stencil";
+                            std::string name      = stencilCaseBase + "_testing_stencil";
                             const char *testName  = name.c_str();
                             uint8_t expectedValue = stencilExpectedValue[stencilResolveModeNdx][sampleCountNdx];
 
@@ -1885,6 +1762,35 @@ void initTests(tcu::TestCaseGroup *group, const SharedGroupParams groupParams)
                                                            imageData.clearValue,
                                                            0.0f,
                                                            expectedValue,
+                                                           useSeparateDepthStencilLayouts,
+                                                           groupParams,
+                                                           false,
+                                                           VK_IMAGE_ASPECT_NONE};
+                            formatGroup->addChild(new DSResolveTest(testCtx, testName, testConfig,
+                                                                    CheckSupport::Args(checkSupport, testConfig)));
+                        }
+
+                        // Resolving neither aspect is not interesting when testing both.
+                        if (hasDepth && hasStencil && !bothNone)
+                        {
+                            std::string name     = baseName + "_testing_depth_and_stencil";
+                            const char *testName = name.c_str();
+
+                            const TestConfig testConfig = {format,
+                                                           imageData.width,
+                                                           imageData.height,
+                                                           1u,
+                                                           1u,
+                                                           0u,
+                                                           imageData.renderArea,
+                                                           aspectFlags,
+                                                           sampleCount,
+                                                           dResolve.flag,
+                                                           sResolve.flag,
+                                                           VB_DEPTH_STENCIL,
+                                                           imageData.clearValue,
+                                                           depthExpectedValue[depthResolveModeNdx][sampleCountNdx],
+                                                           stencilExpectedValue[stencilResolveModeNdx][sampleCountNdx],
                                                            useSeparateDepthStencilLayouts,
                                                            groupParams,
                                                            false,
@@ -1939,6 +1845,9 @@ void initTests(tcu::TestCaseGroup *group, const SharedGroupParams groupParams)
                                     if ((isDepthAttachment ^ isStencilAttachment) == false)
                                         continue;
 
+                                    if (isDepthAttachment ? !keepDepthCase : !keepStencilCase)
+                                        continue;
+
                                     // Use aspect opposite to the attachment type
                                     const VkImageAspectFlags viewAspect =
                                         isDepthAttachment ? VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_DEPTH_BIT;
@@ -1947,8 +1856,9 @@ void initTests(tcu::TestCaseGroup *group, const SharedGroupParams groupParams)
                                     const std::string ignoredAspect =
                                         (viewAspect == VK_IMAGE_ASPECT_DEPTH_BIT) ? "depth" : "stencil";
 
-                                    std::string name =
-                                        baseName + "_testing_" + testedAspect + "_ignore_" + ignoredAspect + "_aspect";
+                                    std::string name = (isDepthAttachment ? depthCaseBase : stencilCaseBase) +
+                                                       "_testing_" + testedAspect + "_ignore_" + ignoredAspect +
+                                                       "_aspect";
                                     const char *testName = name.c_str();
 
                                     VerifyBuffer verifyBuffer = isDepthAttachment ? VB_DEPTH : VB_STENCIL;
