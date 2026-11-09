@@ -955,6 +955,222 @@ void GraphicsConfiguration::fillCommandBuffer(Context &context, TestParams &test
     endRenderPass(vkd, cmdBuffer);
 }
 
+#ifndef CTS_USES_VULKANSC
+
+// Task and mesh stages. Like the compute stage, every workgroup tests a single pixel: gl_WorkGroupID is the pixel
+// position and gl_NumWorkGroups is the image size.
+class TaskMeshConfiguration : public PipelineConfiguration
+{
+public:
+    TaskMeshConfiguration();
+    virtual ~TaskMeshConfiguration()
+    {
+    }
+
+    static void checkSupport(Context &context, const TestParams &testParams);
+    static void initPrograms(SourceCollections &programCollection, const TestParams &testParams);
+
+    virtual void initConfiguration(Context &context, TestParams &testParams) override;
+    virtual void fillCommandBuffer(Context &context, TestParams &testParams, VkCommandBuffer commandBuffer,
+                                   const VkAccelerationStructureKHR *rayQueryTopAccelerationStructurePtr,
+                                   const VkDescriptorImageInfo &resultImageInfo) override;
+
+private:
+    Move<VkDescriptorSetLayout> m_descriptorSetLayout;
+    Move<VkDescriptorPool> m_descriptorPool;
+    Move<VkDescriptorSet> m_descriptorSet;
+
+    VkFormat m_framebufferFormat;
+    Move<VkImage> m_framebufferImage;
+    de::MovePtr<Allocation> m_framebufferImageAlloc;
+    Move<VkImageView> m_framebufferAttachment;
+
+    Move<VkShaderModule> m_taskShaderModule;
+    Move<VkShaderModule> m_meshShaderModule;
+
+    Move<VkRenderPass> m_renderPass;
+    Move<VkFramebuffer> m_framebuffer;
+    Move<VkPipelineLayout> m_pipelineLayout;
+    Move<VkPipeline> m_pipeline;
+};
+
+TaskMeshConfiguration::TaskMeshConfiguration()
+    : PipelineConfiguration()
+    , m_descriptorSetLayout()
+    , m_descriptorPool()
+    , m_descriptorSet()
+    , m_framebufferFormat(VK_FORMAT_R8G8B8A8_UNORM)
+    , m_framebufferImage()
+    , m_framebufferImageAlloc()
+    , m_framebufferAttachment()
+    , m_taskShaderModule()
+    , m_meshShaderModule()
+    , m_renderPass()
+    , m_framebuffer()
+    , m_pipelineLayout()
+    , m_pipeline()
+{
+}
+
+void TaskMeshConfiguration::checkSupport(Context &context, const TestParams &testParams)
+{
+    context.requireDeviceFunctionality("VK_EXT_mesh_shader");
+
+    const auto &meshFeatures = context.getMeshShaderFeaturesEXT();
+
+    if (testParams.stage == VK_SHADER_STAGE_TASK_BIT_EXT && !meshFeatures.taskShader)
+        TCU_THROW(NotSupportedError, "Task shader not supported");
+
+    if (!meshFeatures.meshShader)
+        TCU_THROW(NotSupportedError, "Mesh shader not supported");
+}
+
+void TaskMeshConfiguration::initPrograms(SourceCollections &programCollection, const TestParams &testParams)
+{
+    DE_ASSERT(testParams.stage == VK_SHADER_STAGE_TASK_BIT_EXT || testParams.stage == VK_SHADER_STAGE_MESH_BIT_EXT);
+
+    const vk::ShaderBuildOptions buildOptions(programCollection.usedVulkanVersion, vk::SPIRV_VERSION_1_4, 0u, true);
+    const std::string testShaderBody = testParams.testConfigShaderBodyText(testParams);
+    const bool isTask                = (testParams.stage == VK_SHADER_STAGE_TASK_BIT_EXT);
+
+    // Common part: bindings and the test function, taken verbatim from the other stages.
+    std::ostringstream common;
+    common << glu::getGLSLVersionDeclaration(glu::GLSL_VERSION_460) << "\n"
+           << "#extension GL_EXT_ray_query : require\n"
+           << "#extension GL_EXT_mesh_shader : require\n"
+           << "layout(local_size_x = 1) in;\n"
+           << "layout(set = 0, binding = 0, r32i) uniform iimage3D result;\n"
+           << "layout(set = 0, binding = 1) uniform accelerationStructureEXT rayQueryTopLevelAccelerationStructure;\n"
+           << "\n";
+
+    std::ostringstream testFunc;
+    testFunc << "void testFunc(ivec3 pos, ivec3 size)\n"
+             << "{\n"
+             << testShaderBody << "}\n"
+             << "\n";
+
+    if (isTask)
+    {
+        std::ostringstream task;
+        task << common.str() << testFunc.str() << "void main(void)\n"
+             << "{\n"
+             << "  const ivec3 pos  = ivec3(gl_WorkGroupID);\n"
+             << "  const ivec3 size = ivec3(gl_NumWorkGroups);\n"
+             << "\n"
+             << "  testFunc(pos, size);\n"
+             << "\n"
+             // Do not launch any mesh workgroup.
+             << "  EmitMeshTasksEXT(0u, 0u, 0u);\n"
+             << "}\n";
+        programCollection.glslSources.add("task") << glu::TaskSource(task.str()) << buildOptions;
+
+        // A task shader needs a mesh shader in the pipeline, but it will never run.
+        std::ostringstream mesh;
+        mesh << glu::getGLSLVersionDeclaration(glu::GLSL_VERSION_460) << "\n"
+             << "#extension GL_EXT_mesh_shader : require\n"
+             << "layout(local_size_x = 1) in;\n"
+             << "layout(triangles) out;\n"
+             << "layout(max_vertices = 3, max_primitives = 1) out;\n"
+             << "void main(void)\n"
+             << "{\n"
+             << "  SetMeshOutputsEXT(0u, 0u);\n"
+             << "}\n";
+        programCollection.glslSources.add("mesh") << glu::MeshSource(mesh.str()) << buildOptions;
+    }
+    else
+    {
+        std::ostringstream mesh;
+        mesh << common.str() << "layout(triangles) out;\n"
+             << "layout(max_vertices = 3, max_primitives = 1) out;\n"
+             << "\n"
+             << testFunc.str() << "void main(void)\n"
+             << "{\n"
+             << "  const ivec3 pos  = ivec3(gl_WorkGroupID);\n"
+             << "  const ivec3 size = ivec3(gl_NumWorkGroups);\n"
+             << "\n"
+             // Do not emit any geometry.
+             << "  SetMeshOutputsEXT(0u, 0u);\n"
+             << "  testFunc(pos, size);\n"
+             << "}\n";
+        programCollection.glslSources.add("mesh") << glu::MeshSource(mesh.str()) << buildOptions;
+    }
+}
+
+void TaskMeshConfiguration::initConfiguration(Context &context, TestParams &testParams)
+{
+    const DeviceInterface &vkd       = context.getDeviceInterface();
+    const VkDevice device            = context.getDevice();
+    Allocator &allocator             = context.getDefaultAllocator();
+    vk::BinaryCollection &collection = context.getBinaryCollection();
+    const VkShaderStageFlags stages  = VK_SHADER_STAGE_TASK_BIT_EXT | VK_SHADER_STAGE_MESH_BIT_EXT;
+
+    if (collection.contains("task"))
+        m_taskShaderModule = createShaderModule(vkd, device, collection.get("task"), 0);
+    m_meshShaderModule = createShaderModule(vkd, device, collection.get("mesh"), 0);
+
+    m_descriptorSetLayout = DescriptorSetLayoutBuilder()
+                                .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, stages)
+                                .addSingleBinding(VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, stages)
+                                .build(vkd, device);
+    m_descriptorPool = DescriptorPoolBuilder()
+                           .addType(VK_DESCRIPTOR_TYPE_STORAGE_IMAGE)
+                           .addType(VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR)
+                           .build(vkd, device, VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT, 1u);
+    m_descriptorSet         = makeDescriptorSet(vkd, device, *m_descriptorPool, *m_descriptorSetLayout);
+    m_framebufferImage      = makeImage(vkd, device,
+                                        makeImageCreateInfo(m_framebufferFormat, testParams.width, testParams.height, 1u,
+                                                            VK_IMAGE_TYPE_2D, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT));
+    m_framebufferImageAlloc = bindImage(vkd, device, allocator, *m_framebufferImage, MemoryRequirement::Any);
+    m_framebufferAttachment =
+        makeImageView(vkd, device, *m_framebufferImage, VK_IMAGE_VIEW_TYPE_2D, m_framebufferFormat,
+                      makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u));
+    m_renderPass = makeRenderPass(vkd, device, m_framebufferFormat);
+    m_framebuffer =
+        makeFramebuffer(vkd, device, *m_renderPass, *m_framebufferAttachment, testParams.width, testParams.height);
+    m_pipelineLayout = makePipelineLayout(vkd, device, m_descriptorSetLayout.get());
+
+    const std::vector<VkViewport> viewports(1, makeViewport(testParams.width, testParams.height));
+    const std::vector<VkRect2D> scissors(1, makeRect2D(testParams.width, testParams.height));
+
+    // No fragment shader: nothing is rasterized anyway.
+    m_pipeline = vk::makeGraphicsPipeline(vkd, device, *m_pipelineLayout, *m_taskShaderModule, *m_meshShaderModule,
+                                          VK_NULL_HANDLE, *m_renderPass, viewports, scissors);
+}
+
+void TaskMeshConfiguration::fillCommandBuffer(Context &context, TestParams &testParams, VkCommandBuffer cmdBuffer,
+                                              const VkAccelerationStructureKHR *rayQueryTopAccelerationStructurePtr,
+                                              const VkDescriptorImageInfo &resultImageInfo)
+{
+    const DeviceInterface &vkd = context.getDeviceInterface();
+    const VkDevice device      = context.getDevice();
+    const VkWriteDescriptorSetAccelerationStructureKHR rayQueryAccelerationStructureWriteDescriptorSet = {
+        VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR, //  VkStructureType sType;
+        nullptr,                                                           //  const void* pNext;
+        1u,                                                                //  uint32_t accelerationStructureCount;
+        rayQueryTopAccelerationStructurePtr, //  const VkAccelerationStructureKHR* pAccelerationStructures;
+    };
+
+    DescriptorSetUpdateBuilder()
+        .writeSingle(*m_descriptorSet, DescriptorSetUpdateBuilder::Location::binding(0u),
+                     VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &resultImageInfo)
+        .writeSingle(*m_descriptorSet, DescriptorSetUpdateBuilder::Location::binding(1u),
+                     VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, &rayQueryAccelerationStructureWriteDescriptorSet)
+        .update(vkd, device);
+
+    vkd.cmdBindDescriptorSets(cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *m_pipelineLayout, 0, 1,
+                              &m_descriptorSet.get(), 0, nullptr);
+    vkd.cmdBindPipeline(cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *m_pipeline);
+
+    beginRenderPass(vkd, cmdBuffer, *m_renderPass, *m_framebuffer,
+                    makeRect2D(0, 0, testParams.width, testParams.height), tcu::UVec4());
+
+    vkd.cmdDrawMeshTasksEXT(cmdBuffer, testParams.width, testParams.height, 1u);
+
+    endRenderPass(vkd, cmdBuffer);
+}
+
+#endif // CTS_USES_VULKANSC
+
 class ComputeConfiguration : public PipelineConfiguration
 {
 public:
@@ -5909,6 +6125,15 @@ RayQueryBuiltinTestInstance::RayQueryBuiltinTestInstance(Context &context, const
         break;
     }
 
+#ifndef CTS_USES_VULKANSC
+    case VK_SHADER_STAGE_TASK_BIT_EXT:
+    case VK_SHADER_STAGE_MESH_BIT_EXT:
+    {
+        m_pipelineConfig = de::MovePtr<PipelineConfiguration>(new TaskMeshConfiguration());
+        break;
+    }
+#endif // CTS_USES_VULKANSC
+
     case VK_SHADER_STAGE_COMPUTE_BIT:
     {
         m_pipelineConfig = de::MovePtr<PipelineConfiguration>(new ComputeConfiguration());
@@ -6144,6 +6369,12 @@ static inline CheckSupportFunc getPipelineCheckSupport(const VkShaderStageFlagBi
     case VK_SHADER_STAGE_FRAGMENT_BIT:
         return GraphicsConfiguration::checkSupport;
 
+#ifndef CTS_USES_VULKANSC
+    case VK_SHADER_STAGE_TASK_BIT_EXT:
+    case VK_SHADER_STAGE_MESH_BIT_EXT:
+        return TaskMeshConfiguration::checkSupport;
+#endif // CTS_USES_VULKANSC
+
     case VK_SHADER_STAGE_COMPUTE_BIT:
         return ComputeConfiguration::checkSupport;
 
@@ -6170,6 +6401,12 @@ static inline InitProgramsFunc getPipelineInitPrograms(const VkShaderStageFlagBi
     case VK_SHADER_STAGE_GEOMETRY_BIT:
     case VK_SHADER_STAGE_FRAGMENT_BIT:
         return GraphicsConfiguration::initPrograms;
+
+#ifndef CTS_USES_VULKANSC
+    case VK_SHADER_STAGE_TASK_BIT_EXT:
+    case VK_SHADER_STAGE_MESH_BIT_EXT:
+        return TaskMeshConfiguration::initPrograms;
+#endif // CTS_USES_VULKANSC
 
     case VK_SHADER_STAGE_COMPUTE_BIT:
         return ComputeConfiguration::initPrograms;
@@ -6276,6 +6513,10 @@ const struct PipelineStages
     {VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT, "tese"},
     {VK_SHADER_STAGE_GEOMETRY_BIT, "geom"},
     {VK_SHADER_STAGE_FRAGMENT_BIT, "frag"},
+#ifndef CTS_USES_VULKANSC
+    {VK_SHADER_STAGE_TASK_BIT_EXT, "task"},
+    {VK_SHADER_STAGE_MESH_BIT_EXT, "mesh"},
+#endif // CTS_USES_VULKANSC
     {VK_SHADER_STAGE_COMPUTE_BIT, "comp"},
     {VK_SHADER_STAGE_RAYGEN_BIT_KHR, "rgen"},
     {VK_SHADER_STAGE_ANY_HIT_BIT_KHR, "ahit"},
@@ -6446,6 +6687,10 @@ tcu::TestCaseGroup *createAdvancedTests(tcu::TestContext &testCtx)
         for (size_t pipelineStageNdx = 0; pipelineStageNdx < DE_LENGTH_OF_ARRAY(pipelineStages); ++pipelineStageNdx)
         {
             const VkShaderStageFlagBits stage = pipelineStages[pipelineStageNdx].stage;
+
+            // Task and mesh stages are only covered by the builtin tests.
+            if (stage == VK_SHADER_STAGE_TASK_BIT_EXT || stage == VK_SHADER_STAGE_MESH_BIT_EXT)
+                continue;
 
             // tests that are implemented using spirv are limit to compute stage
             if (testType == TEST_TYPE_USING_WRAPPER_FUNCTION)
