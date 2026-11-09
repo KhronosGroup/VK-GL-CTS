@@ -4,6 +4,7 @@
  *
  * Copyright (c) 2015 The Khronos Group Inc.
  * Copyright (c) 2015 Intel Corporation
+ * Copyright (c) 2026 Valve Corporation.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,11 +45,18 @@
 #include "vkObjUtil.hpp"
 #include "vkRef.hpp"
 #include "vkBarrierUtil.hpp"
+#include "vkImageUtil.hpp"
+
+#include "deRandom.hpp"
+#include "deString.h"
 
 #include "tcuTestCase.hpp"
 #include "tcuVectorUtil.hpp"
 #include "rrRenderer.hpp"
 
+#include <algorithm>
+#include <cstring>
+#include <memory>
 #include <numeric>
 #include <cstring>
 
@@ -1600,6 +1608,577 @@ tcu::TestStatus UpdateBeforeDrawInstance::iterate(void)
     return tcu::TestStatus::pass("Pass");
 }
 
+// TEST MECHANISM:
+//
+// Large numbers of 8-bit indexed draws, rebinding index buffers between them, combined with tessellation and geometry
+// shaders, or with indirect draws. Implementations that do not support 8-bit indices natively may emulate them (e.g.
+// converting indices to a wider type before drawing), and both the extra pipeline stages and indirect draws change
+// how indices need to be fetched or converted.
+//
+// - 256x257 framebuffer: the 256x256 top area is fully covered by the draws, one pixel per vertex. The bottom row is
+//   reserved for "poison" vertices that should never be drawn.
+// - Each draw covers 128 consecutive pixels in the top area, so there are 512 draws and 65536 drawn vertices.
+// - 4 index buffers, with 16 index chunks each. Each chunk has 128 different pseudorandom 8-bit indices in [0, 255].
+// - Each draw uses one of those 64 chunks, chosen pseudorandomly, so chunks are shared by several draws (8 on average).
+// - Each draw has its own 256-vertex region in the vertex buffer, selected with vertexOffset = drawIndex * 256.
+//   - The same chunk refers to different vertices in different draws, as each draw has a different vertex offset.
+//   - If the draw uses chunk C, vertex[vertexOffset + C[i]] is placed over pixel (drawIndex * 128 + i).
+//   - The vertex buffer is built per draw: 512 draws x 128 pixels cover the 256x256 area, regardless of the chunks.
+//   - The other 128 vertices in the region are poison vertices placed in the bottom row.
+//   - Reading the wrong indices or using the wrong vertex offset will draw poison vertices and miss some pixels.
+// - Each vertex also stores the expected gl_VertexIndex value, and the vertex shader checks it:
+//       color = ((gl_VertexIndex == int(inPos.z)) ? blue : red);
+// - Draws are grouped in binds with 1 to 8 draws each:
+//       vkCmdBindIndexBuffer(buffer, chunkSlot * 128);  // Random buffer and chunk slot.
+//       vkCmdDrawIndexed(128, 1, firstIndex, drawIndex * 256, 0); // firstIndex selects a chunk at or after the bound one.
+//       vkCmdDrawIndexed(...);
+// - Indirect variants use one vkCmdDrawIndexedIndirect[Count] call per bind with the same draw parameters. The count
+//   variant appends 2 poison commands after each group of commands, and uses a maxDrawCount that includes them. Poison
+//   commands draw the vertices in a final region with only poison vertices.
+// - Secondary command buffer variants record binds and draws in a series of secondary command buffers. Each of them
+//   binds the pipeline, the vertex buffer and its index buffers again, as no state is inherited.
+// - Pipeline variants:
+//   - Vertex shader only: points.
+//   - Geometry shader: points in, a small triangle around the pixel center out.
+//   - Tessellation: 1-vertex patches, the evaluation shader creates a small triangle around the pixel center.
+//   - Tessellation + geometry: as tessellation, with a pass-through geometry shader.
+// - Expected result: top area fully blue, bottom row black (clear color).
+namespace Multi8Bit
+{
+
+enum class ExtraStages
+{
+    NONE = 0,
+    GEOM,
+    TESS,
+    TESS_GEOM,
+};
+
+enum class DrawType
+{
+    DIRECT = 0,
+    INDIRECT,
+    INDIRECT_COUNT,
+};
+
+constexpr uint32_t kWidth            = 256u;
+constexpr uint32_t kCoveredHeight    = 256u;
+constexpr uint32_t kHeight           = kCoveredHeight + 1u; // Extra row for poison vertices.
+constexpr uint32_t kIndicesPerDraw   = 128u;
+constexpr uint32_t kRegionVertices   = 256u; // Vertices addressable with 8-bit indices.
+constexpr uint32_t kDrawCount        = kWidth * kCoveredHeight / kIndicesPerDraw;
+constexpr uint32_t kIndexBufferCount = 4u;
+constexpr uint32_t kChunksPerBuffer  = 16u;
+constexpr uint32_t kMaxDrawsPerBind  = 8u;
+constexpr uint32_t kPoisonCommands   = 2u; // Extra indirect commands per bind for the count variant.
+
+struct Params
+{
+    ExtraStages extraStages;
+    DrawType drawType;
+    bool useSecondaries;
+
+    bool hasTess() const
+    {
+        return (extraStages == ExtraStages::TESS || extraStages == ExtraStages::TESS_GEOM);
+    }
+
+    bool hasGeom() const
+    {
+        return (extraStages == ExtraStages::GEOM || extraStages == ExtraStages::TESS_GEOM);
+    }
+
+    // Note: new members must be added here.
+    uint32_t getSeed() const
+    {
+        uint32_t seed = 1762700131u;
+        seed          = seed * 31u + deMemoryHash(&extraStages, sizeof(extraStages));
+        seed          = seed * 31u + deMemoryHash(&drawType, sizeof(drawType));
+        seed          = seed * 31u + deMemoryHash(&useSecondaries, sizeof(useSecondaries));
+        return seed;
+    }
+};
+
+using ParamsPtr = std::shared_ptr<const Params>;
+
+class Instance : public vkt::TestInstance
+{
+public:
+    Instance(Context &context, ParamsPtr params) : vkt::TestInstance(context), m_params(params)
+    {
+    }
+    virtual ~Instance(void) = default;
+
+    tcu::TestStatus iterate(void) override;
+
+protected:
+    const ParamsPtr m_params;
+};
+
+class Case : public vkt::TestCase
+{
+public:
+    Case(tcu::TestContext &testCtx, const std::string &name, ParamsPtr params)
+        : vkt::TestCase(testCtx, name)
+        , m_params(params)
+    {
+    }
+    virtual ~Case(void) = default;
+
+    void checkSupport(Context &context) const override;
+    void initPrograms(vk::SourceCollections &programCollection) const override;
+
+    TestInstance *createInstance(Context &context) const override
+    {
+        return new Instance(context, m_params);
+    }
+
+protected:
+    const ParamsPtr m_params;
+};
+
+void Case::checkSupport(Context &context) const
+{
+    if (!context.getIndexTypeUint8Features().indexTypeUint8)
+        TCU_THROW(NotSupportedError, "indexTypeUint8 not supported");
+
+    if (m_params->hasTess())
+        context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_TESSELLATION_SHADER);
+
+    if (m_params->hasGeom())
+        context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_GEOMETRY_SHADER);
+
+    // Multiple draws per indirect call need multiDrawIndirect, which also determines maxDrawIndirectCount.
+    if (m_params->drawType != DrawType::DIRECT)
+        context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_MULTI_DRAW_INDIRECT);
+
+    if (m_params->drawType == DrawType::INDIRECT_COUNT)
+        context.requireDeviceFunctionality("VK_KHR_draw_indirect_count");
+}
+
+void Case::initPrograms(vk::SourceCollections &programCollection) const
+{
+    // The color output of the last pre-rasterization stage is flat, but intermediate interfaces are not.
+    const bool vertIsLast = (m_params->extraStages == ExtraStages::NONE);
+    const bool teseIsLast = (m_params->extraStages == ExtraStages::TESS);
+
+    // Vertices of the small triangle created around each pixel center, in pixel units. The triangle contains the
+    // pixel center and does not reach any neighbor pixel center.
+    std::ostringstream triangleDecl;
+    triangleDecl << "const vec2 pixelSize = vec2(" << (2.0f / static_cast<float>(kWidth)) << ", "
+                 << (2.0f / static_cast<float>(kHeight)) << ");\n"
+                 << "const vec2 triangleOffsets[3] = vec2[](vec2(-0.4, -0.4), vec2(1.2, -0.4), vec2(-0.4, 1.2));\n";
+
+    std::ostringstream vert;
+    vert << "#version 460\n"
+         << "layout (location=0) in vec4 inPos; // xy: position, z: expected gl_VertexIndex\n"
+         << "layout (location=0) " << (vertIsLast ? "flat " : "") << "out vec4 outColor;\n"
+         << "void main(void) {\n"
+         << "    gl_Position = vec4(inPos.xy, 0.0, 1.0);\n"
+         << "    gl_PointSize = 1.0;\n"
+         << "    const bool indexOK = (gl_VertexIndex == int(inPos.z));\n"
+         << "    outColor = (indexOK ? vec4(0.0, 0.0, 1.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0));\n"
+         << "}\n";
+    programCollection.glslSources.add("vert") << glu::VertexSource(vert.str());
+
+    if (m_params->hasTess())
+    {
+        std::ostringstream tesc;
+        tesc << "#version 460\n"
+             << "layout (vertices=1) out;\n"
+             << "layout (location=0) in vec4 inColor[];\n"
+             << "layout (location=0) out vec4 outColor[];\n"
+             << "void main(void) {\n"
+             << "    gl_TessLevelInner[0] = 1.0;\n"
+             << "    gl_TessLevelInner[1] = 1.0;\n"
+             << "    gl_TessLevelOuter[0] = 1.0;\n"
+             << "    gl_TessLevelOuter[1] = 1.0;\n"
+             << "    gl_TessLevelOuter[2] = 1.0;\n"
+             << "    gl_TessLevelOuter[3] = 1.0;\n"
+             << "    gl_out[gl_InvocationID].gl_Position = gl_in[gl_InvocationID].gl_Position;\n"
+             << "    outColor[gl_InvocationID] = inColor[gl_InvocationID];\n"
+             << "}\n";
+        programCollection.glslSources.add("tesc") << glu::TessellationControlSource(tesc.str());
+
+        // With all tessellation levels set to 1, a single triangle is generated with the 3 corners of the domain.
+        std::ostringstream tese;
+        tese << "#version 460\n"
+             << "layout (triangles, equal_spacing, ccw) in;\n"
+             << "layout (location=0) in vec4 inColor[];\n"
+             << "layout (location=0) " << (teseIsLast ? "flat " : "") << "out vec4 outColor;\n"
+             << triangleDecl.str() << "void main(void) {\n"
+             << "    const vec2 offset = gl_TessCoord.x * triangleOffsets[0] + gl_TessCoord.y * triangleOffsets[1] + "
+                "gl_TessCoord.z * triangleOffsets[2];\n"
+             << "    gl_Position = gl_in[0].gl_Position + vec4(offset * pixelSize, 0.0, 0.0);\n"
+             << "    outColor = inColor[0];\n"
+             << "}\n";
+        programCollection.glslSources.add("tese") << glu::TessellationEvaluationSource(tese.str());
+    }
+
+    if (m_params->hasGeom())
+    {
+        // With tessellation, the geometry shader passes triangles through. Without it, it expands points.
+        const bool expandPoints = !m_params->hasTess();
+
+        std::ostringstream geom;
+        geom << "#version 460\n"
+             << "layout (" << (expandPoints ? "points" : "triangles") << ") in;\n"
+             << "layout (triangle_strip, max_vertices=3) out;\n"
+             << "layout (location=0) in vec4 inColor[];\n"
+             << "layout (location=0) flat out vec4 outColor;\n";
+        if (expandPoints)
+            geom << triangleDecl.str();
+        geom << "void main(void) {\n"
+             << "    for (int i = 0; i < 3; ++i) {\n";
+        if (expandPoints)
+        {
+            geom << "        gl_Position = gl_in[0].gl_Position + vec4(triangleOffsets[i] * pixelSize, 0.0, 0.0);\n"
+                 << "        outColor = inColor[0];\n";
+        }
+        else
+        {
+            geom << "        gl_Position = gl_in[i].gl_Position;\n"
+                 << "        outColor = inColor[i];\n";
+        }
+        geom << "        EmitVertex();\n"
+             << "    }\n"
+             << "    EndPrimitive();\n"
+             << "}\n";
+        programCollection.glslSources.add("geom") << glu::GeometrySource(geom.str());
+    }
+
+    std::ostringstream frag;
+    frag << "#version 460\n"
+         << "layout (location=0) flat in vec4 inColor;\n"
+         << "layout (location=0) out vec4 outColor;\n"
+         << "void main(void) {\n"
+         << "    outColor = inColor;\n"
+         << "}\n";
+    programCollection.glslSources.add("frag") << glu::FragmentSource(frag.str());
+}
+
+tcu::TestStatus Instance::iterate(void)
+{
+    const auto ctx = m_context.getContextCommonData();
+    de::Random rng(m_params->getSeed());
+
+    const tcu::IVec3 extent(static_cast<int>(kWidth), static_cast<int>(kHeight), 1);
+    const auto floatExtent = extent.asFloat();
+    const auto extentVk    = vk::makeExtent3D(extent);
+    const auto format      = vk::VK_FORMAT_R8G8B8A8_UNORM;
+    const auto usage       = (vk::VK_IMAGE_USAGE_TRANSFER_SRC_BIT | vk::VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+    const auto imageType   = vk::VK_IMAGE_TYPE_2D;
+
+    vk::ImageWithBuffer colorBuffer(ctx.vkd, ctx.device, ctx.allocator, extentVk, format, usage, imageType);
+
+    // Index chunks: 128 different pseudorandom values in each. Values never repeat inside a chunk, so each chunk selects
+    // 128 different vertices in the 256-vertex region of a draw. Covering the full framebuffer area does not depend on
+    // the chunk contents: it is guaranteed by the way the vertex buffer is built below, placing the vertex selected by
+    // each index over a different pixel.
+    using Chunk = std::vector<uint8_t>;
+    std::vector<std::vector<Chunk>> chunks(kIndexBufferCount, std::vector<Chunk>(kChunksPerBuffer));
+    {
+        std::vector<uint8_t> allValues(kRegionVertices);
+        std::iota(allValues.begin(), allValues.end(), uint8_t{0});
+
+        for (auto &bufferChunks : chunks)
+            for (auto &chunk : bufferChunks)
+            {
+                rng.shuffle(allValues.begin(), allValues.end());
+                chunk.assign(allValues.begin(), allValues.begin() + kIndicesPerDraw);
+            }
+    }
+
+    // Binds and draws.
+    struct DrawInfo
+    {
+        uint32_t drawIndex; // Also selects the covered pixels and the vertex buffer region.
+        uint32_t chunkSlot; // In the bound buffer, at or after the bound slot.
+    };
+
+    struct BindInfo
+    {
+        uint32_t bufferIndex; // Index buffer to bind, out of kIndexBufferCount.
+        uint32_t bindSlot;    // Chunk slot used as the bind offset.
+        bool newCmdBuffer;    // Start a new secondary command buffer before this bind.
+        std::vector<DrawInfo> draws;
+    };
+
+    std::vector<BindInfo> binds;
+    for (uint32_t drawIndex = 0u; drawIndex < kDrawCount;)
+    {
+        const auto remainingDraws = kDrawCount - drawIndex;
+        const auto bufferIndex    = static_cast<uint32_t>(rng.getInt(0, kIndexBufferCount - 1u));
+        const auto bindSlot       = static_cast<uint32_t>(rng.getInt(0, kChunksPerBuffer - 1u));
+        const auto drawCount      = std::min(remainingDraws, static_cast<uint32_t>(rng.getInt(1, kMaxDrawsPerBind)));
+        const bool newCmdBuffer   = (m_params->useSecondaries && (binds.empty() || rng.getInt(0, 3) == 0));
+
+        binds.push_back(BindInfo{bufferIndex, bindSlot, newCmdBuffer, {}});
+        for (uint32_t i = 0u; i < drawCount; ++i)
+        {
+            const auto chunkSlot = static_cast<uint32_t>(rng.getInt(bindSlot, kChunksPerBuffer - 1u));
+            binds.back().draws.push_back(DrawInfo{drawIndex, chunkSlot});
+            ++drawIndex;
+        }
+    }
+
+    // Vertex buffer: one region per draw plus a final region with poison vertices only. Each vertex contains its
+    // position in xy and the expected gl_VertexIndex in z.
+    const auto poisonRegionOffset = kDrawCount * kRegionVertices;
+    const auto totalVertices      = poisonRegionOffset + kRegionVertices;
+    DE_ASSERT(totalVertices <= (1u << 24)); // Expected vertex indices must be exact as floats.
+
+    const auto pixelCenter = [&](uint32_t x, uint32_t y, uint32_t vertexIndex)
+    {
+        const float xCoord = (static_cast<float>(x) + 0.5f) / floatExtent.x() * 2.0f - 1.0f;
+        const float yCoord = (static_cast<float>(y) + 0.5f) / floatExtent.y() * 2.0f - 1.0f;
+        return tcu::Vec4(xCoord, yCoord, static_cast<float>(vertexIndex), 1.0f);
+    };
+
+    // Start with all vertices as poison, then overwrite the ones selected by each draw below. This writes the real
+    // vertices twice, but guarantees every unselected slot is a valid poison vertex.
+    std::vector<tcu::Vec4> vertices(totalVertices);
+    for (uint32_t i = 0u; i < totalVertices; ++i)
+        vertices.at(i) = pixelCenter(i % kWidth, kCoveredHeight, i);
+
+    for (const auto &bind : binds)
+        for (const auto &draw : bind.draws)
+        {
+            const auto &chunk       = chunks.at(bind.bufferIndex).at(draw.chunkSlot);
+            const auto regionOffset = draw.drawIndex * kRegionVertices;
+
+            for (uint32_t i = 0u; i < kIndicesPerDraw; ++i)
+            {
+                const auto pixelIndex    = draw.drawIndex * kIndicesPerDraw + i;
+                const auto vertexIndex   = regionOffset + chunk.at(i);
+                vertices.at(vertexIndex) = pixelCenter(pixelIndex % kWidth, pixelIndex / kWidth, vertexIndex);
+            }
+        }
+
+    // Creates a host-visible buffer with the given contents.
+    using HostBufferPtr       = std::unique_ptr<vk::BufferWithMemory>;
+    const auto makeHostBuffer = [&ctx](const void *data, size_t size, vk::VkBufferUsageFlags bufferUsage)
+    {
+        const auto createInfo = vk::makeBufferCreateInfo(static_cast<vk::VkDeviceSize>(size), bufferUsage);
+        auto buffer =
+            std::make_unique<vk::BufferWithMemory>(ctx.vkd, ctx.device, ctx.allocator, createInfo, vk::HostIntent::W);
+        auto &alloc = buffer->getAllocation();
+        std::memcpy(alloc.getHostPtr(), data, size);
+        vk::flushAlloc(ctx.vkd, ctx.device, alloc);
+        return buffer;
+    };
+
+    const auto vertexBuffer =
+        makeHostBuffer(de::dataOrNull(vertices), de::dataSize(vertices), vk::VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+
+    // Index buffers.
+    std::vector<HostBufferPtr> indexBuffers;
+    indexBuffers.reserve(kIndexBufferCount);
+
+    for (const auto &bufferChunks : chunks)
+    {
+        std::vector<uint8_t> indices;
+        indices.reserve(kChunksPerBuffer * kIndicesPerDraw);
+        for (const auto &chunk : bufferChunks)
+            indices.insert(indices.end(), chunk.begin(), chunk.end());
+
+        indexBuffers.push_back(
+            makeHostBuffer(de::dataOrNull(indices), de::dataSize(indices), vk::VK_BUFFER_USAGE_INDEX_BUFFER_BIT));
+    }
+
+    const auto getFirstIndex = [](const BindInfo &bind, const DrawInfo &draw)
+    { return (draw.chunkSlot - bind.bindSlot) * kIndicesPerDraw; };
+
+    const auto getVertexOffset = [](const DrawInfo &draw)
+    { return static_cast<int32_t>(draw.drawIndex * kRegionVertices); };
+
+    // Indirect commands, one group per bind, and draw counts per bind.
+    const bool isIndirect     = (m_params->drawType != DrawType::DIRECT);
+    const bool isCount        = (m_params->drawType == DrawType::INDIRECT_COUNT);
+    const auto extraCmds      = (isCount ? kPoisonCommands : 0u);
+    const auto indirectStride = DE_SIZEOF32(vk::VkDrawIndexedIndirectCommand);
+
+    std::vector<vk::VkDrawIndexedIndirectCommand> indirectCmds;
+    std::vector<uint32_t> drawCounts;
+    std::vector<vk::VkDeviceSize> indirectOffsets; // Per bind.
+
+    for (const auto &bind : binds)
+    {
+        indirectOffsets.push_back(static_cast<vk::VkDeviceSize>(indirectCmds.size() * indirectStride));
+        drawCounts.push_back(de::sizeU32(bind.draws));
+
+        for (const auto &draw : bind.draws)
+            indirectCmds.push_back(vk::VkDrawIndexedIndirectCommand{kIndicesPerDraw, 1u, getFirstIndex(bind, draw),
+                                                                    getVertexOffset(draw), 0u});
+
+        // Poison commands draw from the poison region using the first indices in the bound chunk.
+        for (uint32_t i = 0u; i < extraCmds; ++i)
+            indirectCmds.push_back(vk::VkDrawIndexedIndirectCommand{kIndicesPerDraw, 1u, 0u,
+                                                                    static_cast<int32_t>(poisonRegionOffset), 0u});
+    }
+
+    HostBufferPtr indirectBuffer;
+    HostBufferPtr countBuffer;
+
+    if (isIndirect)
+        indirectBuffer = makeHostBuffer(de::dataOrNull(indirectCmds), de::dataSize(indirectCmds),
+                                        vk::VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
+
+    if (isCount)
+        countBuffer = makeHostBuffer(de::dataOrNull(drawCounts), de::dataSize(drawCounts),
+                                     vk::VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
+
+    // Render pass, framebuffer and pipeline.
+    const auto renderPass  = vk::makeRenderPass(ctx.vkd, ctx.device, format);
+    const auto framebuffer = vk::makeFramebuffer(ctx.vkd, ctx.device, *renderPass, colorBuffer.getImageView(),
+                                                 extentVk.width, extentVk.height);
+
+    const std::vector<vk::VkViewport> viewports(1u, vk::makeViewport(extent));
+    const std::vector<vk::VkRect2D> scissors(1u, vk::makeRect2D(extent));
+
+    const auto &binaries  = m_context.getBinaryCollection();
+    const auto vertShader = vk::createShaderModule(ctx.vkd, ctx.device, binaries.get("vert"));
+    const auto fragShader = vk::createShaderModule(ctx.vkd, ctx.device, binaries.get("frag"));
+    const bool hasTess    = m_params->hasTess();
+    const bool hasGeom    = m_params->hasGeom();
+    vk::Move<vk::VkShaderModule> tescShader;
+    vk::Move<vk::VkShaderModule> teseShader;
+    vk::Move<vk::VkShaderModule> geomShader;
+
+    if (hasTess)
+    {
+        tescShader = vk::createShaderModule(ctx.vkd, ctx.device, binaries.get("tesc"));
+        teseShader = vk::createShaderModule(ctx.vkd, ctx.device, binaries.get("tese"));
+    }
+
+    if (hasGeom)
+        geomShader = vk::createShaderModule(ctx.vkd, ctx.device, binaries.get("geom"));
+
+    const auto topology       = (hasTess ? vk::VK_PRIMITIVE_TOPOLOGY_PATCH_LIST : vk::VK_PRIMITIVE_TOPOLOGY_POINT_LIST);
+    const auto patchCPs       = (hasTess ? 1u : 0u);
+    const auto pipelineLayout = vk::makePipelineLayout(ctx.vkd, ctx.device);
+    const auto pipeline =
+        vk::makeGraphicsPipeline(ctx.vkd, ctx.device, *pipelineLayout, *vertShader, *tescShader, *teseShader,
+                                 *geomShader, *fragShader, *renderPass, viewports, scissors, topology, 0u, patchCPs);
+
+    // Command recording.
+    const auto cmdPool = vk::makeCommandPool(ctx.vkd, ctx.device, ctx.qfIndex);
+    const auto primaryCmdBuffer =
+        vk::allocateCommandBuffer(ctx.vkd, ctx.device, *cmdPool, vk::VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+    std::vector<vk::Move<vk::VkCommandBuffer>> secondaryCmdBuffers;
+
+    // Binds the pipeline and vertex buffer. Needed once per command buffer containing draws.
+    const auto bindCommonState = [&](vk::VkCommandBuffer cmdBuffer)
+    {
+        const vk::VkDeviceSize vertexBufferOffset = 0ull;
+        ctx.vkd.cmdBindPipeline(cmdBuffer, vk::VK_PIPELINE_BIND_POINT_GRAPHICS, *pipeline);
+        ctx.vkd.cmdBindVertexBuffers(cmdBuffer, 0u, 1u, &vertexBuffer->get(), &vertexBufferOffset);
+    };
+
+    const auto recordBind = [&](vk::VkCommandBuffer cmdBuffer, size_t bindIdx)
+    {
+        const auto &bind      = binds.at(bindIdx);
+        const auto bindOffset = static_cast<vk::VkDeviceSize>(bind.bindSlot * kIndicesPerDraw);
+
+        ctx.vkd.cmdBindIndexBuffer(cmdBuffer, indexBuffers.at(bind.bufferIndex)->get(), bindOffset,
+                                   vk::VK_INDEX_TYPE_UINT8);
+
+        if (m_params->drawType == DrawType::DIRECT)
+        {
+            for (const auto &draw : bind.draws)
+                ctx.vkd.cmdDrawIndexed(cmdBuffer, kIndicesPerDraw, 1u, getFirstIndex(bind, draw), getVertexOffset(draw),
+                                       0u);
+        }
+        else if (m_params->drawType == DrawType::INDIRECT)
+        {
+            ctx.vkd.cmdDrawIndexedIndirect(cmdBuffer, indirectBuffer->get(), indirectOffsets.at(bindIdx),
+                                           drawCounts.at(bindIdx), indirectStride);
+        }
+        else if (m_params->drawType == DrawType::INDIRECT_COUNT)
+        {
+            const auto countOffset  = static_cast<vk::VkDeviceSize>(bindIdx * sizeof(uint32_t));
+            const auto maxDrawCount = drawCounts.at(bindIdx) + kPoisonCommands;
+            ctx.vkd.cmdDrawIndexedIndirectCount(cmdBuffer, indirectBuffer->get(), indirectOffsets.at(bindIdx),
+                                                countBuffer->get(), countOffset, maxDrawCount, indirectStride);
+        }
+        else
+            DE_ASSERT(false);
+    };
+
+    const auto primary    = *primaryCmdBuffer;
+    const auto clearColor = tcu::Vec4(0.0f, 0.0f, 0.0f, 1.0f);
+
+    // Record all secondary command buffers first, one at a time, and the primary one afterwards. This way, only one
+    // command buffer is being recorded at any given time, which is required in Vulkan SC.
+    if (m_params->useSecondaries)
+    {
+        vk::VkCommandBuffer secondary = VK_NULL_HANDLE;
+        for (size_t bindIdx = 0; bindIdx < binds.size(); ++bindIdx)
+        {
+            if (binds.at(bindIdx).newCmdBuffer)
+            {
+                if (secondary != VK_NULL_HANDLE)
+                    vk::endCommandBuffer(ctx.vkd, secondary);
+
+                secondaryCmdBuffers.push_back(
+                    vk::allocateCommandBuffer(ctx.vkd, ctx.device, *cmdPool, vk::VK_COMMAND_BUFFER_LEVEL_SECONDARY));
+                secondary = *secondaryCmdBuffers.back();
+                vk::beginSecondaryCommandBuffer(ctx.vkd, secondary, *renderPass, *framebuffer);
+                bindCommonState(secondary);
+            }
+            recordBind(secondary, bindIdx);
+        }
+        vk::endCommandBuffer(ctx.vkd, secondary);
+    }
+
+    vk::beginCommandBuffer(ctx.vkd, primary);
+    if (m_params->useSecondaries)
+    {
+        std::vector<vk::VkCommandBuffer> secondaryHandles;
+        secondaryHandles.reserve(secondaryCmdBuffers.size());
+        for (const auto &cmdBuffer : secondaryCmdBuffers)
+            secondaryHandles.push_back(*cmdBuffer);
+
+        vk::beginRenderPass(ctx.vkd, primary, *renderPass, *framebuffer, scissors.front(), clearColor,
+                            vk::VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS);
+        ctx.vkd.cmdExecuteCommands(primary, de::sizeU32(secondaryHandles), de::dataOrNull(secondaryHandles));
+    }
+    else
+    {
+        vk::beginRenderPass(ctx.vkd, primary, *renderPass, *framebuffer, scissors.front(), clearColor);
+        bindCommonState(primary);
+        for (size_t bindIdx = 0; bindIdx < binds.size(); ++bindIdx)
+            recordBind(primary, bindIdx);
+    }
+    vk::endRenderPass(ctx.vkd, primary);
+    vk::copyImageToBuffer(ctx.vkd, primary, colorBuffer.getImage(), colorBuffer.getBuffer(), extent.swizzle(0, 1));
+    vk::endCommandBuffer(ctx.vkd, primary);
+    vk::submitCommandsAndWait(ctx.vkd, ctx.device, ctx.queue, primary);
+
+    auto &log = m_context.getTestContext().getLog();
+    log << tcu::TestLog::Message << "Draws: " << kDrawCount << ", index buffer binds: " << binds.size()
+        << ", secondary command buffers: " << secondaryCmdBuffers.size() << tcu::TestLog::EndMessage;
+
+    // Reference: blue covered area, black poison row.
+    const auto tcuFormat = vk::mapVkFormat(format);
+    tcu::TextureLevel refLevel(tcuFormat, extent.x(), extent.y(), extent.z());
+    tcu::PixelBufferAccess reference = refLevel.getAccess();
+    tcu::clear(reference, clearColor);
+    tcu::clear(tcu::getSubregion(reference, 0, 0, static_cast<int>(kWidth), static_cast<int>(kCoveredHeight)),
+               tcu::Vec4(0.0f, 0.0f, 1.0f, 1.0f));
+
+    vk::invalidateAlloc(ctx.vkd, ctx.device, colorBuffer.getBufferAllocation());
+    tcu::ConstPixelBufferAccess result(tcuFormat, extent, colorBuffer.getBufferAllocation().getHostPtr());
+
+    const tcu::Vec4 threshold(0.0f);
+    if (!tcu::floatThresholdCompare(log, "ColorBuffer", "", reference, result, threshold, tcu::COMPARE_LOG_ON_ERROR))
+        TCU_FAIL("Unexpected contents in color buffer; check log for details --");
+
+    return tcu::TestStatus::pass("Pass");
+}
+
+} // namespace Multi8Bit
+
 } // namespace
 
 DrawIndexedTests::DrawIndexedTests(tcu::TestContext &testCtx, const SharedGroupParams groupParams)
@@ -1882,6 +2461,33 @@ void DrawIndexedTests::init(bool useMaintenance5Ext)
             const auto testName = std::string("update_index_buffer_before_draw_") + indexTypeCase.name;
             const UpdateBeforeDrawParams params{indexTypeCase.indexType};
             addChild(new UpdateBeforeDrawCase(m_testCtx, testName, params));
+        }
+
+        {
+            using namespace Multi8Bit;
+
+            const struct
+            {
+                ExtraStages extraStages;
+                DrawType drawType;
+                const char *name;
+            } multi8BitCases[] = {
+                {ExtraStages::GEOM, DrawType::DIRECT, "geom"},
+                {ExtraStages::TESS, DrawType::DIRECT, "tess"},
+                {ExtraStages::TESS_GEOM, DrawType::DIRECT, "tess_geom"},
+                {ExtraStages::NONE, DrawType::INDIRECT, "indirect"},
+                {ExtraStages::NONE, DrawType::INDIRECT_COUNT, "indirect_count"},
+            };
+
+            for (const auto &multi8BitCase : multi8BitCases)
+                for (const bool useSecondaries : {false, true})
+                {
+                    const auto params = std::make_shared<const Params>(
+                        Params{multi8BitCase.extraStages, multi8BitCase.drawType, useSecondaries});
+                    const auto testName =
+                        std::string("index_8bit_") + multi8BitCase.name + (useSecondaries ? "_secondary" : "");
+                    addChild(new Case(m_testCtx, testName, params));
+                }
         }
     }
 }

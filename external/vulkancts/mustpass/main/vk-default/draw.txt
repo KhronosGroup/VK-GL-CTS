@@ -18571,6 +18571,16 @@ dEQP-VK.draw.renderpass.indexed_draw.draw_instanced_indexed_triangle_strip_with_
 dEQP-VK.draw.renderpass.indexed_draw.draw_instanced_indexed_triangle_strip_with_bind_offset_maintenance_5
 dEQP-VK.draw.renderpass.indexed_draw.draw_instanced_indexed_triangle_strip_with_bind_offset_with_alloc_offset
 dEQP-VK.draw.renderpass.indexed_draw.draw_instanced_indexed_triangle_strip_with_bind_offset_with_alloc_offset_maintenance_5
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_geom
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_geom_secondary
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_indirect
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_indirect_count
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_indirect_count_secondary
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_indirect_secondary
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_tess
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_tess_geom
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_tess_geom_secondary
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_tess_secondary
 dEQP-VK.draw.renderpass.indexed_draw.multibind_8bit_case_0
 dEQP-VK.draw.renderpass.indexed_draw.multibind_8bit_case_0_sorted
 dEQP-VK.draw.renderpass.indexed_draw.multibind_8bit_case_1

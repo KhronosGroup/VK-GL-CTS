@@ -1082,6 +1082,16 @@ dEQP-VK.draw.renderpass.implicit_sample_shading.minSampleShadingValue_quarter_sa
 dEQP-VK.draw.renderpass.implicit_sample_shading.minSampleShadingValue_zero_sample_decoration_dynamic_use
 dEQP-VK.draw.renderpass.implicit_sample_shading.minSampleShadingValue_zero_sample_id_static_use
 dEQP-VK.draw.renderpass.implicit_sample_shading.minSampleShadingValue_zero_sample_position_static_use
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_geom
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_geom_secondary
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_indirect
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_indirect_count
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_indirect_count_secondary
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_indirect_secondary
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_tess
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_tess_geom
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_tess_geom_secondary
+dEQP-VK.draw.renderpass.indexed_draw.index_8bit_tess_secondary
 dEQP-VK.draw.renderpass.indexed_draw.multibind_8bit_case_0
 dEQP-VK.draw.renderpass.indexed_draw.multibind_8bit_case_0_sorted
 dEQP-VK.draw.renderpass.indexed_draw.multibind_8bit_case_1
