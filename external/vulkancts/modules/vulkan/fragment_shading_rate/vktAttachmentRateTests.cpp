@@ -31,34 +31,27 @@
 #include "vkTypeUtil.hpp"
 #include "vkObjUtil.hpp"
 #include "vkImageUtil.hpp"
-#include "vkQueryUtil.hpp"
-#include "vkPlatform.hpp"
 #include "vkBuilderUtil.hpp"
 
-#include "vktTestGroupUtil.hpp"
 #include "vktTestCase.hpp"
 #include "vktCustomInstancesDevices.hpp"
 
 #include "deDefs.h"
-#include "deMath.h"
 #include "deSharedPtr.hpp"
-#include "deString.h"
-#include "deSTLUtil.hpp"
 
 #include "tcuTestCase.hpp"
 #include "tcuTestLog.hpp"
 #include "tcuTextureUtil.hpp"
 #include "tcuStringTemplate.hpp"
 
+#include <optional>
 #include <string>
 #include <vector>
 #include <limits>
 #include <map>
 #include <cstring>
 
-namespace vkt
-{
-namespace FragmentShadingRate
+namespace vkt::FragmentShadingRate
 {
 namespace
 {
@@ -162,6 +155,28 @@ VkImageAspectFlags getFormatAspectFlags(const VkFormat format)
 uint32_t calculateRate(uint32_t rateWidth, uint32_t rateHeight)
 {
     return (deCtz32(rateWidth) << 2u) | deCtz32(rateHeight);
+}
+
+std::pair<std::optional<uint32_t>, std::optional<uint32_t>> findGraphicsAndTransferQueueFamilies(
+    const InstanceInterface &vki, VkPhysicalDevice pd)
+{
+    std::optional<uint32_t> graphicsQueueFamily;
+    std::optional<uint32_t> transferQueueFamily;
+
+    auto queueFamilyProperties = getPhysicalDeviceQueueFamilyProperties(vki, pd);
+    for (uint32_t queueNdx = 0; queueNdx < queueFamilyProperties.size(); queueNdx++)
+    {
+        VkQueueFlags queueFlags = queueFamilyProperties[queueNdx].queueFlags;
+        if (!graphicsQueueFamily.has_value() && (queueFlags & VK_QUEUE_GRAPHICS_BIT))
+            graphicsQueueFamily = queueNdx;
+        else if (queueFlags & VK_QUEUE_TRANSFER_BIT)
+        {
+            if (!graphicsQueueFamily.has_value() || (queueNdx != *graphicsQueueFamily))
+                transferQueueFamily = queueNdx;
+        }
+    }
+
+    return {graphicsQueueFamily, transferQueueFamily};
 }
 
 class AttachmentRateInstance : public TestInstance
@@ -1668,31 +1683,17 @@ bool AttachmentRateInstance::runCopyModeOnTransferQueue(void)
     // the shading rate image on separate transfer queue and then use copied
     // image to draw a basic triangle and do basic checks
 
-    const InstanceInterface &vki      = m_instance.getDriver();
-    VkPhysicalDevice pd               = m_instance.getPhysicalDevice();
-    uint32_t transferQueueFamilyIndex = std::numeric_limits<uint32_t>::max();
-    uint32_t graphicsQueueFamilyIndex = std::numeric_limits<uint32_t>::max();
+    const InstanceInterface &vki = m_instance.getDriver();
+    VkPhysicalDevice pd          = m_instance.getPhysicalDevice();
     VkMemoryBarrier memoryBarrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER, nullptr, 0u, 0u};
-    std::vector<VkQueueFamilyProperties> queueFamilyProperties = getPhysicalDeviceQueueFamilyProperties(vki, pd);
 
-    // find graphics and transfer queue families
-    for (uint32_t queueNdx = 0; queueNdx < queueFamilyProperties.size(); queueNdx++)
-    {
-        VkQueueFlags queueFlags = queueFamilyProperties[queueNdx].queueFlags;
-        if ((graphicsQueueFamilyIndex == std::numeric_limits<uint32_t>::max()) && (queueFlags & VK_QUEUE_GRAPHICS_BIT))
-            graphicsQueueFamilyIndex = queueNdx;
-        else if ((queueNdx != graphicsQueueFamilyIndex) && (queueFlags & VK_QUEUE_TRANSFER_BIT))
-            transferQueueFamilyIndex = queueNdx;
-    }
-    if (transferQueueFamilyIndex == std::numeric_limits<uint32_t>::max())
-        TCU_THROW(NotSupportedError, "No separate transfer queue");
+    const auto [graphicsQueueFamily, transferQueueFamily] = findGraphicsAndTransferQueueFamilies(vki, pd);
+    DE_ASSERT(graphicsQueueFamily.has_value() && transferQueueFamily.has_value());
 
-    if (graphicsQueueFamilyIndex == std::numeric_limits<uint32_t>::max())
-        TCU_THROW(NotSupportedError, "No separate graphics queue");
     // using queueFamilies vector to determine if sr image uses exclusiv or concurrent sharing
     std::vector<uint32_t> queueFamilies;
     if (m_params->mode == TM_SETUP_RATE_WITH_COPYING_FROM_CONCURENT_IMAGE_USING_TRANSFER_QUEUE)
-        queueFamilies = {graphicsQueueFamilyIndex, transferQueueFamilyIndex};
+        queueFamilies = {*graphicsQueueFamily, *transferQueueFamily};
 
     // create custom device
     {
@@ -1703,11 +1704,11 @@ bool AttachmentRateInstance::runCopyModeOnTransferQueue(void)
                 VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, // VkStructureType sType;
                 nullptr,                                    // const void* pNext;
                 (VkDeviceQueueCreateFlags)0u,               // VkDeviceQueueCreateFlags flags;
-                transferQueueFamilyIndex,                   // uint32_t queueFamilyIndex;
+                *transferQueueFamily,                       // uint32_t queueFamilyIndex;
                 1u,                                         // uint32_t queueCount;
                 &queuePriorities                            // const float* pQueuePriorities;
             });
-        queueInfo[1].queueFamilyIndex = graphicsQueueFamilyIndex;
+        queueInfo[1].queueFamilyIndex = *graphicsQueueFamily;
 
         VkPhysicalDeviceFeatures deviceFeatures;
         vki.getPhysicalDeviceFeatures(pd, &deviceFeatures);
@@ -1763,17 +1764,17 @@ bool AttachmentRateInstance::runCopyModeOnTransferQueue(void)
     Allocator *allocator      = &m_device.getAllocator();
 
     VkQueue transferQueue;
-    vk.getDeviceQueue(device, transferQueueFamilyIndex, 0u, &transferQueue);
+    vk.getDeviceQueue(device, *transferQueueFamily, 0u, &transferQueue);
     VkQueue graphicsQueue;
-    vk.getDeviceQueue(device, graphicsQueueFamilyIndex, 0u, &graphicsQueue);
+    vk.getDeviceQueue(device, *graphicsQueueFamily, 0u, &graphicsQueue);
 
     // create transfer and graphics command buffers
     Move<VkCommandPool> transferCmdPool =
-        createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, transferQueueFamilyIndex);
+        createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, *transferQueueFamily);
     Move<VkCommandBuffer> transferCmdBuffer =
         allocateCommandBuffer(vk, device, *transferCmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY);
     Move<VkCommandPool> graphicsCmdPool =
-        createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, graphicsQueueFamilyIndex);
+        createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, *graphicsQueueFamily);
     Move<VkCommandBuffer> graphicsCmdBuffer =
         allocateCommandBuffer(vk, device, *graphicsCmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY);
 
@@ -1885,8 +1886,8 @@ bool AttachmentRateInstance::runCopyModeOnTransferQueue(void)
                                        VK_IMAGE_LAYOUT_GENERAL, **m_srImage[0], m_defaultImageSubresourceRange);
             if (m_params->mode == TM_SETUP_RATE_WITH_COPYING_FROM_EXCLUSIVE_IMAGE_USING_TRANSFER_QUEUE)
             {
-                srImageBarrierOwnershipTransfer.srcQueueFamilyIndex = transferQueueFamilyIndex;
-                srImageBarrierOwnershipTransfer.dstQueueFamilyIndex = graphicsQueueFamilyIndex;
+                srImageBarrierOwnershipTransfer.srcQueueFamilyIndex = *transferQueueFamily;
+                srImageBarrierOwnershipTransfer.dstQueueFamilyIndex = *graphicsQueueFamily;
             }
             vk.cmdPipelineBarrier(*transferCmdBuffer, srcStageMask, dstStageMask, 0, 0, nullptr, 0, nullptr, 1,
                                   &srImageBarrierOwnershipTransfer);
@@ -2368,14 +2369,24 @@ void AttachmentRateTestCase::checkSupport(Context &context) const
     if (m_params->mode == TM_MAINTENANCE_5)
         context.requireDeviceFunctionality("VK_KHR_maintenance5");
 
+    bool useTransferQueue = (m_params->mode == TM_SETUP_RATE_WITH_COPYING_FROM_EXCLUSIVE_IMAGE_USING_TRANSFER_QUEUE) ||
+                            (m_params->mode == TM_SETUP_RATE_WITH_COPYING_FROM_CONCURENT_IMAGE_USING_TRANSFER_QUEUE);
+    if (useTransferQueue)
+    {
+        const auto [graphicsQueueFamily, transferQueueFamily] = findGraphicsAndTransferQueueFamilies(vk, pd);
+        if (!transferQueueFamily.has_value())
+            TCU_THROW(NotSupportedError, "No separate transfer queue");
+
+        if (!graphicsQueueFamily.has_value())
+            TCU_THROW(NotSupportedError, "No separate graphics queue");
+    }
+
     VkFormatFeatureFlags requiredFeatures = 0;
     if (m_params->mode == TM_SETUP_RATE_WITH_ATOMICS_IN_COMPUTE_SHADER)
         requiredFeatures =
             VK_FORMAT_FEATURE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR | VK_FORMAT_FEATURE_STORAGE_IMAGE_ATOMIC_BIT;
     else if ((m_params->mode == TM_SETUP_RATE_WITH_COPYING_FROM_OTHER_IMAGE) ||
-             (m_params->mode == TM_SETUP_RATE_WITH_COPYING_FROM_EXCLUSIVE_IMAGE_USING_TRANSFER_QUEUE) ||
-             (m_params->mode == TM_SETUP_RATE_WITH_COPYING_FROM_CONCURENT_IMAGE_USING_TRANSFER_QUEUE) ||
-             (m_params->mode == TM_SETUP_RATE_WITH_LINEAR_TILED_IMAGE))
+             (m_params->mode == TM_SETUP_RATE_WITH_LINEAR_TILED_IMAGE) || useTransferQueue)
         requiredFeatures = VK_FORMAT_FEATURE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR;
     else if (m_params->mode == TM_SETUP_RATE_WITH_FRAGMENT_SHADER)
         requiredFeatures =
@@ -2731,5 +2742,4 @@ void createAttachmentRateTests(tcu::TestContext &testCtx, tcu::TestCaseGroup *pa
     parentGroup->addChild(mainGroup.release());
 }
 
-} // namespace FragmentShadingRate
-} // namespace vkt
+} // namespace vkt::FragmentShadingRate

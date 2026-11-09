@@ -44,9 +44,7 @@
 #include "deMath.h"
 #include <cstring>
 
-namespace vkt
-{
-namespace RayTracing
+namespace vkt::RayTracing
 {
 namespace
 {
@@ -190,11 +188,10 @@ class RayTracingBuiltinLaunchTestInstance : public TestInstance
 {
 public:
     RayTracingBuiltinLaunchTestInstance(Context &context, const CaseDef &data);
-    ~RayTracingBuiltinLaunchTestInstance(void);
+    ~RayTracingBuiltinLaunchTestInstance(void) = default;
     tcu::TestStatus iterate(void);
 
 protected:
-    void checkSupportInInstance(void) const;
     Move<VkPipeline> makePipeline(de::MovePtr<RayTracingPipeline> &rayTracingPipeline, VkPipelineLayout pipelineLayout,
                                   const VkSpecializationInfo *specializationInfo);
     std::vector<int32_t> expectedIntValuesBuffer(void);
@@ -280,15 +277,11 @@ RayTracingBuiltinLaunchTestInstance::RayTracingBuiltinLaunchTestInstance(Context
     m_shaderGroupCount = group;
 }
 
-RayTracingBuiltinLaunchTestInstance::~RayTracingBuiltinLaunchTestInstance(void)
-{
-}
-
 class RayTracingTestCase : public TestCase
 {
 public:
     RayTracingTestCase(tcu::TestContext &context, const char *name, const CaseDef data);
-    ~RayTracingTestCase(void);
+    ~RayTracingTestCase(void) = default;
 
     virtual void initPrograms(SourceCollections &programCollection) const;
     virtual TestInstance *createInstance(Context &context) const;
@@ -305,10 +298,6 @@ private:
 RayTracingTestCase::RayTracingTestCase(tcu::TestContext &context, const char *name, const CaseDef data)
     : vkt::TestCase(context, name)
     , m_data(data)
-{
-}
-
-RayTracingTestCase::~RayTracingTestCase(void)
 {
 }
 
@@ -341,6 +330,47 @@ void RayTracingTestCase::checkSupport(Context &context) const
 
     if (m_data.useMaintenance5)
         context.requireDeviceFunctionality("VK_KHR_maintenance5");
+
+    const InstanceInterface &vki                     = context.getInstanceInterface();
+    const VkPhysicalDevice physicalDevice            = context.getPhysicalDevice();
+    const vk::VkPhysicalDeviceProperties &properties = context.getDeviceProperties();
+    const uint32_t requiredAllocations =
+        8u + TopLevelAccelerationStructure::getRequiredAllocationCount() +
+        m_data.instancesGroupCount * BottomLevelAccelerationStructure::getRequiredAllocationCount();
+    const de::MovePtr<RayTracingProperties> rayTracingProperties = makeRayTracingProperties(vki, physicalDevice);
+
+    VkImageUsageFlags usage =
+        VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+
+    VkImageFormatProperties fProperties;
+    VkResult result = vki.getPhysicalDeviceImageFormatProperties(physicalDevice, m_data.format, VK_IMAGE_TYPE_3D,
+                                                                 VK_IMAGE_TILING_OPTIMAL, usage, 0, &fProperties);
+    if (result == VK_ERROR_FORMAT_NOT_SUPPORTED)
+    {
+        std::ostringstream msg;
+
+        msg << "Format " << m_data.format << " not supported for usage flags 0x" << std::hex << usage;
+
+        TCU_THROW(NotSupportedError, msg.str());
+    }
+
+    if (fProperties.maxExtent.width < m_data.width || fProperties.maxExtent.height < m_data.height ||
+        fProperties.maxExtent.depth < m_data.depth)
+        TCU_THROW(NotSupportedError, "Image size is too large for this format");
+
+    VK_CHECK(result);
+
+    if (rayTracingProperties->getMaxPrimitiveCount() < 2 * m_data.squaresGroupCount)
+        TCU_THROW(NotSupportedError, "Triangles required more than supported");
+
+    if (rayTracingProperties->getMaxGeometryCount() < m_data.geometriesGroupCount)
+        TCU_THROW(NotSupportedError, "Geometries required more than supported");
+
+    if (rayTracingProperties->getMaxInstanceCount() < m_data.instancesGroupCount)
+        TCU_THROW(NotSupportedError, "Instances required more than supported");
+
+    if (properties.limits.maxMemoryAllocationCount < requiredAllocations)
+        TCU_THROW(NotSupportedError, "Test requires more allocations allowed");
 }
 
 const std::string RayTracingTestCase::getIntersectionPassthrough(void)
@@ -1931,58 +1961,6 @@ de::MovePtr<BufferWithMemory> RayTracingBuiltinLaunchTestInstance::runTest(void)
     return buffer;
 }
 
-void checkFormatSupported(Context &context, VkFormat format, VkImageUsageFlags usage, const VkExtent3D &extent)
-{
-    VkResult result;
-    VkImageFormatProperties properties;
-
-    result = context.getInstanceInterface().getPhysicalDeviceImageFormatProperties(
-        context.getPhysicalDevice(), format, VK_IMAGE_TYPE_3D, VK_IMAGE_TILING_OPTIMAL, usage, 0, &properties);
-
-    if (result == VK_ERROR_FORMAT_NOT_SUPPORTED)
-    {
-        std::ostringstream msg;
-
-        msg << "Format " << format << " not supported for usage flags 0x" << std::hex << usage;
-
-        TCU_THROW(NotSupportedError, msg.str());
-    }
-
-    if (properties.maxExtent.width < extent.width || properties.maxExtent.height < extent.height ||
-        properties.maxExtent.depth < extent.depth)
-        TCU_THROW(NotSupportedError, "Image size is too large for this format");
-
-    VK_CHECK(result);
-}
-
-void RayTracingBuiltinLaunchTestInstance::checkSupportInInstance(void) const
-{
-    const InstanceInterface &vki                     = m_context.getInstanceInterface();
-    const VkPhysicalDevice physicalDevice            = m_context.getPhysicalDevice();
-    const vk::VkPhysicalDeviceProperties &properties = m_context.getDeviceProperties();
-    const uint32_t requiredAllocations =
-        8u + TopLevelAccelerationStructure::getRequiredAllocationCount() +
-        m_data.instancesGroupCount * BottomLevelAccelerationStructure::getRequiredAllocationCount();
-    const de::MovePtr<RayTracingProperties> rayTracingProperties = makeRayTracingProperties(vki, physicalDevice);
-    const VkExtent3D extent = makeExtent3D(m_data.width, m_data.height, m_data.depth);
-
-    checkFormatSupported(m_context, m_data.format,
-                         VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-                         extent);
-
-    if (rayTracingProperties->getMaxPrimitiveCount() < 2 * m_data.squaresGroupCount)
-        TCU_THROW(NotSupportedError, "Triangles required more than supported");
-
-    if (rayTracingProperties->getMaxGeometryCount() < m_data.geometriesGroupCount)
-        TCU_THROW(NotSupportedError, "Geometries required more than supported");
-
-    if (rayTracingProperties->getMaxInstanceCount() < m_data.instancesGroupCount)
-        TCU_THROW(NotSupportedError, "Instances required more than supported");
-
-    if (properties.limits.maxMemoryAllocationCount < requiredAllocations)
-        TCU_THROW(NotSupportedError, "Test requires more allocations allowed");
-}
-
 std::vector<int32_t> RayTracingBuiltinLaunchTestInstance::expectedIntValuesBuffer(void)
 {
     uint32_t pos = 0;
@@ -2610,8 +2588,6 @@ bool RayTracingBuiltinLaunchTestInstance::validateMatrixBuffer(de::MovePtr<Buffe
 
 tcu::TestStatus RayTracingBuiltinLaunchTestInstance::iterate(void)
 {
-    checkSupportInInstance();
-
     de::MovePtr<BufferWithMemory> buffer = runTest();
     const bool ok                        = m_data.fixedPointMatrixOutput ? validateMatrixBuffer(buffer) :
                                            m_data.fixedPointVectorOutput ? validateVectorBuffer(buffer) :
@@ -4206,16 +4182,13 @@ void createLaunchTests(tcu::TestContext &testCtx, tcu::TestCaseGroup *builtinGro
 
     de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, de::toLower(name).c_str()));
 
-    for (size_t stageNdx = 0; stageNdx < DE_LENGTH_OF_ARRAY(stages); ++stageNdx)
+    for (auto &[stageName, stage] : stages)
     {
-        if ((shaderStageFlags & stages[stageNdx].stage) == 0)
+        if ((shaderStageFlags & stage) == 0)
             continue;
 
-        for (size_t sizeNdx = 0; sizeNdx < DE_LENGTH_OF_ARRAY(sizes); ++sizeNdx)
+        for (auto &[width, height, depth] : sizes)
         {
-            const uint32_t width                = sizes[sizeNdx].width;
-            const uint32_t height               = sizes[sizeNdx].height;
-            const uint32_t depth                = sizes[sizeNdx].depth;
             const bool plain                    = isPlain(width, height, depth);
             const uint32_t k                    = (plain ? 1 : 6);
             const uint32_t largestGroup         = k * width * height * depth;
@@ -4223,33 +4196,33 @@ void createLaunchTests(tcu::TestContext &testCtx, tcu::TestCaseGroup *builtinGro
             const uint32_t geometriesGroupCount = 1;
             const uint32_t instancesGroupCount  = 1;
             const CaseDef caseDef               = {
-                id,                     //  TestId id;
-                name,                   //  const char* name;
-                width,                  //  uint32_t width;
-                height,                 //  uint32_t height;
-                depth,                  //  uint32_t depth;
-                depth,                  //  uint32_t raysDepth;
-                VK_FORMAT_R32_SINT,     //  VkFormat format;
-                false,                  //  bool fixedPointScalarOutput;
-                false,                  //  bool fixedPointVectorOutput;
-                false,                  //  bool fixedPointMatrixOutput;
-                GEOM_TYPE_TRIANGLES,    //  GeomType geomType;
-                squaresGroupCount,      //  uint32_t squaresGroupCount;
-                geometriesGroupCount,   //  uint32_t geometriesGroupCount;
-                instancesGroupCount,    //  uint32_t instancesGroupCount;
-                stages[stageNdx].stage, //  VkShaderStageFlagBits stage;
-                false,                  //  bool skipTriangles;
-                false,                  //  bool skipAABSs;
-                false,                  //  bool opaque;
-                false,                  //  bool frontFace;
-                0u,                     //  VkPipelineCreateFlags pipelineCreateFlags;
-                false,                  // bool useSpecConstants;
-                false,                  // bool skipClosestHit;
-                false,                  //  bool useMaintenance5;
+                id,                   //  TestId id;
+                name,                 //  const char* name;
+                width,                //  uint32_t width;
+                height,               //  uint32_t height;
+                depth,                //  uint32_t depth;
+                depth,                //  uint32_t raysDepth;
+                VK_FORMAT_R32_SINT,   //  VkFormat format;
+                false,                //  bool fixedPointScalarOutput;
+                false,                //  bool fixedPointVectorOutput;
+                false,                //  bool fixedPointMatrixOutput;
+                GEOM_TYPE_TRIANGLES,  //  GeomType geomType;
+                squaresGroupCount,    //  uint32_t squaresGroupCount;
+                geometriesGroupCount, //  uint32_t geometriesGroupCount;
+                instancesGroupCount,  //  uint32_t instancesGroupCount;
+                stage,                //  VkShaderStageFlagBits stage;
+                false,                //  bool skipTriangles;
+                false,                //  bool skipAABSs;
+                false,                //  bool opaque;
+                false,                //  bool frontFace;
+                0u,                   //  VkPipelineCreateFlags pipelineCreateFlags;
+                false,                // bool useSpecConstants;
+                false,                // bool skipClosestHit;
+                false,                //  bool useMaintenance5;
             };
             const std::string suffix =
                 de::toString(caseDef.width) + '_' + de::toString(caseDef.height) + '_' + de::toString(caseDef.depth);
-            const std::string testName = string(stages[stageNdx].name) + '_' + suffix;
+            const std::string testName = string(stageName) + '_' + suffix;
 
             group->addChild(new RayTracingTestCase(testCtx, testName.c_str(), caseDef));
         }
@@ -4280,16 +4253,13 @@ void createScalarTests(tcu::TestContext &testCtx, tcu::TestCaseGroup *builtinGro
 
     de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, de::toLower(name).c_str()));
 
-    for (size_t geomTypesNdx = 0; geomTypesNdx < DE_LENGTH_OF_ARRAY(geomTypes); ++geomTypesNdx)
-        for (size_t stageNdx = 0; stageNdx < DE_LENGTH_OF_ARRAY(stages); ++stageNdx)
+    for (auto &[geomTypeName, geomType] : geomTypes)
+        for (auto &[stageName, stage] : stages)
         {
-            const GeomType geomType = geomTypes[geomTypesNdx].geomType;
-
-            if ((shaderStageFlags & stages[stageNdx].stage) == 0)
+            if ((shaderStageFlags & stage) == 0)
                 continue;
 
-            if (stages[stageNdx].stage == VK_SHADER_STAGE_INTERSECTION_BIT_KHR &&
-                geomTypes[geomTypesNdx].geomType == GEOM_TYPE_TRIANGLES)
+            if (stage == VK_SHADER_STAGE_INTERSECTION_BIT_KHR && geomType == GEOM_TYPE_TRIANGLES)
                 continue;
 
             bool testAdded           = false;
@@ -4319,7 +4289,7 @@ void createScalarTests(tcu::TestContext &testCtx, tcu::TestCaseGroup *builtinGro
                     squaresGroupCount,      //  uint32_t squaresGroupCount;
                     geometriesGroupCount,   //  uint32_t geometriesGroupCount;
                     instancesGroupCount,    //  uint32_t instancesGroupCount;
-                    stages[stageNdx].stage, //  VkShaderStageFlagBits stage;
+                    stage,                  //  VkShaderStageFlagBits stage;
                     false,                  //  bool skipTriangles;
                     false,                  //  bool skipAABSs;
                     false,                  //  bool opaque;
@@ -4330,8 +4300,7 @@ void createScalarTests(tcu::TestContext &testCtx, tcu::TestCaseGroup *builtinGro
                     false,                  //  bool useMaintenance5;
                 };
                 const std::string suffix   = '_' + de::toString(caseDef.width) + '_' + de::toString(caseDef.height);
-                const std::string testName = string(stages[stageNdx].name) + '_' + geomTypes[geomTypesNdx].name +
-                                             (specializedTest ? "" : suffix);
+                const std::string testName = string(stageName) + '_' + geomTypeName + (specializedTest ? "" : suffix);
 
                 if (specializedTest)
                 {
@@ -4555,16 +4524,13 @@ void createMultiOutputTests(tcu::TestContext &testCtx, tcu::TestCaseGroup *built
 
     DE_ASSERT(imageDepth != 0);
 
-    for (size_t geomTypesNdx = 0; geomTypesNdx < DE_LENGTH_OF_ARRAY(geomTypes); ++geomTypesNdx)
-        for (size_t stageNdx = 0; stageNdx < DE_LENGTH_OF_ARRAY(stages); ++stageNdx)
+    for (auto &[geomTypeName, geomType] : geomTypes)
+        for (auto &[stageName, stage] : stages)
         {
-            const GeomType geomType = geomTypes[geomTypesNdx].geomType;
-
-            if ((shaderStageFlags & stages[stageNdx].stage) == 0)
+            if ((shaderStageFlags & stage) == 0)
                 continue;
 
-            if (stages[stageNdx].stage == VK_SHADER_STAGE_INTERSECTION_BIT_KHR &&
-                geomTypes[geomTypesNdx].geomType == GEOM_TYPE_TRIANGLES)
+            if (stage == VK_SHADER_STAGE_INTERSECTION_BIT_KHR && geomType == GEOM_TYPE_TRIANGLES)
                 continue;
 
             const uint32_t width                = 4;
@@ -4588,7 +4554,7 @@ void createMultiOutputTests(tcu::TestContext &testCtx, tcu::TestCaseGroup *built
                 squaresGroupCount,      //  uint32_t squaresGroupCount;
                 geometriesGroupCount,   //  uint32_t geometriesGroupCount;
                 instancesGroupCount,    //  uint32_t instancesGroupCount;
-                stages[stageNdx].stage, //  VkShaderStageFlagBits stage;
+                stage,                  //  VkShaderStageFlagBits stage;
                 false,                  //  bool rayFlagSkipTriangles;
                 false,                  //  bool rayFlagSkipAABSs;
                 false,                  //  bool opaque;
@@ -4598,7 +4564,7 @@ void createMultiOutputTests(tcu::TestContext &testCtx, tcu::TestCaseGroup *built
                 false,                  // bool skipClosestHit;
                 false,                  // bool useMaintenance5;
             };
-            const std::string testName = string(stages[stageNdx].name) + '_' + geomTypes[geomTypesNdx].name;
+            const std::string testName = string(stageName) + '_' + geomTypeName;
 
             group->addChild(new RayTracingTestCase(testCtx, testName.c_str(), caseDef));
         }
@@ -4645,11 +4611,11 @@ void createIndirectTestCases(tcu::TestContext &testCtx, tcu::TestCaseGroup *indi
 
     de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, name));
 
-    for (size_t typeNdx = 0; typeNdx < DE_LENGTH_OF_ARRAY(types); ++typeNdx)
+    for (auto &[stage, typeName] : types)
     {
         CaseDef params = caseDef;
-        params.stage   = types[typeNdx].stage;
-        group->addChild(new RayTracingIndirectTestCase(testCtx, types[typeNdx].name, params));
+        params.stage   = stage;
+        group->addChild(new RayTracingIndirectTestCase(testCtx, typeName, params));
     }
     indirectGroup->addChild(group.release());
 }
@@ -4705,17 +4671,17 @@ void createIndirectFlagsTestCases(tcu::TestContext &testCtx, tcu::TestCaseGroup 
 
     de::MovePtr<tcu::TestCaseGroup> testGroup(new tcu::TestCaseGroup(testCtx, name));
 
-    for (size_t typeNdx = 0; typeNdx < DE_LENGTH_OF_ARRAY(types); ++typeNdx)
+    for (auto &[stage, typeName] : types)
     {
         CaseDef params = caseDef;
-        params.stage   = types[typeNdx].stage;
-        de::MovePtr<tcu::TestCaseGroup> typeGroup(new tcu::TestCaseGroup(testCtx, types[typeNdx].name));
+        params.stage   = stage;
+        de::MovePtr<tcu::TestCaseGroup> typeGroup(new tcu::TestCaseGroup(testCtx, typeName));
 
-        for (size_t flagsNdx = 0; flagsNdx < DE_LENGTH_OF_ARRAY(flags); ++flagsNdx)
+        for (auto &flag : flags)
         {
-            params.opaque         = flags[flagsNdx].opaque;
-            params.skipClosestHit = flags[flagsNdx].skipClosestHit;
-            typeGroup->addChild(new RayTracingIndirectTestCase(testCtx, flags[flagsNdx].name, params));
+            params.opaque         = flag.opaque;
+            params.skipClosestHit = flag.skipClosestHit;
+            typeGroup->addChild(new RayTracingIndirectTestCase(testCtx, flag.name, params));
         }
         testGroup->addChild(typeGroup.release());
     }
@@ -4743,9 +4709,9 @@ void createIndirectTests(tcu::TestContext &testCtx, tcu::TestCaseGroup *builtinG
     // Test builtins using indirect trace rays
     de::MovePtr<tcu::TestCaseGroup> indirectGroup(new tcu::TestCaseGroup(testCtx, "indirect"));
 
-    for (size_t testNdx = 0; testNdx < DE_LENGTH_OF_ARRAY(tests); ++testNdx)
+    for (auto &test : tests)
     {
-        tests[testNdx].createTestsFunc(testCtx, indirectGroup.get(), tests[testNdx].id, tests[testNdx].name);
+        test.createTestsFunc(testCtx, indirectGroup.get(), test.id, test.name);
     }
     builtinGroup->addChild(indirectGroup.release());
 }
@@ -4794,15 +4760,12 @@ tcu::TestCaseGroup *createBuiltinTests(tcu::TestContext &testCtx)
     // Ray tracing shader builtin tests
     de::MovePtr<tcu::TestCaseGroup> builtinGroup(new tcu::TestCaseGroup(testCtx, "builtin"));
 
-    for (size_t testNdx = 0; testNdx < DE_LENGTH_OF_ARRAY(tests); ++testNdx)
+    for (auto &test : tests)
     {
-        tests[testNdx].createBuiltinTestsFunc(testCtx, builtinGroup.get(), tests[testNdx].id, tests[testNdx].name,
-                                              tests[testNdx].stages);
+        test.createBuiltinTestsFunc(testCtx, builtinGroup.get(), test.id, test.name, test.stages);
     }
 
-    {
-        createIndirectTests(testCtx, builtinGroup.get());
-    }
+    createIndirectTests(testCtx, builtinGroup.get());
 
     return builtinGroup.release();
 }
@@ -4824,42 +4787,41 @@ tcu::TestCaseGroup *createSpecConstantTests(tcu::TestContext &testCtx)
     const uint32_t geometriesGroupCount = 1;
     const uint32_t instancesGroupCount  = 1;
 
-    for (int stageNdx = 0; stageNdx < DE_LENGTH_OF_ARRAY(stages); ++stageNdx)
+    for (auto &[name, stage] : stages)
     {
-        if ((stageFlags & stages[stageNdx].stage) == 0)
+        if ((stageFlags & stage) == 0)
             continue;
 
         const CaseDef caseDef = {
-            TEST_ID_LAUNCH_ID_EXT,  //  TestId id;
-            "LaunchIDEXT",          //  const char* name;
-            width,                  //  uint32_t width;
-            height,                 //  uint32_t height;
-            depth,                  //  uint32_t depth;
-            depth,                  //  uint32_t raysDepth;
-            VK_FORMAT_R32_SINT,     //  VkFormat format;
-            false,                  //  bool fixedPointScalarOutput;
-            false,                  //  bool fixedPointVectorOutput;
-            false,                  //  bool fixedPointMatrixOutput;
-            GEOM_TYPE_TRIANGLES,    //  GeomType geomType;
-            squaresGroupCount,      //  uint32_t squaresGroupCount;
-            geometriesGroupCount,   //  uint32_t geometriesGroupCount;
-            instancesGroupCount,    //  uint32_t instancesGroupCount;
-            stages[stageNdx].stage, //  VkShaderStageFlagBits stage;
-            false,                  //  bool skipTriangles;
-            false,                  //  bool skipAABSs;
-            false,                  //  bool opaque;
-            false,                  //  bool frontFace;
-            0u,                     //  VkPipelineCreateFlags pipelineCreateFlags;
-            true,                   // bool useSpecConstants;
-            false,                  // bool skipClosestHit;
-            false,                  // bool useMaintenance5;
+            TEST_ID_LAUNCH_ID_EXT, //  TestId id;
+            "LaunchIDEXT",         //  const char* name;
+            width,                 //  uint32_t width;
+            height,                //  uint32_t height;
+            depth,                 //  uint32_t depth;
+            depth,                 //  uint32_t raysDepth;
+            VK_FORMAT_R32_SINT,    //  VkFormat format;
+            false,                 //  bool fixedPointScalarOutput;
+            false,                 //  bool fixedPointVectorOutput;
+            false,                 //  bool fixedPointMatrixOutput;
+            GEOM_TYPE_TRIANGLES,   //  GeomType geomType;
+            squaresGroupCount,     //  uint32_t squaresGroupCount;
+            geometriesGroupCount,  //  uint32_t geometriesGroupCount;
+            instancesGroupCount,   //  uint32_t instancesGroupCount;
+            stage,                 //  VkShaderStageFlagBits stage;
+            false,                 //  bool skipTriangles;
+            false,                 //  bool skipAABSs;
+            false,                 //  bool opaque;
+            false,                 //  bool frontFace;
+            0u,                    //  VkPipelineCreateFlags pipelineCreateFlags;
+            true,                  // bool useSpecConstants;
+            false,                 // bool skipClosestHit;
+            false,                 // bool useMaintenance5;
         };
 
-        group->addChild(new RayTracingTestCase(testCtx, stages[stageNdx].name, caseDef));
+        group->addChild(new RayTracingTestCase(testCtx, name, caseDef));
     }
 
     return group.release();
 }
 
-} // namespace RayTracing
-} // namespace vkt
+} // namespace vkt::RayTracing

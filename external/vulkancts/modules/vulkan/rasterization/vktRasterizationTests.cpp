@@ -32,18 +32,14 @@
 #endif // CTS_USES_VULKANSC
 #include "tcuRasterizationVerifier.hpp"
 #include "tcuSurface.hpp"
-#include "tcuRenderTarget.hpp"
-#include "tcuVectorUtil.hpp"
 #include "tcuStringTemplate.hpp"
 #include "tcuTextureUtil.hpp"
-#include "tcuResultCollector.hpp"
 #include "tcuFloatFormat.hpp"
 #include "tcuImageCompare.hpp"
 #include "vkImageUtil.hpp"
 #include "deStringUtil.hpp"
 #include "deRandom.hpp"
 #include "vktTestCase.hpp"
-#include "vktTestCaseUtil.hpp"
 #include "vkPrograms.hpp"
 #include "vkMemUtil.hpp"
 #include "vkRefUtil.hpp"
@@ -69,9 +65,7 @@
 
 using namespace vk;
 
-namespace vkt
-{
-namespace rasterization
+namespace vkt::rasterization
 {
 namespace
 {
@@ -158,7 +152,7 @@ class BaseRenderingTestCase : public TestCase
 public:
     BaseRenderingTestCase(tcu::TestContext &context, const std::string &name,
                           VkSampleCountFlagBits sampleCount = VK_SAMPLE_COUNT_1_BIT, bool flatshade = false);
-    virtual ~BaseRenderingTestCase(void);
+    virtual ~BaseRenderingTestCase(void) = default;
 
     virtual void initPrograms(vk::SourceCollections &programCollection) const;
 
@@ -187,8 +181,47 @@ void BaseRenderingTestCase::initPrograms(vk::SourceCollections &programCollectio
     programCollection.glslSources.add("fragment_shader") << glu::FragmentSource(fragmentSource.specialize(params));
 }
 
-BaseRenderingTestCase::~BaseRenderingTestCase(void)
+void baseCheckSupport(Context &context, VkFormat imageFormat, VkSampleCountFlagBits sampleCount)
 {
+    VkImageUsageFlags imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    VkImageFormatProperties properties;
+
+    if ((context.getInstanceInterface().getPhysicalDeviceImageFormatProperties(
+             context.getPhysicalDevice(), imageFormat, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, imageUsage, 0,
+             &properties) == VK_ERROR_FORMAT_NOT_SUPPORTED))
+    {
+        TCU_THROW(NotSupportedError, "Format not supported");
+    }
+
+    if ((properties.sampleCounts & sampleCount) != sampleCount)
+    {
+        TCU_THROW(NotSupportedError, "Format not supported");
+    }
+
+    if (sampleCount != VK_SAMPLE_COUNT_1_BIT)
+    {
+        imageUsage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        if ((context.getInstanceInterface().getPhysicalDeviceImageFormatProperties(
+                 context.getPhysicalDevice(), imageFormat, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, imageUsage, 0,
+                 &properties) == VK_ERROR_FORMAT_NOT_SUPPORTED))
+        {
+            TCU_THROW(NotSupportedError, "Format not supported");
+        }
+    }
+}
+
+void checkVertexInputAttributeOffsetSupport(Context &context, size_t attributeBatchSize)
+{
+    // note this function should be moved to checkSupport() but due to
+    // complexity of the code it is currently called from the test instance constructor
+    const VkPhysicalDeviceProperties &properties = context.getDeviceProperties();
+    if (attributeBatchSize > properties.limits.maxVertexInputAttributeOffset)
+    {
+        std::stringstream message;
+        message << "Larger vertex input attribute offset is needed (" << attributeBatchSize
+                << ") than the available maximum (" << properties.limits.maxVertexInputAttributeOffset << ").";
+        TCU_THROW(NotSupportedError, message.str().c_str());
+    }
 }
 
 class BaseRenderingTestInstance : public TestInstance
@@ -197,7 +230,7 @@ public:
     BaseRenderingTestInstance(Context &context, VkSampleCountFlagBits sampleCount = VK_SAMPLE_COUNT_1_BIT,
                               uint32_t renderSize = RESOLUTION_POT, VkFormat imageFormat = VK_FORMAT_R8G8B8A8_UNORM,
                               uint32_t additionalRenderSize = 0, const bool doubleDraw = false);
-    ~BaseRenderingTestInstance(void);
+    ~BaseRenderingTestInstance(void) = default;
 
     const tcu::TextureFormat &getTextureFormat(void) const;
 
@@ -341,21 +374,7 @@ BaseRenderingTestInstance::BaseRenderingTestInstance(Context &context, VkSampleC
 
     // Image
     {
-        const VkImageUsageFlags imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-        VkImageFormatProperties properties;
-
-        if ((m_context.getInstanceInterface().getPhysicalDeviceImageFormatProperties(
-                 m_context.getPhysicalDevice(), m_imageFormat, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, imageUsage, 0,
-                 &properties) == VK_ERROR_FORMAT_NOT_SUPPORTED))
-        {
-            TCU_THROW(NotSupportedError, "Format not supported");
-        }
-
-        if ((properties.sampleCounts & m_sampleCount) != m_sampleCount)
-        {
-            TCU_THROW(NotSupportedError, "Format not supported");
-        }
-
+        const VkImageUsageFlags imageUsage      = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
         const VkImageCreateInfo imageCreateInfo = {
             VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, // VkStructureType sType;
             nullptr,                             // const void* pNext;
@@ -452,14 +471,6 @@ BaseRenderingTestInstance::BaseRenderingTestInstance(Context &context, VkSampleC
             // Resolved Image
             const VkImageUsageFlags imageUsage =
                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-            VkImageFormatProperties properties;
-
-            if ((m_context.getInstanceInterface().getPhysicalDeviceImageFormatProperties(
-                     m_context.getPhysicalDevice(), m_imageFormat, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL,
-                     imageUsage, 0, &properties) == VK_ERROR_FORMAT_NOT_SUPPORTED))
-            {
-                TCU_THROW(NotSupportedError, "Format not supported");
-            }
 
             const VkImageCreateInfo imageCreateInfo = {
                 VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, // VkStructureType sType;
@@ -752,17 +763,12 @@ BaseRenderingTestInstance::BaseRenderingTestInstance(Context &context, VkSampleC
                                         << tcu::TestLog::EndMessage;
 }
 
-BaseRenderingTestInstance::~BaseRenderingTestInstance(void)
-{
-}
-
 void BaseRenderingTestInstance::addImageTransitionBarrier(VkCommandBuffer commandBuffer, VkImage image,
                                                           VkPipelineStageFlags srcStageMask,
                                                           VkPipelineStageFlags dstStageMask,
                                                           VkAccessFlags srcAccessMask, VkAccessFlags dstAccessMask,
                                                           VkImageLayout oldLayout, VkImageLayout newLayout) const
 {
-
     const DeviceInterface &vkd = m_context.getDeviceInterface();
 
     const VkImageSubresourceRange subResourcerange = {
@@ -805,6 +811,7 @@ void BaseRenderingTestInstance::drawPrimitives(tcu::Surface &result, const std::
     drawPrimitives(result, positionData, colorData, primitiveTopology, *m_image, *m_resolvedImage, *m_frameBuffer,
                    m_renderSize, *m_resultBuffer, *m_resultBufferMemory);
 }
+
 void BaseRenderingTestInstance::drawPrimitives(tcu::Surface &result, const std::vector<tcu::Vec4> &positionData,
                                                const std::vector<tcu::Vec4> &colorData,
                                                VkPrimitiveTopology primitiveTopology, VkImage image,
@@ -827,15 +834,8 @@ void BaseRenderingTestInstance::drawPrimitives(tcu::Surface &result, const std::
     Move<VkBuffer> vertexBuffer;
     de::MovePtr<Allocation> vertexBufferMemory;
     std::unique_ptr<BufferWithMemory> offscreenDataBuffer;
-    const VkPhysicalDeviceProperties properties = m_context.getDeviceProperties();
 
-    if (attributeBatchSize > properties.limits.maxVertexInputAttributeOffset)
-    {
-        std::stringstream message;
-        message << "Larger vertex input attribute offset is needed (" << attributeBatchSize
-                << ") than the available maximum (" << properties.limits.maxVertexInputAttributeOffset << ").";
-        TCU_THROW(NotSupportedError, message.str().c_str());
-    }
+    checkVertexInputAttributeOffsetSupport(m_context, attributeBatchSize);
 
     // Create Graphics Pipeline
     {
@@ -1101,15 +1101,8 @@ void BaseRenderingTestInstance::drawPrimitives(
     Move<VkPipeline> noStippleGraphicsPipeline;
     Move<VkBuffer> vertexBuffer;
     de::MovePtr<Allocation> vertexBufferMemory;
-    const VkPhysicalDeviceProperties properties = m_context.getDeviceProperties();
 
-    if (attributeBatchSize > properties.limits.maxVertexInputAttributeOffset)
-    {
-        std::stringstream message;
-        message << "Larger vertex input attribute offset is needed (" << attributeBatchSize
-                << ") than the available maximum (" << properties.limits.maxVertexInputAttributeOffset << ").";
-        TCU_THROW(NotSupportedError, message.str().c_str());
-    }
+    checkVertexInputAttributeOffsetSupport(m_context, attributeBatchSize);
 
     // Create Graphics Pipeline
     {
@@ -2498,7 +2491,12 @@ public:
 
     virtual TestInstance *createInstance(Context &context) const
     {
-        VkPhysicalDeviceProperties properties(context.getDeviceProperties());
+        return new ConcreteTestInstance(context, m_renderSize, m_pointSize);
+    }
+
+    virtual void checkSupport(Context &context) const
+    {
+        const auto &properties = context.getDeviceProperties();
 
         if (m_renderSize > properties.limits.maxViewportDimensions[0] ||
             m_renderSize > properties.limits.maxViewportDimensions[1])
@@ -2508,11 +2506,6 @@ public:
             m_renderSize > properties.limits.maxFramebufferHeight)
             TCU_THROW(NotSupportedError, "Framebuffer width/height not supported");
 
-        return new ConcreteTestInstance(context, m_renderSize, m_pointSize);
-    }
-
-    virtual void checkSupport(Context &context) const
-    {
         context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_LARGE_POINTS);
     }
 
@@ -3083,15 +3076,6 @@ void PointDefaultSizeTestCase::initPrograms(vk::SourceCollections &programCollec
 
 TestInstance *PointDefaultSizeTestCase::createInstance(Context &context) const
 {
-    VkPhysicalDeviceProperties properties(context.getDeviceProperties());
-
-    if (m_renderSize > properties.limits.maxViewportDimensions[0] ||
-        m_renderSize > properties.limits.maxViewportDimensions[1])
-        TCU_THROW(NotSupportedError, "Viewport dimensions not supported");
-
-    if (m_renderSize > properties.limits.maxFramebufferWidth || m_renderSize > properties.limits.maxFramebufferHeight)
-        TCU_THROW(NotSupportedError, "Framebuffer width/height not supported");
-
     return new PointDefaultSizeTestInstance(context, m_renderSize, m_stage);
 }
 
@@ -3114,23 +3098,16 @@ void PointDefaultSizeTestCase::checkSupport(Context &context) const
     }
 
     context.requireDeviceFunctionality("VK_KHR_maintenance5");
+
+    const auto &properties = context.getDeviceProperties();
+
+    if (m_renderSize > properties.limits.maxViewportDimensions[0] ||
+        m_renderSize > properties.limits.maxViewportDimensions[1])
+        TCU_THROW(NotSupportedError, "Viewport dimensions not supported");
+
+    if (m_renderSize > properties.limits.maxFramebufferWidth || m_renderSize > properties.limits.maxFramebufferHeight)
+        TCU_THROW(NotSupportedError, "Framebuffer width/height not supported");
 }
-
-template <typename ConcreteTestInstance>
-class BaseTestCase : public BaseRenderingTestCase
-{
-public:
-    BaseTestCase(tcu::TestContext &context, const std::string &name,
-                 VkSampleCountFlagBits sampleCount = VK_SAMPLE_COUNT_1_BIT)
-        : BaseRenderingTestCase(context, name, sampleCount)
-    {
-    }
-
-    virtual TestInstance *createInstance(Context &context) const
-    {
-        return new ConcreteTestInstance(context, m_sampleCount);
-    }
-};
 
 class TrianglesTestInstance : public BaseTriangleTestInstance
 {
@@ -3296,14 +3273,6 @@ public:
 TriangleFanTestInstance::TriangleFanTestInstance(Context &context, VkSampleCountFlagBits sampleCount)
     : BaseTriangleTestInstance(context, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN, sampleCount)
 {
-#ifndef CTS_USES_VULKANSC
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().triangleFans)
-    {
-        TCU_THROW(NotSupportedError,
-                  "VK_KHR_portability_subset: Triangle fans are not supported by this implementation");
-    }
-#endif // CTS_USES_VULKANSC
 }
 
 void TriangleFanTestInstance::generateTriangles(int iteration, std::vector<tcu::Vec4> &outData,
@@ -3369,6 +3338,42 @@ void TriangleFanTestInstance::generateTriangles(int iteration, std::vector<tcu::
         m_context.getTestContext().getLog()
             << tcu::TestLog::Message << "\t" << outData[vtxNdx] << tcu::TestLog::EndMessage;
     }
+}
+
+template <typename ConcreteTestInstance>
+class BaseTestCase : public BaseRenderingTestCase
+{
+public:
+    BaseTestCase(tcu::TestContext &context, const std::string &name,
+                 VkSampleCountFlagBits sampleCount = VK_SAMPLE_COUNT_1_BIT)
+        : BaseRenderingTestCase(context, name, sampleCount)
+    {
+    }
+
+    void checkSupport(Context &context) const;
+
+    virtual TestInstance *createInstance(Context &context) const
+    {
+        return new ConcreteTestInstance(context, m_sampleCount);
+    }
+};
+
+template <typename ConcreteTestInstance>
+void BaseTestCase<ConcreteTestInstance>::checkSupport(Context &context) const
+{
+    baseCheckSupport(context, VK_FORMAT_R8G8B8A8_UNORM, m_sampleCount);
+
+#ifndef CTS_USES_VULKANSC
+    if constexpr (std::is_same_v<ConcreteTestInstance, TriangleFanTestInstance>)
+    {
+        if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
+            !context.getPortabilitySubsetFeatures().triangleFans)
+        {
+            TCU_THROW(NotSupportedError,
+                      "VK_KHR_portability_subset: Triangle fans are not supported by this implementation");
+        }
+    }
+#endif // CTS_USES_VULKANSC
 }
 
 struct ConservativeTestConfig
@@ -3448,6 +3453,7 @@ template <typename ConcreteTestInstance>
 void ConservativeTestCase<ConcreteTestInstance>::checkSupport(Context &context) const
 {
     context.requireDeviceFunctionality("VK_EXT_conservative_rasterization");
+    baseCheckSupport(context, VK_FORMAT_R8G8B8A8_UNORM, m_sampleCount);
 
     const VkPhysicalDeviceConservativeRasterizationPropertiesEXT conservativeRasterizationProperties =
         context.getConservativeRasterizationPropertiesEXT();
@@ -5566,6 +5572,8 @@ public:
 
     virtual void checkSupport(Context &context) const
     {
+        baseCheckSupport(context, VK_FORMAT_R8G8B8A8_UNORM, m_sampleCount);
+
         if (m_withAdjacency)
         {
             context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_GEOMETRY_SHADER);
@@ -6363,6 +6371,11 @@ public:
     {
     }
 
+    void checkSupport(Context &context) const
+    {
+        baseCheckSupport(context, VK_FORMAT_R8G8B8A8_UNORM, m_sampleCount);
+    }
+
     virtual TestInstance *createInstance(Context &context) const
     {
         return new FillRuleTestInstance(context, m_type, m_sampleCount);
@@ -6415,14 +6428,6 @@ tcu::TestStatus CullingTestInstance::iterate(void)
     std::vector<TriangleSceneSpec::SceneTriangle> triangles;
     std::vector<PointSceneSpec::ScenePoint> points;
     std::vector<LineSceneSpec::SceneLine> lines;
-
-    const InstanceInterface &vk                   = m_context.getInstanceInterface();
-    const VkPhysicalDevice physicalDevice         = m_context.getPhysicalDevice();
-    const VkPhysicalDeviceFeatures deviceFeatures = getPhysicalDeviceFeatures(vk, physicalDevice);
-
-    if (!(deviceFeatures.fillModeNonSolid) &&
-        (m_polygonMode == VK_POLYGON_MODE_LINE || m_polygonMode == VK_POLYGON_MODE_POINT))
-        TCU_THROW(NotSupportedError, "Wireframe fill modes are not supported");
 
     // generate scene
     generateVertices(drawBuffer);
@@ -6695,6 +6700,11 @@ protected:
 
 void CullingTestCase::checkSupport(Context &context) const
 {
+    baseCheckSupport(context, VK_FORMAT_R8G8B8A8_UNORM, VK_SAMPLE_COUNT_1_BIT);
+    if (!context.getDeviceFeatures().fillModeNonSolid &&
+        (m_polygonMode == VK_POLYGON_MODE_LINE || m_polygonMode == VK_POLYGON_MODE_POINT))
+        TCU_THROW(NotSupportedError, "Wireframe fill modes are not supported");
+
 #ifndef CTS_USES_VULKANSC
     if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset"))
     {
@@ -6706,8 +6716,6 @@ void CullingTestCase::checkSupport(Context &context) const
             TCU_THROW(NotSupportedError,
                       "VK_KHR_portability_subset: Triangle fans are not supported by this implementation");
     }
-#else
-    DE_UNREF(context);
 #endif // CTS_USES_VULKANSC
 }
 
@@ -6985,12 +6993,11 @@ const VkPipelineRasterizationStateCreateInfo *DiscardTestInstance::getRasterizat
 void DiscardTestInstance::drawPrimitivesDiscard(tcu::Surface &result, const std::vector<tcu::Vec4> &positionData,
                                                 VkPrimitiveTopology primitiveTopology, Move<VkQueryPool> &queryPool)
 {
-    const DeviceInterface &vkd                  = m_context.getDeviceInterface();
-    const VkDevice vkDevice                     = m_context.getDevice();
-    const VkPhysicalDeviceProperties properties = m_context.getDeviceProperties();
-    const VkQueue queue                         = m_context.getUniversalQueue();
-    const uint32_t queueFamilyIndex             = m_context.getUniversalQueueFamilyIndex();
-    Allocator &allocator                        = m_context.getDefaultAllocator();
+    const DeviceInterface &vkd      = m_context.getDeviceInterface();
+    const VkDevice vkDevice         = m_context.getDevice();
+    const VkQueue queue             = m_context.getUniversalQueue();
+    const uint32_t queueFamilyIndex = m_context.getUniversalQueueFamilyIndex();
+    Allocator &allocator            = m_context.getDefaultAllocator();
 
     const size_t attributeBatchSize       = positionData.size() * sizeof(tcu::Vec4);
     const VkDeviceSize vertexBufferOffset = 0;
@@ -6999,13 +7006,7 @@ void DiscardTestInstance::drawPrimitivesDiscard(tcu::Surface &result, const std:
     Move<VkCommandBuffer> commandBuffer;
     Move<VkPipeline> graphicsPipeline;
 
-    if (attributeBatchSize > properties.limits.maxVertexInputAttributeOffset)
-    {
-        std::stringstream message;
-        message << "Larger vertex input attribute offset is needed (" << attributeBatchSize
-                << ") than the available maximum (" << properties.limits.maxVertexInputAttributeOffset << ").";
-        TCU_THROW(NotSupportedError, message.str().c_str());
-    }
+    checkVertexInputAttributeOffsetSupport(m_context, attributeBatchSize);
 
     // Create Graphics Pipeline
     {
@@ -7452,6 +7453,8 @@ public:
 
     virtual void checkSupport(Context &context) const
     {
+        baseCheckSupport(context, VK_FORMAT_R8G8B8A8_UNORM, m_sampleCount);
+
 #ifndef CTS_USES_VULKANSC
         if (m_primitiveTopology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN &&
             context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
@@ -7753,6 +7756,7 @@ public:
 
     virtual void checkSupport(Context &context) const
     {
+        baseCheckSupport(context, VK_FORMAT_R8G8B8A8_UNORM, m_sampleCount);
         if (m_strictness == PRIMITIVESTRICTNESS_STRICT && !context.getDeviceProperties().limits.strictLines)
             TCU_THROW(NotSupportedError, "Strict rasterization is not supported");
 
@@ -8893,6 +8897,7 @@ public:
     virtual auto checkSupport(Context &context) const -> void override
     {
         context.requireDeviceFunctionality("VK_KHR_maintenance5");
+        baseCheckSupport(context, VK_FORMAT_R8G8B8A8_UNORM, VK_SAMPLE_COUNT_1_BIT);
 
         if (context.getDeviceProperties().limits.strictLines)
             TCU_THROW(NotSupportedError, "Nonstrict rasterization is not supported");
@@ -10458,5 +10463,4 @@ tcu::TestCaseGroup *createTests(tcu::TestContext &testCtx, const std::string &na
     return createTestGroup(testCtx, name.c_str(), createRasterizationTests);
 }
 
-} // namespace rasterization
-} // namespace vkt
+} // namespace vkt::rasterization

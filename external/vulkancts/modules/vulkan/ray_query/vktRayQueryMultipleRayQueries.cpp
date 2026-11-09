@@ -29,9 +29,7 @@
 #include "vktTestCaseUtil.hpp"
 #include "tcuSurface.hpp"
 
-namespace vkt
-{
-namespace RayQuery
+namespace vkt::RayQuery
 {
 
 namespace
@@ -66,23 +64,16 @@ struct ResultData
 
 static std::vector<ResultData> computeExpectedResults()
 {
-    std::vector<ResultData> expectedResults;
-    expectedResults.push_back(ResultData{0, 3, 6, 0});
-    expectedResults.push_back(ResultData{1, 4, 7, 0});
-    expectedResults.push_back(ResultData{2, 5, 8, 0});
-    expectedResults.push_back(ResultData{10, 13, 16, 0});
-    expectedResults.push_back(ResultData{11, 14, 17, 0});
-    expectedResults.push_back(ResultData{12, 15, 18, 0});
-    return expectedResults;
+    return {
+        {0, 3, 6, 0}, {1, 4, 7, 0}, {2, 5, 8, 0}, {10, 13, 16, 0}, {11, 14, 17, 0}, {12, 15, 18, 0},
+    };
 }
 
 class MultipleRayQueriesCase : public TestCase
 {
 public:
     MultipleRayQueriesCase(tcu::TestContext &testCtx, const std::string &name, const RayQueryTestParams &params);
-    virtual ~MultipleRayQueriesCase(void)
-    {
-    }
+    virtual ~MultipleRayQueriesCase(void) = default;
 
     virtual void checkSupport(Context &context) const;
     virtual void initPrograms(vk::SourceCollections &programCollection) const;
@@ -96,9 +87,7 @@ class MultipleRayQueriesInstance : public TestInstance
 {
 public:
     MultipleRayQueriesInstance(Context &context, const RayQueryTestParams &params);
-    virtual ~MultipleRayQueriesInstance(void)
-    {
-    }
+    virtual ~MultipleRayQueriesInstance(void) = default;
 
     virtual tcu::TestStatus iterate(void);
 
@@ -150,12 +139,7 @@ void MultipleRayQueriesCase::checkSupport(Context &context) const
         break;
     }
 
-    if (m_params.shaderSourceType == RayQueryShaderSourceType::RAY_GENERATION ||
-        m_params.shaderSourceType == RayQueryShaderSourceType::INTERSECTION ||
-        m_params.shaderSourceType == RayQueryShaderSourceType::ANY_HIT ||
-        m_params.shaderSourceType == RayQueryShaderSourceType::CLOSEST_HIT ||
-        m_params.shaderSourceType == RayQueryShaderSourceType::MISS ||
-        m_params.shaderSourceType == RayQueryShaderSourceType::CALLABLE)
+    if (m_params.pipelineType == RayQueryShaderSourcePipeline::RAYTRACING)
     {
         context.requireDeviceFunctionality("VK_KHR_ray_tracing_pipeline");
 
@@ -338,13 +322,6 @@ tcu::TestStatus MultipleRayQueriesInstance::iterate(void)
     }
     case RayQueryShaderSourcePipeline::RAYTRACING:
     {
-        m_context.requireDeviceFunctionality("VK_KHR_ray_tracing_pipeline");
-        const VkPhysicalDeviceRayTracingPipelineFeaturesKHR &rayTracingPipelineFeaturesKHR =
-            m_context.getRayTracingPipelineFeatures();
-
-        if (rayTracingPipelineFeaturesKHR.rayTracingPipeline == false)
-            TCU_THROW(NotSupportedError, "Requires VkPhysicalDeviceRayTracingPipelineFeaturesKHR.rayTracingPipeline");
-
         resultData = rayQueryRayTracingTestSetup<ResultData>(
             m_context.getDeviceInterface(), m_context.getDevice(), m_context.getDefaultAllocator(),
             m_context.getInstanceInterface(), m_context.getPhysicalDevice(), m_context.getBinaryCollection(),
@@ -459,18 +436,16 @@ tcu::TestCaseGroup *createMultipleRayQueryTests(tcu::TestContext &testCtx)
 
     de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, "multiple_ray_queries"));
 
-    for (size_t shaderSourceNdx = 0; shaderSourceNdx < DE_LENGTH_OF_ARRAY(shaderSourceTypes); ++shaderSourceNdx)
+    for (const auto &shaderSource : shaderSourceTypes)
     {
         RayQueryTestParams testParams{};
-        testParams.shaderSourceType = shaderSourceTypes[shaderSourceNdx].shaderSourceType;
-        testParams.pipelineType     = shaderSourceTypes[shaderSourceNdx].shaderSourcePipeline;
+        testParams.shaderSourceType = shaderSource.shaderSourceType;
+        testParams.pipelineType     = shaderSource.shaderSourcePipeline;
         testParams.resourceRes      = ResourceResidency::TRADITIONAL;
-        group->addChild(
-            new MultipleRayQueriesCase(group->getTestContext(), shaderSourceTypes[shaderSourceNdx].name, testParams));
+        group->addChild(new MultipleRayQueriesCase(group->getTestContext(), shaderSource.name, testParams));
     }
 
     return group.release();
 }
 
-} // namespace RayQuery
-} // namespace vkt
+} // namespace vkt::RayQuery

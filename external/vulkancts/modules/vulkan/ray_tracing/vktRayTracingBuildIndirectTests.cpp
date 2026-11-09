@@ -36,9 +36,7 @@
 
 #include "vkRayTracingUtil.hpp"
 
-namespace vkt
-{
-namespace RayTracing
+namespace vkt::RayTracing
 {
 namespace
 {
@@ -403,7 +401,6 @@ public:
     tcu::TestStatus iterate(void);
 
 protected:
-    void checkSupportInInstance(void) const;
     de::MovePtr<BufferWithMemory> prepareBuffer(VkDeviceSize bufferSizeBytes, const std::string &shaderName);
     de::MovePtr<BufferWithMemory> runTest(const VkBuffer indirectBottomAccelerationStructure,
                                           const VkBuffer indirectTopAccelerationStructure,
@@ -531,6 +528,19 @@ void RayTracingTestCase<InstanceClass, InitData>::checkSupport(Context &context)
     if (accelerationStructureFeaturesKHR.accelerationStructureIndirectBuild == false)
         TCU_THROW(NotSupportedError,
                   "Requires VkPhysicalDeviceAccelerationStructureFeaturesKHR.accelerationStructureIndirectBuild");
+
+    const InstanceInterface &vki                           = context.getInstanceInterface();
+    const VkPhysicalDevice physicalDevice                  = context.getPhysicalDevice();
+    de::MovePtr<RayTracingProperties> rayTracingProperties = makeRayTracingProperties(vki, physicalDevice);
+
+    if (rayTracingProperties->getMaxPrimitiveCount() < m_data.primitiveCount)
+        TCU_THROW(NotSupportedError, "Triangles required more than supported");
+
+    if (rayTracingProperties->getMaxGeometryCount() < m_data.geometriesGroupCount)
+        TCU_THROW(NotSupportedError, "Geometries required more than supported");
+
+    if (rayTracingProperties->getMaxInstanceCount() < m_data.instancesCount)
+        TCU_THROW(NotSupportedError, "Instances required more than supported");
 }
 
 de::SharedPtr<TopLevelAccelerationStructure> RayTracingBuildIndirectTestInstance::initTopAccelerationStructure(
@@ -1144,22 +1154,6 @@ de::MovePtr<BufferWithMemory> RayTracingBuildIndirectTestInstance::runTest(
     return buffer;
 }
 
-void RayTracingBuildIndirectTestInstance::checkSupportInInstance(void) const
-{
-    const InstanceInterface &vki                           = m_context.getInstanceInterface();
-    const VkPhysicalDevice physicalDevice                  = m_context.getPhysicalDevice();
-    de::MovePtr<RayTracingProperties> rayTracingProperties = makeRayTracingProperties(vki, physicalDevice);
-
-    if (rayTracingProperties->getMaxPrimitiveCount() < m_data.primitiveCount)
-        TCU_THROW(NotSupportedError, "Triangles required more than supported");
-
-    if (rayTracingProperties->getMaxGeometryCount() < m_data.geometriesGroupCount)
-        TCU_THROW(NotSupportedError, "Geometries required more than supported");
-
-    if (rayTracingProperties->getMaxInstanceCount() < m_data.instancesCount)
-        TCU_THROW(NotSupportedError, "Instances required more than supported");
-}
-
 VkBuffer RayTracingBuildIndirectTestInstance::initIndirectTopAccelerationStructure(void)
 {
     VkBuffer result = VK_NULL_HANDLE;
@@ -1183,8 +1177,6 @@ VkBuffer RayTracingBuildIndirectTestInstance::initIndirectBottomAccelerationStru
 
 tcu::TestStatus RayTracingBuildIndirectTestInstance::iterate(void)
 {
-    checkSupportInInstance();
-
     const VkBuffer indirectAccelerationStructureBottom = initIndirectBottomAccelerationStructure();
     const VkBuffer indirectAccelerationStructureTop    = initIndirectTopAccelerationStructure();
     const de::MovePtr<BufferWithMemory> buffer         = runTest(
@@ -1216,8 +1208,6 @@ tcu::TestStatus RayTracingBuildIndirectTestInstance::iterate(void)
 
 tcu::TestStatus RayTracingBuildAABBs::iterate(void)
 {
-    checkSupportInInstance();
-
     const VkBuffer indirectAccelerationStructureBottom = initIndirectBottomAccelerationStructure();
     const VkBuffer indirectAccelerationStructureTop    = initIndirectTopAccelerationStructure();
     const de::MovePtr<BufferWithMemory> buffer =
@@ -1400,5 +1390,4 @@ tcu::TestCaseGroup *createBuildIndirectTests(tcu::TestContext &testCtx)
     return accelerationStrucutreGroup.release();
 }
 
-} // namespace RayTracing
-} // namespace vkt
+} // namespace vkt::RayTracing

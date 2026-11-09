@@ -40,9 +40,7 @@
 
 #include <limits>
 
-namespace vkt
-{
-namespace RayTracing
+namespace vkt::RayTracing
 {
 namespace
 {
@@ -134,7 +132,7 @@ class RayTracingBuildLargeTestInstance : public TestInstance
 {
 public:
     RayTracingBuildLargeTestInstance(Context &context, const CaseDef &data);
-    ~RayTracingBuildLargeTestInstance(void);
+    ~RayTracingBuildLargeTestInstance(void) = default;
     tcu::TestStatus iterate(void);
 
 protected:
@@ -157,15 +155,11 @@ RayTracingBuildLargeTestInstance::RayTracingBuildLargeTestInstance(Context &cont
 {
 }
 
-RayTracingBuildLargeTestInstance::~RayTracingBuildLargeTestInstance(void)
-{
-}
-
 class RayTracingTestCase : public TestCase
 {
 public:
     RayTracingTestCase(tcu::TestContext &context, const char *name, const CaseDef data);
-    ~RayTracingTestCase(void);
+    ~RayTracingTestCase(void) = default;
 
     virtual void initPrograms(SourceCollections &programCollection) const;
     virtual TestInstance *createInstance(Context &context) const;
@@ -182,10 +176,6 @@ RayTracingTestCase::RayTracingTestCase(tcu::TestContext &context, const char *na
 {
     DE_ASSERT((m_data.width * m_data.height) ==
               (m_data.squaresGroupCount * m_data.geometriesGroupCount * m_data.instancesGroupCount));
-}
-
-RayTracingTestCase::~RayTracingTestCase(void)
-{
 }
 
 void RayTracingTestCase::checkSupport(Context &context) const
@@ -211,6 +201,26 @@ void RayTracingTestCase::checkSupport(Context &context) const
 
     if (m_data.deferredOperation)
         context.requireDeviceFunctionality("VK_KHR_deferred_host_operations");
+
+    const InstanceInterface &vki                     = context.getInstanceInterface();
+    const VkPhysicalDevice physicalDevice            = context.getPhysicalDevice();
+    const vk::VkPhysicalDeviceProperties &properties = context.getDeviceProperties();
+    const uint32_t requiredAllocations =
+        8u + TopLevelAccelerationStructure::getRequiredAllocationCount() +
+        m_data.instancesGroupCount * BottomLevelAccelerationStructure::getRequiredAllocationCount();
+    de::MovePtr<RayTracingProperties> rayTracingProperties = makeRayTracingProperties(vki, physicalDevice);
+
+    if (rayTracingProperties->getMaxPrimitiveCount() < m_data.squaresGroupCount)
+        TCU_THROW(NotSupportedError, "Triangles required more than supported");
+
+    if (rayTracingProperties->getMaxGeometryCount() < m_data.geometriesGroupCount)
+        TCU_THROW(NotSupportedError, "Geometries required more than supported");
+
+    if (rayTracingProperties->getMaxInstanceCount() < m_data.instancesGroupCount)
+        TCU_THROW(NotSupportedError, "Instances required more than supported");
+
+    if (properties.limits.maxMemoryAllocationCount < requiredAllocations)
+        TCU_THROW(NotSupportedError, "Test requires more allocations allowed");
 }
 
 std::string RayTracingTestCase::generateDummyWork(const uint32_t shaderNdx) const
@@ -337,9 +347,9 @@ de::SharedPtr<BottomLevelAccelerationStructure> RayTracingBuildLargeTestInstance
             const float xm   = (x0 + x1) / 2.0f;
             const float ym   = (y0 + y1) / 2.0f;
 
-            geometryData.push_back(tcu::Vec3(x0, y0, -1.0f));
-            geometryData.push_back(tcu::Vec3(xm, y1, -1.0f));
-            geometryData.push_back(tcu::Vec3(x1, ym, -1.0f));
+            geometryData.emplace_back(x0, y0, -1.0f);
+            geometryData.emplace_back(xm, y1, -1.0f);
+            geometryData.emplace_back(x1, ym, -1.0f);
 
             startPos.y() = m / m_data.width;
             startPos.x() = m % m_data.width;
@@ -568,29 +578,6 @@ de::MovePtr<BufferWithMemory> RayTracingBuildLargeTestInstance::runTest(const ui
     return buffer;
 }
 
-void RayTracingBuildLargeTestInstance::checkSupportInInstance(void) const
-{
-    const InstanceInterface &vki                     = m_context.getInstanceInterface();
-    const VkPhysicalDevice physicalDevice            = m_context.getPhysicalDevice();
-    const vk::VkPhysicalDeviceProperties &properties = m_context.getDeviceProperties();
-    const uint32_t requiredAllocations =
-        8u + TopLevelAccelerationStructure::getRequiredAllocationCount() +
-        m_data.instancesGroupCount * BottomLevelAccelerationStructure::getRequiredAllocationCount();
-    de::MovePtr<RayTracingProperties> rayTracingProperties = makeRayTracingProperties(vki, physicalDevice);
-
-    if (rayTracingProperties->getMaxPrimitiveCount() < m_data.squaresGroupCount)
-        TCU_THROW(NotSupportedError, "Triangles required more than supported");
-
-    if (rayTracingProperties->getMaxGeometryCount() < m_data.geometriesGroupCount)
-        TCU_THROW(NotSupportedError, "Geometries required more than supported");
-
-    if (rayTracingProperties->getMaxInstanceCount() < m_data.instancesGroupCount)
-        TCU_THROW(NotSupportedError, "Instances required more than supported");
-
-    if (properties.limits.maxMemoryAllocationCount < requiredAllocations)
-        TCU_THROW(NotSupportedError, "Test requires more allocations allowed");
-}
-
 uint32_t RayTracingBuildLargeTestInstance::validateBuffer(de::MovePtr<BufferWithMemory> buffer)
 {
     const uint32_t *bufferPtr = (uint32_t *)buffer->getAllocation().getHostPtr();
@@ -632,8 +619,6 @@ uint32_t RayTracingBuildLargeTestInstance::iterateWithWorkers(void)
 
 tcu::TestStatus RayTracingBuildLargeTestInstance::iterate(void)
 {
-    checkSupportInInstance();
-
     const uint32_t failures = m_data.workerThreadsCount == 0 ? iterateNoWorkers() : iterateWithWorkers();
 
     if (failures == 0)
@@ -661,26 +646,25 @@ tcu::TestCaseGroup *createBuildLargeShaderSetTests(tcu::TestContext &testCtx)
     };
     const uint32_t threads[] = {1, 2, 3, 4, 8, std::numeric_limits<uint32_t>::max()};
 
-    for (size_t buildNdx = 0; buildNdx < DE_LENGTH_OF_ARRAY(buildTypes); ++buildNdx)
+    for (auto &buildType : buildTypes)
     {
-        de::MovePtr<tcu::TestCaseGroup> buildTypeGroup(
-            new tcu::TestCaseGroup(testCtx, buildTypes[buildNdx].buildTypeName));
+        de::MovePtr<tcu::TestCaseGroup> buildTypeGroup(new tcu::TestCaseGroup(testCtx, buildType.buildTypeName));
 
-        for (size_t sizesNdx = 0; sizesNdx < DE_LENGTH_OF_ARRAY(sizes); ++sizesNdx)
+        for (uint32_t size : sizes)
         {
-            const uint32_t largestGroup         = sizes[sizesNdx] * sizes[sizesNdx];
+            const uint32_t largestGroup         = size * size;
             const uint32_t squaresGroupCount    = largestGroup;
             const uint32_t geometriesGroupCount = 1;
             const uint32_t instancesGroupCount  = 1;
             const CaseDef caseDef               = {
-                sizes[sizesNdx],                        //  uint32_t width;
-                sizes[sizesNdx],                        //  uint32_t height;
-                squaresGroupCount,                      //  uint32_t squaresGroupCount;
-                geometriesGroupCount,                   //  uint32_t geometriesGroupCount;
-                instancesGroupCount,                    //  uint32_t instancesGroupCount;
-                buildTypes[buildNdx].deferredOperation, //  bool deferredOperation;
-                buildTypes[buildNdx].buildType,         //  VkAccelerationStructureBuildTypeKHR buildType;
-                0,                                      //  uint32_t threadsCount;
+                size,                        //  uint32_t width;
+                size,                        //  uint32_t height;
+                squaresGroupCount,           //  uint32_t squaresGroupCount;
+                geometriesGroupCount,        //  uint32_t geometriesGroupCount;
+                instancesGroupCount,         //  uint32_t instancesGroupCount;
+                buildType.deferredOperation, //  bool deferredOperation;
+                buildType.buildType,         //  VkAccelerationStructureBuildTypeKHR buildType;
+                0,                           //  uint32_t threadsCount;
             };
             const std::string testName = de::toString(largestGroup);
 
@@ -690,16 +674,16 @@ tcu::TestCaseGroup *createBuildLargeShaderSetTests(tcu::TestContext &testCtx)
         group->addChild(buildTypeGroup.release());
     }
 
-    for (size_t threadsNdx = 0; threadsNdx < DE_LENGTH_OF_ARRAY(threads); ++threadsNdx)
+    for (uint32_t threadCount : threads)
     {
-        for (size_t buildNdx = 0; buildNdx < DE_LENGTH_OF_ARRAY(buildTypes); ++buildNdx)
+        for (auto &buildType : buildTypes)
         {
-            if (buildTypes[buildNdx].buildType != VK_ACCELERATION_STRUCTURE_BUILD_TYPE_HOST_KHR)
+            if (buildType.buildType != VK_ACCELERATION_STRUCTURE_BUILD_TYPE_HOST_KHR)
                 continue;
 
             const std::string suffix =
-                threads[threadsNdx] == std::numeric_limits<uint32_t>::max() ? "max" : de::toString(threads[threadsNdx]);
-            const std::string buildTypeGroupName = std::string(buildTypes[buildNdx].buildTypeName) + '_' + suffix;
+                threadCount == std::numeric_limits<uint32_t>::max() ? "max" : de::toString(threadCount);
+            const std::string buildTypeGroupName = std::string(buildType.buildTypeName) + '_' + suffix;
             de::MovePtr<tcu::TestCaseGroup> buildTypeGroup(new tcu::TestCaseGroup(testCtx, buildTypeGroupName.c_str()));
 
             for (size_t sizesNdx = 0; sizesNdx < DE_LENGTH_OF_ARRAY(sizes); ++sizesNdx)
@@ -709,14 +693,14 @@ tcu::TestCaseGroup *createBuildLargeShaderSetTests(tcu::TestContext &testCtx)
                 const uint32_t geometriesGroupCount = 1;
                 const uint32_t instancesGroupCount  = 1;
                 const CaseDef caseDef               = {
-                    sizes[sizesNdx],                        //  uint32_t width;
-                    sizes[sizesNdx],                        //  uint32_t height;
-                    squaresGroupCount,                      //  uint32_t squaresGroupCount;
-                    geometriesGroupCount,                   //  uint32_t geometriesGroupCount;
-                    instancesGroupCount,                    //  uint32_t instancesGroupCount;
-                    buildTypes[buildNdx].deferredOperation, //  bool deferredOperation;
-                    buildTypes[buildNdx].buildType, //  VkAccelerationStructureBuildTypeKHR buildType;
-                    threads[threadsNdx],            //  uint32_t workerThreadsCount;
+                    sizes[sizesNdx],             //  uint32_t width;
+                    sizes[sizesNdx],             //  uint32_t height;
+                    squaresGroupCount,           //  uint32_t squaresGroupCount;
+                    geometriesGroupCount,        //  uint32_t geometriesGroupCount;
+                    instancesGroupCount,         //  uint32_t instancesGroupCount;
+                    buildType.deferredOperation, //  bool deferredOperation;
+                    buildType.buildType,         //  VkAccelerationStructureBuildTypeKHR buildType;
+                    threadCount,                 //  uint32_t workerThreadsCount;
                 };
                 const std::string testName = de::toString(largestGroup);
 
@@ -730,5 +714,4 @@ tcu::TestCaseGroup *createBuildLargeShaderSetTests(tcu::TestContext &testCtx)
     return group.release();
 }
 
-} // namespace RayTracing
-} // namespace vkt
+} // namespace vkt::RayTracing

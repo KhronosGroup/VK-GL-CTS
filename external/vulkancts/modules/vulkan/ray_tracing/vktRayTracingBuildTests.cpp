@@ -32,22 +32,15 @@
 #include "vkBarrierUtil.hpp"
 #include "vkBufferWithMemory.hpp"
 #include "vkImageWithMemory.hpp"
-#include "vkImageUtil.hpp"
 #include "vkTypeUtil.hpp"
 
-#include "tcuTextureUtil.hpp"
-
 #include "vkRayTracingUtil.hpp"
-
-#include "deClock.h"
 
 #include <cmath>
 #include <limits>
 #include <iostream>
 
-namespace vkt
-{
-namespace RayTracing
+namespace vkt::RayTracing
 {
 namespace
 {
@@ -119,6 +112,54 @@ VkImageCreateInfo makeImageCreateInfo(uint32_t width, uint32_t height, VkFormat 
     return imageCreateInfo;
 }
 
+void initBottomAccelerationStructure(de::SharedPtr<BottomLevelAccelerationStructure> blas, const CaseDef &data,
+                                     bool useGpuBuild, uint32_t workerThreadsCount, tcu::UVec2 &startPos,
+                                     bool triangles)
+{
+    blas->setBuildType(useGpuBuild ? VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR :
+                                     VK_ACCELERATION_STRUCTURE_BUILD_TYPE_HOST_KHR);
+    blas->setDeferredOperation(data.deferredOperation, workerThreadsCount);
+    blas->setGeometryCount(data.geometriesGroupCount);
+
+    for (size_t geometryNdx = 0; geometryNdx < data.geometriesGroupCount; ++geometryNdx)
+    {
+        std::vector<tcu::Vec3> geometryData;
+
+        geometryData.reserve(data.squaresGroupCount * (triangles ? 3u : 2u));
+
+        for (size_t squareNdx = 0; squareNdx < data.squaresGroupCount; ++squareNdx)
+        {
+            const uint32_t n = data.width * startPos.y() + startPos.x();
+            const float x0   = float(startPos.x() + 0) / float(data.width);
+            const float y0   = float(startPos.y() + 0) / float(data.height);
+            const float x1   = float(startPos.x() + 1) / float(data.width);
+            const float y1   = float(startPos.y() + 1) / float(data.height);
+            const float z    = (n % 7 == 0) ? +1.0f : -1.0f;
+            const uint32_t m = (n + 13) % (data.width * data.height);
+
+            if (triangles)
+            {
+                const float xm = (x0 + x1) / 2.0f;
+                const float ym = (y0 + y1) / 2.0f;
+
+                geometryData.emplace_back(x0, y0, z);
+                geometryData.emplace_back(x1, ym, z);
+                geometryData.emplace_back(xm, y1, z);
+            }
+            else
+            {
+                geometryData.emplace_back(x0, y0, z);
+                geometryData.emplace_back(x1, y1, z);
+            }
+
+            startPos.y() = m / data.width;
+            startPos.x() = m % data.width;
+        }
+
+        blas->addGeometry(geometryData, triangles);
+    }
+}
+
 class RayTracingBuildTestInstance : public TestInstance
 {
 public:
@@ -127,19 +168,15 @@ public:
     typedef BottomLevelAccelerationStructurePool BlasPool;
 
     RayTracingBuildTestInstance(Context &context, const CaseDef &data);
-    ~RayTracingBuildTestInstance(void);
+    ~RayTracingBuildTestInstance(void) = default;
     tcu::TestStatus iterate(void);
 
 protected:
-    bool verifyAllocationCount() const;
-    void checkSupportInInstance(void) const;
     uint32_t validateBuffer(de::MovePtr<BufferWithMemory> buffer);
     de::MovePtr<BufferWithMemory> runTest(bool useGpuBuild, uint32_t workerThreadsCount);
     TlasPtr initTopAccelerationStructure(bool useGpuBuild, uint32_t workerThreadsCount, const BlasPool &pool);
     void createTopAccelerationStructure(VkCommandBuffer cmdBuffer, TopLevelAccelerationStructure *tlas);
     void initBottomAccelerationStructures(BlasPool &pool, bool useGpuBuild, uint32_t workerThreadsCount) const;
-    void initBottomAccelerationStructure(BlasPtr blas, bool useGpuBuild, uint32_t workerThreadsCount,
-                                         tcu::UVec2 &startPos, bool triangles) const;
 
 private:
     CaseDef m_data;
@@ -153,19 +190,18 @@ RayTracingBuildTestInstance::RayTracingBuildTestInstance(Context &context, const
 {
 }
 
-RayTracingBuildTestInstance::~RayTracingBuildTestInstance(void)
-{
-}
-
 class RayTracingTestCase : public TestCase
 {
 public:
     RayTracingTestCase(tcu::TestContext &context, const char *name, const CaseDef data);
-    ~RayTracingTestCase(void);
+    ~RayTracingTestCase(void) = default;
 
     virtual void initPrograms(SourceCollections &programCollection) const;
     virtual TestInstance *createInstance(Context &context) const;
     virtual void checkSupport(Context &context) const;
+
+protected:
+    bool verifyAllocationCount(Context &context) const;
 
 private:
     CaseDef m_data;
@@ -177,10 +213,6 @@ RayTracingTestCase::RayTracingTestCase(tcu::TestContext &context, const char *na
 {
     DE_ASSERT((m_data.width * m_data.height) ==
               (m_data.squaresGroupCount * m_data.geometriesGroupCount * m_data.instancesGroupCount));
-}
-
-RayTracingTestCase::~RayTracingTestCase(void)
-{
 }
 
 void RayTracingTestCase::checkSupport(Context &context) const
@@ -206,6 +238,53 @@ void RayTracingTestCase::checkSupport(Context &context) const
             TCU_THROW(NotSupportedError,
                       "Requires VkPhysicalDeviceAccelerationStructureFeaturesKHR.accelerationStructureHostCommands");
     }
+
+    const InstanceInterface &vki                           = context.getInstanceInterface();
+    const VkPhysicalDevice physicalDevice                  = context.getPhysicalDevice();
+    de::MovePtr<RayTracingProperties> rayTracingProperties = makeRayTracingProperties(vki, physicalDevice);
+
+    if (rayTracingProperties->getMaxPrimitiveCount() < m_data.squaresGroupCount)
+        TCU_THROW(NotSupportedError, "Triangles required more than supported");
+
+    if (rayTracingProperties->getMaxGeometryCount() < m_data.geometriesGroupCount)
+        TCU_THROW(NotSupportedError, "Geometries required more than supported");
+
+    if (rayTracingProperties->getMaxInstanceCount() < m_data.instancesGroupCount)
+        TCU_THROW(NotSupportedError, "Instances required more than supported");
+
+    if (!verifyAllocationCount(context))
+        TCU_THROW(NotSupportedError, "Memory allocations required more than supported");
+}
+
+bool RayTracingTestCase::verifyAllocationCount(Context &context) const
+{
+    BottomLevelAccelerationStructurePool pool{};
+    tcu::UVec2 startPos{};
+    const DeviceInterface &vkd        = context.getDeviceInterface();
+    const VkDevice device             = context.getDevice();
+    auto &log                         = context.getTestContext().getLog();
+    const size_t avvailableAllocCount = context.getDeviceProperties().limits.maxMemoryAllocationCount;
+    const VkDeviceSize maxBufferSize  = 3 * (VkDeviceSize(1) << 30); // 3GB
+
+    for (size_t instanceNdx = 0; instanceNdx < m_data.instancesGroupCount; ++instanceNdx)
+        pool.add();
+
+    const std::vector<de::SharedPtr<BottomLevelAccelerationStructure>> &blases = pool.structures();
+
+    for (size_t instanceNdx = 0; instanceNdx < m_data.instancesGroupCount; ++instanceNdx)
+    {
+        const bool triangles =
+            (m_data.testType == TEST_TYPE_TRIANGLES) || (m_data.testType == TEST_TYPE_MIXED && (instanceNdx & 1) == 0);
+        initBottomAccelerationStructure(blases[instanceNdx], m_data, true, 0, startPos, triangles);
+    }
+
+    const size_t poolAllocationCount     = pool.getAllocationCount(vkd, device, maxBufferSize);
+    const size_t requiredAllocationCount = poolAllocationCount + 120;
+
+    log << tcu::TestLog::Message << "The test consumes " << poolAllocationCount << " allocations out of "
+        << avvailableAllocCount << " available" << tcu::TestLog::EndMessage;
+
+    return (requiredAllocationCount < avvailableAllocCount);
 }
 
 void RayTracingTestCase::initPrograms(SourceCollections &programCollection) const
@@ -302,54 +381,6 @@ void RayTracingBuildTestInstance::createTopAccelerationStructure(VkCommandBuffer
     tlas->createAndBuild(vkd, device, cmdBuffer, allocator, bufferProps);
 }
 
-void RayTracingBuildTestInstance::initBottomAccelerationStructure(BlasPtr blas, bool useGpuBuild,
-                                                                  uint32_t workerThreadsCount, tcu::UVec2 &startPos,
-                                                                  bool triangles) const
-{
-    blas->setBuildType(useGpuBuild ? VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR :
-                                     VK_ACCELERATION_STRUCTURE_BUILD_TYPE_HOST_KHR);
-    blas->setDeferredOperation(m_data.deferredOperation, workerThreadsCount);
-    blas->setGeometryCount(m_data.geometriesGroupCount);
-
-    for (size_t geometryNdx = 0; geometryNdx < m_data.geometriesGroupCount; ++geometryNdx)
-    {
-        std::vector<tcu::Vec3> geometryData;
-
-        geometryData.reserve(m_data.squaresGroupCount * (triangles ? 3u : 2u));
-
-        for (size_t squareNdx = 0; squareNdx < m_data.squaresGroupCount; ++squareNdx)
-        {
-            const uint32_t n = m_data.width * startPos.y() + startPos.x();
-            const float x0   = float(startPos.x() + 0) / float(m_data.width);
-            const float y0   = float(startPos.y() + 0) / float(m_data.height);
-            const float x1   = float(startPos.x() + 1) / float(m_data.width);
-            const float y1   = float(startPos.y() + 1) / float(m_data.height);
-            const float z    = (n % 7 == 0) ? +1.0f : -1.0f;
-            const uint32_t m = (n + 13) % (m_data.width * m_data.height);
-
-            if (triangles)
-            {
-                const float xm = (x0 + x1) / 2.0f;
-                const float ym = (y0 + y1) / 2.0f;
-
-                geometryData.push_back(tcu::Vec3(x0, y0, z));
-                geometryData.push_back(tcu::Vec3(x1, ym, z));
-                geometryData.push_back(tcu::Vec3(xm, y1, z));
-            }
-            else
-            {
-                geometryData.push_back(tcu::Vec3(x0, y0, z));
-                geometryData.push_back(tcu::Vec3(x1, y1, z));
-            }
-
-            startPos.y() = m / m_data.width;
-            startPos.x() = m % m_data.width;
-        }
-
-        blas->addGeometry(geometryData, triangles);
-    }
-}
-
 void RayTracingBuildTestInstance::initBottomAccelerationStructures(BlasPool &pool, bool useGpuBuild,
                                                                    uint32_t workerThreadsCount) const
 {
@@ -368,41 +399,11 @@ void RayTracingBuildTestInstance::initBottomAccelerationStructures(BlasPool &poo
     {
         const bool triangles =
             (m_data.testType == TEST_TYPE_TRIANGLES) || (m_data.testType == TEST_TYPE_MIXED && (instanceNdx & 1) == 0);
-        initBottomAccelerationStructure(blases[instanceNdx], useGpuBuild, workerThreadsCount, startPos, triangles);
+        initBottomAccelerationStructure(blases[instanceNdx], m_data, useGpuBuild, workerThreadsCount, startPos,
+                                        triangles);
     }
 
     pool.batchCreateAdjust(vkd, device, allocator, maxBuffSize);
-}
-
-bool RayTracingBuildTestInstance::verifyAllocationCount() const
-{
-    BlasPool pool{};
-    tcu::UVec2 startPos{};
-    const DeviceInterface &vkd        = m_context.getDeviceInterface();
-    const VkDevice device             = m_context.getDevice();
-    auto &log                         = m_context.getTestContext().getLog();
-    const size_t avvailableAllocCount = m_context.getDeviceProperties().limits.maxMemoryAllocationCount;
-    const VkDeviceSize maxBufferSize  = 3 * (VkDeviceSize(1) << 30); // 3GB
-
-    for (size_t instanceNdx = 0; instanceNdx < m_data.instancesGroupCount; ++instanceNdx)
-        pool.add();
-
-    const std::vector<BlasPtr> &blases = pool.structures();
-
-    for (size_t instanceNdx = 0; instanceNdx < m_data.instancesGroupCount; ++instanceNdx)
-    {
-        const bool triangles =
-            (m_data.testType == TEST_TYPE_TRIANGLES) || (m_data.testType == TEST_TYPE_MIXED && (instanceNdx & 1) == 0);
-        initBottomAccelerationStructure(blases[instanceNdx], true, 0, startPos, triangles);
-    }
-
-    const size_t poolAllocationCount     = pool.getAllocationCount(vkd, device, maxBufferSize);
-    const size_t requiredAllocationCount = poolAllocationCount + 120;
-
-    log << tcu::TestLog::Message << "The test consumes " << poolAllocationCount << " allocations out of "
-        << avvailableAllocCount << " available" << tcu::TestLog::EndMessage;
-
-    return (requiredAllocationCount < avvailableAllocCount);
 }
 
 de::MovePtr<BufferWithMemory> RayTracingBuildTestInstance::runTest(bool useGpuBuild, uint32_t workerThreadsCount)
@@ -567,25 +568,6 @@ de::MovePtr<BufferWithMemory> RayTracingBuildTestInstance::runTest(bool useGpuBu
     return buffer;
 }
 
-void RayTracingBuildTestInstance::checkSupportInInstance(void) const
-{
-    const InstanceInterface &vki                           = m_context.getInstanceInterface();
-    const VkPhysicalDevice physicalDevice                  = m_context.getPhysicalDevice();
-    de::MovePtr<RayTracingProperties> rayTracingProperties = makeRayTracingProperties(vki, physicalDevice);
-
-    if (rayTracingProperties->getMaxPrimitiveCount() < m_data.squaresGroupCount)
-        TCU_THROW(NotSupportedError, "Triangles required more than supported");
-
-    if (rayTracingProperties->getMaxGeometryCount() < m_data.geometriesGroupCount)
-        TCU_THROW(NotSupportedError, "Geometries required more than supported");
-
-    if (rayTracingProperties->getMaxInstanceCount() < m_data.instancesGroupCount)
-        TCU_THROW(NotSupportedError, "Instances required more than supported");
-
-    if (!verifyAllocationCount())
-        TCU_THROW(NotSupportedError, "Memory allocations required more than supported");
-}
-
 uint32_t RayTracingBuildTestInstance::validateBuffer(de::MovePtr<BufferWithMemory> buffer)
 {
     const uint32_t *bufferPtr = (uint32_t *)buffer->getAllocation().getHostPtr();
@@ -628,8 +610,6 @@ uint32_t RayTracingBuildTestInstance::validateBuffer(de::MovePtr<BufferWithMemor
 
 tcu::TestStatus RayTracingBuildTestInstance::iterate(void)
 {
-    checkSupportInInstance();
-
     const uint32_t failures = validateBuffer(runTest(m_data.deviceBuild, m_data.workerThreadsCount));
 
     return (failures == 0) ? tcu::TestStatus::pass("Pass") :
@@ -650,20 +630,19 @@ static void buildTest(tcu::TestCaseGroup *testParentGroup, uint32_t threadsCount
     {
         de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, tests[testsNdx]));
 
-        for (size_t factorNdx = 0; factorNdx < DE_LENGTH_OF_ARRAY(factors); ++factorNdx)
-            for (size_t sizesNdx = 0; sizesNdx < DE_LENGTH_OF_ARRAY(sizes); ++sizesNdx)
+        for (uint32_t factor : factors)
+            for (uint32_t size : sizes)
             {
-                if (deviceBuild && sizes[sizesNdx] > 256)
+                if (deviceBuild && size > 256)
                     continue;
-                const uint32_t factor               = factors[factorNdx];
-                const uint32_t largestGroup         = sizes[sizesNdx] * sizes[sizesNdx] / factor / factor;
+                const uint32_t largestGroup         = size * size / factor / factor;
                 const uint32_t squaresGroupCount    = testsNdx == 0 ? largestGroup : factor;
                 const uint32_t geometriesGroupCount = testsNdx == 1 ? largestGroup : factor;
                 const uint32_t instancesGroupCount  = testsNdx == 2 ? largestGroup : factor;
                 const CaseDef caseDef               = {
                     TEST_TYPE_TRIANGLES,  //  TestType testType;
-                    sizes[sizesNdx],      //  uint32_t width;
-                    sizes[sizesNdx],      //  uint32_t height;
+                    size,                 //  uint32_t width;
+                    size,                 //  uint32_t height;
                     squaresGroupCount,    //  uint32_t squaresGroupCount;
                     geometriesGroupCount, //  uint32_t geometriesGroupCount;
                     instancesGroupCount,  //  uint32_t instancesGroupCount;
@@ -682,20 +661,19 @@ static void buildTest(tcu::TestCaseGroup *testParentGroup, uint32_t threadsCount
                 group->addChild(new RayTracingTestCase(testCtx, testName.c_str(), caseDef));
             }
 
-        for (size_t factorNdx = 0; factorNdx < DE_LENGTH_OF_ARRAY(factors); ++factorNdx)
-            for (size_t sizesNdx = 0; sizesNdx < DE_LENGTH_OF_ARRAY(sizes); ++sizesNdx)
+        for (uint32_t factor : factors)
+            for (uint32_t size : sizes)
             {
-                if (deviceBuild && sizes[sizesNdx] > 256)
+                if (deviceBuild && size > 256)
                     continue;
-                const uint32_t factor               = factors[factorNdx];
-                const uint32_t largestGroup         = sizes[sizesNdx] * sizes[sizesNdx] / factor / factor;
+                const uint32_t largestGroup         = size * size / factor / factor;
                 const uint32_t squaresGroupCount    = testsNdx == 0 ? largestGroup : factor;
                 const uint32_t geometriesGroupCount = testsNdx == 1 ? largestGroup : factor;
                 const uint32_t instancesGroupCount  = testsNdx == 2 ? largestGroup : factor;
                 const CaseDef caseDef               = {
                     TEST_TYPE_AABBS,      //  TestType testType;
-                    sizes[sizesNdx],      //  uint32_t width;
-                    sizes[sizesNdx],      //  uint32_t height;
+                    size,                 //  uint32_t width;
+                    size,                 //  uint32_t height;
                     squaresGroupCount,    //  uint32_t squaresGroupCount;
                     geometriesGroupCount, //  uint32_t geometriesGroupCount;
                     instancesGroupCount,  //  uint32_t instancesGroupCount;
@@ -714,20 +692,19 @@ static void buildTest(tcu::TestCaseGroup *testParentGroup, uint32_t threadsCount
                 group->addChild(new RayTracingTestCase(testCtx, testName.c_str(), caseDef));
             }
 
-        for (size_t factorNdx = 0; factorNdx < DE_LENGTH_OF_ARRAY(factors); ++factorNdx)
-            for (size_t sizesNdx = 0; sizesNdx < DE_LENGTH_OF_ARRAY(sizes); ++sizesNdx)
+        for (uint32_t factor : factors)
+            for (uint32_t size : sizes)
             {
-                if (deviceBuild && sizes[sizesNdx] > 256)
+                if (deviceBuild && size > 256)
                     continue;
-                const uint32_t factor               = factors[factorNdx];
-                const uint32_t largestGroup         = sizes[sizesNdx] * sizes[sizesNdx] / factor / factor;
+                const uint32_t largestGroup         = size * size / factor / factor;
                 const uint32_t squaresGroupCount    = testsNdx == 0 ? largestGroup : factor;
                 const uint32_t geometriesGroupCount = testsNdx == 1 ? largestGroup : factor;
                 const uint32_t instancesGroupCount  = testsNdx == 2 ? largestGroup : factor;
                 const CaseDef caseDef               = {
                     TEST_TYPE_MIXED,      //  TestType testType;
-                    sizes[sizesNdx],      //  uint32_t width;
-                    sizes[sizesNdx],      //  uint32_t height;
+                    size,                 //  uint32_t width;
+                    size,                 //  uint32_t height;
                     squaresGroupCount,    //  uint32_t squaresGroupCount;
                     geometriesGroupCount, //  uint32_t geometriesGroupCount;
                     instancesGroupCount,  //  uint32_t instancesGroupCount;
@@ -797,5 +774,4 @@ tcu::TestCaseGroup *createBuildTests(tcu::TestContext &testCtx)
     return buildGroup.release();
 }
 
-} // namespace RayTracing
-} // namespace vkt
+} // namespace vkt::RayTracing

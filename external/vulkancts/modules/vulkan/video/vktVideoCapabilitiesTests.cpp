@@ -1951,9 +1951,6 @@ tcu::TestStatus VideoCapabilitiesFeedback2H265EncodeTestInstance::iterate(void)
     const VkPhysicalDevice physicalDevice                      = m_context.getPhysicalDevice();
     const VkVideoCodecOperationFlagBitsKHR videoCodecOperation = VK_VIDEO_CODEC_OPERATION_ENCODE_H265_BIT_KHR;
 
-    if (!m_context.isDeviceFunctionalitySupported("VK_KHR_video_encode_feedback2"))
-        TCU_THROW(NotSupportedError, "VK_KHR_video_encode_feedback2 not supported");
-
     const VkVideoEncodeH265ProfileInfoKHR videoProfileOperation = {
         VK_STRUCTURE_TYPE_VIDEO_ENCODE_H265_PROFILE_INFO_KHR, //  VkStructureType sType;
         VK_NULL_HANDLE,                                       //  const void* pNext;
@@ -2072,9 +2069,6 @@ tcu::TestStatus VideoCapabilitiesFeedback2AV1EncodeTestInstance::iterate(void)
     const InstanceInterface &vk                                = m_context.getInstanceInterface();
     const VkPhysicalDevice physicalDevice                      = m_context.getPhysicalDevice();
     const VkVideoCodecOperationFlagBitsKHR videoCodecOperation = VK_VIDEO_CODEC_OPERATION_ENCODE_AV1_BIT_KHR;
-
-    if (!m_context.isDeviceFunctionalitySupported("VK_KHR_video_encode_feedback2"))
-        TCU_THROW(NotSupportedError, "VK_KHR_video_encode_feedback2 not supported");
 
     const VkVideoEncodeAV1ProfileInfoKHR videoProfileOperation = {
         VK_STRUCTURE_TYPE_VIDEO_ENCODE_AV1_PROFILE_INFO_KHR, //  VkStructureType sType;

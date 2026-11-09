@@ -38,9 +38,7 @@
 
 #include "deRandom.hpp"
 
-namespace vkt
-{
-namespace RayTracing
+namespace vkt::RayTracing
 {
 namespace
 {
@@ -122,7 +120,7 @@ class RayTracingBuildTestInstance : public TestInstance
 {
 public:
     RayTracingBuildTestInstance(Context &context, const CaseDef &data);
-    ~RayTracingBuildTestInstance(void);
+    ~RayTracingBuildTestInstance(void) = default;
     tcu::TestStatus iterate(void);
 
 protected:
@@ -206,15 +204,11 @@ RayTracingBuildTestInstance::RayTracingBuildTestInstance(Context &context, const
     m_shaderGroupCount = group;
 }
 
-RayTracingBuildTestInstance::~RayTracingBuildTestInstance(void)
-{
-}
-
 class RayTracingTestCase : public TestCase
 {
 public:
     RayTracingTestCase(tcu::TestContext &context, const char *name, const CaseDef data);
-    ~RayTracingTestCase(void);
+    ~RayTracingTestCase(void) = default;
 
     virtual void initPrograms(SourceCollections &programCollection) const;
     virtual TestInstance *createInstance(Context &context) const;
@@ -236,10 +230,6 @@ RayTracingTestCase::RayTracingTestCase(tcu::TestContext &context, const char *na
               (m_data.squaresGroupCount * m_data.geometriesGroupCount * m_data.instancesGroupCount));
 }
 
-RayTracingTestCase::~RayTracingTestCase(void)
-{
-}
-
 void RayTracingTestCase::checkSupport(Context &context) const
 {
     context.requireDeviceFunctionality("VK_KHR_acceleration_structure");
@@ -255,6 +245,26 @@ void RayTracingTestCase::checkSupport(Context &context) const
     if (accelerationStructureFeaturesKHR.accelerationStructure == false)
         TCU_THROW(TestError, "VK_KHR_ray_tracing_pipeline requires "
                              "VkPhysicalDeviceAccelerationStructureFeaturesKHR.accelerationStructure");
+
+    const InstanceInterface &vki                     = context.getInstanceInterface();
+    const VkPhysicalDevice physicalDevice            = context.getPhysicalDevice();
+    const vk::VkPhysicalDeviceProperties &properties = context.getDeviceProperties();
+    const uint32_t requiredAllocations =
+        8u + TopLevelAccelerationStructure::getRequiredAllocationCount() +
+        m_data.instancesGroupCount * BottomLevelAccelerationStructure::getRequiredAllocationCount();
+    de::MovePtr<RayTracingProperties> rayTracingProperties = makeRayTracingProperties(vki, physicalDevice);
+
+    if (rayTracingProperties->getMaxPrimitiveCount() < m_data.squaresGroupCount)
+        TCU_THROW(NotSupportedError, "Triangles required more than supported");
+
+    if (rayTracingProperties->getMaxGeometryCount() < m_data.geometriesGroupCount)
+        TCU_THROW(NotSupportedError, "Geometries required more than supported");
+
+    if (rayTracingProperties->getMaxInstanceCount() < m_data.instancesGroupCount)
+        TCU_THROW(NotSupportedError, "Instances required more than supported");
+
+    if (properties.limits.maxMemoryAllocationCount < requiredAllocations)
+        TCU_THROW(NotSupportedError, "Test requires more allocations allowed");
 }
 
 const std::string RayTracingTestCase::getIntersectionPassthrough(void)
@@ -616,8 +626,8 @@ de::MovePtr<BottomLevelAccelerationStructure> RayTracingBuildTestInstance::initB
             const float y1   = float(startPos.y() + 1) / float(m_data.height);
             const uint32_t m = (73 * (n + 1)) % (m_data.width * m_data.height);
 
-            geometryData.push_back(tcu::Vec3(x0, y0, z));
-            geometryData.push_back(tcu::Vec3(x1, y1, z));
+            geometryData.emplace_back(x0, y0, z);
+            geometryData.emplace_back(x1, y1, z);
 
             startPos.y() = m / m_data.width;
             startPos.x() = m % m_data.width;
@@ -800,33 +810,8 @@ de::MovePtr<BufferWithMemory> RayTracingBuildTestInstance::runTest(void)
     return buffer;
 }
 
-void RayTracingBuildTestInstance::checkSupportInInstance(void) const
-{
-    const InstanceInterface &vki                     = m_context.getInstanceInterface();
-    const VkPhysicalDevice physicalDevice            = m_context.getPhysicalDevice();
-    const vk::VkPhysicalDeviceProperties &properties = m_context.getDeviceProperties();
-    const uint32_t requiredAllocations =
-        8u + TopLevelAccelerationStructure::getRequiredAllocationCount() +
-        m_data.instancesGroupCount * BottomLevelAccelerationStructure::getRequiredAllocationCount();
-    de::MovePtr<RayTracingProperties> rayTracingProperties = makeRayTracingProperties(vki, physicalDevice);
-
-    if (rayTracingProperties->getMaxPrimitiveCount() < m_data.squaresGroupCount)
-        TCU_THROW(NotSupportedError, "Triangles required more than supported");
-
-    if (rayTracingProperties->getMaxGeometryCount() < m_data.geometriesGroupCount)
-        TCU_THROW(NotSupportedError, "Geometries required more than supported");
-
-    if (rayTracingProperties->getMaxInstanceCount() < m_data.instancesGroupCount)
-        TCU_THROW(NotSupportedError, "Instances required more than supported");
-
-    if (properties.limits.maxMemoryAllocationCount < requiredAllocations)
-        TCU_THROW(NotSupportedError, "Test requires more allocations allowed");
-}
-
 tcu::TestStatus RayTracingBuildTestInstance::iterate(void)
 {
-    checkSupportInInstance();
-
     const de::MovePtr<BufferWithMemory> buffer = runTest();
     const uint32_t *bufferPtr                  = (uint32_t *)buffer->getAllocation().getHostPtr();
     uint32_t failures                          = 0;
@@ -876,11 +861,11 @@ tcu::TestCaseGroup *createMemGuaranteeTests(tcu::TestContext &testCtx)
     // Ray tracing memory guarantee tests
     de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, "memguarantee"));
 
-    for (size_t testTypeNdx = 0; testTypeNdx < DE_LENGTH_OF_ARRAY(testTypes); ++testTypeNdx)
+    for (auto &[testName, testType] : testTypes)
     {
-        de::MovePtr<tcu::TestCaseGroup> testTypeGroup(new tcu::TestCaseGroup(testCtx, testTypes[testTypeNdx].name));
+        de::MovePtr<tcu::TestCaseGroup> testTypeGroup(new tcu::TestCaseGroup(testCtx, testName));
 
-        for (size_t stagesNdx = 0; stagesNdx < DE_LENGTH_OF_ARRAY(stages); ++stagesNdx)
+        for (auto &[stageName, stage] : stages)
         {
             const uint32_t width                = 16u;
             const uint32_t height               = 16u;
@@ -888,17 +873,16 @@ tcu::TestCaseGroup *createMemGuaranteeTests(tcu::TestContext &testCtx)
             const uint32_t instancesGroupCount  = 8;
             const uint32_t squaresGroupCount    = width * height / geometriesGroupCount / instancesGroupCount;
             const CaseDef caseDef               = {
-                testTypes[testTypeNdx].testType, //  TestType testType;
-                stages[stagesNdx].stage,         //  VkShaderStageFlagBits stage;
-                width,                           //  uint32_t width;
-                height,                          //  uint32_t height;
-                squaresGroupCount,               //  uint32_t squaresGroupCount;
-                geometriesGroupCount,            //  uint32_t geometriesGroupCount;
-                instancesGroupCount,             //  uint32_t instancesGroupCount;
+                testType,             //  TestType testType;
+                stage,                //  VkShaderStageFlagBits stage;
+                width,                //  uint32_t width;
+                height,               //  uint32_t height;
+                squaresGroupCount,    //  uint32_t squaresGroupCount;
+                geometriesGroupCount, //  uint32_t geometriesGroupCount;
+                instancesGroupCount,  //  uint32_t instancesGroupCount;
             };
-            const std::string testName = de::toString(stages[stagesNdx].name);
 
-            testTypeGroup->addChild(new RayTracingTestCase(testCtx, testName.c_str(), caseDef));
+            testTypeGroup->addChild(new RayTracingTestCase(testCtx, stageName, caseDef));
         }
 
         group->addChild(testTypeGroup.release());
@@ -907,5 +891,4 @@ tcu::TestCaseGroup *createMemGuaranteeTests(tcu::TestContext &testCtx)
     return group.release();
 }
 
-} // namespace RayTracing
-} // namespace vkt
+} // namespace vkt::RayTracing

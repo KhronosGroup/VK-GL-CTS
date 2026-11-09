@@ -40,9 +40,7 @@
 
 #include <sstream>
 
-namespace vkt
-{
-namespace RayTracing
+namespace vkt::RayTracing
 {
 namespace
 {
@@ -224,11 +222,10 @@ class RayTracingWatertightnessTestInstance : public TestInstance
 {
 public:
     RayTracingWatertightnessTestInstance(Context &context, const CaseDef &data, const bool &useClosedFan);
-    ~RayTracingWatertightnessTestInstance(void);
+    ~RayTracingWatertightnessTestInstance(void) = default;
     tcu::TestStatus iterate(void);
 
 protected:
-    void checkSupportInInstance(void) const;
     de::MovePtr<BufferWithMemory> runTest(void);
     de::MovePtr<TopLevelAccelerationStructure> initTopAccelerationStructure(
         VkCommandBuffer cmdBuffer,
@@ -250,15 +247,11 @@ RayTracingWatertightnessTestInstance::RayTracingWatertightnessTestInstance(Conte
 {
 }
 
-RayTracingWatertightnessTestInstance::~RayTracingWatertightnessTestInstance(void)
-{
-}
-
 class RayTracingTestCase : public TestCase
 {
 public:
     RayTracingTestCase(tcu::TestContext &context, const char *name, const CaseDef data, const bool &useClosedFan);
-    ~RayTracingTestCase(void);
+    ~RayTracingTestCase(void) = default;
 
     virtual void initPrograms(SourceCollections &programCollection) const;
     virtual TestInstance *createInstance(Context &context) const;
@@ -274,10 +267,6 @@ RayTracingTestCase::RayTracingTestCase(tcu::TestContext &context, const char *na
     : vkt::TestCase(context, name)
     , m_data(data)
     , m_useClosedFan(useClosedFan)
-{
-}
-
-RayTracingTestCase::~RayTracingTestCase(void)
 {
 }
 
@@ -311,6 +300,24 @@ void RayTracingTestCase::checkSupport(Context &context) const
             << m_data.height << "x" << m_data.depth << ")";
         TCU_THROW(NotSupportedError, msg.str());
     }
+
+    const vk::VkPhysicalDeviceProperties &properties = context.getDeviceProperties();
+    const uint32_t requiredAllocations =
+        8u + TopLevelAccelerationStructure::getRequiredAllocationCount() +
+        m_data.instancesGroupCount * BottomLevelAccelerationStructure::getRequiredAllocationCount();
+    de::MovePtr<RayTracingProperties> rayTracingProperties = makeRayTracingProperties(vki, physDev);
+
+    if (rayTracingProperties->getMaxPrimitiveCount() < m_data.squaresGroupCount)
+        TCU_THROW(NotSupportedError, "Triangles required more than supported");
+
+    if (rayTracingProperties->getMaxGeometryCount() < m_data.geometriesGroupCount)
+        TCU_THROW(NotSupportedError, "Geometries required more than supported");
+
+    if (rayTracingProperties->getMaxInstanceCount() < m_data.instancesGroupCount)
+        TCU_THROW(NotSupportedError, "Instances required more than supported");
+
+    if (properties.limits.maxMemoryAllocationCount < requiredAllocations)
+        TCU_THROW(NotSupportedError, "Test requires more allocations allowed");
 }
 
 void RayTracingTestCase::initPrograms(SourceCollections &programCollection) const
@@ -490,15 +497,15 @@ de::MovePtr<BottomLevelAccelerationStructure> RayTracingWatertightnessTestInstan
 
     vertices.reserve(3u * m_data.squaresGroupCount);
 
-    vertices.push_back(tcu::Vec3(0.0f, 0.0f, -1.0f));
-    vertices.push_back(tcu::Vec3(0.0f, 1.0f, -1.0f));
-    vertices.push_back(tcu::Vec3(1.0f, 0.0f, -1.0f));
-    vertices.push_back(tcu::Vec3(1.0f, 1.0f, -1.0f));
+    vertices.emplace_back(0.0f, 0.0f, -1.0f);
+    vertices.emplace_back(0.0f, 1.0f, -1.0f);
+    vertices.emplace_back(1.0f, 0.0f, -1.0f);
+    vertices.emplace_back(1.0f, 1.0f, -1.0f);
 
     triangles.reserve(m_data.squaresGroupCount);
 
-    triangles.push_back(tcu::UVec3(0, 1, 2));
-    triangles.push_back(tcu::UVec3(3, 2, 1));
+    triangles.emplace_back(0, 1, 2);
+    triangles.emplace_back(3, 2, 1);
 
     while (triangles.size() < m_data.squaresGroupCount)
     {
@@ -529,8 +536,8 @@ de::MovePtr<BottomLevelAccelerationStructure> RayTracingWatertightnessTestInstan
 
         vertices.push_back(d);
 
-        triangles.push_back(tcu::UVec3(q, r, R));
-        triangles.push_back(tcu::UVec3(p, R, r));
+        triangles.emplace_back(q, r, R);
+        triangles.emplace_back(p, R, r);
         r = R;
     }
 
@@ -794,33 +801,8 @@ de::MovePtr<BufferWithMemory> RayTracingWatertightnessTestInstance::runTest(void
     return buffer;
 }
 
-void RayTracingWatertightnessTestInstance::checkSupportInInstance(void) const
-{
-    const InstanceInterface &vki                     = m_context.getInstanceInterface();
-    const VkPhysicalDevice physicalDevice            = m_context.getPhysicalDevice();
-    const vk::VkPhysicalDeviceProperties &properties = m_context.getDeviceProperties();
-    const uint32_t requiredAllocations =
-        8u + TopLevelAccelerationStructure::getRequiredAllocationCount() +
-        m_data.instancesGroupCount * BottomLevelAccelerationStructure::getRequiredAllocationCount();
-    de::MovePtr<RayTracingProperties> rayTracingProperties = makeRayTracingProperties(vki, physicalDevice);
-
-    if (rayTracingProperties->getMaxPrimitiveCount() < m_data.squaresGroupCount)
-        TCU_THROW(NotSupportedError, "Triangles required more than supported");
-
-    if (rayTracingProperties->getMaxGeometryCount() < m_data.geometriesGroupCount)
-        TCU_THROW(NotSupportedError, "Geometries required more than supported");
-
-    if (rayTracingProperties->getMaxInstanceCount() < m_data.instancesGroupCount)
-        TCU_THROW(NotSupportedError, "Instances required more than supported");
-
-    if (properties.limits.maxMemoryAllocationCount < requiredAllocations)
-        TCU_THROW(NotSupportedError, "Test requires more allocations allowed");
-}
-
 tcu::TestStatus RayTracingWatertightnessTestInstance::iterate(void)
 {
-    checkSupportInInstance();
-
     const de::MovePtr<BufferWithMemory> bufferGPU = runTest();
     const uint32_t *bufferPtrGPU                  = (uint32_t *)bufferGPU->getAllocation().getHostPtr();
     uint32_t failures                             = 0u;
@@ -882,13 +864,12 @@ tcu::TestCaseGroup *createWatertightnessTests(tcu::TestContext &testCtx)
         const uint32_t sizes[] = {4, 16, 64, 256, 1024, 4096, 16384, 65536};
 
         // Legacy tests
-        for (size_t sizesNdx = 0; sizesNdx < DE_LENGTH_OF_ARRAY(sizes); ++sizesNdx)
+        for (const uint32_t squaresGroupCount : sizes)
         {
-            const uint32_t squaresGroupCount    = sizes[sizesNdx];
             const uint32_t geometriesGroupCount = 1;
             const uint32_t instancesGroupCount  = 1;
             const uint32_t randomSeed =
-                (uint32_t)(5 * testNdx + 11 * sizes[sizesNdx]) + (uint32_t)testCtx.getCommandLine().getBaseSeed();
+                (uint32_t)(5 * testNdx + 11 * squaresGroupCount) + (uint32_t)testCtx.getCommandLine().getBaseSeed();
             const CaseDef caseDef = {
                 256u,       256u, squaresGroupCount, geometriesGroupCount, instancesGroupCount,
                 randomSeed, 1, /* depth - irrelevant */
@@ -912,10 +893,9 @@ tcu::TestCaseGroup *createWatertightnessTests(tcu::TestContext &testCtx)
 
             de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, groupName));
 
-            for (size_t sizesNdx = 0; sizesNdx < DE_LENGTH_OF_ARRAY(sizes); ++sizesNdx)
+            for (const uint32_t sharedEdgeCount : sizes)
             {
-                const uint32_t sharedEdgeCount = sizes[sizesNdx];
-                const CaseDef caseDef          = {
+                const CaseDef caseDef = {
                     // The extra item in <width> is required to accomodate the extra center vertex, against which the test also shoots rays.
                     1 + static_cast<uint32_t>(deSqrt(sharedEdgeCount)), /* width  */
                     static_cast<uint32_t>(deSqrt(sharedEdgeCount)),     /* height */
@@ -937,5 +917,4 @@ tcu::TestCaseGroup *createWatertightnessTests(tcu::TestContext &testCtx)
     return watertightnessGroup.release();
 }
 
-} // namespace RayTracing
-} // namespace vkt
+} // namespace vkt::RayTracing

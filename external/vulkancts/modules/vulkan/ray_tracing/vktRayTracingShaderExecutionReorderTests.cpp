@@ -45,9 +45,7 @@
 #include <iostream>
 #include <cstring>
 
-namespace vkt
-{
-namespace RayTracing
+namespace vkt::RayTracing
 {
 namespace
 {
@@ -264,11 +262,10 @@ public:
     typedef BottomLevelAccelerationStructurePool BlasPool;
 
     RayTracingSERTestInstance(Context &context, const TestParams &data);
-    ~RayTracingSERTestInstance(void);
+    ~RayTracingSERTestInstance(void) = default;
     tcu::TestStatus iterate(void);
 
 protected:
-    void checkSupportInInstance(void) const;
     bool validateBuffer(de::MovePtr<BufferWithMemory> buffer);
     de::MovePtr<BufferWithMemory> runTest();
     TlasPtr initTopAccelerationStructure(const BlasPool &pool);
@@ -312,15 +309,11 @@ RayTracingSERTestInstance::RayTracingSERTestInstance(Context &context, const Tes
     }
 }
 
-RayTracingSERTestInstance::~RayTracingSERTestInstance(void)
-{
-}
-
 class RayTracingTestCase : public TestCase
 {
 public:
     RayTracingTestCase(tcu::TestContext &context, const char *name, const TestParams data);
-    ~RayTracingTestCase(void);
+    ~RayTracingTestCase(void) = default;
 
     virtual void initPrograms(SourceCollections &programCollection) const;
     virtual TestInstance *createInstance(Context &context) const;
@@ -333,10 +326,6 @@ private:
 RayTracingTestCase::RayTracingTestCase(tcu::TestContext &context, const char *name, const TestParams data)
     : vkt::TestCase(context, name)
     , m_data(data)
-{
-}
-
-RayTracingTestCase::~RayTracingTestCase(void)
 {
 }
 
@@ -2013,13 +2002,6 @@ de::MovePtr<BufferWithMemory> RayTracingSERTestInstance::runTest()
     return buffer;
 }
 
-void RayTracingSERTestInstance::checkSupportInInstance(void) const
-{
-    const InstanceInterface &vki                           = m_context.getInstanceInterface();
-    const VkPhysicalDevice physicalDevice                  = m_context.getPhysicalDevice();
-    de::MovePtr<RayTracingProperties> rayTracingProperties = makeRayTracingProperties(vki, physicalDevice);
-}
-
 bool RayTracingSERTestInstance::validateBuffer(de::MovePtr<BufferWithMemory> buffer)
 {
     bool passed = true;
@@ -2242,7 +2224,6 @@ bool RayTracingSERTestInstance::validateBuffer(de::MovePtr<BufferWithMemory> buf
 
 tcu::TestStatus RayTracingSERTestInstance::iterate(void)
 {
-    checkSupportInInstance();
     const bool passed = validateBuffer(runTest());
     return (passed) ? tcu::TestStatus::pass("Pass") : tcu::TestStatus::fail("Failed");
 }
@@ -2362,5 +2343,4 @@ tcu::TestCaseGroup *createShaderExecutionReorderTests(tcu::TestContext &testCtx)
     return serGroup.release();
 }
 
-} // namespace RayTracing
-} // namespace vkt
+} // namespace vkt::RayTracing
