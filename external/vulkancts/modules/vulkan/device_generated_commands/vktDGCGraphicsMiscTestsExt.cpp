@@ -6195,6 +6195,7 @@ tcu::TestStatus NormalDGCDrawReuseInstance::iterate(void)
 struct NormalDGCNormalParams
 {
     bool useExecutionSet;
+    bool indexTypeUint8; // 8-bit normal index buffer, and 8-bit and 16-bit DGC index buffers.
 };
 
 void normalDGCNormalCheckSupport(Context &context, NormalDGCNormalParams params)
@@ -6205,6 +6206,9 @@ void normalDGCNormalCheckSupport(Context &context, NormalDGCNormalParams params)
 
     // Required by the vertex buffer token.
     context.requireDeviceFunctionality("VK_EXT_extended_dynamic_state");
+
+    if (params.indexTypeUint8)
+        checkIndexTypeUint8Support(context);
 }
 
 void normalDGCNormalInitPrograms(vk::SourceCollections &programCollection, NormalDGCNormalParams params)
@@ -6373,6 +6377,12 @@ tcu::TestStatus normalDGCNormalRun(Context &context, NormalDGCNormalParams param
     // Normal draws: the index buffer will, thus, contain: 8, 9, 10, 11, 12, 13, 14, 15.
     // DGC draws: the first 8 vertices will contain the NE and SW quadrants, respectively. The last 8 will be bad values.
     // DGC draws: the index buffer will, thus, contain: 0, 1, 2, 3, 4, 5, 6, 7.
+    //
+    // With 8-bit indices, the normal index buffer uses 8-bit indices, and the first and second DGC sequences bind
+    // different index buffers with 8-bit and 16-bit indices, respectively. The second normal draw rebinds the normal
+    // 8-bit index buffer after the DGC execution, which must replace the index buffer state left by the DGC sequences.
+    // The second normal draw then reads the same index positions as the first one (8, 9, 10, 11), with a vertex
+    // offset of 4 to reach the SE vertices.
 
     const tcu::Vec4 badVertex(10.0f, 10.0f, 0.0f, 1.0f);
 
@@ -6401,7 +6411,12 @@ tcu::TestStatus normalDGCNormalRun(Context &context, NormalDGCNormalParams param
 
     const std::vector<uint32_t> normalIndices{8u, 9u, 10u, 11u, 12u, 13u, 14u, 15u};
 
-    const auto normalIndexBuffer = makeIndexBuffer(ctx.vkd, ctx.device, ctx.allocator, normalIndices, false);
+    const std::vector<uint8_t> normalIndices8(begin(normalIndices), end(normalIndices));
+
+    const auto normalIndexType = (params.indexTypeUint8 ? VK_INDEX_TYPE_UINT8 : VK_INDEX_TYPE_UINT32);
+    const auto normalIndexBuffer =
+        (params.indexTypeUint8 ? makeIndexBuffer(ctx.vkd, ctx.device, ctx.allocator, normalIndices8, false) :
+                                 makeIndexBuffer(ctx.vkd, ctx.device, ctx.allocator, normalIndices, false));
 
     const std::vector<tcu::Vec4> dgcVertices{
         // NE
@@ -6429,7 +6444,39 @@ tcu::TestStatus normalDGCNormalRun(Context &context, NormalDGCNormalParams param
 
     const std::vector<uint32_t> dgcIndices{0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u};
 
-    const auto dgcIndexBuffer = makeIndexBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcIndices, true);
+    const std::vector<uint8_t> dgcIndices8(begin(dgcIndices), end(dgcIndices));
+    const std::vector<uint16_t> dgcIndices16(begin(dgcIndices), end(dgcIndices));
+
+    // Index buffer used by each DGC sequence.
+    struct DGCIndexBufferInfo
+    {
+        BufferWithMemoryPtr buffer;
+        uint32_t size;
+        VkIndexType indexType;
+    };
+
+    std::vector<DGCIndexBufferInfo> dgcIndexBuffers;
+    if (params.indexTypeUint8)
+    {
+        dgcIndexBuffers.push_back(DGCIndexBufferInfo{
+            makeIndexBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcIndices8, true),
+            static_cast<uint32_t>(de::dataSize(dgcIndices8)),
+            VK_INDEX_TYPE_UINT8,
+        });
+        dgcIndexBuffers.push_back(DGCIndexBufferInfo{
+            makeIndexBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcIndices16, true),
+            static_cast<uint32_t>(de::dataSize(dgcIndices16)),
+            VK_INDEX_TYPE_UINT16,
+        });
+    }
+    else
+    {
+        dgcIndexBuffers.push_back(DGCIndexBufferInfo{
+            makeIndexBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcIndices, true),
+            static_cast<uint32_t>(de::dataSize(dgcIndices)),
+            VK_INDEX_TYPE_UINT32,
+        });
+    }
 
     // Indirect commands layout.
     IndirectCommandsLayoutBuilderExt cmdsLayoutBuilder(0u, stageFlags, pipelineLayout.get());
@@ -6459,11 +6506,15 @@ tcu::TestStatus normalDGCNormalRun(Context &context, NormalDGCNormalParams param
         DE_SIZEOF32(tcu::Vec4),
     };
 
-    const VkBindIndexBufferIndirectCommandEXT indexBufferBindCmd{
-        getBufferDeviceAddress(ctx.vkd, ctx.device, dgcIndexBuffer->get()),
-        static_cast<uint32_t>(de::dataSize(dgcIndices)),
-        VK_INDEX_TYPE_UINT32,
-    };
+    std::vector<VkBindIndexBufferIndirectCommandEXT> indexBufferBindCmds;
+    for (const auto &indexBufferInfo : dgcIndexBuffers)
+    {
+        indexBufferBindCmds.push_back(VkBindIndexBufferIndirectCommandEXT{
+            getBufferDeviceAddress(ctx.vkd, ctx.device, indexBufferInfo.buffer->get()),
+            indexBufferInfo.size,
+            indexBufferInfo.indexType,
+        });
+    }
 
     const uint32_t dgcVerticesPerSeq = de::sizeU32(dgcIndices) / kSequenceCount;
     DE_ASSERT(de::sizeU32(dgcIndices) % kSequenceCount == 0u);
@@ -6474,7 +6525,7 @@ tcu::TestStatus normalDGCNormalRun(Context &context, NormalDGCNormalParams param
             dgcData.push_back(i);                                // Pipeline index.
         dgcData.push_back(std::numeric_limits<uint32_t>::max()); // Placeholder for the sequence item.
         pushBackElement(dgcData, vertexBufferBindCmd);
-        pushBackElement(dgcData, indexBufferBindCmd);
+        pushBackElement(dgcData, indexBufferBindCmds.at(i % indexBufferBindCmds.size()));
         {
             const VkDrawIndexedIndirectCommand drawCmd{
                 dgcVerticesPerSeq, 1u, dgcVerticesPerSeq * i, 0, 0u,
@@ -6511,7 +6562,7 @@ tcu::TestStatus normalDGCNormalRun(Context &context, NormalDGCNormalParams param
     // First normal draw: NW
     {
         ctx.vkd.cmdBindVertexBuffers(cmdBuffer, 0u, 1u, &normalVertexBuffer->get(), &vertexBufferOffset);
-        ctx.vkd.cmdBindIndexBuffer(cmdBuffer, normalIndexBuffer->get(), 0ull, VK_INDEX_TYPE_UINT32);
+        ctx.vkd.cmdBindIndexBuffer(cmdBuffer, normalIndexBuffer->get(), 0ull, normalIndexType);
         ctx.vkd.cmdPushConstants(cmdBuffer, pipelineLayout.get(), pcStages, 0u, pcSize, &normalSeqIndex);
         normalPipeline.bind(cmdBuffer);
         ctx.vkd.cmdDrawIndexed(cmdBuffer, kPerQuadrantVertices, 1u, 0u, 0, 0u);
@@ -6528,11 +6579,17 @@ tcu::TestStatus normalDGCNormalRun(Context &context, NormalDGCNormalParams param
 
     // Last normal draw: SE
     {
+        // With 8-bit indices, read the same index positions as the first normal draw, and reach the SE vertices
+        // through the vertex offset. Implementations tracking which index ranges were already converted or used must
+        // still apply the rebind after the DGC execution.
+        const auto lastFirstIndex   = (params.indexTypeUint8 ? 0u : kPerQuadrantVertices);
+        const auto lastVertexOffset = (params.indexTypeUint8 ? static_cast<int32_t>(kPerQuadrantVertices) : 0);
+
         ctx.vkd.cmdBindVertexBuffers(cmdBuffer, 0u, 1u, &normalVertexBuffer->get(), &vertexBufferOffset);
-        ctx.vkd.cmdBindIndexBuffer(cmdBuffer, normalIndexBuffer->get(), 0ull, VK_INDEX_TYPE_UINT32);
+        ctx.vkd.cmdBindIndexBuffer(cmdBuffer, normalIndexBuffer->get(), 0ull, normalIndexType);
         ctx.vkd.cmdPushConstants(cmdBuffer, pipelineLayout.get(), pcStages, 0u, pcSize, &normalSeqIndex);
         normalPipeline.bind(cmdBuffer);
-        ctx.vkd.cmdDrawIndexed(cmdBuffer, kPerQuadrantVertices, 1u, kPerQuadrantVertices, 0, 0u);
+        ctx.vkd.cmdDrawIndexed(cmdBuffer, kPerQuadrantVertices, 1u, lastFirstIndex, lastVertexOffset, 0u);
     }
 
     renderPass.end(ctx.vkd, cmdBuffer);
@@ -8567,13 +8624,15 @@ tcu::TestCaseGroup *createDGCGraphicsMiscTestsExt(tcu::TestContext &testCtx)
                 }
     }
 
-    for (const bool useExecutionSet : {false, true})
-    {
-        const NormalDGCNormalParams params{useExecutionSet};
-        const auto testName = std::string("rebind_normal_state") + (useExecutionSet ? "_with_execution_set" : "");
-        addFunctionCaseWithPrograms(mainGroup.get(), testName, normalDGCNormalCheckSupport, normalDGCNormalInitPrograms,
-                                    normalDGCNormalRun, params);
-    }
+    for (const bool indexTypeUint8 : {false, true})
+        for (const bool useExecutionSet : {false, true})
+        {
+            const NormalDGCNormalParams params{useExecutionSet, indexTypeUint8};
+            const auto testName = std::string("rebind_normal_state") + (indexTypeUint8 ? "_uint8" : "") +
+                                  (useExecutionSet ? "_with_execution_set" : "");
+            addFunctionCaseWithPrograms(mainGroup.get(), testName, normalDGCNormalCheckSupport,
+                                        normalDGCNormalInitPrograms, normalDGCNormalRun, params);
+        }
 
     {
         for (const auto &cType : constructionTypes)

@@ -43,6 +43,12 @@ void checkDGCExtSupport(Context &context, vk::VkShaderStageFlags stages, vk::VkS
                         vk::VkShaderStageFlags bindStagesShaderObject          = 0u,
                         vk::VkIndirectCommandsInputModeFlagsEXT inputModeFlags = 0u, bool transformFeedback = false);
 
+// Throws NotSupportedError if the indexTypeUint8 feature is not supported.
+void checkIndexTypeUint8Support(Context &context);
+
+// Converts the index values to the contents of an index buffer with the given index type.
+std::vector<uint8_t> makeIndexBufferData(const std::vector<uint32_t> &indices, vk::VkIndexType indexType);
+
 enum class DGCComputeSupportType
 {
     BASIC         = 0, // No binds.

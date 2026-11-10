@@ -29,11 +29,13 @@
 #include "vkQueryUtil.hpp"
 #include "vkTypeUtil.hpp"
 #include "vkShaderObjectUtil.hpp"
+#include "vktDGCUtilCommon.hpp"
 
 #include <algorithm>
 #include <iterator>
 #include <bitset>
 #include <cstring>
+#include <limits>
 
 namespace vkt
 {
@@ -73,6 +75,36 @@ void checkDGCExtComputeSupport(Context &context, DGCComputeSupportType supportTy
     const auto bindStagesShaderObject = ((supportType == DGCComputeSupportType::BIND_SHADER) ? stages : 0u);
 
     checkDGCExtSupport(context, stages, bindStagesPipeline, bindStagesShaderObject);
+}
+
+void checkIndexTypeUint8Support(Context &context)
+{
+    const auto &index8Features = context.getIndexTypeUint8Features();
+    if (!index8Features.indexTypeUint8)
+        TCU_THROW(NotSupportedError, "indexTypeUint8 not supported");
+}
+
+std::vector<uint8_t> makeIndexBufferData(const std::vector<uint32_t> &indices, VkIndexType indexType)
+{
+    std::vector<uint8_t> data;
+    for (const auto index : indices)
+    {
+        if (indexType == VK_INDEX_TYPE_UINT8)
+        {
+            DE_ASSERT(index <= std::numeric_limits<uint8_t>::max());
+            pushBackElement(data, static_cast<uint8_t>(index));
+        }
+        else if (indexType == VK_INDEX_TYPE_UINT16)
+        {
+            DE_ASSERT(index <= std::numeric_limits<uint16_t>::max());
+            pushBackElement(data, static_cast<uint16_t>(index));
+        }
+        else if (indexType == VK_INDEX_TYPE_UINT32)
+            pushBackElement(data, index);
+        else
+            DE_ASSERT(false);
+    }
+    return data;
 }
 
 VkIndirectExecutionSetInfoEXT makeIndirectExecutionSetInfo(const VkIndirectExecutionSetPipelineInfoEXT &pipelineInfo)

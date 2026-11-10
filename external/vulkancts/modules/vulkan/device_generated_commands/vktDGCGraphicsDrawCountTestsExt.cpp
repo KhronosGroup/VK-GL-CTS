@@ -126,15 +126,29 @@ For built-ins:
   - In 1/8 (pseudorandom) of the pixels, we'll store a negative cull distance.
 - When verifying results, those pixels should not be covered.
 
+8-bit index variants:
+
+The indices stored in the index buffer and the vertex offsets above do not fit in 8 bits. When using 8-bit indices:
+
+- The framebuffer is reduced to 8x8 pixels, so the real vertices are 192.
+- The small per-chunk offset stored in each index is kVertexChunkOffsetUint8 + chunkIndex instead of kVertexChunkOffset +
+  chunkIndex, so the largest stored index is 191 + 32 + 15 = 238.
+- kPoisonVerticesUint8 poison vertices with negative clip and cull distances are placed in front of the real vertices in the
+  vertex buffer, and vertexOffset is kPoisonVerticesUint8 - (kVertexChunkOffsetUint8 + chunkIndex) for each chunk.
+- So stored 8-bit indices plus vertexOffset produce final vertex indices well above 255, and any mistake reading the indices or
+  applying the vertex offset makes the draws use poison vertices or the wrong triangles.
+
 */
 
 using GroupPtr = de::MovePtr<tcu::TestCaseGroup>;
 
-constexpr uint32_t kSequenceCount       = 4u;
-constexpr uint32_t kPerTriangleVertices = 3u;
-constexpr uint32_t kMaxInstanceIndex    = 255u;
-constexpr uint32_t kVertexChunkOffset   = 1000u;
-constexpr uint32_t kPipelineShaders     = 2u; // Each "pipeline" contains a vertex and a frag shader.
+constexpr uint32_t kSequenceCount          = 4u;
+constexpr uint32_t kPerTriangleVertices    = 3u;
+constexpr uint32_t kMaxInstanceIndex       = 255u;
+constexpr uint32_t kVertexChunkOffset      = 1000u;
+constexpr uint32_t kVertexChunkOffsetUint8 = 32u;
+constexpr uint32_t kPoisonVerticesUint8    = 1000u;
+constexpr uint32_t kPipelineShaders        = 2u; // Each "pipeline" contains a vertex and a frag shader.
 
 enum class TestType
 {
@@ -159,13 +173,15 @@ struct TestParams
     bool useShaderObjects;
     bool unorderedSequences;
     bool drawCountIsZero;
+    bool indexTypeUint8;
 
     uint32_t getRandomSeed(void) const
     {
         // Other members not used because we want to make sure results don't
         // change if we use the same pseudorandom sequence.
-        const uint32_t rndSeed = ((static_cast<int>(testType) << 26u) | (useExecutionSet << 25u) |
-                                  (useShaderObjects << 24u) | static_cast<uint32_t>(checkDrawParams));
+        const uint32_t rndSeed =
+            ((static_cast<int>(testType) << 26u) | (useExecutionSet << 25u) | (useShaderObjects << 24u) |
+             (indexTypeUint8 << 23u) | static_cast<uint32_t>(checkDrawParams));
 
         return rndSeed;
     }
@@ -183,6 +199,11 @@ struct TestParams
     bool indexBufferToken(void) const
     {
         return (testType == TestType::DRAW_INDEXED_COUNT_INDEX_TOKEN);
+    }
+
+    VkIndexType getIndexType(void) const
+    {
+        return (indexTypeUint8 ? VK_INDEX_TYPE_UINT8 : VK_INDEX_TYPE_UINT32);
     }
 };
 
@@ -209,6 +230,9 @@ void checkDrawCountSupport(Context &context, TestParams params)
 
     if (params.checkDrawParams)
         context.requireDeviceFunctionality("VK_KHR_shader_draw_parameters");
+
+    if (params.indexTypeUint8)
+        checkIndexTypeUint8Support(context);
 }
 
 template <typename T>
@@ -448,8 +472,9 @@ Move<VkShaderEXT> makeSingleShader(const DeviceInterface &vkd, VkDevice device, 
 
 tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
 {
-    const auto ctx = context.getContextCommonData();
-    const tcu::IVec3 fbExtent(32, 32, 1);
+    const auto ctx    = context.getContextCommonData();
+    const auto fbSide = (params.indexTypeUint8 ? 8 : 32); // See the 8-bit index notes at the top.
+    const tcu::IVec3 fbExtent(fbSide, fbSide, 1);
     const auto vkExtent       = makeExtent3D(fbExtent);
     const auto floatExtent    = fbExtent.asFloat();
     const auto pixelCountU    = vkExtent.width * vkExtent.height * vkExtent.depth;
@@ -502,7 +527,14 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
             vertices.emplace_back(tcu::Vec4(xCenter, yCenter - verMargin, 0.0f, 1.0f), extraData);
         }
 
-    const auto vertexBufferSize           = static_cast<VkDeviceSize>(de::dataSize(vertices));
+    // With 8-bit indices, the real vertices go after a block of poison vertices, which are discarded by their clip and cull
+    // distances. See the notes at the top.
+    const auto poisonVertexCount = (params.indexTypeUint8 ? kPoisonVerticesUint8 : 0u);
+    const VertexData poisonVertex(tcu::Vec4(0.0f, 0.0f, 0.0f, 1.0f), tcu::Vec4(-1.0f, -1.0f, 0.0f, 0.0f));
+    std::vector<VertexData> vertexBufferContents(poisonVertexCount, poisonVertex);
+    vertexBufferContents.insert(vertexBufferContents.end(), vertices.begin(), vertices.end());
+
+    const auto vertexBufferSize           = static_cast<VkDeviceSize>(de::dataSize(vertexBufferContents));
     const auto vertexBufferUsage          = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
     const auto vertexBufferInfo           = makeBufferCreateInfo(vertexBufferSize, vertexBufferUsage);
     const VkDeviceSize vertexBufferOffset = 0ull;
@@ -511,7 +543,12 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
     auto &vertexBufferAlloc = vertexBuffer.getAllocation();
     void *vertexBufferData  = vertexBufferAlloc.getHostPtr();
 
-    std::memcpy(vertexBufferData, de::dataOrNull(vertices), de::dataSize(vertices));
+    std::memcpy(vertexBufferData, de::dataOrNull(vertexBufferContents), de::dataSize(vertexBufferContents));
+
+    // Offset added to the indices stored in each chunk, compensated by the vertex offset of the chunk draw.
+    const auto chunkIndexOffsetBase = (params.indexTypeUint8 ? kVertexChunkOffsetUint8 : kVertexChunkOffset);
+    const auto getChunkIndexOffset  = [chunkIndexOffsetBase](uint32_t chunkIdx)
+    { return chunkIndexOffsetBase + chunkIdx; };
 
     // Divide pixels in chunks of pseudorandom sizes.
     std::vector<uint32_t> chunkSizes(kChunkCount, 0u);
@@ -556,7 +593,8 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
             const auto instanceCount = static_cast<uint32_t>(rnd.getInt(1, maxInstanceCount));
             const auto firstVertex   = prevPixels * kPerTriangleVertices;
             const auto firstInstance = firstInstances.at(rnd.getInt(0, static_cast<int>(firstInstances.size() - 1)));
-            const auto chunkOffset   = kVertexChunkOffset + i;
+            const auto vertexOffset =
+                static_cast<int32_t>(poisonVertexCount) - static_cast<int32_t>(getChunkIndexOffset(i));
 
             if (params.testType == TestType::DRAW_COUNT)
             {
@@ -571,11 +609,11 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
             else if (params.indexedDraws())
             {
                 const VkDrawIndexedIndirectCommand cmd{
-                    vertexCount,                        //  uint32_t    indexCount;
-                    instanceCount,                      //  uint32_t    instanceCount;
-                    firstVertex,                        //  uint32_t    firstIndex;
-                    -static_cast<int32_t>(chunkOffset), //  int32_t     vertexOffset;
-                    firstInstance,                      //  uint32_t    firstInstance;
+                    vertexCount,   //  uint32_t    indexCount;
+                    instanceCount, //  uint32_t    instanceCount;
+                    firstVertex,   //  uint32_t    firstIndex;
+                    vertexOffset,  //  int32_t     vertexOffset;
+                    firstInstance, //  uint32_t    firstInstance;
                 };
                 chunkIndexedDraws.push_back(cmd);
             }
@@ -643,6 +681,7 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
     // per draw, we're going to apply an offset to the index values stored in
     // each chunk, with the offset being slightly different in each chunk.
     std::vector<uint32_t> indices;
+    std::vector<uint8_t> indexData; // Indices in the final index buffer format.
     std::vector<BufferWithMemoryPtr> indexBuffers;
     const VkBufferUsageFlags extraIndexBufferFlags =
         (params.indexBufferToken() ? (VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT) :
@@ -660,7 +699,7 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
         {
             const auto chunkSize         = chunkSizes.at(i);
             const auto chunkVertexCount  = chunkSize * kPerTriangleVertices;
-            const auto chunkVertexOffset = static_cast<uint32_t>(kVertexChunkOffset + i); // Varies a bit per chunk.
+            const auto chunkVertexOffset = getChunkIndexOffset(static_cast<uint32_t>(i)); // Varies a bit per chunk.
 
             for (uint32_t j = 0u; j < chunkVertexCount; ++j)
             {
@@ -676,7 +715,10 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
 
         DE_ASSERT(vertices.size() == indices.size());
 
-        const auto indexBufferSize  = static_cast<VkDeviceSize>(de::dataSize(indices));
+        const auto indexSize = (params.indexTypeUint8 ? DE_SIZEOF32(uint8_t) : DE_SIZEOF32(uint32_t));
+        indexData            = makeIndexBufferData(indices, params.getIndexType());
+
+        const auto indexBufferSize  = static_cast<VkDeviceSize>(de::dataSize(indexData));
         const auto indexBufferUsage = (VK_BUFFER_USAGE_INDEX_BUFFER_BIT | extraIndexBufferFlags);
         const auto indexBufferInfo  = makeBufferCreateInfo(indexBufferSize, indexBufferUsage);
 
@@ -702,13 +744,13 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
             char *indexBufferBasePtr = reinterpret_cast<char *>(indexBufferAlloc.getHostPtr());
 
             // Zero-out the whole buffer first.
-            std::memset(indexBufferBasePtr, 0, de::dataSize(indices));
+            std::memset(indexBufferBasePtr, 0, de::dataSize(indexData));
 
             // Copy the chunk to its own index buffer.
             {
-                const auto chunkSizeBytes = chunkIndexCount * DE_SIZEOF32(uint32_t);
-                const auto srcPtr         = &indices.at(processedCount);
-                const auto dstPtr         = indexBufferBasePtr + processedCount * DE_SIZEOF32(uint32_t);
+                const auto chunkSizeBytes = chunkIndexCount * indexSize;
+                const auto srcPtr         = &indexData.at(processedCount * indexSize);
+                const auto dstPtr         = indexBufferBasePtr + processedCount * indexSize;
                 std::memcpy(dstPtr, srcPtr, chunkSizeBytes);
             }
 
@@ -745,8 +787,8 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
         {
             indexBufferTokenData.push_back(VkBindIndexBufferIndirectCommandEXT{
                 getBufferDeviceAddress(ctx.vkd, ctx.device, indexBuffers.at(i)->get()),
-                static_cast<uint32_t>(de::dataSize(indices)),
-                VK_INDEX_TYPE_UINT32,
+                static_cast<uint32_t>(de::dataSize(indexData)),
+                params.getIndexType(),
             });
         }
     }
@@ -1146,7 +1188,9 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
         if (params.useShaderObjects)
         {
             const std::vector<VkDescriptorSetLayout> vertSetLayouts{*vertSetLayout};
-            const std::vector<VkDescriptorSetLayout> fragSetLayouts{VK_NULL_HANDLE, *fragSetLayout};
+            // The fragment shaders are created with both set layouts, and the layouts specified here must be compatible with
+            // them (VUID-VkIndirectExecutionSetShaderInfoEXT-pSetLayoutInfos-10929).
+            const std::vector<VkDescriptorSetLayout> fragSetLayouts{*vertSetLayout, *fragSetLayout};
 
             const std::vector<IESStageInfo> stagesInfo = {
                 IESStageInfo{vertShadersDGC.at(0u)->get(), vertSetLayouts},
@@ -1322,7 +1366,7 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
 
         ctx.vkd.cmdBindVertexBuffers(recCmdBuffer, 0u, 1u, &vertexBuffer.get(), &vertexBufferOffset);
         if (params.testType == TestType::DRAW_INDEXED_COUNT)
-            ctx.vkd.cmdBindIndexBuffer(recCmdBuffer, indexBuffers.at(0u)->get(), 0ull, VK_INDEX_TYPE_UINT32);
+            ctx.vkd.cmdBindIndexBuffer(recCmdBuffer, indexBuffers.at(0u)->get(), 0ull, params.getIndexType());
 
         if (!params.useShaderObjects)
             ctx.vkd.cmdBindPipeline(recCmdBuffer, bindPoint, *pipelines.at(0u)); // Execution set or not.
@@ -1511,7 +1555,8 @@ tcu::TestCaseGroup *createDGCGraphicsDrawCountTestsExt(tcu::TestContext &testCtx
                                               executionSets,
                                               shaderObjects,
                                               unordered,
-                                              false /* drawCountIsZero */};
+                                              false /* drawCountIsZero */,
+                                              false /* indexTypeUint8 */};
 
                             const std::string testName =
                                 std::string() + (shaderObjects ? "shader_objects" : "pipelines") +
@@ -1536,6 +1581,21 @@ tcu::TestCaseGroup *createDGCGraphicsDrawCountTestsExt(tcu::TestContext &testCtx
                                                             initDrawCountPrograms, testDrawCountRun, params);
                             }
                         }
+
+    // 8-bit index variants. See the notes at the top.
+    for (const auto testType : {TestType::DRAW_INDEXED_COUNT, TestType::DRAW_INDEXED_COUNT_INDEX_TOKEN})
+        for (const bool shaderObjects : {false, true})
+        {
+            const TestParams params{
+                testType,      PreprocessType::NONE,           false /* checkDrawParams */, false /* useExecutionSet */,
+                shaderObjects, false /* unorderedSequences */, false /* drawCountIsZero */, true /* indexTypeUint8 */};
+
+            const std::string testName = std::string() + (shaderObjects ? "shader_objects" : "pipelines") + "_uint8" +
+                                         (params.indexBufferToken() ? "_with_index_buffer_token" : "");
+
+            addFunctionCaseWithPrograms(drawIndexedCountGroup.get(), testName, checkDrawCountSupport,
+                                        initDrawCountPrograms, testDrawCountRun, params);
+        }
 
     mainGroup->addChild(drawCountGroup.release());
     mainGroup->addChild(drawIndexedCountGroup.release());

@@ -47,6 +47,7 @@
 #include <bitset>
 #include <utility>
 #include <cstring>
+#include <limits>
 
 namespace vkt
 {
@@ -180,6 +181,10 @@ Buffer 0:  0  1  2                              # Different sizes.
 Buffer 1:  3  4  5  6  7  8                     #
 Buffer 2: ZZ ZZ ZZ ZZ ZZ ZZ ZZ ZZ ZZ 29 30 31   # Non-zero first vertex, plus indices will be stored as 16-bit instead of 32-bit.
 
+In the 8-bit index variants, the index types for the 3 buffers are 8-bit, 16-bit and 8-bit instead, so the index type changes
+between consecutive sequences. These variants only use VK_INDIRECT_COMMANDS_INPUT_MODE_VULKAN_INDEX_BUFFER_EXT, because DXGI index
+buffer views do not support 8-bit indices.
+
 Parameters for each sequence:
 
 indexCount: 3 6 3
@@ -215,12 +220,14 @@ enum class TestType
     DRAW = 0,
     DRAW_SIMPLE, // No vertex or index buffer tokens.
     DRAW_INDEXED,
-    DRAW_INDEXED_DX, // Using VK_INDIRECT_COMMANDS_INPUT_MODE_DXGI_INDEX_BUFFER_EXT.
+    DRAW_INDEXED_DX,    // Using VK_INDIRECT_COMMANDS_INPUT_MODE_DXGI_INDEX_BUFFER_EXT.
+    DRAW_INDEXED_UINT8, // Like DRAW_INDEXED, but the index buffer types are 8-bit, 16-bit and 8-bit.
 };
 
 bool isIndexed(TestType testType)
 {
-    return (testType == TestType::DRAW_INDEXED || testType == TestType::DRAW_INDEXED_DX);
+    return (testType == TestType::DRAW_INDEXED || testType == TestType::DRAW_INDEXED_DX ||
+            testType == TestType::DRAW_INDEXED_UINT8);
 }
 
 enum class ExtraStages
@@ -321,8 +328,9 @@ struct DrawTestParams
 
         if (isIndexed(testType))
         {
-            flags |= (testType == TestType::DRAW_INDEXED ? VK_INDIRECT_COMMANDS_INPUT_MODE_VULKAN_INDEX_BUFFER_EXT :
-                                                           VK_INDIRECT_COMMANDS_INPUT_MODE_DXGI_INDEX_BUFFER_EXT);
+            // DXGI index buffer views do not support 8-bit indices.
+            flags |= (testType == TestType::DRAW_INDEXED_DX ? VK_INDIRECT_COMMANDS_INPUT_MODE_DXGI_INDEX_BUFFER_EXT :
+                                                              VK_INDIRECT_COMMANDS_INPUT_MODE_VULKAN_INDEX_BUFFER_EXT);
         }
 
         return flags;
@@ -394,6 +402,9 @@ void DGCDrawCase::checkSupport(Context &context) const
 
     if (m_params.checkDrawParams)
         context.requireDeviceFunctionality("VK_KHR_shader_draw_parameters");
+
+    if (m_params.testType == TestType::DRAW_INDEXED_UINT8)
+        checkIndexTypeUint8Support(context);
 
     if (isGPL(m_params.pipelineType))
     {
@@ -860,7 +871,7 @@ struct IndexBufferInfo
 };
 
 std::vector<IndexBufferInfo> makeIndexBuffers(const DeviceInterface &vkd, const VkDevice device, Allocator &allocator,
-                                              uint32_t sequenceCount, uint32_t pixelCount)
+                                              uint32_t sequenceCount, uint32_t pixelCount, bool indexTypeUint8)
 {
     DE_ASSERT(sequenceCount == 0u || sequenceCount == 3u);
 
@@ -871,9 +882,19 @@ std::vector<IndexBufferInfo> makeIndexBuffers(const DeviceInterface &vkd, const 
     const auto indexBufferUsage   = (VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT);
     const auto indexBufferMemReqs = (MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
 
+    // Index types. With 8-bit indices, the index type changes from one sequence to the next one.
+    const std::vector<VkIndexType> indexTypes{
+        (indexTypeUint8 ? VK_INDEX_TYPE_UINT8 : VK_INDEX_TYPE_UINT32),
+        (indexTypeUint8 ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32),
+        (indexTypeUint8 ? VK_INDEX_TYPE_UINT8 : VK_INDEX_TYPE_UINT16),
+    };
+
     // Buffer contents.
-    constexpr uint16_t kInvalidIndex16 = std::numeric_limits<uint16_t>::max() / uint16_t{2};
-    const uint32_t indexCountMiddle    = (pixelCount - 2u) * kPerTriangleVertices;
+    const auto thirdIndexType       = indexTypes.at(2u);
+    const uint32_t kInvalidIndex    = ((thirdIndexType == VK_INDEX_TYPE_UINT8) ?
+                                           static_cast<uint32_t>(std::numeric_limits<uint8_t>::max() / uint8_t{2}) :
+                                           static_cast<uint32_t>(std::numeric_limits<uint16_t>::max() / uint16_t{2}));
+    const uint32_t indexCountMiddle = (pixelCount - 2u) * kPerTriangleVertices;
 
     std::vector<uint32_t> firstBuffer;
     firstBuffer.reserve(kPerTriangleVertices);
@@ -885,36 +906,35 @@ std::vector<IndexBufferInfo> makeIndexBuffers(const DeviceInterface &vkd, const 
     for (uint32_t i = 0u; i < indexCountMiddle; ++i)
         secondBuffer.push_back(i + kPerTriangleVertices);
 
-    std::vector<uint16_t> thirdBuffer;
+    std::vector<uint32_t> thirdBuffer;
     thirdBuffer.reserve(pixelCount * kPerTriangleVertices);
 
     const uint32_t prevVertexCount = (pixelCount - 1u) * kPerTriangleVertices;
-    const uint16_t vertexOffset    = 20;
+    const uint32_t vertexOffset    = 20u;
 
     for (uint32_t i = 0u; i < prevVertexCount; ++i)
-        thirdBuffer.push_back(kInvalidIndex16);
+        thirdBuffer.push_back(kInvalidIndex);
     for (uint32_t i = 0u; i < kPerTriangleVertices; ++i)
-        thirdBuffer.push_back(static_cast<uint16_t>(i + prevVertexCount + vertexOffset));
+        thirdBuffer.push_back(i + prevVertexCount + vertexOffset);
+
+    const std::vector<std::vector<uint8_t>> bufferContents{
+        makeIndexBufferData(firstBuffer, indexTypes.at(0u)),
+        makeIndexBufferData(secondBuffer, indexTypes.at(1u)),
+        makeIndexBufferData(thirdBuffer, indexTypes.at(2u)),
+    };
 
     // Data pointers.
-    const std::vector<void *> bufferDataPtrs{
-        de::dataOrNull(firstBuffer),
-        de::dataOrNull(secondBuffer),
-        de::dataOrNull(thirdBuffer),
+    const std::vector<const void *> bufferDataPtrs{
+        de::dataOrNull(bufferContents.at(0u)),
+        de::dataOrNull(bufferContents.at(1u)),
+        de::dataOrNull(bufferContents.at(2u)),
     };
 
     // Buffer sizes.
     const std::vector<uint32_t> bufferSizes{
-        static_cast<uint32_t>(de::dataSize(firstBuffer)),
-        static_cast<uint32_t>(de::dataSize(secondBuffer)),
-        static_cast<uint32_t>(de::dataSize(thirdBuffer)),
-    };
-
-    // Index types.
-    const std::vector<VkIndexType> indexTypes{
-        VK_INDEX_TYPE_UINT32,
-        VK_INDEX_TYPE_UINT32,
-        VK_INDEX_TYPE_UINT16,
+        de::sizeU32(bufferContents.at(0u)),
+        de::sizeU32(bufferContents.at(1u)),
+        de::sizeU32(bufferContents.at(2u)),
     };
 
     // Actual buffers.
@@ -939,7 +959,7 @@ std::vector<IndexBufferInfo> makeIndexBuffers(const DeviceInterface &vkd, const 
         addresses.push_back(getBufferDeviceAddress(vkd, device, indexBuffers.at(i)->get()));
 
     // Vertex offsets.
-    const std::vector<int32_t> vertexOffsets{0, 0, -vertexOffset};
+    const std::vector<int32_t> vertexOffsets{0, 0, -static_cast<int32_t>(vertexOffset)};
 
     ret.resize(sequenceCount);
 
@@ -1002,7 +1022,8 @@ tcu::TestStatus DGCDrawInstance::iterate(void)
 
     const auto vertexBuffers =
         makeVertexBuffers(ctx.vkd, ctx.device, ctx.allocator, vertices, vertSeqCount, pixelCountU);
-    const auto indexBuffers = makeIndexBuffers(ctx.vkd, ctx.device, ctx.allocator, indexSeqCount, pixelCountU);
+    const auto indexBuffers = makeIndexBuffers(ctx.vkd, ctx.device, ctx.allocator, indexSeqCount, pixelCountU,
+                                               (m_params.testType == TestType::DRAW_INDEXED_UINT8));
 
     // Push constants.
     const auto drawParamsCount = (m_params.checkDrawParams ? 3u /*DrawIndex, BaseVertex, BaseInstance*/ : 0u);
@@ -1151,7 +1172,7 @@ tcu::TestStatus DGCDrawInstance::iterate(void)
 
         for (uint32_t i = 0u; i < sequenceCount; ++i)
         {
-            if (m_params.testType == TestType::DRAW_INDEXED)
+            if (m_params.testType != TestType::DRAW_INDEXED_DX)
             {
                 bindIndexBufferCmds.emplace_back(VkBindIndexBufferIndirectCommandEXT{
                     indexBuffers.at(i).address,
@@ -1827,16 +1848,29 @@ tcu::TestStatus DGCDrawInstance::iterate(void)
     return tcu::TestStatus::pass("Pass");
 }
 
-void checkBasicDGCGraphicsSupport(Context &context, bool)
+struct IndexedNoTokenParams
+{
+    bool pcToken;        // Use a push constant token in the DGC sequences.
+    bool indexTypeUint8; // Use 8-bit indices instead of 32-bit ones.
+};
+
+using IndexedNoTokenParamsPtr = std::shared_ptr<const IndexedNoTokenParams>;
+
+void checkBasicDGCGraphicsSupport(Context &context, IndexedNoTokenParamsPtr params)
 {
     const VkShaderStageFlags stages = (VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT);
     checkDGCExtSupport(context, stages);
+
+    if (params->indexTypeUint8)
+        checkIndexTypeUint8Support(context);
 }
 
 // The fragment shader uses a push constant for the geometry color but, in addition to that, if pushConstantToken is
 // true we're also going to use a push constant for the point size.
-void basicGraphicsPrograms(SourceCollections &dst, bool pcToken)
+void basicGraphicsPrograms(SourceCollections &dst, IndexedNoTokenParamsPtr params)
 {
+    const bool pcToken = params->pcToken;
+
     std::ostringstream vert;
     vert << "#version 460\n"
          << "layout (location=0) in vec4 inPos;\n"
@@ -1859,9 +1893,10 @@ void basicGraphicsPrograms(SourceCollections &dst, bool pcToken)
 }
 
 // indexedDrawWithoutIndexTokenRun tests indexed draws without an index buffer token.
-tcu::TestStatus indexedDrawWithoutIndexTokenRun(Context &context, bool pcToken)
+tcu::TestStatus indexedDrawWithoutIndexTokenRun(Context &context, IndexedNoTokenParamsPtr params)
 {
-    const auto &ctx = context.getContextCommonData();
+    const bool pcToken = params->pcToken;
+    const auto &ctx    = context.getContextCommonData();
     const tcu::IVec3 fbExtent(4, 4, 1);
     const auto floatExtent = fbExtent.asFloat();
     const auto pixelCount  = static_cast<uint32_t>(fbExtent.x() * fbExtent.y() * fbExtent.z());
@@ -1914,13 +1949,17 @@ tcu::TestStatus indexedDrawWithoutIndexTokenRun(Context &context, bool pcToken)
     for (uint32_t i = 0u; i < pixelCount; ++i)
         indices.push_back((i / 2u) * 2u + offsets.at(i));
 
-    const auto ibSize = static_cast<VkDeviceSize>(de::dataSize(indices));
+    // Index buffer contents in the final format.
+    const auto indexType = (params->indexTypeUint8 ? VK_INDEX_TYPE_UINT8 : VK_INDEX_TYPE_UINT32);
+    const auto indexData = makeIndexBufferData(indices, indexType);
+
+    const auto ibSize = static_cast<VkDeviceSize>(de::dataSize(indexData));
     const auto ibInfo = makeBufferCreateInfo(ibSize, VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
     BufferWithMemory indexBuffer(ctx.vkd, ctx.device, ctx.allocator, ibInfo, MemoryRequirement::HostVisible);
     const auto &ibAlloc = indexBuffer.getAllocation();
     void *ibData        = ibAlloc.getHostPtr();
 
-    std::memcpy(ibData, de::dataOrNull(indices), de::dataSize(indices));
+    std::memcpy(ibData, de::dataOrNull(indexData), de::dataSize(indexData));
 
     // Pipeline, render pass, framebuffer...
     std::vector<VkPushConstantRange> pcRanges;
@@ -1993,7 +2032,7 @@ tcu::TestStatus indexedDrawWithoutIndexTokenRun(Context &context, bool pcToken)
 
     beginCommandBuffer(ctx.vkd, cmdBuffer);
     ctx.vkd.cmdBindVertexBuffers(cmdBuffer, 0u, 1u, &vertexBuffer.get(), &vbOffset);
-    ctx.vkd.cmdBindIndexBuffer(cmdBuffer, indexBuffer.get(), 0ull, vk::VK_INDEX_TYPE_UINT32);
+    ctx.vkd.cmdBindIndexBuffer(cmdBuffer, indexBuffer.get(), 0ull, indexType);
     ctx.vkd.cmdBindPipeline(cmdBuffer, bindPoint, *pipeline);
     if (pcToken)
     {
@@ -2144,13 +2183,47 @@ tcu::TestCaseGroup *createDGCGraphicsDrawTestsExt(tcu::TestContext &testCtx)
                             }
             }
 
-    for (const auto pcToken : {false, true})
-    {
-        const std::string testName =
-            std::string("indexed_draw_without_index_buffer_token") + (pcToken ? "_with_pc_token" : "");
-        addFunctionCaseWithPrograms(drawIndexedTokenGroup.get(), testName, checkBasicDGCGraphicsSupport,
-                                    basicGraphicsPrograms, indexedDrawWithoutIndexTokenRun, pcToken);
-    }
+    // 8-bit index variants: only the Vulkan index buffer input mode, and a reduced set of combinations.
+    for (const auto &pipelineTypeCase : pipelineTypeCases)
+        for (const bool useExecutionSet : {false, true})
+            for (const auto &extraStageCase : extraStageCases)
+                for (const auto &preprocessCase : preprocessCases)
+                {
+                    const auto pipelineType = pipelineTypeCase.pipelineType;
+                    const bool extraStages  = (extraStageCase.extraStages != ExtraStages::NONE);
+                    const bool preprocess   = (preprocessCase.preprocessType != PreprocessType::NONE);
+
+                    if (pipelineType != PipelineType::MONOLITHIC && pipelineType != PipelineType::SHADER_OBJECTS)
+                        continue;
+
+                    // Extra stages only for monolithic pipelines, without execution sets or preprocessing.
+                    if (extraStages && (pipelineType != PipelineType::MONOLITHIC || useExecutionSet || preprocess))
+                        continue;
+
+                    const DrawTestParams params{TestType::DRAW_INDEXED_UINT8,
+                                                extraStageCase.extraStages,
+                                                pipelineType,
+                                                preprocessCase.preprocessType,
+                                                false /* checkDrawParams */,
+                                                useExecutionSet,
+                                                false /* unorderedSequences */};
+                    const std::string testName = pipelineTypeCase.name + extraStageCase.name +
+                                                 (useExecutionSet ? "_with_execution_set" : "") +
+                                                 preprocessCase.suffix + "_uint8";
+
+                    drawIndexedTokenGroup->addChild(new DGCDrawCase(testCtx, testName, params));
+                }
+
+    for (const bool indexTypeUint8 : {false, true})
+        for (const bool pcToken : {false, true})
+        {
+            const auto params =
+                std::make_shared<const IndexedNoTokenParams>(IndexedNoTokenParams{pcToken, indexTypeUint8});
+            const std::string testName = std::string("indexed_draw_without_index_buffer_token") +
+                                         (indexTypeUint8 ? "_uint8" : "") + (pcToken ? "_with_pc_token" : "");
+            addFunctionCaseWithPrograms(drawIndexedTokenGroup.get(), testName, checkBasicDGCGraphicsSupport,
+                                        basicGraphicsPrograms, indexedDrawWithoutIndexTokenRun, params);
+        }
 
     mainGroup->addChild(drawTokenGroup.release());
     mainGroup->addChild(drawIndexedTokenGroup.release());
