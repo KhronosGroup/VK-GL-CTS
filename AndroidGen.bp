@@ -177,6 +177,7 @@ cc_defaults {
         "external/vulkancts/modules/vulkan/conditional_rendering/vktConditionalDrawAndClearTests.cpp",
         "external/vulkancts/modules/vulkan/conditional_rendering/vktConditionalDrawTests.cpp",
         "external/vulkancts/modules/vulkan/conditional_rendering/vktConditionalIgnoreTests.cpp",
+        "external/vulkancts/modules/vulkan/conditional_rendering/vktConditionalIndexTypeUint8Tests.cpp",
         "external/vulkancts/modules/vulkan/conditional_rendering/vktConditionalRenderingTestUtil.cpp",
         "external/vulkancts/modules/vulkan/conditional_rendering/vktConditionalTests.cpp",
         "external/vulkancts/modules/vulkan/conditional_rendering/vktConditionalTransformFeedbackTests.cpp",

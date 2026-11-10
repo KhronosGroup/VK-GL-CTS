@@ -20,6 +20,8 @@ set(DEQP_VK_CONDITIONAL_REDENDERING_SRCS
 	vktConditionalIgnoreTests.cpp
 	vktConditionalTransformFeedbackTests.hpp
 	vktConditionalTransformFeedbackTests.cpp
+	vktConditionalIndexTypeUint8Tests.hpp
+	vktConditionalIndexTypeUint8Tests.cpp
 )
 
 set(DEQP_VK_CONDITIONAL_REDENDERING_LIBS

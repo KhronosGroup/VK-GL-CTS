@@ -30,6 +30,7 @@
 #include "vktConditionalDrawAndClearTests.hpp"
 #include "vktConditionalIgnoreTests.hpp"
 #include "vktConditionalTransformFeedbackTests.hpp"
+#include "vktConditionalIndexTypeUint8Tests.hpp"
 
 namespace vkt
 {
@@ -49,6 +50,7 @@ void createChildren(tcu::TestCaseGroup *group)
     group->addChild(new ConditionalRenderingDrawAndClearTests(testCtx));
     group->addChild(new ConditionalIgnoreTests(testCtx));
     group->addChild(new ConditionalTransformFeedbackTests(testCtx));
+    group->addChild(createIndexTypeUint8Tests(testCtx));
 }
 
 } // namespace
