@@ -1161,7 +1161,7 @@ TestInstance *ImageTranscodingCase::createInstance(Context &context) const
             foundFormat,                          // VkFormat                    featurelessFormat
             m_parameters.testedImageUsage,        // VkImageUsageFlags        testedImageUsage
             m_parameters.pairedImageUsage,        // VkImageUsageFlags        pairedImageUsage
-            {},                                   // const VkFormat*            compatibleFormats
+            m_parameters.compatibleFormats,       // const std::vector<VkFormat>&    compatibleFormats
         };
 
         switch (m_parameters.operation)

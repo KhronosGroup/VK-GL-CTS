@@ -83,7 +83,7 @@ struct TestParameters
 };
 
 VkImageCreateInfo makeImageCreateInfo(const VkImageType imageType, const VkExtent3D &extent, const VkFormat format,
-                                      const VkImageUsageFlags usage, uint32_t queueFamilyIndex)
+                                      const VkImageUsageFlags usage)
 {
     const VkImageCreateInfo imageInfo = {
         VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, // VkStructureType sType;
@@ -98,8 +98,8 @@ VkImageCreateInfo makeImageCreateInfo(const VkImageType imageType, const VkExten
         VK_IMAGE_TILING_OPTIMAL,             // VkImageTiling tiling;
         usage,                               // VkImageUsageFlags usage;
         VK_SHARING_MODE_EXCLUSIVE,           // VkSharingMode sharingMode;
-        1u,                                  // uint32_t queueFamilyIndexCount;
-        &queueFamilyIndex,                   // const uint32_t* pQueueFamilyIndices;
+        0u,                                  // uint32_t queueFamilyIndexCount;
+        nullptr,                             // const uint32_t* pQueueFamilyIndices;
         VK_IMAGE_LAYOUT_UNDEFINED,           // VkImageLayout initialLayout;
     };
     return imageInfo;
@@ -199,8 +199,7 @@ tcu::TestStatus CrossStageTestInstance::iterate(void)
         makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u);
     const VkImageCreateInfo colorAttachmentInfo = makeImageCreateInfo(
         VK_IMAGE_TYPE_2D, m_extent, m_colorFormat,
-        VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-        m_context.getUniversalQueueFamilyIndex());
+        VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
 
     Move<VkImage> colorAttachmentImage       = createImage(vk, vkDevice, &colorAttachmentInfo);
     MovePtr<Allocation> allocationAttachment = m_context.getDefaultAllocator().allocate(

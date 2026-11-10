@@ -145,7 +145,6 @@ struct BindingCaseParameters
 {
     VkBufferCreateFlags flags;
     VkBufferUsageFlags usage;
-    VkSharingMode sharing;
     VkDeviceSize bufferSize;
     VkExtent3D imageSize;
     uint32_t targetsCount;
@@ -174,7 +173,7 @@ BindingCaseParameters makeBindingCaseParameters(uint32_t targetsCount, uint32_t 
     return params;
 }
 
-BindingCaseParameters makeBindingCaseParameters(uint32_t targetsCount, VkBufferUsageFlags usage, VkSharingMode sharing,
+BindingCaseParameters makeBindingCaseParameters(uint32_t targetsCount, VkBufferUsageFlags usage,
                                                 VkDeviceSize bufferSize, VkImageCreateFlags imageCreateFlags,
                                                 PriorityMode priorityMode, bool checkIndividualResult,
                                                 double overallocationFactor = 1.0)
@@ -182,7 +181,6 @@ BindingCaseParameters makeBindingCaseParameters(uint32_t targetsCount, VkBufferU
     BindingCaseParameters params = {
         0,                     // VkBufferCreateFlags   flags
         usage,                 // VkBufferUsageFlags    usage
-        sharing,               // VkSharingMode         sharing
         bufferSize,            // VkDeviceSize          bufferSize
         {0u, 0u, 0u},          // VkExtent3D            imageSize
         targetsCount,          // uint32_t              targetsCount
@@ -216,18 +214,17 @@ VkImageCreateInfo makeImageCreateInfo(BindingCaseParameters &params)
     return imageParams;
 }
 
-VkBufferCreateInfo makeBufferCreateInfo(Context &ctx, BindingCaseParameters &params)
+VkBufferCreateInfo makeBufferCreateInfo(BindingCaseParameters &params)
 {
-    const uint32_t queueFamilyIndex = ctx.getUniversalQueueFamilyIndex();
     VkBufferCreateInfo bufferParams = {
         VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, // VkStructureType sType;
         nullptr,                              // const void* pNext;
         params.flags,                         // VkBufferCreateFlags flags;
         params.bufferSize,                    // VkDeviceSize size;
         params.usage,                         // VkBufferUsageFlags usage;
-        params.sharing,                       // VkSharingMode sharingMode;
-        1u,                                   // uint32_t queueFamilyIndexCount;
-        &queueFamilyIndex,                    // const uint32_t* pQueueFamilyIndices;
+        VK_SHARING_MODE_EXCLUSIVE,            // VkSharingMode sharingMode;
+        0u,                                   // uint32_t queueFamilyIndexCount;
+        nullptr,                              // const uint32_t* pQueueFamilyIndices;
     };
     return bufferParams;
 }
@@ -559,7 +556,7 @@ void BaseTestInstance::createBindingTargets<VkBuffer>(BuffersList &targets)
     targets.reserve(count);
     for (uint32_t i = 0u; i < count; ++i)
     {
-        VkBufferCreateInfo bufferParams = makeBufferCreateInfo(m_context, m_params);
+        VkBufferCreateInfo bufferParams = makeBufferCreateInfo(m_params);
         targets.push_back(BufferPtr(new Move<VkBuffer>(vk::createBuffer(vk, vkDevice, &bufferParams))));
     }
 }
@@ -946,7 +943,7 @@ void BaseTestInstance::createBuffer(Move<VkBuffer> &buffer, Move<VkDeviceMemory>
 {
     const DeviceInterface &vk       = getDeviceInterface();
     const VkDevice vkDevice         = getDevice();
-    VkBufferCreateInfo bufferParams = makeBufferCreateInfo(m_context, m_params);
+    VkBufferCreateInfo bufferParams = makeBufferCreateInfo(m_params);
     VkMemoryRequirements memReqs;
 
     buffer = vk::createBuffer(vk, vkDevice, &bufferParams);
@@ -1165,16 +1162,16 @@ tcu::TestCaseGroup *createMemoryBindingTests(tcu::TestContext &testCtx)
 
         for (uint32_t sizeNdx = 0u; sizeNdx < DE_LENGTH_OF_ARRAY(allocationSizes); ++sizeNdx)
         {
-            const VkDeviceSize bufferSize      = allocationSizes[sizeNdx];
-            const BindingCaseParameters params = makeBindingCaseParameters(
-                10, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE,
-                bufferSize, 0u, priorityMode, checkIndividualBindResults);
+            const VkDeviceSize bufferSize = allocationSizes[sizeNdx];
+            const BindingCaseParameters params =
+                makeBindingCaseParameters(10, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                                          bufferSize, 0u, priorityMode, checkIndividualBindResults);
             const BindingCaseParameters aliasparams = makeBindingCaseParameters(
-                10, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE,
-                bufferSize, VK_IMAGE_CREATE_ALIAS_BIT, priorityMode, checkIndividualBindResults);
+                10, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, bufferSize,
+                VK_IMAGE_CREATE_ALIAS_BIT, priorityMode, checkIndividualBindResults);
             const BindingCaseParameters overallocparams = makeBindingCaseParameters(
-                10, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE,
-                bufferSize, 0u, priorityMode, checkIndividualBindResults,
+                10, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, bufferSize, 0u, priorityMode,
+                checkIndividualBindResults,
                 overallocFactors[allocationSizes[sizeNdx] % DE_LENGTH_OF_ARRAY(overallocFactors)]);
             std::ostringstream testName;
 

@@ -461,7 +461,7 @@ private:
     void render(void);
 };
 
-vk::VkSwapchainCreateInfoKHR createSwapchainConfig(vk::VkSurfaceKHR surface, uint32_t queueFamilyIndex,
+vk::VkSwapchainCreateInfoKHR createSwapchainConfig(vk::VkSurfaceKHR surface,
                                                    const vk::VkSurfaceCapabilitiesKHR &properties,
                                                    const vector<vk::VkSurfaceFormatKHR> &formats,
                                                    const vector<vk::VkPresentModeKHR> &presentModes,
@@ -527,8 +527,8 @@ vk::VkSwapchainCreateInfoKHR createSwapchainConfig(vk::VkSurfaceKHR surface, uin
                                                                 imageLayers,
                                                                 imageUsage,
                                                                 vk::VK_SHARING_MODE_EXCLUSIVE,
-                                                                1u,
-                                                                &queueFamilyIndex,
+                                                                0u,
+                                                                nullptr,
                                                                 preTransform,
                                                                 compositeAlpha,
                                                                 presentMode,
@@ -573,8 +573,8 @@ DisplayTimingTestInstance::DisplayTimingTestInstance(Context &context, const Tes
     , m_freeAcquireSemaphore(VK_NULL_HANDLE)
     , m_freeRenderSemaphore(VK_NULL_HANDLE)
 
-    , m_swapchainConfig(createSwapchainConfig(*m_surface, m_queueFamilyIndex, m_surfaceProperties, m_surfaceFormats,
-                                              m_presentModes, testConfig.presentMode))
+    , m_swapchainConfig(createSwapchainConfig(*m_surface, m_surfaceProperties, m_surfaceFormats, m_presentModes,
+                                              testConfig.presentMode))
 
     , m_frameCount(60u * 5u)
     , m_frameNdx(0u)

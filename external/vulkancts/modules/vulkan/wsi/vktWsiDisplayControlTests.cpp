@@ -446,8 +446,7 @@ VkSwapchainCounterCreateInfoEXT createSwapchainCounterConfig()
     return swapchainCounterConfig;
 }
 
-VkSwapchainCreateInfoKHR createSwapchainConfig(VkSurfaceKHR surface, uint32_t queueFamilyIndex,
-                                               const VkSurfaceCapabilities2EXT &properties,
+VkSwapchainCreateInfoKHR createSwapchainConfig(VkSurfaceKHR surface, const VkSurfaceCapabilities2EXT &properties,
                                                const vector<VkSurfaceFormatKHR> &formats,
                                                const vector<VkPresentModeKHR> &presentModes,
                                                VkPresentModeKHR presentMode,
@@ -506,8 +505,8 @@ VkSwapchainCreateInfoKHR createSwapchainConfig(VkSurfaceKHR surface, uint32_t qu
                                                             imageLayers,
                                                             imageUsage,
                                                             VK_SHARING_MODE_EXCLUSIVE,
-                                                            1u,
-                                                            &queueFamilyIndex,
+                                                            0u,
+                                                            nullptr,
                                                             preTransform,
                                                             compositeAlpha,
                                                             presentMode,
@@ -606,8 +605,8 @@ SwapchainCounterTestInstance::SwapchainCounterTestInstance(Context &context)
     , m_presentModes(wsi::getPhysicalDeviceSurfacePresentModes(m_vki, m_physicalDevice, *m_surface))
 
     , m_swapchainCounterConfig(createSwapchainCounterConfig())
-    , m_swapchainConfig(createSwapchainConfig(*m_surface, m_queueFamilyIndex, m_surfaceProperties, m_surfaceFormats,
-                                              m_presentModes, VK_PRESENT_MODE_FIFO_KHR, &m_swapchainCounterConfig))
+    , m_swapchainConfig(createSwapchainConfig(*m_surface, m_surfaceProperties, m_surfaceFormats, m_presentModes,
+                                              VK_PRESENT_MODE_FIFO_KHR, &m_swapchainCounterConfig))
 
     , m_frameCount(20u)
     , m_frameNdx(0u)

@@ -787,7 +787,6 @@ PipelineFlagsInstance::PipelineFlagsInstance(Context &context, const TestParams 
 
 VkImageCreateInfo PipelineFlagsInstance::makeImageCreateInfo() const
 {
-    const uint32_t familyIndex              = m_context.getUniversalQueueFamilyIndex();
     const VkImageCreateInfo imageCreateInfo = {
         VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,               // VkStructureType sType;
         nullptr,                                           // const void* pNext;
@@ -802,8 +801,8 @@ VkImageCreateInfo PipelineFlagsInstance::makeImageCreateInfo() const
         VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
             VK_IMAGE_USAGE_TRANSFER_DST_BIT, // VkImageUsageFlags usage;
         VK_SHARING_MODE_EXCLUSIVE,           // VkSharingMode sharingMode;
-        1u,                                  // uint32_t queueFamilyIndexCount;
-        &familyIndex,                        // const uint32_t* pQueueFamilyIndices;
+        0u,                                  // uint32_t queueFamilyIndexCount;
+        nullptr,                             // const uint32_t* pQueueFamilyIndices;
         VK_IMAGE_LAYOUT_UNDEFINED            // VkImageLayout initialLayout;
     };
 
