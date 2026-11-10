@@ -1144,7 +1144,9 @@ tcu::TestStatus testDrawCountRun(Context &context, TestParams params)
         if (params.useShaderObjects)
         {
             const std::vector<VkDescriptorSetLayout> vertSetLayouts{*vertSetLayout};
-            const std::vector<VkDescriptorSetLayout> fragSetLayouts{VK_NULL_HANDLE, *fragSetLayout};
+            // The fragment shaders are created with both set layouts, and the layouts specified here must be compatible with
+            // them (VUID-VkIndirectExecutionSetShaderInfoEXT-pSetLayoutInfos-10929).
+            const std::vector<VkDescriptorSetLayout> fragSetLayouts{*vertSetLayout, *fragSetLayout};
 
             const std::vector<IESStageInfo> stagesInfo = {
                 IESStageInfo{vertShadersDGC.at(0u)->get(), vertSetLayouts},
