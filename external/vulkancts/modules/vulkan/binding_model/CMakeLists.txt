@@ -37,6 +37,8 @@ set(DEQP_VK_BINDING_MODEL_SRCS
 	vktBindingPushConstantBankTests.hpp
 	vktBindingDescriptorHeapTests.cpp
 	vktBindingDescriptorHeapTests.hpp
+	vktBindingDescriptorHeapPreloadTests.cpp
+	vktBindingDescriptorHeapPreloadTests.hpp
 	vktBindingDescriptorHeapRandomTests.cpp
 	vktBindingDescriptorHeapRandomTests.hpp
 	vktBindingImageAtomicTests.cpp

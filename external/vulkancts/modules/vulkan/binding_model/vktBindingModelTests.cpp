@@ -36,6 +36,7 @@
 #include "vktBindingDescriptorCombinationTests.hpp"
 #include "vktBindingPushConstantBankTests.hpp"
 #include "vktBindingDescriptorHeapTests.hpp"
+#include "vktBindingDescriptorHeapPreloadTests.hpp"
 #include "vktBindingDescriptorHeapRandomTests.hpp"
 #include "vktBindingStagesTests.hpp"
 #include "vktBindingDescriptorInlineUniformTests.hpp"
@@ -68,6 +69,7 @@ void createChildren(tcu::TestCaseGroup *group)
     group->addChild(createDescriptorCombinationTests(testCtx));
     group->addChild(createPushConstantBankTests(testCtx));
     group->addChild(createDescriptorHeapTests(testCtx));
+    group->addChild(createDescriptorHeapNoPreloadTests(testCtx));
     group->addChild(createDescriptorHeapRandomTests(testCtx));
     group->addChild(createStagesTests(testCtx));
     group->addChild(createDescriptorInlineUniformTests(testCtx));
