@@ -1931,6 +1931,14 @@ tcu::TestStatus MultiQueueRunnerTestInstance::iterate(void)
         }
         catch (const tcu::TestException &e)
         {
+            // A lost device also affects the remaining queues. Let the test
+            // executor report the loss instead of trying another queue family.
+            if (e.getTestResult() == QP_TEST_RESULT_DEVICE_LOST)
+                throw;
+
+            // The queue ran and failed. If every queue throws, preserve these
+            // failures rather than treating the test as unsupported everywhere.
+            anyQueueExecuted = true;
             resultCollector.addResult(e.getTestResult(),
                                       "Test exception (" + de::toString(qpGetTestResultName(e.getTestResult())) +
                                           ") thrown on queue family " + de::toString(queue.familyIndex) +

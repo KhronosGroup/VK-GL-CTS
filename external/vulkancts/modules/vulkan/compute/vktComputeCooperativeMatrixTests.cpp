@@ -39,6 +39,7 @@
 #include "vktTestCase.hpp"
 
 #include "deDefs.h"
+#include "deDefs.hpp"
 #include "tcuFloat.hpp"
 #include "deMath.h"
 #include "deRandom.hpp"
@@ -143,6 +144,7 @@ typedef enum
     TT_CLAMPREPEAT,
     TT_CLAMPMIRRORREPEAT,
     TT_MATRIXMULADD,
+    TT_MATRIXMULADD_CONVERT,
     TT_COMPOSITE_ARRAY,
     TT_MATRIXMULADD_ARRAY,
     TT_MATRIXMULADD_SATURATED,
@@ -217,12 +219,14 @@ struct CaseDef
     AddrMethod addrMethod;
     StorageClass storageClass;
     UseType useType;
-    UseType useType2; // used for destination type for TT_CONVERT_* and TT_TRANSPOSE_ACC_TO_*
+    UseType useType2; // Destination use for conversions, including convert+MMA.
     CoopMatFeature coopmatFeature;
     SubgroupSizeMode subgroupSizeMode;
     vk::ComputePipelineConstructionType computePipelineConstructionType;
     uint32_t inputComponentCount;
     uint32_t outputComponentCount;
+    // Accumulator component type before conversion in a convert+MMA case.
+    VkComponentTypeKHR sourceType = VK_COMPONENT_TYPE_MAX_ENUM_KHR;
 };
 
 bool isKhr(UseType useType)
@@ -242,11 +246,29 @@ bool isCoopMatMaint1(CoopMatFeature feature)
 
 bool isMatrixMulAddOp(TestType testType)
 {
-    return testType == TT_MATRIXMULADD || testType == TT_MATRIXMULADD_ARRAY || testType == TT_MATRIXMULADD_SATURATED ||
-           testType == TT_MATRIXMULADD_WRAPPING || testType == TT_MATRIXMULADD_STRIDE0 ||
-           testType == TT_MATRIXMULADD_CROSS || testType == TT_MATRIXMULADD_DEQUANT ||
-           testType == TT_MATRIXMULADD_PUSH_CONSTANTS || testType == TT_MATRIXMULADD_SPLITBARRIER ||
-           testType == TT_MATRIXMULADD_SPLITBARRIER_LOOP || testType == TT_MATRIXMULADD_SPLITBARRIER_SKEW;
+    return testType == TT_MATRIXMULADD || testType == TT_MATRIXMULADD_CONVERT || testType == TT_MATRIXMULADD_ARRAY ||
+           testType == TT_MATRIXMULADD_SATURATED || testType == TT_MATRIXMULADD_WRAPPING ||
+           testType == TT_MATRIXMULADD_STRIDE0 || testType == TT_MATRIXMULADD_CROSS ||
+           testType == TT_MATRIXMULADD_DEQUANT || testType == TT_MATRIXMULADD_PUSH_CONSTANTS ||
+           testType == TT_MATRIXMULADD_SPLITBARRIER || testType == TT_MATRIXMULADD_SPLITBARRIER_LOOP ||
+           testType == TT_MATRIXMULADD_SPLITBARRIER_SKEW;
+}
+
+bool isConvertMulAddOp(TestType testType)
+{
+    return testType == TT_MATRIXMULADD_CONVERT;
+}
+
+bool isConvertedMulAddInput(const CaseDef &data, uint32_t matrix)
+{
+    return isConvertMulAddOp(data.testType) && matrix == (data.useType2 == UT_KHR_A ? 0u : 1u);
+}
+
+VkComponentTypeKHR getMatrixDataType(const CaseDef &data, uint32_t matrix)
+{
+    if (isConvertedMulAddInput(data, matrix))
+        return data.sourceType;
+    return matrix < 2 ? data.inputType : data.outputType;
 }
 
 bool isReduceRow(TestType testType)
@@ -874,7 +896,8 @@ void CooperativeMatrixTestCase::checkSupport(Context &context) const
     }
 
     if (!context.getShaderFloat16Int8Features().shaderFloat16 &&
-        (m_data.inputType == VK_COMPONENT_TYPE_FLOAT16_KHR || m_data.outputType == VK_COMPONENT_TYPE_FLOAT16_KHR))
+        (m_data.inputType == VK_COMPONENT_TYPE_FLOAT16_KHR || m_data.outputType == VK_COMPONENT_TYPE_FLOAT16_KHR ||
+         m_data.sourceType == VK_COMPONENT_TYPE_FLOAT16_KHR))
     {
         TCU_THROW(NotSupportedError, "shaderFloat16 not supported");
     }
@@ -933,7 +956,7 @@ void CooperativeMatrixTestCase::checkSupport(Context &context) const
         REQUIRE_CMM1(cooperativeMatrixConversions)
     }
 
-    if (isConvertOp(m_data.testType))
+    if (isConvertOp(m_data.testType) || isConvertMulAddOp(m_data.testType))
     {
         if (isCoopMatNV2(m_data.coopmatFeature))
         {
@@ -1461,8 +1484,8 @@ void CooperativeMatrixTestCase::initProgramsGLSL(SourceCollections &programColle
         }
     }
 
-    const char *typeStrA = componentTypeInfo.at(m_data.inputType).typeName;
-    const char *typeStrB = componentTypeInfo.at(m_data.inputType).typeName;
+    const char *typeStrA = componentTypeInfo.at(getMatrixDataType(m_data, 0)).typeName;
+    const char *typeStrB = componentTypeInfo.at(getMatrixDataType(m_data, 1)).typeName;
     const char *typeStrC = componentTypeInfo.at(m_data.outputType).typeName;
     const char *typeStrO = componentTypeInfo.at(m_data.outputType).typeName;
     string inputType;
@@ -1598,8 +1621,8 @@ void CooperativeMatrixTestCase::initProgramsGLSL(SourceCollections &programColle
 
         if (isMatrixMulAddOp(m_data.testType))
         {
-            atype = "gl_MatrixUseA";
-            btype = "gl_MatrixUseB";
+            atype = isConvertedMulAddInput(m_data, 0) ? "gl_MatrixUseAccumulator" : "gl_MatrixUseA";
+            btype = isConvertedMulAddInput(m_data, 1) ? "gl_MatrixUseAccumulator" : "gl_MatrixUseB";
             ctype = "gl_MatrixUseAccumulator";
             rtype = "gl_MatrixUseAccumulator";
         }
@@ -1609,10 +1632,10 @@ void CooperativeMatrixTestCase::initProgramsGLSL(SourceCollections &programColle
             ctype = rtype = useTypeStr(m_data.useType2);
         }
 
-        matAType << "coopmat<" << componentTypeInfo.at(m_data.inputType).typeName << ", " << scopeStr
+        matAType << "coopmat<" << componentTypeInfo.at(getMatrixDataType(m_data, 0)).typeName << ", " << scopeStr
                  << ", ARows, ACols, " << atype << ">";
-        matBType << "coopmat<" << componentTypeInfo.at(m_data.inputType).typeName << ", " << scopeStr << ", "
-                 << dims[1].rows << ", " << dims[1].cols << ", " << btype << ">";
+        matBType << "coopmat<" << componentTypeInfo.at(getMatrixDataType(m_data, 1)).typeName << ", " << scopeStr
+                 << ", " << dims[1].rows << ", " << dims[1].cols << ", " << btype << ">";
         matCType << "coopmat<" << componentTypeInfo.at(m_data.outputType).typeName << ", " << scopeStr << ", "
                  << dims[2].rows << ", " << dims[2].cols << ", " << ctype << ">";
         outputMatType << "coopmat<" << componentTypeInfo.at(m_data.outputType).typeName << ", " << scopeStr
@@ -2318,6 +2341,17 @@ void CooperativeMatrixTestCase::initProgramsGLSL(SourceCollections &programColle
     case TT_MATRIXMULADD:
         css << "   matO = coopMatMulAdd" << suffix << "(matA, matB, matC" << sat << ");\n";
         break;
+    case TT_MATRIXMULADD_CONVERT:
+    {
+        const bool convertA = m_data.useType2 == UT_KHR_A;
+        css << "   coopmat<" << componentTypeInfo.at(m_data.inputType).typeName << ", " << scopeStr << ", "
+            << (convertA ? "M, K, gl_MatrixUseA" : "K, N, gl_MatrixUseB") << "> converted = coopmat<"
+            << componentTypeInfo.at(m_data.inputType).typeName << ", " << scopeStr << ", "
+            << (convertA ? "M, K, gl_MatrixUseA" : "K, N, gl_MatrixUseB") << ">(" << (convertA ? "matA" : "matB")
+            << ");\n"
+            << "   matO = coopMatMulAdd(" << (convertA ? "converted, matB" : "matA, converted") << ", matC);\n";
+        break;
+    }
     case TT_MATRIXMULADD_SPLITBARRIER:
         css << "   matO = coopMatMulAdd" << suffix << "(matA, matB, matC" << sat << ");\n"
             << "   controlBarrierWait();\n";
@@ -3348,7 +3382,24 @@ tcu::TestStatus CooperativeMatrixTestInstance::queuePass(const vkt::QueueData &q
         }
     }
 
+    struct ConversionSourceSize
+    {
+        uint32_t rows, cols, workgroupSize;
+        bool flexible;
+    };
+    std::vector<ConversionSourceSize> conversionSourceSizes;
+    if (isConvertMulAddOp(m_data.testType))
+    {
+        for (const auto &p : properties)
+            if (p.scope == m_data.scope && (p.CType == m_data.sourceType || p.ResultType == m_data.sourceType))
+                conversionSourceSizes.push_back({p.MSize, p.NSize, 0, false});
+        for (const auto &p : flexibleProperties)
+            if (p.scope == m_data.scope && (p.CType == m_data.sourceType || p.ResultType == m_data.sourceType))
+                conversionSourceSizes.push_back({p.MGranularity, p.NGranularity, p.workgroupInvocations, true});
+    }
+
     set<TestTuple> testSizes;
+    set<TestTuple> flexibleTestSizes;
 
     if (isTensorLayoutTest(m_data.testType))
     {
@@ -3532,7 +3583,8 @@ tcu::TestStatus CooperativeMatrixTestInstance::queuePass(const vkt::QueueData &q
 
                     sizes.emplace_back(1U * MGranularity, 1U * NGranularity, 1U * KGranularity,
                                        p->workgroupInvocations);
-                    if (m_data.storageClass != SC_WORKGROUP && m_data.storageClass != SC_WORKGROUP_VARIABLE_POINTERS)
+                    if (!isConvertMulAddOp(m_data.testType) && m_data.storageClass != SC_WORKGROUP &&
+                        m_data.storageClass != SC_WORKGROUP_VARIABLE_POINTERS)
                     {
                         sizes.emplace_back(3U * MGranularity, 1U * NGranularity, 1U * KGranularity,
                                            p->workgroupInvocations);
@@ -3554,6 +3606,8 @@ tcu::TestStatus CooperativeMatrixTestInstance::queuePass(const vkt::QueueData &q
                 if (shmemOK(s.M, s.N, s.K))
                 {
                     testSizes.insert(s);
+                    if (isConvertMulAddOp(m_data.testType))
+                        flexibleTestSizes.insert(s);
                 }
             }
         }
@@ -3606,6 +3660,12 @@ tcu::TestStatus CooperativeMatrixTestInstance::queuePass(const vkt::QueueData &q
                 {
                     properties2.clear();
                 }
+
+                if (isConvertMulAddOp(m_data.testType))
+                    for (const auto &p : properties2)
+                        if (p.CType == m_data.sourceType || p.ResultType == m_data.sourceType)
+                            conversionSourceSizes.push_back(
+                                {p.MGranularity, p.NGranularity, workgroupSize, flexibleDimensionsSupported});
 
                 std::vector<TestTuple> sizes;
                 for (auto const &prop : properties2)
@@ -3771,7 +3831,7 @@ tcu::TestStatus CooperativeMatrixTestInstance::queuePass(const vkt::QueueData &q
 
                         sizes.emplace_back(1U * MGranularity, 1U * NGranularity, 1U * KGranularity, workgroupSize);
                         if (m_context.getCooperativeMatrix2FeaturesNV().cooperativeMatrixFlexibleDimensions &&
-                            m_data.storageClass != SC_WORKGROUP &&
+                            !isConvertMulAddOp(m_data.testType) && m_data.storageClass != SC_WORKGROUP &&
                             m_data.storageClass != SC_WORKGROUP_VARIABLE_POINTERS)
                         {
                             sizes.emplace_back(3U * MGranularity, 1U * NGranularity, 1U * KGranularity, workgroupSize);
@@ -3792,6 +3852,8 @@ tcu::TestStatus CooperativeMatrixTestInstance::queuePass(const vkt::QueueData &q
                     if (shmemOK(s.M, s.N, s.K))
                     {
                         testSizes.insert(s);
+                        if (isConvertMulAddOp(m_data.testType) && flexibleDimensionsSupported)
+                            flexibleTestSizes.insert(s);
                     }
                 }
             }
@@ -3876,6 +3938,95 @@ tcu::TestStatus CooperativeMatrixTestInstance::queuePass(const vkt::QueueData &q
                 std::set_intersection(typeSizes[0].begin(), typeSizes[0].end(), typeSizes[1].begin(),
                                       typeSizes[1].end(), std::inserter(testSizes, testSizes.begin()));
             }
+        }
+    }
+
+    if (isConvertMulAddOp(m_data.testType))
+    {
+        // The loaded accumulator must be supported as well as the MMA. Its
+        // dimensions are MxK for conversion to A and KxN for conversion to B.
+        // Intersect exact sizes, or combine granularities for flexible sizes.
+        set<TestTuple> compatibleSizes;
+        set<TestTuple> largeSizes;
+        const uint32_t maxDimension =
+            flexibleDimensionsSupported ?
+                m_context.getCooperativeMatrix2PropertiesNV().cooperativeMatrixFlexibleDimensionsMaxDimension :
+                UINT32_MAX;
+        for (const auto &mmaSize : testSizes)
+            for (const auto &sourceSize : conversionSourceSizes)
+            {
+                if (m_data.scope == VK_SCOPE_WORKGROUP_KHR && mmaSize.workgroupSize != sourceSize.workgroupSize)
+                    continue;
+                const bool flexibleMMA = flexibleTestSizes.count(mmaSize) != 0;
+                TestTuple size         = mmaSize;
+                auto combineDimension  = [&](uint32_t &mmaDimension, uint32_t sourceDimension)
+                {
+                    if (flexibleMMA && sourceSize.flexible)
+                        mmaDimension = de::lcm(mmaDimension, sourceDimension);
+                    else if (flexibleMMA)
+                    {
+                        if (sourceDimension % mmaDimension != 0)
+                            return false;
+                        mmaDimension = sourceDimension;
+                    }
+                    else if (sourceSize.flexible)
+                        return mmaDimension % sourceDimension == 0;
+                    else
+                        return mmaDimension == sourceDimension;
+                    return true;
+                };
+                uint32_t &rows = m_data.useType2 == UT_KHR_A ? size.M : size.K;
+                uint32_t &cols = m_data.useType2 == UT_KHR_A ? size.K : size.N;
+                if (!combineDimension(rows, sourceSize.rows) || !combineDimension(cols, sourceSize.cols))
+                    continue;
+                if (std::max({size.M, size.N, size.K}) > maxDimension)
+                    continue;
+                compatibleSizes.insert(size);
+                if (flexibleMMA)
+                {
+                    // As in the other flexible-size tests, vary each dimension
+                    // independently. An exact-size source accumulator cannot
+                    // grow along either of its dimensions.
+                    for (uint32_t dimension = 0; dimension < 3; ++dimension)
+                    {
+                        TestTuple scaled       = size;
+                        uint32_t *dimensions[] = {&scaled.M, &scaled.N, &scaled.K};
+                        *dimensions[dimension] *= 3;
+                        const uint32_t sourceRows = m_data.useType2 == UT_KHR_A ? scaled.M : scaled.K;
+                        const uint32_t sourceCols = m_data.useType2 == UT_KHR_A ? scaled.K : scaled.N;
+                        if (std::max({scaled.M, scaled.N, scaled.K}) <= maxDimension &&
+                            (sourceSize.flexible || (sourceRows == sourceSize.rows && sourceCols == sourceSize.cols)))
+                            compatibleSizes.insert(scaled);
+                    }
+                }
+                if (m_data.scope == VK_SCOPE_WORKGROUP_KHR && flexibleMMA && sourceSize.flexible)
+                {
+                    // Exercise the composition with a larger tile as well as
+                    // the device's granularities, using legal common multiples.
+                    size.M *= (64u + size.M - 1u) / size.M;
+                    size.N *= (128u + size.N - 1u) / size.N;
+                    size.K *= (64u + size.K - 1u) / size.K;
+                    if (std::max({size.M, size.N, size.K}) <= maxDimension)
+                        largeSizes.insert(size);
+                }
+            }
+        // Retain the base and independent 3x dimension variations at each
+        // supported invocation count. Add just one larger workgroup tile in
+        // total, rather than enlarging every size variation.
+        if (compatibleSizes.empty())
+            TCU_THROW(NotSupportedError, "No compatible accumulator and multiply-add matrix shapes");
+        auto smallerVolume = [](const TestTuple &a, const TestTuple &b)
+        {
+            const uint64_t aElements = uint64_t(a.M) * a.N * a.K;
+            const uint64_t bElements = uint64_t(b.M) * b.N * b.K;
+            return aElements != bElements ? aElements < bElements : a < b;
+        };
+        testSizes.swap(compatibleSizes);
+        if (!largeSizes.empty())
+        {
+            auto preferLargeWorkgroup = [&](const TestTuple &a, const TestTuple &b)
+            { return a.workgroupSize != b.workgroupSize ? a.workgroupSize > b.workgroupSize : smallerVolume(a, b); };
+            testSizes.insert(*std::min_element(largeSizes.begin(), largeSizes.end(), preferLargeWorkgroup));
         }
     }
 
@@ -3973,8 +4124,9 @@ tcu::TestStatus CooperativeMatrixTestInstance::queuePass(const vkt::QueueData &q
         {
             if (i < 4)
             {
-                // A/B use input type, C/D use output type
-                dataTypes[i]   = (i < 2) ? m_data.inputType : m_data.outputType;
+                // A/B use the MMA input type, except for the wide accumulator
+                // consumed by a convert+MMA case. C/D use the output type.
+                dataTypes[i]   = getMatrixDataType(m_data, i);
                 elementSize[i] = componentTypeInfo.at(dataTypes[i]).bits / 8;
 
                 strides[i] = (m_data.colMajor ? dims[i].rows : dims[i].cols) * m_data.workgroupsX;
@@ -4168,7 +4320,22 @@ tcu::TestStatus CooperativeMatrixTestInstance::queuePass(const vkt::QueueData &q
         for (uint32_t i = 0; i < 4; ++i)
             for (uint32_t j = 0; j < totalElements[i]; ++j)
             {
-                if (isFloatType(dataTypes[i]))
+                if (isConvertMulAddOp(m_data.testType))
+                {
+                    // Keep conversions exact, including float-to-integer. Half-
+                    // integer values in [-4, 3.5] are exactly representable in
+                    // FP16 and both FP8 formats. Integer destinations receive
+                    // small integral values, nonnegative for unsigned types.
+                    int32_t value = int32_t(deRandom_getUint32(&rnd) & 0xf);
+                    if (!isUIntType(m_data.inputType) && !isUIntType(m_data.sourceType))
+                        value -= 8;
+                    if (isFloatType(dataTypes[i]))
+                        setDataFloat(ptrs[i], dataTypes[i], j,
+                                     float(value) * (isFloatType(m_data.inputType) ? 0.5f : 1.0f));
+                    else
+                        setDataInt(ptrs[i], dataTypes[i], j, uint32_t(value));
+                }
+                else if (isFloatType(dataTypes[i]))
                 {
                     if ((isTensorLayoutTest(m_data.testType) || isClampTest(m_data.testType)) && i == 3)
                     {
@@ -4630,7 +4797,7 @@ tcu::TestStatus CooperativeMatrixTestInstance::queuePass(const vkt::QueueData &q
                 }
             }
         }
-        else if (isFloatType(dataTypes[0]))
+        else if (isFloatType(isMatrixMulAddOp(m_data.testType) ? m_data.inputType : dataTypes[0]))
         {
             const bool isB16Dij = (dataTypes[3] == VK_COMPONENT_TYPE_BFLOAT16_KHR);
 
@@ -5451,7 +5618,9 @@ tcu::TestStatus CooperativeMatrixTestInstance::queuePass(const vkt::QueueData &q
 
                                 //printf("i %d j %d ref %f Dij %f\n", i, j, ref, Dij);
 
-                                if (fabs(ref - Dij) > epsilon)
+                                if (isConvertMulAddOp(m_data.testType) && !std::isfinite(Dij))
+                                    res = QP_TEST_RESULT_FAIL;
+                                else if (fabs(ref - Dij) > epsilon)
                                 {
                                     if (max(max(M, N), K) >= 48)
                                     {
@@ -6141,6 +6310,18 @@ tcu::TestStatus CooperativeMatrixTestInstance::queuePass(const vkt::QueueData &q
                                                 (m_data.subgroupsPerWorkgroupY * m_data.workgroupsY);
                 bool isSplitBarrierLooped = (m_data.testType == TT_MATRIXMULADD_SPLITBARRIER_LOOP ||
                                              m_data.testType == TT_MATRIXMULADD_SPLITBARRIER_SKEW);
+                auto loadInput            = [&](uint32_t matrix, uint32_t index) -> uint32_t
+                {
+                    if (isConvertMulAddOp(m_data.testType) && isFloatType(dataTypes[matrix]))
+                    {
+                        // The generated values convert exactly to the MMA input
+                        // type; preserve signedness when reading the wide source.
+                        return isSIntType(m_data.inputType) ?
+                                   uint32_t(getDataConvertedToT<int32_t>(ptrs[matrix], dataTypes[matrix], index)) :
+                                   getDataConvertedToT<uint32_t>(ptrs[matrix], dataTypes[matrix], index);
+                    }
+                    return getDataInt(ptrs[matrix], dataTypes[matrix], index);
+                };
                 for (uint32_t mX = 0; mX < numMatrixX; ++mX)
                 {
                     for (uint32_t mY = 0; mY < numMatrixY; ++mY)
@@ -6157,14 +6338,14 @@ tcu::TestStatus CooperativeMatrixTestInstance::queuePass(const vkt::QueueData &q
                                     else
                                         ik = mX * K + k + strides[0] * mY * M + loadStrides[0] * i;
 
-                                    uint32_t Aik = getDataInt(ptrs[0], dataTypes[0], ik);
+                                    uint32_t Aik = loadInput(0, ik);
 
                                     if (m_data.colMajor)
                                         kj = mX * K + k + strides[1] * mY * N + loadStrides[1] * j;
                                     else
                                         kj = mX * N + j + strides[1] * mY * K + loadStrides[1] * k;
 
-                                    uint32_t Bkj = getDataInt(ptrs[1], dataTypes[1], kj);
+                                    uint32_t Bkj = loadInput(1, kj);
 
                                     ref += Aik * Bkj;
                                     if (isSplitBarrierLooped)
@@ -6848,6 +7029,9 @@ tcu::TestCaseGroup *createCooperativeMatrixTestsInternal(
                 else if (useType == UT_KHR_Result)
                 {
                     // Result-to-A/B conversions can be expressed by either CM2 or CMM1.
+                    convCases.push_back({TT_MATRIXMULADD_CONVERT, CMF_NV2, "convert_mma_nvcm2"});
+                    if (scopeCases[scopeNdx].value == VK_SCOPE_SUBGROUP_KHR)
+                        convCases.push_back({TT_MATRIXMULADD_CONVERT, CMF_MAINT1, "convert_mma_maint1"});
                     convCases.push_back({TT_CONVERT, CMF_NV2, "convert_nv"});
                     convCases.push_back({TT_CONVERT, CMF_MAINT1, "convert_maint1"});
                     convCases.push_back({TT_CONVERT_SAT, CMF_NV2, "convert_sat_nv"});
@@ -6887,6 +7071,22 @@ tcu::TestCaseGroup *createCooperativeMatrixTestsInternal(
                             const VkComponentTypeKHR inputType  = (VkComponentTypeKHR)allTypes[dtNdx1];
                             const VkComponentTypeKHR outputType = (VkComponentTypeKHR)allTypes[dtNdx2];
 
+                            if (isConvertMulAddOp(testType))
+                            {
+                                const bool floatSource = inputType == VK_COMPONENT_TYPE_FLOAT16_KHR ||
+                                                         inputType == VK_COMPONENT_TYPE_FLOAT32_KHR;
+                                const bool intSource = inputType == VK_COMPONENT_TYPE_SINT32_KHR ||
+                                                       inputType == VK_COMPONENT_TYPE_UINT32_KHR;
+                                const bool int8Destination = outputType == VK_COMPONENT_TYPE_SINT8_KHR ||
+                                                             outputType == VK_COMPONENT_TYPE_UINT8_KHR;
+                                const bool floatDestination = outputType == VK_COMPONENT_TYPE_FLOAT16_KHR ||
+                                                              outputType == VK_COMPONENT_TYPE_FLOAT_E4M3_NV ||
+                                                              outputType == VK_COMPONENT_TYPE_FLOAT_E5M2_NV;
+                                if (!(floatSource && (floatDestination || int8Destination)) &&
+                                    !(intSource && int8Destination))
+                                    continue;
+                            }
+
                             if (isSaturatedConvertOp(testType))
                             {
                                 if (inputType == VK_COMPONENT_TYPE_FLOAT_E5M2_NV ||
@@ -6917,7 +7117,8 @@ tcu::TestCaseGroup *createCooperativeMatrixTestsInternal(
                                     new tcu::TestCaseGroup(testCtx, scCases[scNdx].name));
                                 for (int colNdx = 0; colNdx < DE_LENGTH_OF_ARRAY(colCases); colNdx++)
                                 {
-                                    if (colCases[colNdx].value)
+                                    // Keep both layouts for conversion feeding MMA.
+                                    if (colCases[colNdx].value && !isConvertMulAddOp(testType))
                                     {
                                         // trim test count
                                         continue;
@@ -6948,6 +7149,15 @@ tcu::TestCaseGroup *createCooperativeMatrixTestsInternal(
                                         1,                               //  uint32_t inputComponentCount;
                                         1,                               //  uint32_t outputComponentCount;
                                     };
+
+                                    if (isConvertMulAddOp(testType))
+                                    {
+                                        c.sourceType = inputType;
+                                        c.inputType  = outputType;
+                                        c.outputType = isFloatType(outputType) ? VK_COMPONENT_TYPE_FLOAT32_KHR :
+                                                       isSIntType(outputType)  ? VK_COMPONENT_TYPE_SINT32_KHR :
+                                                                                 VK_COMPONENT_TYPE_UINT32_KHR;
+                                    }
 
                                     scGroup->addChild(new CooperativeMatrixTestCase(testCtx, colCases[colNdx].name, c));
                                 }
