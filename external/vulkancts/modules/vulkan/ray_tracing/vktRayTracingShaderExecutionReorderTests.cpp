@@ -302,6 +302,20 @@ RayTracingTestCase::~RayTracingTestCase(void)
 {
 }
 
+static bool usesRayQuery(HitObjectTestType testType)
+{
+    switch (testType)
+    {
+    case HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_EMPTY:
+    case HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_PROCEED:
+    case HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_TRACE_EXECUTE:
+    case HitObjectTestType::HIT_OBJECT_SET_SBT_RECORD_INDEX:
+        return true;
+    default:
+        return false;
+    }
+}
+
 void RayTracingTestCase::checkSupport(Context &context) const
 {
     context.requireDeviceFunctionality("VK_KHR_acceleration_structure");
@@ -324,6 +338,13 @@ void RayTracingTestCase::checkSupport(Context &context) const
     if (invocationReorderFeaturesEXT.rayTracingInvocationReorder == false)
         TCU_THROW(TestError, "VK_EXT_ray_tracing_invocation_reorder requires "
                              "VkPhysicalDeviceRayTracingInvocationReorderFeaturesEXT.rayTracingInvocationReorder");
+
+    if (usesRayQuery(m_data.testType))
+    {
+        context.requireDeviceFunctionality("VK_KHR_ray_query");
+        if (context.getRayQueryFeatures().rayQuery == false)
+            TCU_THROW(NotSupportedError, "Requires VkPhysicalDeviceRayQueryFeaturesKHR.rayQuery");
+    }
 
     if (m_data.testType == HitObjectTestType::MOTION_TRACERAY ||
         m_data.testType == HitObjectTestType::MOTION_RECORD_MISS ||
@@ -386,10 +407,7 @@ void RayTracingTestCase::initPrograms(SourceCollections &programCollection) cons
     const vk::ShaderBuildOptions buildOptions(programCollection.usedVulkanVersion, vk::SPIRV_VERSION_1_4, 0u, true);
     {
         std::stringstream extensions;
-        if (m_data.testType == HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_EMPTY ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_PROCEED ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_TRACE_EXECUTE ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_SET_SBT_RECORD_INDEX)
+        if (usesRayQuery(m_data.testType))
         {
             extensions << "#extension GL_EXT_ray_query : require\n";
         }
