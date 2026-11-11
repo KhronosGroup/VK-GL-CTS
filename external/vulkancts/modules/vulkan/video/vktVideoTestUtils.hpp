@@ -428,27 +428,23 @@ public:
 
     bool PopulateProfileExt(VkBaseInStructure const *pVideoProfileExt)
     {
+        DE_ASSERT(pVideoProfileExt);
+        if (!pVideoProfileExt)
+        {
+            m_profile.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+            return false;
+        }
+
         if (m_profile.videoCodecOperation == VK_VIDEO_CODEC_OPERATION_DECODE_H264_BIT_KHR)
         {
             VkVideoDecodeH264ProfileInfoKHR const *pProfileExt =
                 (VkVideoDecodeH264ProfileInfoKHR const *)pVideoProfileExt;
-            if (pProfileExt && (pProfileExt->sType != VK_STRUCTURE_TYPE_VIDEO_DECODE_H264_PROFILE_INFO_KHR))
+            if (pProfileExt->sType != VK_STRUCTURE_TYPE_VIDEO_DECODE_H264_PROFILE_INFO_KHR)
             {
                 m_profile.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
                 return false;
             }
-            if (pProfileExt)
-            {
-                m_h264DecodeProfile = *pProfileExt;
-            }
-            else
-            {
-                //  Use default ext profile parameters
-                m_h264DecodeProfile.sType         = VK_STRUCTURE_TYPE_VIDEO_DECODE_H264_PROFILE_INFO_KHR;
-                m_h264DecodeProfile.stdProfileIdc = STD_VIDEO_H264_PROFILE_IDC_MAIN;
-                m_h264DecodeProfile.pictureLayout =
-                    VK_VIDEO_DECODE_H264_PICTURE_LAYOUT_INTERLACED_INTERLEAVED_LINES_BIT_KHR;
-            }
+            m_h264DecodeProfile       = *pProfileExt;
             m_profile.pNext           = &m_h264DecodeProfile;
             m_h264DecodeProfile.pNext = NULL;
         }
@@ -456,21 +452,12 @@ public:
         {
             VkVideoDecodeH265ProfileInfoKHR const *pProfileExt =
                 (VkVideoDecodeH265ProfileInfoKHR const *)pVideoProfileExt;
-            if (pProfileExt && (pProfileExt->sType != VK_STRUCTURE_TYPE_VIDEO_DECODE_H265_PROFILE_INFO_KHR))
+            if (pProfileExt->sType != VK_STRUCTURE_TYPE_VIDEO_DECODE_H265_PROFILE_INFO_KHR)
             {
                 m_profile.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
                 return false;
             }
-            if (pProfileExt)
-            {
-                m_h265DecodeProfile = *pProfileExt;
-            }
-            else
-            {
-                //  Use default ext profile parameters
-                m_h265DecodeProfile.sType         = VK_STRUCTURE_TYPE_VIDEO_DECODE_H265_PROFILE_INFO_KHR;
-                m_h265DecodeProfile.stdProfileIdc = STD_VIDEO_H265_PROFILE_IDC_MAIN;
-            }
+            m_h265DecodeProfile       = *pProfileExt;
             m_profile.pNext           = &m_h265DecodeProfile;
             m_h265DecodeProfile.pNext = NULL;
         }
@@ -478,21 +465,12 @@ public:
         {
             VkVideoDecodeAV1ProfileInfoKHR const *pProfileExt =
                 (VkVideoDecodeAV1ProfileInfoKHR const *)pVideoProfileExt;
-            if (pProfileExt && (pProfileExt->sType != VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_PROFILE_INFO_KHR))
+            if (pProfileExt->sType != VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_PROFILE_INFO_KHR)
             {
                 m_profile.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
                 return false;
             }
-            if (pProfileExt)
-            {
-                m_av1DecodeProfile = *pProfileExt;
-            }
-            else
-            {
-                //  Use default ext profile parameters
-                m_av1DecodeProfile.sType      = VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_PROFILE_INFO_KHR;
-                m_av1DecodeProfile.stdProfile = STD_VIDEO_AV1_PROFILE_MAIN;
-            }
+            m_av1DecodeProfile       = *pProfileExt;
             m_profile.pNext          = &m_av1DecodeProfile;
             m_av1DecodeProfile.pNext = NULL;
         }
@@ -500,21 +478,12 @@ public:
         {
             VkVideoDecodeVP9ProfileInfoKHR const *pProfileExt =
                 (VkVideoDecodeVP9ProfileInfoKHR const *)pVideoProfileExt;
-            if (pProfileExt && (pProfileExt->sType != VK_STRUCTURE_TYPE_VIDEO_DECODE_VP9_PROFILE_INFO_KHR))
+            if (pProfileExt->sType != VK_STRUCTURE_TYPE_VIDEO_DECODE_VP9_PROFILE_INFO_KHR)
             {
                 m_profile.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
                 return false;
             }
-            if (pProfileExt)
-            {
-                m_vp9DecodeProfile = *pProfileExt;
-            }
-            else
-            {
-                //  Use default ext profile parameters
-                m_vp9DecodeProfile.sType      = VK_STRUCTURE_TYPE_VIDEO_DECODE_VP9_PROFILE_INFO_KHR;
-                m_vp9DecodeProfile.stdProfile = STD_VIDEO_VP9_PROFILE_0;
-            }
+            m_vp9DecodeProfile       = *pProfileExt;
             m_profile.pNext          = &m_vp9DecodeProfile;
             m_vp9DecodeProfile.pNext = NULL;
         }
@@ -522,21 +491,12 @@ public:
         {
             VkVideoEncodeH264ProfileInfoKHR const *pProfileExt =
                 (VkVideoEncodeH264ProfileInfoKHR const *)pVideoProfileExt;
-            if (pProfileExt && (pProfileExt->sType != VK_STRUCTURE_TYPE_VIDEO_ENCODE_H264_PROFILE_INFO_KHR))
+            if (pProfileExt->sType != VK_STRUCTURE_TYPE_VIDEO_ENCODE_H264_PROFILE_INFO_KHR)
             {
                 m_profile.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
                 return false;
             }
-            if (pProfileExt)
-            {
-                m_h264EncodeProfile = *pProfileExt;
-            }
-            else
-            {
-                //  Use default ext profile parameters
-                m_h264DecodeProfile.sType         = VK_STRUCTURE_TYPE_VIDEO_ENCODE_H264_PROFILE_INFO_KHR;
-                m_h264DecodeProfile.stdProfileIdc = STD_VIDEO_H264_PROFILE_IDC_MAIN;
-            }
+            m_h264EncodeProfile       = *pProfileExt;
             m_profile.pNext           = &m_h264EncodeProfile;
             m_h264EncodeProfile.pNext = NULL;
         }
@@ -544,21 +504,12 @@ public:
         {
             VkVideoEncodeH265ProfileInfoKHR const *pProfileExt =
                 (VkVideoEncodeH265ProfileInfoKHR const *)pVideoProfileExt;
-            if (pProfileExt && (pProfileExt->sType != VK_STRUCTURE_TYPE_VIDEO_ENCODE_H265_PROFILE_INFO_KHR))
+            if (pProfileExt->sType != VK_STRUCTURE_TYPE_VIDEO_ENCODE_H265_PROFILE_INFO_KHR)
             {
                 m_profile.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
                 return false;
             }
-            if (pProfileExt)
-            {
-                m_h265EncodeProfile = *pProfileExt;
-            }
-            else
-            {
-                //  Use default ext profile parameters
-                m_h265EncodeProfile.sType         = VK_STRUCTURE_TYPE_VIDEO_ENCODE_H265_PROFILE_INFO_KHR;
-                m_h265EncodeProfile.stdProfileIdc = STD_VIDEO_H265_PROFILE_IDC_MAIN;
-            }
+            m_h265EncodeProfile       = *pProfileExt;
             m_profile.pNext           = &m_h265EncodeProfile;
             m_h265EncodeProfile.pNext = NULL;
         }
@@ -566,21 +517,12 @@ public:
         {
             VkVideoEncodeAV1ProfileInfoKHR const *pProfileExt =
                 (VkVideoEncodeAV1ProfileInfoKHR const *)pVideoProfileExt;
-            if (pProfileExt && (pProfileExt->sType != VK_STRUCTURE_TYPE_VIDEO_ENCODE_AV1_PROFILE_INFO_KHR))
+            if (pProfileExt->sType != VK_STRUCTURE_TYPE_VIDEO_ENCODE_AV1_PROFILE_INFO_KHR)
             {
                 m_profile.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
                 return false;
             }
-            if (pProfileExt)
-            {
-                m_av1EncodeProfile = *pProfileExt;
-            }
-            else
-            {
-                //  Use default ext profile parameters
-                m_av1EncodeProfile.sType      = VK_STRUCTURE_TYPE_VIDEO_ENCODE_AV1_PROFILE_INFO_KHR;
-                m_av1EncodeProfile.stdProfile = STD_VIDEO_AV1_PROFILE_MAIN;
-            }
+            m_av1EncodeProfile       = *pProfileExt;
             m_profile.pNext          = &m_av1EncodeProfile;
             m_av1EncodeProfile.pNext = NULL;
         }
