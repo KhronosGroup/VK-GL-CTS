@@ -25,6 +25,8 @@
 #include "vkShaderObjectUtil.hpp"
 #include "vkQueryUtil.hpp"
 
+#include "deSTLUtil.hpp"
+
 namespace vk
 {
 
@@ -35,6 +37,27 @@ Move<VkShaderEXT> createShader(const DeviceInterface &vk, VkDevice device,
     VkShaderEXT object;
     VK_CHECK(vk.createShadersEXT(device, 1u, &shaderCreateInfo, nullptr, &object));
     return Move<VkShaderEXT>(check<VkShaderEXT>(object), Deleter<VkShaderEXT>(vk, device, nullptr));
+}
+
+std::vector<Move<VkShaderEXT>> createShaders(const DeviceInterface &vk, VkDevice device,
+                                             const std::vector<VkShaderCreateInfoEXT> &createInfos)
+{
+    std::vector<VkShaderEXT> handles(createInfos.size(), VK_NULL_HANDLE);
+    const auto result = vk.createShadersEXT(device, de::sizeU32(createInfos), de::dataOrNull(createInfos), nullptr,
+                                            de::dataOrNull(handles));
+
+    // Wrap the handles before checking the result, so any shader created before a failure is destroyed. Handles may
+    // be null on failure, and VK_CHECK reports the error after that.
+    std::vector<Move<VkShaderEXT>> shaders;
+    shaders.reserve(handles.size());
+    for (const auto handle : handles)
+        shaders.emplace_back(allowNull<VkShaderEXT>(handle), Deleter<VkShaderEXT>(vk, device, nullptr));
+
+    VK_CHECK(result);
+    for (const auto &shader : shaders)
+        TCU_CHECK_MSG(shader.get() != VK_NULL_HANDLE, "vkCreateShadersEXT succeeded but returned a null handle");
+
+    return shaders;
 }
 
 std::vector<std::string> removeUnsupportedShaderObjectExtensions(const vk::InstanceInterface &vki,

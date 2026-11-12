@@ -34,6 +34,8 @@ set(DEQP_VK_SHADER_OBJECT_SRCS
 	vktShaderObjectMiscTests.hpp
 	vktShaderObjectIndependentSetsTests.cpp
 	vktShaderObjectIndependentSetsTests.hpp
+	vktShaderObjectNonLastStageBuiltinTests.cpp
+	vktShaderObjectNonLastStageBuiltinTests.hpp
 )
 
 PCH(DEQP_VK_SHADER_OBJECT_UTIL_SRCS ../pch.cpp)

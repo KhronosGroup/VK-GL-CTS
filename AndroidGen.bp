@@ -619,6 +619,7 @@ cc_defaults {
         "external/vulkancts/modules/vulkan/shader_object/vktShaderObjectIndependentSetsTests.cpp",
         "external/vulkancts/modules/vulkan/shader_object/vktShaderObjectLinkTests.cpp",
         "external/vulkancts/modules/vulkan/shader_object/vktShaderObjectMiscTests.cpp",
+        "external/vulkancts/modules/vulkan/shader_object/vktShaderObjectNonLastStageBuiltinTests.cpp",
         "external/vulkancts/modules/vulkan/shader_object/vktShaderObjectPerformanceTests.cpp",
         "external/vulkancts/modules/vulkan/shader_object/vktShaderObjectPipelineInteractionTests.cpp",
         "external/vulkancts/modules/vulkan/shader_object/vktShaderObjectRenderingTests.cpp",

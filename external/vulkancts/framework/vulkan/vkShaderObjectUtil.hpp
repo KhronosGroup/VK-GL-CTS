@@ -36,6 +36,9 @@ namespace vk
 #ifndef CTS_USES_VULKANSC
 Move<VkShaderEXT> createShader(const DeviceInterface &vk, VkDevice device,
                                const vk::VkShaderCreateInfoEXT &shaderCreateInfo);
+// Creates all shaders in a single call, as needed for linked shaders.
+std::vector<Move<VkShaderEXT>> createShaders(const DeviceInterface &vk, VkDevice device,
+                                             const std::vector<VkShaderCreateInfoEXT> &createInfos);
 std::vector<std::string> removeUnsupportedShaderObjectExtensions(const vk::InstanceInterface &vki,
                                                                  const vk::VkPhysicalDevice physicalDevice,
                                                                  const std::vector<std::string> &deviceExtensions);

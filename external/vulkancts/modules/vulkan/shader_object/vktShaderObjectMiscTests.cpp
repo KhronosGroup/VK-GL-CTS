@@ -24,6 +24,7 @@
  *//*--------------------------------------------------------------------*/
 
 #include "vktShaderObjectMiscTests.hpp"
+#include "vktShaderObjectNonLastStageBuiltinTests.hpp"
 #include "deUniquePtr.hpp"
 #include "tcuImageCompare.hpp"
 #include "tcuTestCase.hpp"
@@ -4492,6 +4493,7 @@ tcu::TestCaseGroup *createShaderObjectMiscTests(tcu::TestContext &testCtx)
     miscGroup->addChild(pushConstGroup.release());
 
     miscGroup->addChild(createTestGroup2(testCtx, "push_constants_rebind", PushConstantsRebind::createTests));
+    miscGroup->addChild(createShaderObjectNonLastStageBuiltinTests(testCtx));
 
     return miscGroup.release();
 }
