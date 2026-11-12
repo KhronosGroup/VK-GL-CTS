@@ -70,7 +70,8 @@ enum class VertexOffsetType
 {
     MIXED = 0,       // Do not use pVertexOffset and mix values in struct-indicated offsets.
     CONSTANT_RANDOM, // Use a constant value for pVertexOffset and fill offset struct members with random values.
-    CONSTANT_PACK, // Use a constant value for pVertexOffset and a stride that removes the vertex offset member in structs.
+    CONSTANT_PACK,   // Use a constant value for pVertexOffset and a stride that skips the struct vertex offset member.
+    PER_DRAW,        // Do not use pVertexOffset. Use per-draw offsets and 8-bit indices local to each draw.
 };
 
 // Triangle mesh type.
@@ -102,6 +103,8 @@ struct TestParams
     bool useGeometry;
     bool multiview;
     bool drawId;
+    VkIndexType indexType; // Only used for indexed draws.
+    bool sharedIndices;    // Only used with VertexOffsetType::PER_DRAW: all draws use the same index range.
     const SharedGroupParams groupParams;
 
     uint32_t maxInstanceIndex() const
@@ -404,7 +407,7 @@ protected:
                               const VkImageSubresourceRange dsSubresourceRange) const;
     void drawCommands(const DeviceInterface &vkd, VkCommandBuffer cmdBuffer, VkPipeline pipeline, VkBuffer vertexBuffer,
                       VkDeviceSize vertexBufferOffset, int32_t vertexOffset, VkBuffer indexBuffer,
-                      VkDeviceSize indexBufferOffset, bool isMixedMode, const DrawInfoPacker &drawInfos) const;
+                      VkDeviceSize indexBufferOffset, bool usePerDrawOffsets, const DrawInfoPacker &drawInfos) const;
 
 private:
     TestParams m_params;
@@ -450,6 +453,13 @@ void MultiDrawTest::checkSupport(Context &context) const
 
     if (m_params.groupParams->useDynamicRendering)
         context.requireDeviceFunctionality("VK_KHR_dynamic_rendering");
+
+    if (m_params.drawType == DrawType::INDEXED && m_params.indexType == VK_INDEX_TYPE_UINT8)
+    {
+        const auto &index8Features = context.getIndexTypeUint8Features();
+        if (!index8Features.indexTypeUint8)
+            TCU_THROW(NotSupportedError, "indexTypeUint8 not supported");
+    }
 }
 
 void MultiDrawTest::initPrograms(vk::SourceCollections &programCollection) const
@@ -798,7 +808,7 @@ void MultiDrawInstance::preRenderingCommands(const DeviceInterface &vk, VkComman
 
 void MultiDrawInstance::drawCommands(const DeviceInterface &vk, VkCommandBuffer cmdBuffer, VkPipeline pipeline,
                                      VkBuffer vertexBuffer, VkDeviceSize vertexBufferOffset, int32_t vertexOffset,
-                                     VkBuffer indexBuffer, VkDeviceSize indexBufferOffset, bool isMixedMode,
+                                     VkBuffer indexBuffer, VkDeviceSize indexBufferOffset, bool usePerDrawOffsets,
                                      const DrawInfoPacker &drawInfos) const
 {
     vk.cmdBindPipeline(cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
@@ -812,10 +822,10 @@ void MultiDrawInstance::drawCommands(const DeviceInterface &vk, VkCommandBuffer 
     }
     else
     {
-        vk.cmdBindIndexBuffer(cmdBuffer, indexBuffer, indexBufferOffset, VK_INDEX_TYPE_UINT32);
+        vk.cmdBindIndexBuffer(cmdBuffer, indexBuffer, indexBufferOffset, m_params.indexType);
 
         const auto drawInfoPtr = reinterpret_cast<const VkMultiDrawIndexedInfoEXT *>(drawInfos.drawInfoData());
-        const auto offsetPtr   = (isMixedMode ? nullptr : &vertexOffset);
+        const auto offsetPtr   = (usePerDrawOffsets ? nullptr : &vertexOffset);
         vk.cmdDrawMultiIndexedEXT(cmdBuffer, drawInfos.drawInfoCount(), drawInfoPtr, m_params.instanceCount,
                                   m_params.firstInstance, drawInfos.stride(), offsetPtr);
     }
@@ -847,12 +857,18 @@ tcu::TestStatus MultiDrawInstance::iterate(void)
     const auto isIndexed      = (m_params.drawType == DrawType::INDEXED);
     const auto isMixedMode =
         (isIndexed && m_params.vertexOffset && m_params.vertexOffset->offsetType == VertexOffsetType::MIXED);
-    const auto extraVertices  = (m_params.vertexOffset ? m_params.vertexOffset->offset : 0u);
-    const auto extraTriangles = extraVertices / triVertexCount;
-    const auto isMosaic       = (m_params.meshType == MeshType::MOSAIC);
+    const auto isPerDraw =
+        (isIndexed && m_params.vertexOffset && m_params.vertexOffset->offsetType == VertexOffsetType::PER_DRAW);
+    const auto usePerDrawOffsets = (isMixedMode || isPerDraw);
+    const auto extraVertices     = (m_params.vertexOffset ? m_params.vertexOffset->offset : 0u);
+    const auto extraTriangles    = extraVertices / triVertexCount;
+    const auto isMosaic          = (m_params.meshType == MeshType::MOSAIC);
 
     // Make sure we're providing a vertex offset for indexed cases.
     DE_ASSERT(!isIndexed || static_cast<bool>(m_params.vertexOffset));
+
+    // 8-bit indices are only used with per-draw offsets, which keep indices local to each draw.
+    DE_ASSERT(!isIndexed || isPerDraw == (m_params.indexType == VK_INDEX_TYPE_UINT8));
 
     // Make sure overlapping draws use a single instance.
     DE_ASSERT(isMosaic || m_params.instanceCount <= 1u);
@@ -1096,7 +1112,50 @@ tcu::TestStatus MultiDrawInstance::iterate(void)
     VkDeviceSize indexBufferOffset = 0ull;
     VkBuffer indexBufferHandle     = VK_NULL_HANDLE;
 
-    if (isIndexed)
+    // With per-draw vertex offsets, each draw uses indices local to its own vertex range, so they fit in 8 bits. Draw d
+    // stores indexBase(d) + (verticesPerDraw - 1 - j) for each local position j, and its vertex offset subtracts
+    // indexBase(d) again. This makes the final vertex indices and gl_VertexIndex values identical to the ones in the
+    // non-mixed indexed variants, so the verification below does not change.
+    //
+    // With separate indices, each draw has its own index range (firstIndex = d * verticesPerDraw), and the index base
+    // varies between neighboring draws so that reading the indices of a different draw is detected. With shared
+    // indices, all draws use firstIndex 0 and the same index range, located at the top of the 8-bit range, including
+    // index 255 (primitive restart is disabled). The extra padding vertices make all vertex offsets non-negative.
+    const auto indexBase = [&](uint32_t drawIdx)
+    {
+        DE_ASSERT(verticesPerDraw <= 256u);
+        const auto baseCount = 256u - verticesPerDraw + 1u; // Valid base values: [0, 256 - verticesPerDraw].
+        return (m_params.sharedIndices ? (baseCount - 1u) : ((drawIdx * 7u) % baseCount));
+    };
+
+    // The 8-bit index range starts at an odd offset, after a few poison bytes.
+    constexpr VkDeviceSize kUint8IndexPrefix = 3ull;
+
+    if (isPerDraw)
+    {
+        DE_ASSERT(atLeastOneDraw);
+        DE_ASSERT(extraVertices >= 256u - verticesPerDraw); // Non-negative vertex offsets.
+
+        const auto chunkCount = (m_params.sharedIndices ? 1u : m_params.drawCount);
+        std::vector<uint8_t> indices(static_cast<size_t>(kUint8IndexPrefix), uint8_t{0xFFu});
+        indices.reserve(indices.size() + chunkCount * verticesPerDraw);
+
+        for (uint32_t chunkIdx = 0u; chunkIdx < chunkCount; ++chunkIdx)
+            for (uint32_t i = 0u; i < verticesPerDraw; ++i)
+                indices.push_back(static_cast<uint8_t>(indexBase(chunkIdx) + verticesPerDraw - 1u - i));
+
+        const auto indexBufferSize = static_cast<VkDeviceSize>(de::dataSize(indices));
+        const auto indexBufferInfo = makeBufferCreateInfo(indexBufferSize, VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
+        indexBuffer =
+            de::MovePtr<BufferWithMemory>(new BufferWithMemory(vkd, device, alloc, indexBufferInfo, HostIntent::W));
+        auto &indexBufferAlloc = indexBuffer->getAllocation();
+        indexBufferOffset      = kUint8IndexPrefix;
+
+        std::memcpy(indexBufferAlloc.getHostPtr(), indices.data(), de::dataSize(indices));
+        flushAlloc(vkd, device, indexBufferAlloc);
+        indexBufferHandle = indexBuffer->get();
+    }
+    else if (isIndexed)
     {
         // Indices will be given in reverse order, so they effectively also make the triangles have reverse winding order.
         std::vector<uint32_t> indices;
@@ -1128,17 +1187,28 @@ tcu::TestStatus MultiDrawInstance::iterate(void)
         uint32_t vertexIndex = 0u;
         for (uint32_t drawIdx = 0u; drawIdx < m_params.drawCount; ++drawIdx)
         {
-            // For indexed draws in mixed offset mode, taking into account vertex indices have been stored in reverse
-            // order and there may be a padding in the vertex buffer after the first verticesPerDraw vertices, we need
-            // to use offset 0 in the last draw call. That draw will contain the indices for the first verticesPerDraw
-            // vertices, which are stored without any offset, while other draw calls will use indices which are off by
-            // extraVertices vertices. This will make sure not every draw call will use the same offset and the
-            // implementation handles that.
-            const auto drawOffset =
-                ((isIndexed && (!isMixedMode || (moreThanOneDraw && drawIdx < m_params.drawCount - 1u))) ?
-                     vertexOffset :
-                     0);
-            drawInfos.addDrawInfo(vertexIndex, verticesPerDraw, drawOffset);
+            if (isPerDraw)
+            {
+                // See the index buffer creation above.
+                const auto firstIndex    = (m_params.sharedIndices ? 0u : vertexIndex);
+                const auto firstVertex   = extraVertices + vertexCount - (drawIdx + 1u) * verticesPerDraw;
+                const auto perDrawOffset = static_cast<int32_t>(firstVertex - indexBase(drawIdx));
+                drawInfos.addDrawInfo(firstIndex, verticesPerDraw, perDrawOffset);
+            }
+            else
+            {
+                // For indexed draws in mixed offset mode, taking into account vertex indices have been stored in reverse
+                // order and there may be a padding in the vertex buffer after the first verticesPerDraw vertices, we need
+                // to use offset 0 in the last draw call. That draw will contain the indices for the first verticesPerDraw
+                // vertices, which are stored without any offset, while other draw calls will use indices which are off by
+                // extraVertices vertices. This will make sure not every draw call will use the same offset and the
+                // implementation handles that.
+                const auto drawOffset =
+                    ((isIndexed && (!isMixedMode || (moreThanOneDraw && drawIdx < m_params.drawCount - 1u))) ?
+                         vertexOffset :
+                         0);
+                drawInfos.addDrawInfo(vertexIndex, verticesPerDraw, drawOffset);
+            }
             vertexIndex += verticesPerDraw;
         }
     }
@@ -1172,7 +1242,7 @@ tcu::TestStatus MultiDrawInstance::iterate(void)
                 beginSecondaryCmdBuffer(vkd, secCmdBuffer, colorFormat, dsFormat, 0u, viewMask);
 
             drawCommands(vkd, secCmdBuffer, pipelines[layerIdx].get(), vertexBuffer.get(), vertexBufferOffset,
-                         vertexOffset, indexBufferHandle, indexBufferOffset, isMixedMode, drawInfos);
+                         vertexOffset, indexBufferHandle, indexBufferOffset, usePerDrawOffsets, drawInfos);
 
             if (m_params.groupParams->secondaryCmdBufferCompletelyContainsDynamicRenderpass)
                 endRendering(vkd, secCmdBuffer);
@@ -1222,7 +1292,7 @@ tcu::TestStatus MultiDrawInstance::iterate(void)
                 vkd.cmdNextSubpass(cmdBuffer, VK_SUBPASS_CONTENTS_INLINE);
 
             drawCommands(vkd, cmdBuffer, pipelines[layerIdx].get(), vertexBuffer.get(), vertexBufferOffset,
-                         vertexOffset, indexBufferHandle, indexBufferOffset, isMixedMode, drawInfos);
+                         vertexOffset, indexBufferHandle, indexBufferOffset, usePerDrawOffsets, drawInfos);
 
             if (m_params.groupParams->useDynamicRendering)
                 endRendering(vkd, cmdBuffer);
@@ -1598,6 +1668,8 @@ tcu::TestCaseGroup *createDrawMultiExtTests(tcu::TestContext &testCtx, const Sha
                                             shaderCase.useGeometry,     // bool useGeometry;
                                             multiviewCase.multiview,    // bool multiview;
                                             drawIdCase.drawId,          // bool drawId;
+                                            VK_INDEX_TYPE_UINT32,       // VkIndexType indexType;
+                                            false,                      // bool sharedIndices;
                                             groupParams,                // SharedGroupParams groupParams;
                                         };
 
@@ -1629,6 +1701,78 @@ tcu::TestCaseGroup *createDrawMultiExtTests(tcu::TestContext &testCtx, const Sha
 
                 meshTypeGroup->addChild(drawTypeGroup.release());
             }
+        }
+
+        // 8-bit indices with per-draw vertex offsets (see MultiDrawInstance::iterate). Indices are local to each draw,
+        // so each draw must have at most 256 vertices. Other parameters are independent of the index type and use a
+        // single value.
+        {
+            // Multiple of the triangle vertex count, and large enough to make all vertex offsets non-negative.
+            constexpr uint32_t kUint8ExtraVertices = 255u;
+
+            GroupPtr uint8Group(new tcu::TestCaseGroup(testCtx, "indexed_uint8"));
+
+            for (const auto &drawCountCase : drawCountCases)
+            {
+                const auto totalVertices = getTriangleCount() * getVerticesPerTriangle();
+                if (drawCountCase.drawCount == 0u || totalVertices / drawCountCase.drawCount > 256u)
+                    continue;
+
+                // reduce number of tests for dynamic rendering cases where secondary command buffer is used
+                if (groupParams->useSecondaryCmdBuffer && drawCountCase.drawCount != 16u)
+                    continue;
+
+                GroupPtr drawCountGroup(new tcu::TestCaseGroup(testCtx, drawCountCase.name));
+                GroupPtr strideGroup(new tcu::TestCaseGroup(testCtx, "standard_stride"));
+                GroupPtr instanceGroup(new tcu::TestCaseGroup(testCtx, "1_instance"));
+
+                for (const auto &shaderCase : shaderCases)
+                {
+                    // vert_only and tess_geom.
+                    if (shaderCase.useTessellation != shaderCase.useGeometry)
+                        continue;
+
+                    GroupPtr shaderGroup(new tcu::TestCaseGroup(testCtx, shaderCase.name));
+                    GroupPtr multiviewGroup(new tcu::TestCaseGroup(testCtx, "single_view"));
+
+                    for (const bool sharedIndices : {false, true})
+                        for (const auto &drawIdCase : drawIdCases)
+                        {
+                            const TestParams params{
+                                meshTypeCase.meshType,                  // MeshType meshType;
+                                DrawType::INDEXED,                      // DrawType drawType;
+                                drawCountCase.drawCount,                // uint32_t drawCount;
+                                1u,                                     // uint32_t instanceCount;
+                                0u,                                     // uint32_t firstInstance;
+                                DE_SIZEOF32(VkMultiDrawIndexedInfoEXT), // uint32_t stride;
+                                tcu::just(VertexOffsetParams{
+                                    VertexOffsetType::PER_DRAW,
+                                    kUint8ExtraVertices}),  // tcu::Maybe<VertexOffsetParams> vertexOffset;
+                                kSeed,                      // uint32_t seed;
+                                shaderCase.useTessellation, // bool useTessellation;
+                                shaderCase.useGeometry,     // bool useGeometry;
+                                false,                      // bool multiview;
+                                drawIdCase.drawId,          // bool drawId;
+                                VK_INDEX_TYPE_UINT8,        // VkIndexType indexType;
+                                sharedIndices,              // bool sharedIndices;
+                                groupParams,                // SharedGroupParams groupParams;
+                            };
+
+                            const std::string testName =
+                                std::string(sharedIndices ? "shared_indices" : "separate_indices") + drawIdCase.suffix;
+                            multiviewGroup->addChild(new MultiDrawTest(testCtx, testName, params));
+                        }
+
+                    shaderGroup->addChild(multiviewGroup.release());
+                    instanceGroup->addChild(shaderGroup.release());
+                }
+
+                strideGroup->addChild(instanceGroup.release());
+                drawCountGroup->addChild(strideGroup.release());
+                uint8Group->addChild(drawCountGroup.release());
+            }
+
+            meshTypeGroup->addChild(uint8Group.release());
         }
 
         drawMultiGroup->addChild(meshTypeGroup.release());
