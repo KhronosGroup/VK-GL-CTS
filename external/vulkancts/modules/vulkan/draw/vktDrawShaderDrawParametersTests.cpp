@@ -33,7 +33,12 @@
 #include "tcuTestLog.hpp"
 #include "tcuImageCompare.hpp"
 #include "tcuTextureUtil.hpp"
+
+#include "deSTLUtil.hpp"
+
 #include <cstring>
+#include <limits>
+#include <vector>
 
 namespace vkt::Draw
 {
@@ -49,6 +54,7 @@ enum TestFlagBits
     TEST_FLAG_FIRST_INSTANCE = 1u << 4, //!< drawIndirectFirstInstance
     TEST_FLAG_BASE_VERT_ONLY = 1u << 5,
     TEST_FLAG_BASE_INST_ONLY = 1u << 6,
+    TEST_FLAG_INDEX_UINT8    = 1u << 7, //!< VK_INDEX_TYPE_UINT8 instead of VK_INDEX_TYPE_UINT32
 };
 typedef uint32_t TestFlags;
 
@@ -76,6 +82,81 @@ enum Constants
     MAX_INSTANCE_COUNT      = 3,  //!< max number of draw instances
     MAX_INDIRECT_DRAW_COUNT = 3,  //!< max drawCount of indirect calls
 };
+
+// 8-bit index variants (TEST_FLAG_INDEX_UINT8)
+// ===========================================
+//
+// The draw calls (firstIndex, indexCount, drawCount, instances) and the expected image are the same as in the 32-bit
+// index variants, but the data layout is different so that 8-bit index handling is actually stressed:
+//
+// - The vertex buffer has UINT8_VERTEX_COUNT vertices. They are all poison vertices, except for the good vertices of
+//   the two index chunks, at UINT8_FIRST_GOOD_VERTEX and UINT8_SECOND_GOOD_VERTEX.
+// - The first chunk stores 252..255 (255 included, primitive restart is disabled) and uses vertexOffset 48, so the
+//   final vertex indices (300..303) are > 255. This chunk is used by all draws except the second indirect draw.
+// - The second chunk stores 97..100 and uses vertexOffset -36 (vertices 61..64), so gl_BaseVertex is negative.
+// - The index buffer is bound at an odd offset (UINT8_BIND_OFFSET). All unused index bytes (including the ones before
+//   the bind offset) are UINT8_UNUSED_INDEX_VALUE.
+// - checkUint8Layout() makes sure that unused indices, the wrong chunk, a missing vertexOffset and a sign-extended
+//   first chunk all land on poison vertices inside the vertex buffer.
+//
+// The vertex shaders for these variants (*Uint8.vert) check both gl_VertexIndex (against the good vertex position) and
+// gl_VertexIndex - gl_BaseVertex (against the stored index), so implementations that emulate 8-bit indices (e.g. by
+// converting the index buffer or by using non-indexed draws) must keep gl_VertexIndex equal to index + vertexOffset and
+// gl_BaseVertex equal to vertexOffset, in addition to keeping gl_DrawID and gl_BaseInstance.
+constexpr uint32_t UINT8_VERTEX_COUNT       = 320u; //!< vertex buffer size in vertices
+constexpr uint32_t UINT8_FIRST_GOOD_VERTEX  = 300u; //!< position of the good vertices of the first chunk
+constexpr uint32_t UINT8_SECOND_GOOD_VERTEX = 61u;  //!< position of the good vertices of the second chunk
+constexpr uint32_t UINT8_FIRST_INDEX_VALUE  = 252u; //!< first stored index of the first chunk
+constexpr uint32_t UINT8_SECOND_INDEX_VALUE = 97u;  //!< first stored index of the second chunk
+constexpr uint32_t UINT8_UNUSED_INDEX_VALUE = 77u;  //!< value of unused index bytes
+constexpr uint32_t UINT8_BIND_OFFSET        = 3u;   //!< index buffer bind offset in bytes
+constexpr int32_t UINT8_FIRST_VERTEX_OFFSET = static_cast<int32_t>(UINT8_FIRST_GOOD_VERTEX - UINT8_FIRST_INDEX_VALUE);
+constexpr int32_t UINT8_SECOND_VERTEX_OFFSET =
+    static_cast<int32_t>(UINT8_SECOND_GOOD_VERTEX) - static_cast<int32_t>(UINT8_SECOND_INDEX_VALUE);
+
+constexpr bool isUint8PoisonVertex(int32_t vertexIndex)
+{
+    const auto inChunk = [](int32_t v, uint32_t first)
+    { return (v >= static_cast<int32_t>(first) && v < static_cast<int32_t>(first + NUM_VERTICES)); };
+
+    return (vertexIndex >= 0 && vertexIndex < static_cast<int32_t>(UINT8_VERTEX_COUNT) &&
+            !inChunk(vertexIndex, UINT8_FIRST_GOOD_VERTEX) && !inChunk(vertexIndex, UINT8_SECOND_GOOD_VERTEX));
+}
+
+constexpr bool checkUint8Layout(void)
+{
+    const int32_t offsets[] = {UINT8_FIRST_VERTEX_OFFSET, UINT8_SECOND_VERTEX_OFFSET};
+    const auto unused       = static_cast<int32_t>(UINT8_UNUSED_INDEX_VALUE);
+    const auto first        = static_cast<int32_t>(UINT8_FIRST_INDEX_VALUE);
+    const auto second       = static_cast<int32_t>(UINT8_SECOND_INDEX_VALUE);
+
+    // Final vertex indices > 255 in the first chunk and a negative vertex offset in the second one.
+    if (first + UINT8_FIRST_VERTEX_OFFSET <= 255 || UINT8_SECOND_VERTEX_OFFSET >= 0)
+        return false;
+
+    // The 8-bit values must fit and the first chunk must include 255.
+    if (first + static_cast<int32_t>(NUM_VERTICES) - 1 != 255 || second + static_cast<int32_t>(NUM_VERTICES) > 128 ||
+        unused >= 128)
+        return false;
+
+    for (const auto offset : offsets)
+    {
+        if (!isUint8PoisonVertex(unused + offset))
+            return false;
+    }
+
+    for (int32_t i = 0; i < static_cast<int32_t>(NUM_VERTICES); ++i)
+    {
+        // Wrong chunk, missing vertex offset and sign extension (the second chunk is below 128).
+        if (!isUint8PoisonVertex(first + i + UINT8_SECOND_VERTEX_OFFSET) ||
+            !isUint8PoisonVertex(second + i + UINT8_FIRST_VERTEX_OFFSET) || !isUint8PoisonVertex(first + i) ||
+            !isUint8PoisonVertex(second + i) || !isUint8PoisonVertex(first + i - 256 + UINT8_FIRST_VERTEX_OFFSET))
+            return false;
+    }
+
+    return true;
+}
+static_assert(checkUint8Layout(), "Bad 8-bit index layout");
 
 class DrawTest : public DrawTestsBaseClass
 {
@@ -118,6 +199,47 @@ private:
     {
         return (m_flags & TEST_FLAG_BASE_INST_ONLY) != 0;
     }
+    bool isIndexUint8(void) const
+    {
+        return (m_flags & TEST_FLAG_INDEX_UINT8) != 0;
+    }
+
+    // Stored index value for the first good vertex of each chunk.
+    uint32_t getFirstIndexValue(void) const
+    {
+        return isIndexUint8() ? UINT8_FIRST_INDEX_VALUE : static_cast<uint32_t>(NDX_FIRST_VERTEX - OFFSET_FIRST_INDEX);
+    }
+    uint32_t getSecondIndexValue(void) const
+    {
+        return isIndexUint8() ? UINT8_SECOND_INDEX_VALUE :
+                                static_cast<uint32_t>(NDX_SECOND_VERTEX - OFFSET_SECOND_INDEX);
+    }
+
+    uint32_t getUnusedIndexValue(void) const
+    {
+        return isIndexUint8() ? UINT8_UNUSED_INDEX_VALUE : 0u;
+    }
+
+    // vertexOffset that makes each chunk land on its good vertices.
+    int32_t getFirstVertexOffset(void) const
+    {
+        return isIndexUint8() ? UINT8_FIRST_VERTEX_OFFSET : static_cast<int32_t>(OFFSET_FIRST_INDEX);
+    }
+    int32_t getSecondVertexOffset(void) const
+    {
+        return isIndexUint8() ? UINT8_SECOND_VERTEX_OFFSET : static_cast<int32_t>(OFFSET_SECOND_INDEX);
+    }
+
+    vk::VkDeviceSize getIndexBindOffset(void) const
+    {
+        return static_cast<vk::VkDeviceSize>(isIndexUint8() ? UINT8_BIND_OFFSET : 0u);
+    }
+
+    vk::VkIndexType getIndexType(void) const
+    {
+        return (isIndexUint8() ? vk::VK_INDEX_TYPE_UINT8 : vk::VK_INDEX_TYPE_UINT32);
+    }
+
     void draw(vk::VkCommandBuffer cmdBuffer);
 
 #ifndef CTS_USES_VULKANSC
@@ -137,8 +259,10 @@ DrawTest::DrawTest(Context &context, TestSpec testSpec)
     DE_ASSERT(m_topology == vk::VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP);
     DE_ASSERT(!isMultiDraw() || isIndirect());
     DE_ASSERT(!isFirstInstance() || (isIndirect() && isInstanced()));
+    DE_ASSERT(!isIndexUint8() || (isIndexed() && !isBaseVertOnly() && !isBaseInstOnly()));
 
     // Vertex data
+    if (!isIndexUint8())
     {
         int refIndex = NDX_FIRST_VERTEX - OFFSET_FIRST_INDEX;
 
@@ -172,6 +296,46 @@ DrawTest::DrawTest(Context &context, TestSpec testSpec)
         DE_ASSERT(m_data.size() == NDX_SECOND_VERTEX + NUM_VERTICES + 2);
         DE_ASSERT(NDX_SECOND_VERTEX - NDX_FIRST_VERTEX - NUM_VERTICES == 3);
     }
+    else
+    {
+        // See the 8-bit index variants description above.
+        const tcu::Vec4 poisonPositions[] = {
+            tcu::Vec4(1.0f, -1.0f, 1.0f, 1.0f),
+            tcu::Vec4(-1.0f, 1.0f, 1.0f, 1.0f),
+            tcu::Vec4(-1.0f, -1.0f, 1.0f, 1.0f),
+        };
+        const tcu::Vec4 goodPositions[] = {
+            tcu::Vec4(-0.3f, -0.3f, 1.0f, 1.0f),
+            tcu::Vec4(-0.3f, 0.3f, 1.0f, 1.0f),
+            tcu::Vec4(0.3f, -0.3f, 1.0f, 1.0f),
+            tcu::Vec4(0.3f, 0.3f, 1.0f, 1.0f),
+        };
+        DE_STATIC_ASSERT(DE_LENGTH_OF_ARRAY(goodPositions) == NUM_VERTICES);
+
+        const auto addPoisonVerticesUntil = [&](uint32_t vertexCount)
+        {
+            while (m_data.size() < vertexCount)
+            {
+                const auto &position = poisonPositions[m_data.size() % de::arrayLength(poisonPositions)];
+                m_data.emplace_back(position, tcu::Vec4(1.0f), -1);
+            }
+        };
+        const auto addGoodVertices = [&](uint32_t firstIndexValue)
+        {
+            for (uint32_t i = 0u; i < NUM_VERTICES; ++i)
+            {
+                // Packed reference for the shader: expected gl_VertexIndex and stored index.
+                const auto vertexIndex = static_cast<uint32_t>(m_data.size());
+                m_data.emplace_back(goodPositions[i], tcu::Vec4(1.0f), (vertexIndex << 8) | (firstIndexValue + i));
+            }
+        };
+
+        addPoisonVerticesUntil(UINT8_SECOND_GOOD_VERTEX);
+        addGoodVertices(UINT8_SECOND_INDEX_VALUE);
+        addPoisonVerticesUntil(UINT8_FIRST_GOOD_VERTEX);
+        addGoodVertices(UINT8_FIRST_INDEX_VALUE);
+        addPoisonVerticesUntil(UINT8_VERTEX_COUNT);
+    }
 
     if (isIndirect())
     {
@@ -189,19 +353,35 @@ DrawTest::DrawTest(Context &context, TestSpec testSpec)
     if (isIndexed())
     {
         DE_ASSERT(NDX_FIRST_INDEX + NUM_VERTICES <= NDX_SECOND_INDEX);
-        const std::size_t indexBufferSize = sizeof(uint32_t) * (NDX_SECOND_INDEX + NUM_VERTICES);
+
+        std::vector<uint32_t> indexValues(NDX_SECOND_INDEX + NUM_VERTICES, getUnusedIndexValue());
+
+        for (uint32_t i = 0; i < NUM_VERTICES; i++)
+        {
+            indexValues[NDX_FIRST_INDEX + i]  = getFirstIndexValue() + i;
+            indexValues[NDX_SECOND_INDEX + i] = getSecondIndexValue() + i;
+        }
+
+        const std::size_t indexSize       = (isIndexUint8() ? sizeof(uint8_t) : sizeof(uint32_t));
+        const auto bindOffset             = static_cast<std::size_t>(getIndexBindOffset());
+        const std::size_t indexBufferSize = bindOffset + indexSize * indexValues.size();
         m_indexBuffer                     = Buffer::createAndAlloc(m_vk, m_context.getDevice(),
                                                                    BufferCreateInfo(indexBufferSize, vk::VK_BUFFER_USAGE_INDEX_BUFFER_BIT),
                                                                    m_context.getDefaultAllocator(), vk::MemoryRequirement::HostVisible);
-        uint32_t *indices                 = static_cast<uint32_t *>(m_indexBuffer->getBoundMemory().getHostPtr());
+        auto *bufferData                  = static_cast<uint8_t *>(m_indexBuffer->getBoundMemory().getHostPtr());
 
-        std::memset(indices, 0, indexBufferSize);
+        std::memset(bufferData, static_cast<int>(getUnusedIndexValue()), bindOffset);
 
-        for (int i = 0; i < NUM_VERTICES; i++)
+        if (isIndexUint8())
         {
-            indices[NDX_FIRST_INDEX + i]  = static_cast<uint32_t>(NDX_FIRST_VERTEX + i) - OFFSET_FIRST_INDEX;
-            indices[NDX_SECOND_INDEX + i] = static_cast<uint32_t>(NDX_SECOND_VERTEX + i) - OFFSET_SECOND_INDEX;
+            for (std::size_t i = 0; i < indexValues.size(); ++i)
+            {
+                DE_ASSERT(indexValues[i] <= std::numeric_limits<uint8_t>::max());
+                bufferData[bindOffset + i] = static_cast<uint8_t>(indexValues[i]);
+            }
         }
+        else
+            std::memcpy(bufferData + bindOffset, de::dataOrNull(indexValues), indexSize * indexValues.size());
 
         vk::flushMappedMemoryRange(m_vk, m_context.getDevice(), m_indexBuffer->getBoundMemory().getMemory(),
                                    m_indexBuffer->getBoundMemory().getOffset(), VK_WHOLE_SIZE);
@@ -381,7 +561,7 @@ void DrawTest::draw(vk::VkCommandBuffer cmdBuffer)
     m_vk.cmdBindPipeline(cmdBuffer, vk::VK_PIPELINE_BIND_POINT_GRAPHICS, *m_pipeline);
 
     if (isIndexed())
-        m_vk.cmdBindIndexBuffer(cmdBuffer, m_indexBuffer->object(), 0ull, vk::VK_INDEX_TYPE_UINT32);
+        m_vk.cmdBindIndexBuffer(cmdBuffer, m_indexBuffer->object(), getIndexBindOffset(), getIndexType());
 
     const uint32_t numInstances = isInstanced() ? MAX_INSTANCE_COUNT : 1;
 
@@ -391,9 +571,9 @@ void DrawTest::draw(vk::VkCommandBuffer cmdBuffer)
         {
             const vk::VkDrawIndexedIndirectCommand commands[]{
                 // indexCount, instanceCount, firstIndex, vertexOffset, firstInstance
-                {NUM_VERTICES, numInstances, NDX_FIRST_INDEX, OFFSET_FIRST_INDEX, (isFirstInstance() ? 2u : 0u)},
-                {NUM_VERTICES, numInstances, NDX_SECOND_INDEX, OFFSET_SECOND_INDEX, (isFirstInstance() ? 1u : 0u)},
-                {NUM_VERTICES, numInstances, NDX_FIRST_INDEX, OFFSET_FIRST_INDEX, (isFirstInstance() ? 3u : 0u)},
+                {NUM_VERTICES, numInstances, NDX_FIRST_INDEX, getFirstVertexOffset(), (isFirstInstance() ? 2u : 0u)},
+                {NUM_VERTICES, numInstances, NDX_SECOND_INDEX, getSecondVertexOffset(), (isFirstInstance() ? 1u : 0u)},
+                {NUM_VERTICES, numInstances, NDX_FIRST_INDEX, getFirstVertexOffset(), (isFirstInstance() ? 3u : 0u)},
             };
             setIndirectCommand(commands);
         }
@@ -423,7 +603,7 @@ void DrawTest::draw(vk::VkCommandBuffer cmdBuffer)
 
         if (isIndexed())
         {
-            m_vk.cmdDrawIndexed(cmdBuffer, NUM_VERTICES, numInstances, NDX_FIRST_INDEX, OFFSET_FIRST_INDEX,
+            m_vk.cmdDrawIndexed(cmdBuffer, NUM_VERTICES, numInstances, NDX_FIRST_INDEX, getFirstVertexOffset(),
                                 firstInstance);
         }
         else
@@ -451,6 +631,9 @@ void checkSupport(Context &context, DrawTest::TestSpec testSpec)
 
     if (testSpec.flags & TEST_FLAG_FIRST_INSTANCE)
         context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_DRAW_INDIRECT_FIRST_INSTANCE);
+
+    if ((testSpec.flags & TEST_FLAG_INDEX_UINT8) && !context.getIndexTypeUint8Features().indexTypeUint8)
+        TCU_THROW(NotSupportedError, "indexTypeUint8 not supported");
 }
 
 void addDrawCase(tcu::TestCaseGroup *group, DrawTest::TestSpec testSpec, const TestFlags flags)
@@ -466,6 +649,8 @@ void addDrawCase(tcu::TestCaseGroup *group, DrawTest::TestSpec testSpec, const T
         name << "_instanced";
     if (flags & TEST_FLAG_FIRST_INSTANCE)
         name << "_first_instance";
+    if (flags & TEST_FLAG_INDEX_UINT8)
+        name << "_uint8";
 
     testSpec.flags |= flags;
 
@@ -501,7 +686,15 @@ void ShaderDrawParametersTests::init(void)
             return group;
         };
 
-        addChild(constructTestGroup("base_vertex", getTestContext(), testSpec).release());
+        {
+            auto group = constructTestGroup("base_vertex", getTestContext(), testSpec);
+
+            auto uint8Spec                            = testSpec;
+            uint8Spec.shaders[glu::SHADERTYPE_VERTEX] = "vulkan/draw/VertexFetchShaderDrawParametersUint8.vert";
+            addDrawCase(group.get(), uint8Spec, TEST_FLAG_INDEXED | TEST_FLAG_INDEX_UINT8);
+            addDrawCase(group.get(), uint8Spec, TEST_FLAG_INDEXED | TEST_FLAG_INDIRECT | TEST_FLAG_INDEX_UINT8);
+            addChild(group.release());
+        }
 
         // limit number of repeated tests just to primary command buffers
         if (!m_groupParams->useSecondaryCmdBuffer)
@@ -530,7 +723,15 @@ void ShaderDrawParametersTests::init(void)
             return group;
         };
 
-        addChild(constructTestGroup("base_instance", getTestContext(), testSpec).release());
+        {
+            auto group = constructTestGroup("base_instance", getTestContext(), testSpec);
+
+            auto uint8Spec                            = testSpec;
+            uint8Spec.shaders[glu::SHADERTYPE_VERTEX] = "vulkan/draw/VertexFetchShaderDrawParametersUint8.vert";
+            addDrawCase(group.get(), uint8Spec,
+                        TEST_FLAG_INDEXED | TEST_FLAG_INDIRECT | TEST_FLAG_FIRST_INSTANCE | TEST_FLAG_INDEX_UINT8);
+            addChild(group.release());
+        }
 
         // limit number of repeated tests just to primary command buffers
         if (!m_groupParams->useSecondaryCmdBuffer)
@@ -552,6 +753,10 @@ void ShaderDrawParametersTests::init(void)
         addDrawCase(group.get(), testSpec, TEST_FLAG_INSTANCED);
         addDrawCase(group.get(), testSpec, TEST_FLAG_INDEXED);
         addDrawCase(group.get(), testSpec, TEST_FLAG_INDEXED | TEST_FLAG_INSTANCED);
+
+        auto uint8Spec                            = testSpec;
+        uint8Spec.shaders[glu::SHADERTYPE_VERTEX] = "vulkan/draw/VertexFetchShaderDrawParametersDrawIndexUint8.vert";
+        addDrawCase(group.get(), uint8Spec, TEST_FLAG_INDEXED | TEST_FLAG_INSTANCED | TEST_FLAG_INDEX_UINT8);
         addChild(group.release());
     }
 }
