@@ -2040,6 +2040,12 @@ struct TestConfig
     // Verify color blend attachment count can be 0 if all its state is dynamic.
     bool colorBlendAttCnt0;
 
+    // Advanced blend operation for vkCmdSetColorBlendAdvancedEXT when VK_DYNAMIC_STATE_COLOR_BLEND_ADVANCED_EXT needs
+    // to be in the list of dynamic states but the dynamic blend equation is not advanced.
+    // VUID-VkColorBlendAdvancedEXT-advancedBlendOp-12536 requires an advanced operation in that call, and the later
+    // call to vkCmdSetColorBlendEquationEXT overrides it.
+    tcu::Maybe<vk::VkBlendOp> dynamicAdvancedBlendOpOverride;
+
     // Disable advanced blending coherent operations or not.
     bool disableAdvBlendingCoherentOps;
 
@@ -2176,6 +2182,7 @@ struct TestConfig
         , forceUnormColorFormat(false)
         , nullStaticColorBlendAttPtr(false)
         , colorBlendAttCnt0(false)
+        , dynamicAdvancedBlendOpOverride(tcu::Nothing)
         , disableAdvBlendingCoherentOps(false)
         , dualSrcBlend(false)
         , favorStaticNullPointers(false)
@@ -2294,6 +2301,7 @@ struct TestConfig
         , forceUnormColorFormat(other.forceUnormColorFormat)
         , nullStaticColorBlendAttPtr(other.nullStaticColorBlendAttPtr)
         , colorBlendAttCnt0(other.colorBlendAttCnt0)
+        , dynamicAdvancedBlendOpOverride(other.dynamicAdvancedBlendOpOverride)
         , disableAdvBlendingCoherentOps(other.disableAdvBlendingCoherentOps)
         , dualSrcBlend(other.dualSrcBlend)
         , favorStaticNullPointers(other.favorStaticNullPointers)
@@ -3030,7 +3038,9 @@ struct TestConfig
             extensions.push_back("VK_KHR_or_EXT_line_rasterization");
         }
 
-        if (colorBlendEquationConfig.staticValue.isAdvanced())
+        // Note vkCmdSetColorBlendAdvancedEXT is always called with an advanced blend operation.
+        if (colorBlendEquationConfig.staticValue.isAdvanced() ||
+            (colorBlendEquationConfig.dynamicValue && (colorBlendBoth || nullStaticColorBlendAttPtr)))
         {
             extensions.push_back("VK_EXT_blend_operation_advanced");
         }
@@ -4439,24 +4449,32 @@ void setDynamicStates(const TestConfig &testConfig, const vk::DeviceInterface &v
 
     if (testConfig.colorBlendEquationConfig.dynamicValue)
     {
-        const auto &configEq  = testConfig.colorBlendEquationConfig.dynamicValue.get();
-        const auto isAdvanced = testConfig.colorBlendEquationConfig.staticValue.isAdvanced();
+        const auto &configEq        = testConfig.colorBlendEquationConfig.dynamicValue.get();
+        const auto isAdvanced       = testConfig.colorBlendEquationConfig.staticValue.isAdvanced();
+        const bool setBasicEquation = (!isAdvanced || testConfig.colorBlendBoth ||
+                                       vk::isConstructionTypeShaderObject(testConfig.pipelineConstructionType));
 
         if (isAdvanced || testConfig.colorBlendBoth || testConfig.nullStaticColorBlendAttPtr)
         {
+            // VUID-VkColorBlendAdvancedEXT-advancedBlendOp-12536 requires an advanced blend operation here. If the
+            // dynamic operation is not advanced, the test config provides one, which the later call to
+            // vkCmdSetColorBlendEquationEXT overrides.
+            const bool advancedOp = configEq.isAdvanced();
+            DE_ASSERT(advancedOp || (setBasicEquation && static_cast<bool>(testConfig.dynamicAdvancedBlendOpOverride)));
+
             const vk::VkColorBlendAdvancedEXT equation = {
-                configEq.colorBlendOp,                 // VkBlendOp advancedBlendOp;
-                VK_TRUE,                               // VkBool32 srcPremultiplied;
-                VK_TRUE,                               // VkBool32 dstPremultiplied;
-                vk::VK_BLEND_OVERLAP_UNCORRELATED_EXT, // VkBlendOverlapEXT blendOverlap;
-                VK_FALSE,                              // VkBool32 clampResults;
+                (advancedOp ? configEq.colorBlendOp :
+                              testConfig.dynamicAdvancedBlendOpOverride.get()), // VkBlendOp advancedBlendOp;
+                VK_TRUE,                                                        // VkBool32 srcPremultiplied;
+                VK_TRUE,                                                        // VkBool32 dstPremultiplied;
+                vk::VK_BLEND_OVERLAP_UNCORRELATED_EXT,                          // VkBlendOverlapEXT blendOverlap;
+                VK_FALSE,                                                       // VkBool32 clampResults;
             };
             const std::vector<vk::VkColorBlendAdvancedEXT> equations(testConfig.colorAttachmentCount, equation);
             vkd.cmdSetColorBlendAdvancedEXT(cmdBuffer, 0u, de::sizeU32(equations), de::dataOrNull(equations));
         }
 
-        if (!isAdvanced || testConfig.colorBlendBoth ||
-            vk::isConstructionTypeShaderObject(testConfig.pipelineConstructionType))
+        if (setBasicEquation)
         {
             // VUID-VkColorBlendEquationEXT-colorBlendOp-07361 forbids colorBlendOp and alphaBlendOp to be any advanced operation.
             // When the advanced blend op will be set by vkCmdSetColorBlendAdvancedEXT, we use a legal placeholder in this call.
@@ -7507,6 +7525,9 @@ tcu::TestCaseGroup *createExtendedDynamicStateTests(tcu::TestContext &testCtx,
 
                 config.nullStaticColorBlendAttPtr = true; // What this test is about.
 
+                // Overridden by the dynamic equation above.
+                config.dynamicAdvancedBlendOpOverride = tcu::just(vk::VK_BLEND_OP_MULTIPLY_EXT);
+
                 const char *testName = "null_color_blend_att_ptr";
                 // Set all VkPipelineColorBlendAttachmentState substates as dynamic and pass a null pointer in VkPipelineColorBlendStateCreateInfo::pAttachments
                 orderingGroup->addChild(new ExtendedDynamicStateTest(testCtx, testName, config));
@@ -7533,6 +7554,10 @@ tcu::TestCaseGroup *createExtendedDynamicStateTests(tcu::TestContext &testCtx,
                 baseConfig.colorWriteMaskConfig.dynamicValue = (CR | CG | CB | CA);
 
                 baseConfig.colorBlendAttCnt0 = true;
+
+                // Used in the variants that need VK_DYNAMIC_STATE_COLOR_BLEND_ADVANCED_EXT in the list of dynamic
+                // states, overridden by the dynamic equation above.
+                baseConfig.dynamicAdvancedBlendOpOverride = tcu::just(vk::VK_BLEND_OP_MULTIPLY_EXT);
 
                 // VkPipelineColorBlendStateCreateInfo::attachmentCount = 0 and VkPipelineColorBlendStateCreateInfo::pAttachments may not be null
                 // DS3 advanced blending required
