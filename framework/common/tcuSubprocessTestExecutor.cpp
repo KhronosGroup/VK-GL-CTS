@@ -33,9 +33,12 @@
 #include <charconv>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <iterator>
 #include <limits>
+#include <map>
 #include <numeric>
 #include <sstream>
 #include <string_view>
@@ -184,7 +187,7 @@ bool SubprocessTestExecutor::isSubprocessCase(const std::string &casePath, bool 
         if (checkList)
         {
             return m_subprocessCases.end() != std::find_if(m_subprocessCases.begin(), m_subprocessCases.end(),
-                                                           [&](const Item &c) { return casePath == c.first; });
+                                                           [&](const Item &c) { return casePath == c.casePath; });
         }
         const std::string_view lookupPath(path);
         const auto pos = casePath.find(lookupPath);
@@ -214,11 +217,11 @@ uint32_t SubprocessTestExecutor::getSubprocessCaseCount()
     return getSubprocessCaseCount(m_testCtx);
 }
 
-int SubprocessTestExecutor::addSubprocessCase(const std::string &casePath)
+int SubprocessTestExecutor::addSubprocessCase(const std::string &casePath, qpTestCaseType caseType)
 {
     if (m_subprocessCaseCount && isSubprocessCase(casePath) && isSubprocessCase(casePath, true) == false)
     {
-        m_subprocessCases.emplace_back(casePath, QP_TEST_RESULT_LAST);
+        m_subprocessCases.emplace_back(casePath, caseType);
         return int(m_subprocessCases.size());
     }
     return (-1);
@@ -229,10 +232,10 @@ bool SubprocessTestExecutor::updateSubprocessCase(const std::string &casePath, q
 
 {
     if (auto pCase = std::find_if(m_subprocessCases.begin(), m_subprocessCases.end(),
-                                  [&](const Item &c) { return casePath == c.first; });
+                                  [&](const Item &c) { return casePath == c.casePath; });
         m_subprocessCases.end() != pCase)
     {
-        pCase->second = caseResult;
+        pCase->caseResult = caseResult;
     }
 
     const int index = m_sharedMemory.find(casePath);
@@ -289,7 +292,7 @@ std::string makeCommandLine(const tcu::CommandLine &srcLine, uint64_t stamp, con
     {
         if (k)
             cmdLine += ',';
-        cmdLine += casePaths[first + k].first;
+        cmdLine += casePaths[first + k].casePath;
     }
     cmdLine += (" --deqp-log-filename=\"" + logFilePath.string() + '\"');
     cmdLine += (" --deqp-device-fault-subprocess-count=" + marker.str());
@@ -307,7 +310,7 @@ void SubprocessTestExecutor::spawnSubprocessCases(const std::string &groupPath)
     std::vector<Item> groupSubprocessCases;
     for (const Item &i : m_subprocessCases)
     {
-        if (i.first.find(groupPath) != std::string::npos)
+        if (i.casePath.find(groupPath) != std::string::npos)
             groupSubprocessCases.emplace_back(i);
     }
 
@@ -335,9 +338,10 @@ void SubprocessTestExecutor::spawnSubprocessCases(const std::string &groupPath)
     for (uint32_t i = 0u; i < casesMax; ++i)
     {
         m_sharedMemory.write(
-            SharedCase::Helper(groupSubprocessCases[i].first, int(i + 1), QP_TEST_RESULT_LAST, m_sharedMemory.name), i);
+            SharedCase::Helper(groupSubprocessCases[i].casePath, int(i + 1), QP_TEST_RESULT_LAST, m_sharedMemory.name),
+            i);
 #if DEBUG_SUBPROCESS
-        error = (unsigned long)m_sharedMemory.find(m_subprocessCases[i].first);
+        error = (unsigned long)m_sharedMemory.find(m_subprocessCases[i].casePath);
         DE_ASSERT(error == i);
 #endif
     }
@@ -387,37 +391,130 @@ void SubprocessTestExecutor::spawnSubprocessCases(const std::string &groupPath)
     }
 }
 
+struct SubprocessCaseLog
+{
+    std::string text;        // Complete case result, empty if the case was terminated
+    qpTestResult terminated; // Crash or Timeout if the case was terminated
+};
+
+// Returns the case results of a subprocess log, keyed by case path. A case starts with its
+// #beginTestCaseResult line, or in a compact log with its <TestCaseResult> element. It ends with
+// #endTestCaseResult, or </TestCaseResult> in a compact log, or with #terminateTestCaseResult if the
+// subprocess crashed or timed out while running it. A case without an end is left out.
+std::map<std::string, SubprocessCaseLog> readCaseResults(const fs::path &logPath, bool compact)
+{
+    std::map<std::string, SubprocessCaseLog> results;
+    std::ifstream file(logPath, std::ios::binary);
+    const std::string text{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+
+    const std::string beginTag(compact ? "\n<TestCaseResult CasePath=\"" : "\n#beginTestCaseResult ");
+    const std::string endTag(compact ? "\n</TestCaseResult>" : "\n#endTestCaseResult");
+    const std::string terminateTag("\n#terminateTestCaseResult ");
+    std::size_t begin = text.find(beginTag);
+    while (begin != std::string::npos)
+    {
+        const std::size_t next         = text.find(beginTag, begin + beginTag.size());
+        const std::size_t endPos       = text.find(endTag, begin);
+        const std::size_t terminatePos = text.find(terminateTag, begin);
+        const std::size_t pathBegin    = begin + beginTag.size();
+        const std::string casePath =
+            text.substr(pathBegin, text.find_first_of(compact ? "\"" : "\r\n", pathBegin) - pathBegin);
+
+        if (endPos < next && endPos < terminatePos)
+        {
+            const std::size_t end = text.find('\n', endPos + 1);
+            if (end != std::string::npos)
+                results[casePath] = {text.substr(begin, end + 1 - begin), QP_TEST_RESULT_LAST};
+        }
+        else if (terminatePos < next)
+        {
+            const std::size_t resultBegin = terminatePos + terminateTag.size();
+            const std::string result = text.substr(resultBegin, text.find_first_of("\r\n", resultBegin) - resultBegin);
+            results[casePath] = {std::string(), result == "Timeout" ? QP_TEST_RESULT_TIMEOUT : QP_TEST_RESULT_CRASH};
+        }
+        begin = next;
+    }
+    return results;
+}
+
+void SubprocessTestExecutor::logSubprocessResults()
+{
+    TestLog &log = m_testCtx.getLog();
+    const fs::path logDir(resolvePath(m_testCtx.getCommandLine().getLogFileName()).first);
+    const bool compact = (m_testCtx.getCommandLine().getLogFlags() & QP_TEST_LOG_COMPACT) != 0;
+    std::map<std::string, std::map<std::string, SubprocessCaseLog>> subprocessLogs;
+
+    for (Item &item : m_subprocessCases)
+    {
+        std::ostringstream reason;
+        qpTestResult terminated = QP_TEST_RESULT_LAST;
+        if (item.logFile.empty())
+            reason << "Subprocess could not be started";
+        else
+        {
+            if (subprocessLogs.find(item.logFile) == subprocessLogs.end())
+                subprocessLogs[item.logFile] = readCaseResults(logDir / item.logFile, compact);
+
+            const auto &results = subprocessLogs[item.logFile];
+            const auto result   = results.find(item.casePath);
+            if (result != results.end() && !result->second.text.empty())
+            {
+                log.writeRaw(result->second.text.c_str());
+                continue;
+            }
+
+            if (result != results.end())
+            {
+                terminated = result->second.terminated;
+                reason << "Subprocess terminated the case with " << qpGetTestResultName(terminated)
+                       << ", see subprocess log " << item.logFile;
+            }
+            else
+                reason << "No result in subprocess log " << item.logFile << ", subprocess exit code " << item.exitCode;
+        }
+
+        // Keep a result the subprocess reported through shared memory, unless it terminated the case.
+        std::string description = item.caseDesc;
+        if (terminated != QP_TEST_RESULT_LAST || item.caseResult == QP_TEST_RESULT_LAST)
+        {
+            item.caseResult = (terminated != QP_TEST_RESULT_LAST) ? terminated : QP_TEST_RESULT_CRASH;
+            description     = reason.str();
+        }
+
+        log.startCase(item.casePath.c_str(), item.caseType);
+        log << TestLog::Message << reason.str() << TestLog::EndMessage;
+        log.endCase(item.caseResult, description.c_str());
+    }
+}
+
 uint32_t SubprocessTestExecutor::updateRunStatus(TestRunStatus &runStatus)
 {
+    // Same accounting as for cases executed in this process (see TestSessionExecutor::leaveTestCase()).
     for (const Item &i : m_subprocessCases)
     {
-        switch (i.second)
+        runStatus.numExecuted += 1;
+        switch (i.caseResult)
         {
         case QP_TEST_RESULT_PASS:
             runStatus.numPassed += 1;
-            runStatus.numExecuted += 1;
-            break;
-        case QP_TEST_RESULT_FAIL:
-            runStatus.numFailed += 1;
-            runStatus.numExecuted += 1;
-            break;
-        case QP_TEST_RESULT_DEVICE_LOST:
-            runStatus.numDeviceLost += 1;
-            runStatus.numExecuted += 1;
             break;
         case QP_TEST_RESULT_NOT_SUPPORTED:
             runStatus.numNotSupported += 1;
-            runStatus.numExecuted += 1;
             break;
         case QP_TEST_RESULT_QUALITY_WARNING:
+        case QP_TEST_RESULT_COMPATIBILITY_WARNING:
+        case QP_TEST_RESULT_CAPABILITY_WARNING:
             runStatus.numWarnings += 1;
-            runStatus.numExecuted += 1;
             break;
         case QP_TEST_RESULT_WAIVER:
             runStatus.numWaived += 1;
-            runStatus.numExecuted += 1;
+            break;
+        case QP_TEST_RESULT_DEVICE_LOST:
+            runStatus.numDeviceLost += 1;
+            runStatus.numFailed += 1;
             break;
         default:
+            runStatus.numFailed += 1;
             break;
         }
     }
@@ -507,7 +604,11 @@ void SubprocessTestExecutor::waitForSubprocesses(const uint32_t start, const uin
                     const uint32_t caseIndex = m_subprocesses[subprocessIndex].getFirstCase() + caseNum;
                     m_sharedMemory.m_data[caseIndex].exitCode = m_subprocesses[subprocessIndex].getExitCode();
                     const SharedCase::Helper c                = m_sharedMemory.m_data[caseIndex]();
-                    m_subprocessCases[caseIndex].second       = c.caseResult;
+                    Item &item                                = m_subprocessCases[caseIndex];
+                    item.caseResult                           = c.caseResult;
+                    item.caseDesc                             = c.caseDesc;
+                    item.exitCode                             = c.exitCode;
+                    item.logFile                              = m_subprocessFiles[subprocessIndex];
 
                     if (m_prettyPrinting > 1u)
                     {
