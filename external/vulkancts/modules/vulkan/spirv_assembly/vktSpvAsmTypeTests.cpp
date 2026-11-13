@@ -43,6 +43,7 @@
 #include "spirv/unified1/GLSL.std.450.h"
 
 #include <cmath>
+#include <functional>
 #include <limits>
 
 #define TEST_DATASET_SIZE 10
@@ -953,6 +954,7 @@ public:
                      QuaternaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
                      const char *spirvExtension, const bool returnHighPart = false);
     void createSwitchTests(void);
+    void init(void) override;
     void getConstantDataset(vector<T> inputDataset, vector<T> &outputDataset, uint32_t spirvOperation);
     virtual void getDataset(vector<T> &input, uint32_t numElements)              = 0;
     virtual void pushResource(vector<Resource> &resource, const vector<T> &data) = 0;
@@ -978,6 +980,23 @@ protected:
     T m_cases[3];
 
 private:
+    void createTestsImpl(const char *testName, uint32_t spirvOperation, OpUnaryFuncType op, UnaryFilterFuncType filter,
+                         InputRange inputRange, InputWidth inputWidth, const char *spirvExtension,
+                         const bool returnHighPart);
+    void createTestsImpl(const char *testName, uint32_t spirvOperation, OpBinaryFuncType op,
+                         BinaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
+                         const char *spirvExtension, const bool returnHighPart);
+    void createTestsImpl(const char *testName, uint32_t spirvOperation, OpTernaryFuncType op,
+                         TernaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
+                         const char *spirvExtension, const bool returnHighPart);
+    void createTestsImpl(const char *testName, uint32_t spirvOperation, OpQuaternaryFuncType op,
+                         QuaternaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
+                         const char *spirvExtension, const bool returnHighPart);
+    void createSwitchTestsImpl(void);
+    template <class OpFuncType, class FilterFuncType>
+    void deferCreateTests(const char *testName, uint32_t spirvOperation, OpFuncType op, FilterFuncType filter,
+                          InputRange inputRange, InputWidth inputWidth, const char *spirvExtension,
+                          const bool returnHighPart);
     std::string createInputDecoration(uint32_t numInput);
     std::string createInputPreMain(uint32_t numInput, uint32_t spirvOpertaion);
     std::string createConstantDeclaration(vector<T> &dataset, uint32_t spirvOperation);
@@ -1008,6 +1027,7 @@ private:
     const char *const m_spirvCapability;
     const char *const m_spirvType;
     InputType m_inputType;
+    std::vector<std::function<void()>> m_deferredCreation; // Calls run by init() to create the test cases.
     uint32_t m_typeSize;
     uint32_t m_vectorSize;
     VecSize m_vecSize;
@@ -2017,10 +2037,80 @@ string getVariableStr(vector<T> &dataset, const char *spirvType, uint32_t spirvO
     return str;
 }
 
+// Test case creation is deferred until the group is initialized, so the input and output data of all the cases in
+// the group is only allocated while the group is being explored, and released by the default deinit(). Each type
+// group has its own random number generator, so the generated data does not depend on the creation order.
+template <class T>
+void SpvAsmTypeTests<T>::init(void)
+{
+    // The constructor already seeds m_rnd the same way. Reseeding here guarantees the same data is generated if the
+    // group is ever initialized again after deinit(), instead of continuing the previous random sequence.
+    m_rnd = de::Random(deStringHash(getName()));
+    for (const auto &createFunc : m_deferredCreation)
+        createFunc();
+}
+
+template <class T>
+template <class OpFuncType, class FilterFuncType>
+void SpvAsmTypeTests<T>::deferCreateTests(const char *testName, uint32_t spirvOperation, OpFuncType operation,
+                                          FilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
+                                          const char *spirvExtension, const bool returnHighPart)
+{
+    m_deferredCreation.push_back(
+        [this, name = std::string(testName), spirvOperation, operation, filter, inputRange, inputWidth, spirvExtension,
+         returnHighPart]()
+        {
+            createTestsImpl(name.c_str(), spirvOperation, operation, filter, inputRange, inputWidth, spirvExtension,
+                            returnHighPart);
+        });
+}
+
 template <class T>
 void SpvAsmTypeTests<T>::createTests(const char *testName, uint32_t spirvOperation, OpUnaryFuncType operation,
                                      UnaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
                                      const char *spirvExtension, const bool returnHighPart)
+{
+    deferCreateTests(testName, spirvOperation, operation, filter, inputRange, inputWidth, spirvExtension,
+                     returnHighPart);
+}
+
+template <class T>
+void SpvAsmTypeTests<T>::createTests(const char *testName, uint32_t spirvOperation, OpBinaryFuncType operation,
+                                     BinaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
+                                     const char *spirvExtension, const bool returnHighPart)
+{
+    deferCreateTests(testName, spirvOperation, operation, filter, inputRange, inputWidth, spirvExtension,
+                     returnHighPart);
+}
+
+template <class T>
+void SpvAsmTypeTests<T>::createTests(const char *testName, uint32_t spirvOperation, OpTernaryFuncType operation,
+                                     TernaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
+                                     const char *spirvExtension, const bool returnHighPart)
+{
+    deferCreateTests(testName, spirvOperation, operation, filter, inputRange, inputWidth, spirvExtension,
+                     returnHighPart);
+}
+
+template <class T>
+void SpvAsmTypeTests<T>::createTests(const char *testName, uint32_t spirvOperation, OpQuaternaryFuncType operation,
+                                     QuaternaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
+                                     const char *spirvExtension, const bool returnHighPart)
+{
+    deferCreateTests(testName, spirvOperation, operation, filter, inputRange, inputWidth, spirvExtension,
+                     returnHighPart);
+}
+
+template <class T>
+void SpvAsmTypeTests<T>::createSwitchTests(void)
+{
+    m_deferredCreation.push_back([this]() { createSwitchTestsImpl(); });
+}
+
+template <class T>
+void SpvAsmTypeTests<T>::createTestsImpl(const char *testName, uint32_t spirvOperation, OpUnaryFuncType operation,
+                                         UnaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
+                                         const char *spirvExtension, const bool returnHighPart)
 {
     DE_ASSERT(!isBooleanResultTest(spirvOperation));
 
@@ -2131,9 +2221,9 @@ void SpvAsmTypeTests<T>::createTests(const char *testName, uint32_t spirvOperati
 }
 
 template <class T>
-void SpvAsmTypeTests<T>::createTests(const char *testName, uint32_t spirvOperation, OpBinaryFuncType operation,
-                                     BinaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
-                                     const char *spirvExtension, const bool returnHighPart)
+void SpvAsmTypeTests<T>::createTestsImpl(const char *testName, uint32_t spirvOperation, OpBinaryFuncType operation,
+                                         BinaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
+                                         const char *spirvExtension, const bool returnHighPart)
 {
     const bool isBoolean      = isBooleanResultTest(spirvOperation);
     const string resultName   = (returnHighPart || isBoolean) ? "%op_result_pre" : "%op_result";
@@ -2201,9 +2291,9 @@ void SpvAsmTypeTests<T>::createTests(const char *testName, uint32_t spirvOperati
 }
 
 template <class T>
-void SpvAsmTypeTests<T>::createTests(const char *testName, uint32_t spirvOperation, OpTernaryFuncType operation,
-                                     TernaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
-                                     const char *spirvExtension, const bool returnHighPart)
+void SpvAsmTypeTests<T>::createTestsImpl(const char *testName, uint32_t spirvOperation, OpTernaryFuncType operation,
+                                         TernaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
+                                         const char *spirvExtension, const bool returnHighPart)
 {
     DE_ASSERT(!isBooleanResultTest(spirvOperation));
 
@@ -2254,9 +2344,9 @@ void SpvAsmTypeTests<T>::createTests(const char *testName, uint32_t spirvOperati
 }
 
 template <class T>
-void SpvAsmTypeTests<T>::createTests(const char *testName, uint32_t spirvOperation, OpQuaternaryFuncType operation,
-                                     QuaternaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
-                                     const char *spirvExtension, const bool returnHighPart)
+void SpvAsmTypeTests<T>::createTestsImpl(const char *testName, uint32_t spirvOperation, OpQuaternaryFuncType operation,
+                                         QuaternaryFilterFuncType filter, InputRange inputRange, InputWidth inputWidth,
+                                         const char *spirvExtension, const bool returnHighPart)
 {
     DE_ASSERT(!spirvExtension);
     DE_ASSERT(!isBooleanResultTest(spirvOperation));
@@ -2304,7 +2394,7 @@ void SpvAsmTypeTests<T>::createTests(const char *testName, uint32_t spirvOperati
 }
 
 template <class T>
-void SpvAsmTypeTests<T>::createSwitchTests(void)
+void SpvAsmTypeTests<T>::createSwitchTestsImpl(void)
 {
     // The switch case test function is a bit different from the normal one. It uses two input buffers for input data and expected
     // results. The shader itself will calculate results based on input data and compare them to the expected results in the second
