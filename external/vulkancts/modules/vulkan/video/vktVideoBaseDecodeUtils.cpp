@@ -1759,10 +1759,8 @@ int32_t VideoBaseDecoder::DecodePictureWithParameters(MovePtr<CachedDecodeParame
     int32_t retPicIdx = GetCurrentFrameData((uint32_t)pPicParams->currPicIdx, cachedParameters->frameDataSlot);
     TCU_CHECK_AND_THROW(InternalError, retPicIdx == pPicParams->currPicIdx, "Frame data slot mismatch");
 
-    auto &decodeBeginInfo = cachedParameters->decodeBeginInfo;
-    decodeBeginInfo.sType = VK_STRUCTURE_TYPE_VIDEO_BEGIN_CODING_INFO_KHR;
-    // CmdResetQueryPool are NOT Supported yet.
-    decodeBeginInfo.pNext        = pPicParams->beginCodingInfoPictureParametersExt;
+    auto &decodeBeginInfo        = cachedParameters->decodeBeginInfo;
+    decodeBeginInfo.sType        = VK_STRUCTURE_TYPE_VIDEO_BEGIN_CODING_INFO_KHR;
     decodeBeginInfo.videoSession = m_videoSession->GetVideoSession();
 
     cachedParameters->currentPictureParameterObject = m_currentPictureParameters;
