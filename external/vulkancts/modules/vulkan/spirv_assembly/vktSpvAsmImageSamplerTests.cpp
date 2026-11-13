@@ -25,6 +25,7 @@
 #include "vktSpvAsmComputeShaderCase.hpp"
 #include "vktSpvAsmComputeShaderTestUtil.hpp"
 #include "vktSpvAsmGraphicsShaderTestUtil.hpp"
+#include "vktTestGroupUtil.hpp"
 
 #include "vkImageUtil.hpp"
 #include "tcuTextureUtil.hpp"
@@ -1346,11 +1347,7 @@ tcu::TestCaseGroup *createImageSamplerComputeGroup(tcu::TestContext &testCtx)
 tcu::TestCaseGroup *createImageSamplerGraphicsGroup(tcu::TestContext &testCtx)
 {
     // Graphics tests for combining images and samplers.
-    de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, "image_sampler"));
-
-    addGraphicsImageSamplerTest(group.get());
-
-    return group.release();
+    return createTestGroup2(testCtx, "image_sampler", addGraphicsImageSamplerTest);
 }
 
 } // namespace SpirVAssembly

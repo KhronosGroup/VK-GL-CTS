@@ -20971,9 +20971,9 @@ tcu::TestCaseGroup *createOpNameTests(tcu::TestContext &testCtx)
     return testGroup.release();
 }
 
-tcu::TestCaseGroup *createFloat16Tests(tcu::TestContext &testCtx)
+static void addFloat16Tests(tcu::TestCaseGroup *testGroup)
 {
-    de::MovePtr<tcu::TestCaseGroup> testGroup(new tcu::TestCaseGroup(testCtx, "float16"));
+    tcu::TestContext &testCtx = testGroup->getTestContext();
 
     testGroup->addChild(createOpConstantFloat16Tests(testCtx));
     testGroup->addChild(createFloat16LogicalSet<GraphicsResources>(testCtx, TEST_WITH_NAN));
@@ -20990,8 +20990,11 @@ tcu::TestCaseGroup *createFloat16Tests(tcu::TestContext &testCtx)
     testGroup->addChild(createFloat16ArithmeticSet<2, GraphicsResources>(testCtx));
     testGroup->addChild(createFloat16ArithmeticSet<3, GraphicsResources>(testCtx));
     testGroup->addChild(createFloat16ArithmeticSet<4, GraphicsResources>(testCtx));
+}
 
-    return testGroup.release();
+tcu::TestCaseGroup *createFloat16Tests(tcu::TestContext &testCtx)
+{
+    return createTestGroup2(testCtx, "float16", addFloat16Tests);
 }
 
 tcu::TestCaseGroup *createFloat32Tests(tcu::TestContext &testCtx)

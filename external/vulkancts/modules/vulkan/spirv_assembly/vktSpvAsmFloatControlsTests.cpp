@@ -26,6 +26,7 @@
 #include "vktSpvAsmFloatControlsTests.hpp"
 #include "vktSpvAsmComputeShaderCase.hpp"
 #include "vktSpvAsmGraphicsShaderTestUtil.hpp"
+#include "vktTestGroupUtil.hpp"
 #include "tcuFloat.hpp"
 #include "tcuFloatFormat.hpp"
 #include "tcuStringTemplate.hpp"
@@ -34,6 +35,7 @@
 #include "vkQueryUtil.hpp"
 #include <vector>
 #include <limits>
+#include <memory>
 #include <cstdint>
 #include <fenv.h>
 #include <cmath>
@@ -5442,7 +5444,8 @@ InstanceContextPtr GraphicsTestGroupBuilder::createInstanceContext(const Operati
 
 } // namespace
 
-tcu::TestCaseGroup *createFloatControlsTestGroup(TestContext &testCtx, TestGroupBuilderBase *groupBuilder)
+tcu::TestCaseGroup *createFloatControlsTestGroup(TestContext &testCtx,
+                                                 std::shared_ptr<TestGroupBuilderBase> groupBuilder)
 {
     de::MovePtr<TestCaseGroup> group(new TestCaseGroup(testCtx, "float_controls"));
 
@@ -5459,11 +5462,13 @@ tcu::TestCaseGroup *createFloatControlsTestGroup(TestContext &testCtx, TestGroup
 
     for (const TestGroup &testGroup : testGroups)
     {
-        TestCaseGroup *typeGroup = new TestCaseGroup(testCtx, testGroup.groupName);
-        group->addChild(typeGroup);
-
-        groupBuilder->createOperationTests(typeGroup, "input_args", testGroup.variableType, true);
-        groupBuilder->createOperationTests(typeGroup, "generated_args", testGroup.variableType, false);
+        const VariableType variableType = testGroup.variableType;
+        addTestGroup2(group.get(), testGroup.groupName,
+                      [groupBuilder, variableType](TestCaseGroup *typeGroup)
+                      {
+                          groupBuilder->createOperationTests(typeGroup, "input_args", variableType, true);
+                          groupBuilder->createOperationTests(typeGroup, "generated_args", variableType, false);
+                      });
     }
 
     groupBuilder->createSettingsTests(group.get());
@@ -5473,18 +5478,18 @@ tcu::TestCaseGroup *createFloatControlsTestGroup(TestContext &testCtx, TestGroup
 
 tcu::TestCaseGroup *createFloatControlsComputeGroup(TestContext &testCtx)
 {
-    ComputeTestGroupBuilder computeTestGroupBuilder;
-    computeTestGroupBuilder.init();
+    const auto computeTestGroupBuilder = std::make_shared<ComputeTestGroupBuilder>();
+    computeTestGroupBuilder->init();
 
-    return createFloatControlsTestGroup(testCtx, &computeTestGroupBuilder);
+    return createFloatControlsTestGroup(testCtx, computeTestGroupBuilder);
 }
 
 tcu::TestCaseGroup *createFloatControlsGraphicsGroup(TestContext &testCtx)
 {
-    GraphicsTestGroupBuilder graphicsTestGroupBuilder;
-    graphicsTestGroupBuilder.init();
+    const auto graphicsTestGroupBuilder = std::make_shared<GraphicsTestGroupBuilder>();
+    graphicsTestGroupBuilder->init();
 
-    return createFloatControlsTestGroup(testCtx, &graphicsTestGroupBuilder);
+    return createFloatControlsTestGroup(testCtx, graphicsTestGroupBuilder);
 }
 
 } // namespace vkt::SpirVAssembly
