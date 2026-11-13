@@ -124,6 +124,14 @@ bool pointInRect2D(const tcu::Vec3 &p, const tcu::Vec3 &p0, const tcu::Vec3 &p1)
     return INRANGE(p.x(), p0.x(), p1.x()) && INRANGE(p.y(), p0.y(), p1.y());
 }
 
+uint32_t computeBoxesPerDim(const TestParams &p)
+{
+    uint32_t boxesPerDim = 1u;
+    while (boxesPerDim * boxesPerDim < p.instCount * p.geomCount)
+        ++boxesPerDim;
+    return boxesPerDim;
+}
+
 uint32_t computeEffectiveShaderGroupCount(const TestParams &p)
 {
     DE_ASSERT(p.instCount && p.geomCount);
@@ -716,18 +724,39 @@ void PipelineFlagsCase::initPrograms(SourceCollections &programCollection) const
     if (m_params.isect() || (m_params.geomTypes == GeometryTypes::Box) ||
         (m_params.geomTypes == GeometryTypes::TriangleAndBox))
     {
+        const bool includeTriangles     = !m_params.isect() && (m_params.geomTypes == GeometryTypes::TriangleAndBox);
+        const uint32_t firstBoxInstance = includeTriangles ? m_params.instCount : 0u;
+
         std::stringstream str;
         str << "#version 460 core" << endl
             << "#extension GL_EXT_ray_tracing : require" << endl
             << "hitAttributeEXT ivec4 hitAttribute;" << endl
             << recordDecl << endl
             << "void main()" << endl
-            << "{" << endl
+            << "{"
+            << endl
+            // Use the actual geometry indices because an SBT record can be shared when the stride is zero.
+            << "  const uint boxesPerDim = " << computeBoxesPerDim(m_params) << "u;" << endl
+            << "  uint boxIndex = (uint(gl_InstanceID) - " << firstBoxInstance << "u) * " << m_params.geomCount
+            << "u + uint(gl_GeometryIndexEXT);" << endl
+            << "  float boxSize = 1.0 / float(boxesPerDim);" << endl
+            << "  vec2 boxMin = vec2(boxIndex % boxesPerDim, boxIndex / boxesPerDim) * boxSize;" << endl
+            << "  vec2 boxMax = boxMin + vec2(boxSize);"
+            << endl
+            // AABB candidates can be conservative. Check the flat box at z = 0 before reporting a hit.
+            << "  if (gl_ObjectRayDirectionEXT.z == 0.0)" << endl
+            << "    return;" << endl
+            << "  float hitT = -gl_ObjectRayOriginEXT.z / gl_ObjectRayDirectionEXT.z;" << endl
+            << "  if (hitT < gl_RayTminEXT || hitT > gl_RayTmaxEXT)" << endl
+            << "    return;" << endl
+            << "  vec2 hitPoint = (gl_ObjectRayOriginEXT + hitT * gl_ObjectRayDirectionEXT).xy;" << endl
+            << "  if (any(lessThan(hitPoint, boxMin)) || any(greaterThan(hitPoint, boxMax)))" << endl
+            << "    return;" << endl
             << "  hitAttribute = ivec4(record.retValue.x + 0" << endl
             << "                      ,record.retValue.y + 2" << endl
             << "                      ,record.retValue.z + 3" << endl
             << "                      ,record.retValue.w + 4);" << endl
-            << "  reportIntersectionEXT(0.0, 0);" << endl
+            << "  reportIntersectionEXT(hitT, 0);" << endl
             << "}";
         programCollection.glslSources.add("isect") << glu::IntersectionSource(str.str()) << buildOptions;
     }
@@ -814,17 +843,9 @@ std::vector<PipelineFlagsInstance::BoxGeometry> PipelineFlagsInstance::prepareBo
     const uint32_t maxBoxes = m_params.instCount * m_params.geomCount;
 
     std::vector<BoxGeometry> boxes(maxBoxes);
-    uint32_t boxesPerDim = 0u;
-    float boxWidth       = 0.0f;
-    float boxHeight      = 0.0f;
-
-    // find nearest square ceil number
-    do
-    {
-        ++boxesPerDim;
-        boxWidth  = 1.0f / float(boxesPerDim);
-        boxHeight = 1.0f / float(boxesPerDim);
-    } while (boxesPerDim * boxesPerDim < maxBoxes);
+    const uint32_t boxesPerDim = computeBoxesPerDim(m_params);
+    const float boxWidth       = 1.0f / float(boxesPerDim);
+    const float boxHeight      = boxWidth;
 
     for (uint32_t boxY = 0, boxIdx = 0; boxY < boxesPerDim && boxIdx < maxBoxes; ++boxY)
     {
