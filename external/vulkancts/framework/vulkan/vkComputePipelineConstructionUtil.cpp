@@ -241,6 +241,7 @@ void ComputePipelineWrapper::buildPipeline(const VkPipelineCache pipelineCache)
 #ifndef CTS_USES_VULKANSC
         DE_ASSERT(m_shader.get() == VK_NULL_HANDLE);
         buildPipelineLayout();
+        m_programBinary->setUsed();
 
         VkShaderRequiredSubgroupSizeCreateInfoEXT subgroupSizeCreateInfo = {
             VK_STRUCTURE_TYPE_SHADER_REQUIRED_SUBGROUP_SIZE_CREATE_INFO_EXT, // VkStructureType sType;

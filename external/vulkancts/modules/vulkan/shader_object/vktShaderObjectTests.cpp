@@ -22,7 +22,7 @@
  * \brief Shader Object Tests
  *//*--------------------------------------------------------------------*/
 
-#include "deUniquePtr.hpp"
+#include "vktTestGroupUtil.hpp"
 #include "vktShaderObjectApiTests.hpp"
 #include "vktShaderObjectCreateTests.hpp"
 #include "vktShaderObjectLinkTests.hpp"
@@ -34,6 +34,7 @@
 #include "vktShaderObjectRenderingTests.hpp"
 #include "vktShaderObjectMiscTests.hpp"
 #include "vktShaderObjectIndependentSetsTests.hpp"
+#include "vktComputeRayTracingMixUtil.hpp"
 
 namespace vkt
 {
@@ -42,12 +43,10 @@ namespace ShaderObject
 
 namespace
 {
-using GroupPtr = de::MovePtr<tcu::TestCaseGroup>;
-}
 
-tcu::TestCaseGroup *createTests(tcu::TestContext &testCtx, const std::string &name)
+void createChildren(tcu::TestCaseGroup *mainGroup)
 {
-    GroupPtr mainGroup(new tcu::TestCaseGroup(testCtx, name.c_str()));
+    auto &testCtx = mainGroup->getTestContext();
 
     mainGroup->addChild(createShaderObjectApiTests(testCtx));
     mainGroup->addChild(createShaderObjectCreateTests(testCtx));
@@ -60,8 +59,15 @@ tcu::TestCaseGroup *createTests(tcu::TestContext &testCtx, const std::string &na
     mainGroup->addChild(createShaderObjectRenderingTests(testCtx));
     mainGroup->addChild(createShaderObjectMiscTests(testCtx));
     mainGroup->addChild(createShaderObjectIndependentSetsTests(testCtx));
+    mainGroup->addChild(
+        ComputeRayTracingMix::createTests(testCtx, "compute_rt_mix", ComputeRayTracingMix::ComputeType::SHADER_OBJECT));
+}
 
-    return mainGroup.release();
+} // namespace
+
+tcu::TestCaseGroup *createTests(tcu::TestContext &testCtx, const std::string &name)
+{
+    return createTestGroup2(testCtx, name, createChildren);
 }
 
 } // namespace ShaderObject

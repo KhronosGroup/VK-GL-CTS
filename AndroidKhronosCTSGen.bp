@@ -2036,6 +2036,7 @@ cc_library_static {
         "external/vulkancts/modules/vulkan/ubo/vktRandomUniformBlockCase.cpp",
         "external/vulkancts/modules/vulkan/ubo/vktUniformBlockCase.cpp",
         "external/vulkancts/modules/vulkan/ubo/vktUniformBlockTests.cpp",
+        "external/vulkancts/modules/vulkan/util/vktComputeRayTracingMixUtil.cpp",
         "external/vulkancts/modules/vulkan/util/vktDrawUtil.cpp",
         "external/vulkancts/modules/vulkan/util/vktExternalMemoryAndroidHardwareBufferUtil.cpp",
         "external/vulkancts/modules/vulkan/util/vktExternalMemoryUtil.cpp",

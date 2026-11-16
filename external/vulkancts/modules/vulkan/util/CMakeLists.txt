@@ -14,6 +14,8 @@ set(DEQP_VK_UTIL_SRCS
 	vktShaderObjectUtil.hpp
 	vktIndependentSetsUtil.cpp
 	vktIndependentSetsUtil.hpp
+	vktComputeRayTracingMixUtil.cpp
+	vktComputeRayTracingMixUtil.hpp
 )
 
 add_library(deqp-vk-util STATIC ${DEQP_VK_UTIL_SRCS})

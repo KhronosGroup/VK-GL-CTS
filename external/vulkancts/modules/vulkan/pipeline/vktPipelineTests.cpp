@@ -79,8 +79,8 @@
 #include "vktPipelineInputAttributeOffsetTests.hpp"
 #include "vktPipelineEmptyFSTests.hpp"
 #include "vktPipelineNoQueuesTests.hpp"
-#include "vktPipelineShaderComponentDecoratedLayoutMatchingTests.hpp"
 #include "vktTestGroupUtil.hpp"
+#include "vktComputeRayTracingMixUtil.hpp"
 
 namespace vkt
 {
@@ -207,6 +207,10 @@ void createChildren(tcu::TestCaseGroup *group, PipelineConstructionType pipeline
 
         // No need to repeat tests checking sliced view of 3D images for different construction types.
         group->addChild(createImageSlicedViewOf3DTests(testCtx));
+
+        // Compute and ray tracing pipelines do not depend on the construction type.
+        group->addChild(
+            ComputeRayTracingMix::createTests(testCtx, "compute_rt_mix", ComputeRayTracingMix::ComputeType::PIPELINE));
 #endif // CTS_USES_VULKANSC
     }
 #ifndef CTS_USES_VULKANSC

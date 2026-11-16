@@ -68,6 +68,7 @@ vk-default/pipeline/monolithic/blend-operation-advanced.txt
 vk-default/pipeline/monolithic/cache.txt
 vk-default/pipeline/monolithic/color-write-enable.txt
 vk-default/pipeline/monolithic/color-write-enable-maxa.txt
+vk-default/pipeline/monolithic/compute-rt-mix.txt
 vk-default/pipeline/monolithic/creation-cache-control.txt
 vk-default/pipeline/monolithic/creation-feedback.txt
 vk-default/pipeline/monolithic/depth.txt
@@ -173,6 +174,7 @@ vk-default/shader-abort.txt
 vk-default/shader-object/api.txt
 vk-default/shader-object/binary.txt
 vk-default/shader-object/binding.txt
+vk-default/shader-object/compute-rt-mix.txt
 vk-default/shader-object/create.txt
 vk-default/shader-object/link.txt
 vk-default/shader-object/m11-independent-sets.txt
