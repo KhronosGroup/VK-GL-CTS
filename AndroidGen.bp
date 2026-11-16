@@ -101,6 +101,7 @@ cc_defaults {
         "external/vulkancts/modules/vulkan/api/vktApiCopyDepthStencilToBufferTests.cpp",
         "external/vulkancts/modules/vulkan/api/vktApiCopyImageToBufferTests.cpp",
         "external/vulkancts/modules/vulkan/api/vktApiCopyImageToImageTests.cpp",
+        "external/vulkancts/modules/vulkan/api/vktApiCopyLayoutChangeAfterQfotTests.cpp",
         "external/vulkancts/modules/vulkan/api/vktApiCopyMemoryIndirectTests.cpp",
         "external/vulkancts/modules/vulkan/api/vktApiCopyMultiplaneImageTransferQueueTests.cpp",
         "external/vulkancts/modules/vulkan/api/vktApiCopyTransferQueueCompressedSyncTests.cpp",

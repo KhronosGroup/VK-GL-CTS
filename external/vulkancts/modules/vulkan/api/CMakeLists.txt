@@ -99,6 +99,8 @@ set(DEQP_VK_VKSC_API_SRCS
 	vktApiUseAfterCopyTests.hpp
 	vktApiCopyTransferQueueCompressedSyncTests.cpp
 	vktApiCopyTransferQueueCompressedSyncTests.hpp
+	vktApiCopyLayoutChangeAfterQfotTests.cpp
+	vktApiCopyLayoutChangeAfterQfotTests.hpp
 	vktApiMaintenance11Tests.hpp
 	vktApiMaintenance11Tests.cpp
 	)

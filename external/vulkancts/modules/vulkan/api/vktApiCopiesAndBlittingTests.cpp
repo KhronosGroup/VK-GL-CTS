@@ -44,6 +44,7 @@
 #include "vktApiCopyMemoryIndirectTests.hpp"
 #include "vktApiUseAfterCopyTests.hpp"
 #include "vktApiCopyTransferQueueCompressedSyncTests.hpp"
+#include "vktApiCopyLayoutChangeAfterQfotTests.hpp"
 
 namespace vkt::api
 {
@@ -232,6 +233,7 @@ void addCoreCopiesAndBlittingTests(tcu::TestCaseGroup *group)
     addCopyBufferToBufferOffsetTests(group);
     group->addChild(createUseAfterXferGroup(group->getTestContext(), false));
     group->addChild(createBlittingImageDepthStencilAspectsTests(group->getTestContext()));
+    group->addChild(createCopyLayoutChangeAfterQfotTests(group->getTestContext()));
 }
 
 void addDedicatedAllocationCopiesAndBlittingTests(tcu::TestCaseGroup *group)
