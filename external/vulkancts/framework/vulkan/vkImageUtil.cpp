@@ -6253,4 +6253,146 @@ bool checkSparseImageFormatSupport(const VkPhysicalDevice physicalDevice, const 
 }
 #endif // CTS_USES_VULKANSC
 
+namespace
+{
+
+// Sets numBits bits of a little-endian bit stream (BC7, ASTC), starting at firstBit. The bits must be zero.
+void setBitsLE(uint8_t *data, uint32_t firstBit, uint32_t numBits, uint32_t value)
+{
+    for (uint32_t i = 0u; i < numBits; ++i)
+    {
+        const uint32_t bit = firstBit + i;
+        if ((value >> i) & 1u)
+            data[bit / 8u] |= static_cast<uint8_t>(1u << (bit % 8u));
+    }
+}
+
+// ETC2 and EAC blocks are stored as big-endian 64-bit integers.
+void storeBE64(uint8_t *data, uint64_t value)
+{
+    for (uint32_t i = 0u; i < 8u; ++i)
+        data[i] = static_cast<uint8_t>(value >> (56u - 8u * i));
+}
+
+// ETC2 RGB8 block in planar mode with equal origin, horizontal and vertical colors (RGB676).
+uint64_t makeSolidEtc2Rgb8Block(de::Random &rnd)
+{
+    const uint64_t r = (rnd.getUint32() & 0x3Fu);
+    const uint64_t g = (rnd.getUint32() & 0x7Fu);
+    const uint64_t b = (rnd.getUint32() & 0x3Fu);
+    uint64_t bits    = 0ull;
+
+    const auto setBits = [&bits](uint32_t firstBit, uint64_t value) { bits |= (value << firstBit); };
+    const auto getBits = [&bits](uint32_t firstBit, uint32_t numBits)
+    { return static_cast<int>((bits >> firstBit) & ((1ull << numBits) - 1ull)); };
+    const auto signExtend3 = [](int value) { return ((value & 4) ? (value - 8) : value); };
+
+    setBits(57u, r);             // RO
+    setBits(56u, g >> 6);        // GO1
+    setBits(49u, g & 0x3Fu);     // GO2
+    setBits(48u, b >> 5);        // BO1
+    setBits(43u, (b >> 3) & 3u); // BO2
+    setBits(39u, b & 7u);        // BO3
+    setBits(34u, r >> 1);        // RH1
+    setBits(33u, 1u);            // Differential mode bit.
+    setBits(32u, r & 1u);        // RH2
+    setBits(25u, g);             // GH
+    setBits(19u, b);             // BH
+    setBits(13u, r);             // RV
+    setBits(6u, g);              // GV
+    setBits(0u, b);              // BV
+
+    // In differential mode, planar mode is selected when the 5-bit red and green bases plus their 3-bit signed
+    // deltas stay in range, and the blue ones do not. Bits 63, 55, 47..45 and 42 are free to make that happen.
+    if (getBits(59u, 4u) + signExtend3(getBits(56u, 3u)) < 0)
+        setBits(63u, 1u); // Red base 16..19 plus delta -4..-1.
+    if (getBits(51u, 4u) + signExtend3(getBits(48u, 3u)) < 0)
+        setBits(55u, 1u); // Green base 16..19 plus delta -4..-1.
+
+    // Blue base is bits 47..43, and its delta bits 42..40. Their values in BO2 and BO3 decide which way it goes out of
+    // range.
+    if (getBits(43u, 2u) + getBits(40u, 2u) >= 4)
+        setBits(45u, 7u); // Base 28..31 plus delta 0..3 goes above 31.
+    else
+        setBits(42u, 1u); // Base 0..3 plus delta -4..-1 goes below 0.
+
+    return bits;
+}
+
+} // namespace
+
+std::vector<uint8_t> makeSolidCompressedBlock(VkFormat format, de::Random &rnd)
+{
+    const auto compressedFormat = mapVkCompressedFormat(format);
+    std::vector<uint8_t> block(static_cast<size_t>(tcu::getBlockSize(compressedFormat)), uint8_t{0});
+
+    if (tcu::isAstcFormat(compressedFormat))
+    {
+        // LDR void-extent block: 0xDFC in the low 12 bits, all-ones extent coordinates (no extent), and RGBA as UNORM16.
+        // 8-bit values are replicated to 16 bits, so they are exact.
+        setBitsLE(block.data(), 0u, 32u, 0xFFFFFDFCu);
+        setBitsLE(block.data(), 32u, 32u, 0xFFFFFFFFu);
+        for (uint32_t c = 0u; c < 4u; ++c)
+            setBitsLE(block.data(), 64u + 16u * c, 16u, rnd.getUint8() * 257u);
+
+        return block;
+    }
+
+    switch (format)
+    {
+    case VK_FORMAT_BC1_RGB_UNORM_BLOCK:
+    case VK_FORMAT_BC1_RGB_SRGB_BLOCK:
+    {
+        // Two equal RGB565 endpoints and all pixel indices 0.
+        const uint32_t color = rnd.getUint16();
+        setBitsLE(block.data(), 0u, 16u, color);
+        setBitsLE(block.data(), 16u, 16u, color);
+        break;
+    }
+    case VK_FORMAT_BC7_UNORM_BLOCK:
+    case VK_FORMAT_BC7_SRGB_BLOCK:
+    {
+        // Mode 6 (bit 6 set): endpoints R0 R1 G0 G1 B0 B1 A0 A1 with 7 bits each, then P0 and P1. Two equal endpoints
+        // and all pixel indices 0.
+        setBitsLE(block.data(), 0u, 7u, 0x40u);
+        for (uint32_t c = 0u; c < 4u; ++c)
+        {
+            const uint32_t value = (rnd.getUint32() & 0x7Fu);
+            setBitsLE(block.data(), 7u + 14u * c, 7u, value);
+            setBitsLE(block.data(), 14u + 14u * c, 7u, value);
+        }
+        const uint32_t pBit = (rnd.getUint32() & 1u);
+        setBitsLE(block.data(), 63u, 1u, pBit);
+        setBitsLE(block.data(), 64u, 1u, pBit);
+        break;
+    }
+    case VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK:
+    case VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK:
+        storeBE64(block.data(), makeSolidEtc2Rgb8Block(rnd));
+        break;
+    case VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK:
+    case VK_FORMAT_ETC2_R8G8B8A8_SRGB_BLOCK:
+    {
+        // EAC alpha block followed by an ETC2 RGB8 block. The alpha block has the base codeword in the top byte, then
+        // the multiplier and the table index, and all pixel indices 0, so every pixel gets the same modifier. A
+        // nonzero multiplier avoids relying on how decoders treat zero.
+        const uint64_t base       = rnd.getUint8();
+        const uint64_t multiplier = 1u + (rnd.getUint32() % 15u);
+        const uint64_t tableIndex = (rnd.getUint32() & 0xFu);
+        storeBE64(block.data(), (base << 56) | (multiplier << 52) | (tableIndex << 48));
+        storeBE64(block.data() + 8, makeSolidEtc2Rgb8Block(rnd));
+        break;
+    }
+    case VK_FORMAT_EAC_R11_UNORM_BLOCK:
+        // Base codeword in the top byte. Multiplier, table index and all pixel indices 0, so every pixel gets the same
+        // value.
+        storeBE64(block.data(), static_cast<uint64_t>(rnd.getUint8()) << 56);
+        break;
+    default:
+        TCU_THROW(InternalError, "Unsupported format for solid compressed blocks");
+    }
+
+    return block;
+}
+
 } // namespace vk

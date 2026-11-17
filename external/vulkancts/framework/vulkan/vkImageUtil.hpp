@@ -29,6 +29,7 @@
 #include "tcuTexture.hpp"
 #include "tcuCompressedTexture.hpp"
 #include "deSharedPtr.hpp"
+#include "deRandom.hpp"
 #include "vkImageWithMemory.hpp"
 #include "vkBufferWithMemory.hpp"
 #include "vkMemUtil.hpp"
@@ -103,6 +104,11 @@ VkFormat findFirstSupportedFormat(const InstanceInterface &vki, VkPhysicalDevice
 
 tcu::TextureFormat mapVkFormat(VkFormat format);
 tcu::CompressedTexFormat mapVkCompressedFormat(VkFormat format);
+
+// Creates a compressed block that decodes to a single pseudorandom color. Supports ASTC, BC1 RGB, BC7, ETC2 RGB8,
+// ETC2 RGBA8 and EAC R11 formats (UNORM and SRGB).
+std::vector<uint8_t> makeSolidCompressedBlock(VkFormat format, de::Random &rnd);
+
 tcu::TextureFormat getDepthCopyFormat(VkFormat combinedFormat);
 tcu::TextureFormat getStencilCopyFormat(VkFormat combinedFormat);
 

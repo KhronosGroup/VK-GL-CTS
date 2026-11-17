@@ -44,6 +44,7 @@
 #include "vktApiCopyMultiplaneImageTransferQueueTests.hpp"
 #include "vktApiCopyMemoryIndirectTests.hpp"
 #include "vktApiUseAfterCopyTests.hpp"
+#include "vktApiCopyTransferQueueCompressedSyncTests.hpp"
 
 namespace vkt
 {
@@ -289,6 +290,7 @@ tcu::TestCaseGroup *createCopiesAndBlittingTests(tcu::TestContext &testCtx)
     copiesAndBlittingTests->addChild(createTestGroup(testCtx, "device_address", addDeviceAddressTests));
 #endif
     copiesAndBlittingTests->addChild(createReinterpretationTests(testCtx));
+    copiesAndBlittingTests->addChild(createCopyTransferQueueCompressedSyncTests(testCtx));
 
     return copiesAndBlittingTests.release();
 }
