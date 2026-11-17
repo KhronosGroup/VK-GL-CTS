@@ -8130,7 +8130,7 @@ tcu::TestCaseGroup *createMeshShaderMiscTestsEXT(tcu::TestContext &testContext)
                                 for (const bool dynamicTopology : {false, true})
                                 {
                                     VertexState::ParamsPtr params(new VertexState::Params{
-                                        bindIBO, bindIBO, dynamicVertexInput, dynamicPrimRestart, dynamicTopology});
+                                        bindVBO, bindIBO, dynamicVertexInput, dynamicPrimRestart, dynamicTopology});
                                     if (*params == defaultParams)
                                         continue;
 

@@ -154,6 +154,7 @@ dEQP-VK.mesh_shader.ext.misc.vertex_state_bind_ibo_dynamic_vtx_input
 dEQP-VK.mesh_shader.ext.misc.vertex_state_bind_ibo_dynamic_vtx_input_dynamic_prim_restart
 dEQP-VK.mesh_shader.ext.misc.vertex_state_bind_ibo_dynamic_vtx_input_dynamic_prim_restart_dynamic_topo
 dEQP-VK.mesh_shader.ext.misc.vertex_state_bind_ibo_dynamic_vtx_input_dynamic_topo
+dEQP-VK.mesh_shader.ext.misc.vertex_state_bind_vbo
 dEQP-VK.mesh_shader.ext.misc.vertex_state_bind_vbo_bind_ibo
 dEQP-VK.mesh_shader.ext.misc.vertex_state_bind_vbo_bind_ibo_dynamic_prim_restart
 dEQP-VK.mesh_shader.ext.misc.vertex_state_bind_vbo_bind_ibo_dynamic_prim_restart_dynamic_topo
