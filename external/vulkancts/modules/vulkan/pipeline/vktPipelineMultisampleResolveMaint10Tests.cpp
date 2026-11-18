@@ -278,6 +278,7 @@ void Maint10ResolveCase::checkSupport(Context &context) const
 
     checkPipelineConstructionRequirements(ctx.vki, ctx.physicalDevice, m_params.constructionType);
     context.requireDeviceFunctionality("VK_KHR_maintenance10");
+    context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SAMPLE_RATE_SHADING);
 
     if (isDepthStencilFormat(m_params.msFormat) && m_params.msFormat != m_params.ssFormat)
     {

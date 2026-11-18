@@ -2248,7 +2248,14 @@ void NullStateTestCase::checkSupport(Context &context) const
     checkPipelineConstructionRequirements(ctx.vki, ctx.physicalDevice, m_params.constructionType);
 
     context.requireDeviceFunctionality("VK_EXT_extended_dynamic_state");
+    context.requireDeviceFunctionality("VK_EXT_extended_dynamic_state2");
     context.requireDeviceFunctionality("VK_EXT_extended_dynamic_state3");
+
+    if (!context.getExtendedDynamicStateFeaturesEXT().extendedDynamicState)
+        TCU_THROW(NotSupportedError, "extendedDynamicState not supported");
+
+    if (!context.getExtendedDynamicState2FeaturesEXT().extendedDynamicState2)
+        TCU_THROW(NotSupportedError, "extendedDynamicState2 not supported");
 
     const auto &eds3Properties = context.getExtendedDynamicState3PropertiesEXT();
     if (!eds3Properties.dynamicPrimitiveTopologyUnrestricted)

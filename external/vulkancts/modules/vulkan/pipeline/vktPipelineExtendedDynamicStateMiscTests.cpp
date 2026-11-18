@@ -473,6 +473,7 @@ void dynamicSampleShadingSupport(Context &context, DSS::Params params)
         TCU_THROW(NotSupportedError, "Sample counts not supported");
 
     context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_FRAGMENT_STORES_AND_ATOMICS);
+    context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SAMPLE_RATE_SHADING);
 }
 
 tcu::TestStatus dynamicSampleShadingTest(Context &context, DSS::Params params)

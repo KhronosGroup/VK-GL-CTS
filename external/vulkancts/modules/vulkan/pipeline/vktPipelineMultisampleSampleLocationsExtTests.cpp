@@ -2071,6 +2071,8 @@ void checkSupportDrawTests(Context &context, const TestParams params)
     const bool useStdLocations = (params.options & TEST_OPTION_STD_SAMPLE_LOCATIONS_BIT);
     checkSupportSampleLocations(context, useStdLocations);
 
+    context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SAMPLE_RATE_SHADING);
+
     if ((context.getDeviceProperties().limits.framebufferColorSampleCounts & params.numSamples) == 0u)
         TCU_THROW(NotSupportedError, "framebufferColorSampleCounts: sample count not supported");
 

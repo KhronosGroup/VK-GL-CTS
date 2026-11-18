@@ -2253,6 +2253,9 @@ void SampleMaskWithConservativeTest::checkSupport(Context &context) const
 
     context.requireDeviceFunctionality("VK_EXT_conservative_rasterization");
 
+    if (m_enableMinSampleShading)
+        context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SAMPLE_RATE_SHADING);
+
     const auto &conservativeRasterizationProperties = context.getConservativeRasterizationPropertiesEXT();
     const uint32_t subPixelPrecisionBits            = context.getDeviceProperties().limits.subPixelPrecisionBits;
     const uint32_t subPixelPrecision                = (1 << subPixelPrecisionBits);
@@ -7121,6 +7124,7 @@ void SampleRateAlphaToCoverageCase::checkSupport(Context &context) const
     const auto ctx = context.getContextCommonData();
 
     checkPipelineConstructionRequirements(ctx.vki, ctx.physicalDevice, m_params.constructionType);
+    context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SAMPLE_RATE_SHADING);
 
     if (m_params.dynamicState)
     {

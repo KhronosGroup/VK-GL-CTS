@@ -1352,6 +1352,9 @@ void checkRequirements(Context &context, TestParams params)
         checkSampleRequirements(context, samples.numColorSamples, samples.numDepthStencilSamples,
                                 !params.useProgrammableSampleLocations);
 
+        if (samples.numColorSamples != VK_SAMPLE_COUNT_1_BIT)
+            context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SAMPLE_RATE_SHADING);
+
 #ifndef CTS_USES_VULKANSC
         if (nvMixedSamples)
         {

@@ -1470,6 +1470,8 @@ void checkSupport(Context &context, const CaseDef3d caseDef)
             TCU_THROW(NotSupportedError, "Image format is not supported");
     }
 
+    context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SAMPLE_RATE_SHADING);
+
     checkPipelineConstructionRequirements(context.getInstanceInterface(), context.getPhysicalDevice(),
                                           caseDef.pipelineConstructionType);
 }
@@ -2541,6 +2543,8 @@ void checkSupport(Context &context, const CaseDef caseDef)
 
     if (!context.getDeviceFeatures().shaderStorageImageMultisample)
         TCU_THROW(NotSupportedError, "Device does not support shaderStorageImageMultisample.");
+
+    context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SAMPLE_RATE_SHADING);
 
     checkPipelineConstructionRequirements(context.getInstanceInterface(), context.getPhysicalDevice(),
                                           caseDef.pipelineConstructionType);
