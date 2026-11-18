@@ -3430,8 +3430,26 @@ void checkSupport(Context &context, TestConfigType config)
     }
 }
 
-void initMsaaToggleCullingPrograms(SourceCollections &dst)
+void initMsaaToggleCullingPrograms(SourceCollections &dst, bool resolveToInput)
 {
+    if (resolveToInput)
+    {
+        dst.glslSources.add("fullscreen-vert") << glu::VertexSource(
+            "#version 450\n"
+            "void main() {\n"
+            "    const vec2 positions[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));\n"
+            "    gl_Position = vec4(positions[gl_VertexIndex], 0.0, 1.0);\n"
+            "}\n");
+
+        dst.glslSources.add("input-copy-frag") << glu::FragmentSource(
+            "#version 450\n"
+            "layout(input_attachment_index = 0, set = 0, binding = 0) uniform subpassInput inResolved;\n"
+            "layout(location = 0) out vec4 outColor;\n"
+            "void main() {\n"
+            "    outColor = subpassLoad(inResolved);\n"
+            "}\n");
+    }
+
     // 1. Triangle Draw Vertex Shader
     dst.glslSources.add("draw-vert") << glu::VertexSource(
         "#version 450\n"
@@ -3578,6 +3596,75 @@ RenderPassWrapper createMsaaToggleRenderPassB(PipelineConstructionType pipelineC
     return RenderPassWrapper(pipelineConstructionType, vk, device, &rpInfoB);
 }
 
+// Subpass 0 resolves into an attachment which is not stored. If drawAfterResolve is set, subpass 1 draws
+// into it. The last subpass reads it as an input attachment and copies it into a stored attachment.
+template <typename RPT>
+RenderPassWrapper createMsaaToggleRenderPassResolveToInput(PipelineConstructionType pipelineConstructionType,
+                                                           const DeviceInterface &vk, VkDevice device,
+                                                           VkAttachmentStoreOp resolveStoreOp, bool drawAfterResolve)
+{
+    typedef typename RPT::AttDesc AttDesc;
+    typedef typename RPT::AttRef AttRef;
+    typedef typename RPT::SubpassDesc SubpassDesc;
+    typedef typename RPT::SubpassDep SubpassDep;
+    typedef typename RPT::RenderPassCreateInfo RenderPassCreateInfo;
+
+    const AttDesc att[3] = {
+        AttDesc(nullptr, 0u, VK_FORMAT_R8G8B8A8_UNORM, VK_SAMPLE_COUNT_4_BIT, VK_ATTACHMENT_LOAD_OP_CLEAR,
+                VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE,
+                VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL),
+        AttDesc(nullptr, 0u, VK_FORMAT_R8G8B8A8_UNORM, VK_SAMPLE_COUNT_1_BIT, VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+                resolveStoreOp, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE,
+                VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL),
+        AttDesc(nullptr, 0u, VK_FORMAT_R8G8B8A8_UNORM, VK_SAMPLE_COUNT_1_BIT, VK_ATTACHMENT_LOAD_OP_CLEAR,
+                VK_ATTACHMENT_STORE_OP_STORE, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE,
+                VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)};
+
+    const AttRef msaaColorRef(nullptr, 0u, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                              static_cast<VkImageAspectFlags>(0));
+    const AttRef resolvedColorRef(nullptr, 1u, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                  static_cast<VkImageAspectFlags>(0));
+    const AttRef resolvedInputRef(nullptr, 1u, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_ASPECT_COLOR_BIT);
+    const AttRef copyColorRef(nullptr, 2u, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                              static_cast<VkImageAspectFlags>(0));
+
+    std::vector<SubpassDesc> subpasses;
+    subpasses.push_back(SubpassDesc(nullptr, 0u, VK_PIPELINE_BIND_POINT_GRAPHICS, 0u, 0u, nullptr, 1u, &msaaColorRef,
+                                    &resolvedColorRef, nullptr, 0u, nullptr));
+    if (drawAfterResolve)
+        subpasses.push_back(SubpassDesc(nullptr, 0u, VK_PIPELINE_BIND_POINT_GRAPHICS, 0u, 0u, nullptr, 1u,
+                                        &resolvedColorRef, nullptr, nullptr, 0u, nullptr));
+    subpasses.push_back(SubpassDesc(nullptr, 0u, VK_PIPELINE_BIND_POINT_GRAPHICS, 0u, 1u, &resolvedInputRef, 1u,
+                                    &copyColorRef, nullptr, nullptr, 0u, nullptr));
+
+    const uint32_t lastSubpass = static_cast<uint32_t>(subpasses.size()) - 1u;
+
+    std::vector<SubpassDep> deps;
+    deps.push_back(SubpassDep(nullptr, VK_SUBPASS_EXTERNAL, 0u, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                              VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0u, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                              VK_DEPENDENCY_BY_REGION_BIT, 0));
+    if (drawAfterResolve)
+        deps.push_back(SubpassDep(nullptr, 0u, 1u, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                  VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                                  VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT,
+                                  VK_DEPENDENCY_BY_REGION_BIT, 0));
+    // The store op of the resolve attachment happens in the last subpass, after its layout transition, so it
+    // needs a color attachment write in the destination scope too.
+    deps.push_back(SubpassDep(nullptr, lastSubpass - 1u, lastSubpass, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                              VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                              VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                              VK_ACCESS_INPUT_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                              VK_DEPENDENCY_BY_REGION_BIT, 0));
+    deps.push_back(SubpassDep(nullptr, lastSubpass, VK_SUBPASS_EXTERNAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                              VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                              VK_ACCESS_SHADER_READ_BIT, VK_DEPENDENCY_BY_REGION_BIT, 0));
+
+    const RenderPassCreateInfo rpInfo(nullptr, 0u, 3u, att, static_cast<uint32_t>(subpasses.size()), subpasses.data(),
+                                      static_cast<uint32_t>(deps.size()), deps.data(), 0u, nullptr);
+
+    return RenderPassWrapper(pipelineConstructionType, vk, device, &rpInfo);
+}
+
 template <typename RPT>
 RenderPassWrapper createMsaaToggleRenderPassCompare(PipelineConstructionType pipelineConstructionType,
                                                     const DeviceInterface &vk, VkDevice device)
@@ -3627,13 +3714,22 @@ inline RenderPassWrapper createRenderPassReference(RenderingType renderingType,
 
 inline RenderPassWrapper createRenderPassTest(RenderingType renderingType,
                                               PipelineConstructionType pipelineConstructionType,
-                                              const DeviceInterface &vk, VkDevice device)
+                                              const DeviceInterface &vk, VkDevice device,
+                                              VkAttachmentStoreOp resolveStoreOp, bool drawAfterResolve)
 {
+    const bool resolveToInput = resolveStoreOp != VK_ATTACHMENT_STORE_OP_STORE;
+
     switch (renderingType)
     {
     case RENDERING_TYPE_RENDERPASS_LEGACY:
+        if (resolveToInput)
+            return createMsaaToggleRenderPassResolveToInput<RenderPass1Trait>(pipelineConstructionType, vk, device,
+                                                                              resolveStoreOp, drawAfterResolve);
         return createMsaaToggleRenderPassB<RenderPass1Trait>(pipelineConstructionType, vk, device);
     case RENDERING_TYPE_RENDERPASS2:
+        if (resolveToInput)
+            return createMsaaToggleRenderPassResolveToInput<RenderPass2Trait>(pipelineConstructionType, vk, device,
+                                                                              resolveStoreOp, drawAfterResolve);
         return createMsaaToggleRenderPassB<RenderPass2Trait>(pipelineConstructionType, vk, device);
     default:
         TCU_THROW(InternalError, "Unsupported rendering type");
@@ -3658,9 +3754,12 @@ inline RenderPassWrapper createRenderPassCompare(RenderingType renderingType,
 class MsaaMixedSampleCountTestInstance : public TestInstance
 {
 public:
-    MsaaMixedSampleCountTestInstance(Context &context, const SharedGroupParams groupParams)
+    MsaaMixedSampleCountTestInstance(Context &context, const SharedGroupParams groupParams,
+                                     VkAttachmentStoreOp resolveStoreOp, bool drawAfterResolve)
         : TestInstance(context)
         , m_groupParams(groupParams)
+        , m_resolveStoreOp(resolveStoreOp)
+        , m_drawAfterResolve(drawAfterResolve)
     {
     }
 
@@ -3679,6 +3778,8 @@ public:
 
         const uint32_t renderWidth  = 256u;
         const uint32_t renderHeight = 256u;
+        const bool resolveToInput   = m_resolveStoreOp != VK_ATTACHMENT_STORE_OP_STORE;
+        const uint32_t copySubpass  = m_drawAfterResolve ? 2u : 1u;
 
         const tcu::IVec3 renderSize(renderWidth, renderHeight, 1);
         const VkExtent3D imageExtent = makeExtent3D(renderSize);
@@ -3709,7 +3810,12 @@ public:
         ImageWithMemory verify_image_ref(vk, device, memAlloc, imgInfo, MemoryRequirement::Any);
 
         imgInfo.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+        if (resolveToInput)
+            imgInfo.usage |= VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT;
         ImageWithMemory verify_image_test(vk, device, memAlloc, imgInfo, MemoryRequirement::Any);
+
+        imgInfo.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+        ImageWithMemory verify_image_test_copy(vk, device, memAlloc, imgInfo, MemoryRequirement::Any);
 
         imgInfo.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
         ImageWithMemory verify_image_compare(vk, device, memAlloc, imgInfo, MemoryRequirement::Any);
@@ -3731,6 +3837,9 @@ public:
 
         viewInfo.image = *verify_image_test;
         Unique<VkImageView> verify_image_view_test(createImageView(vk, device, &viewInfo));
+
+        viewInfo.image = *verify_image_test_copy;
+        Unique<VkImageView> verify_image_view_test_copy(createImageView(vk, device, &viewInfo));
 
         viewInfo.image = *verify_image_compare;
         Unique<VkImageView> verify_image_view_compare(createImageView(vk, device, &viewInfo));
@@ -3766,19 +3875,24 @@ public:
 
         // 5. Create Render Pass Test using RenderPassTrait templates
         RenderPassWrapper renderPassTest =
-            createRenderPassTest(m_groupParams->renderingType, m_groupParams->pipelineConstructionType, vk, device);
+            createRenderPassTest(m_groupParams->renderingType, m_groupParams->pipelineConstructionType, vk, device,
+                                 m_resolveStoreOp, m_drawAfterResolve);
 
         std::vector<VkImageView> attachmentsTest = {*verify_msaa_image_view, *verify_image_view_test};
-        VkFramebufferCreateInfo fbInfoTest       = {VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
-                                                    nullptr,
-                                                    0u,
-                                                    *renderPassTest,
-                                                    static_cast<uint32_t>(attachmentsTest.size()),
-                                                    attachmentsTest.data(),
-                                                    renderWidth,
-                                                    renderHeight,
-                                                    1u};
-        std::vector<VkImage> imagesTest          = {*verify_msaa_image, *verify_image_test};
+        if (resolveToInput)
+            attachmentsTest.push_back(*verify_image_view_test_copy);
+        VkFramebufferCreateInfo fbInfoTest = {VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
+                                              nullptr,
+                                              0u,
+                                              *renderPassTest,
+                                              static_cast<uint32_t>(attachmentsTest.size()),
+                                              attachmentsTest.data(),
+                                              renderWidth,
+                                              renderHeight,
+                                              1u};
+        std::vector<VkImage> imagesTest    = {*verify_msaa_image, *verify_image_test};
+        if (resolveToInput)
+            imagesTest.push_back(*verify_image_test_copy);
         renderPassTest.createFramebuffer(vk, device, &fbInfoTest, imagesTest);
 
         // 5b. Create Render Pass Compare (RenderPass B2)
@@ -3836,7 +3950,8 @@ public:
             makeDescriptorSet(vk, device, *descriptorPool, *descriptorSetLayoutCompare);
 
         VkDescriptorImageInfo rtvTestInfo =
-            makeDescriptorImageInfo(*sampler, *verify_image_view_test, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+            makeDescriptorImageInfo(*sampler, resolveToInput ? *verify_image_view_test_copy : *verify_image_view_test,
+                                    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         VkDescriptorImageInfo rtvRefInfo =
             makeDescriptorImageInfo(*sampler, *verify_image_view_ref, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
@@ -3847,17 +3962,47 @@ public:
                          VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &rtvRefInfo)
             .update(vk, device);
 
+        Move<VkDescriptorSetLayout> descriptorSetLayoutInput =
+            DescriptorSetLayoutBuilder()
+                .addSingleBinding(VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, VK_SHADER_STAGE_FRAGMENT_BIT)
+                .build(vk, device);
+
+        Move<VkDescriptorPool> descriptorPoolInput =
+            DescriptorPoolBuilder()
+                .addType(VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, 1u)
+                .build(vk, device, VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT, 1u);
+
+        Move<VkDescriptorSet> descriptorSetInput =
+            makeDescriptorSet(vk, device, *descriptorPoolInput, *descriptorSetLayoutInput);
+
+        if (resolveToInput)
+        {
+            const VkDescriptorImageInfo inputInfo = makeDescriptorImageInfo(VK_NULL_HANDLE, *verify_image_view_test,
+                                                                            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
+            DescriptorSetUpdateBuilder()
+                .writeSingle(*descriptorSetInput, DescriptorSetUpdateBuilder::Location::binding(0u),
+                             VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, &inputInfo)
+                .update(vk, device);
+        }
+
         // 8. Create Shaders
         const auto &binaries(m_context.getBinaryCollection());
         const ShaderWrapper drawVertModule(vk, device, binaries.get("draw-vert"));
         const ShaderWrapper drawFragModule(vk, device, binaries.get("draw-frag"));
         const ShaderWrapper compareVertModule(vk, device, binaries.get("compare-vert"));
         const ShaderWrapper compareFragModule(vk, device, binaries.get("compare-frag"));
+        const ShaderWrapper copyVertModule =
+            resolveToInput ? ShaderWrapper(vk, device, binaries.get("fullscreen-vert")) : ShaderWrapper();
+        const ShaderWrapper copyFragModule =
+            resolveToInput ? ShaderWrapper(vk, device, binaries.get("input-copy-frag")) : ShaderWrapper();
 
         // 9. Create Pipeline Layouts
         PipelineLayoutWrapper pipelineLayoutDraw(m_groupParams->pipelineConstructionType, vk, device);
         PipelineLayoutWrapper pipelineLayoutCompare(m_groupParams->pipelineConstructionType, vk, device,
                                                     *descriptorSetLayoutCompare);
+        PipelineLayoutWrapper pipelineLayoutInput(m_groupParams->pipelineConstructionType, vk, device,
+                                                  *descriptorSetLayoutInput);
 
         // 10. Create Pipelines using GraphicsPipelineWrapper
         VkPipelineMultisampleStateCreateInfo msState4x = {VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
@@ -3919,18 +4064,41 @@ public:
         // 1x Pipeline for RP Test (Subpass 1, samples = 1x) - Scissor clipped to Right Half
         GraphicsPipelineWrapper pipelineNoMsaaTestSub1(vki, vk, physicalDevice, device, deviceExtensions,
                                                        m_groupParams->pipelineConstructionType);
-        pipelineNoMsaaTestSub1.setDefaultTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
-            .setDefaultRasterizationState()
-            .setDefaultColorBlendState()
-            .setDefaultDepthStencilState()
-            .setupVertexInputState()
-            .setupPreRasterizationShaderState({makeViewport(0.0f, 0.0f, fWidth, fHeight, 0.0f, 1.0f)},
-                                              {makeRect2D(halfWidth, 0, halfWidth, renderHeight)}, pipelineLayoutDraw,
-                                              *renderPassTest, 1u, drawVertModule)
-            .setupFragmentShaderState(pipelineLayoutDraw, *renderPassTest, 1u, drawFragModule, nullptr, &msState1x)
-            .setupFragmentOutputState(*renderPassTest, 1u, nullptr, &msState1x)
-            .setMonolithicPipelineLayout(pipelineLayoutDraw)
-            .buildPipeline();
+        if (!resolveToInput || m_drawAfterResolve)
+        {
+            pipelineNoMsaaTestSub1.setDefaultTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
+                .setDefaultRasterizationState()
+                .setDefaultColorBlendState()
+                .setDefaultDepthStencilState()
+                .setupVertexInputState()
+                .setupPreRasterizationShaderState({makeViewport(0.0f, 0.0f, fWidth, fHeight, 0.0f, 1.0f)},
+                                                  {makeRect2D(halfWidth, 0, halfWidth, renderHeight)},
+                                                  pipelineLayoutDraw, *renderPassTest, 1u, drawVertModule)
+                .setupFragmentShaderState(pipelineLayoutDraw, *renderPassTest, 1u, drawFragModule, nullptr, &msState1x)
+                .setupFragmentOutputState(*renderPassTest, 1u, nullptr, &msState1x)
+                .setMonolithicPipelineLayout(pipelineLayoutDraw)
+                .buildPipeline();
+        }
+
+        // Pipeline copying the resolved attachment, read as an input attachment, into a stored attachment
+        GraphicsPipelineWrapper pipelineCopy(vki, vk, physicalDevice, device, deviceExtensions,
+                                             m_groupParams->pipelineConstructionType);
+        if (resolveToInput)
+        {
+            pipelineCopy.setDefaultTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
+                .setDefaultRasterizationState()
+                .setDefaultColorBlendState()
+                .setDefaultDepthStencilState()
+                .setupVertexInputState()
+                .setupPreRasterizationShaderState({makeViewport(0.0f, 0.0f, fWidth, fHeight, 0.0f, 1.0f)},
+                                                  {makeRect2D(0, 0, renderWidth, renderHeight)}, pipelineLayoutInput,
+                                                  *renderPassTest, copySubpass, copyVertModule)
+                .setupFragmentShaderState(pipelineLayoutInput, *renderPassTest, copySubpass, copyFragModule, nullptr,
+                                          &msState1x)
+                .setupFragmentOutputState(*renderPassTest, copySubpass, nullptr, &msState1x)
+                .setMonolithicPipelineLayout(pipelineLayoutInput)
+                .buildPipeline();
+        }
 
         // Compare Pipeline for RP Test (Subpass 2, samples = 1x) - Scissor set to Full Width
         GraphicsPipelineWrapper pipelineCompare(vki, vk, physicalDevice, device, deviceExtensions,
@@ -3977,20 +4145,35 @@ public:
         CommandPoolWithBuffer cmdTestCompare(vk, device, queueFamilyIndex);
         const auto cmdBufferTestCompare = *cmdTestCompare.cmdBuffer;
 
-        const VkClearValue clearValueTest[2] = {makeClearValueColorF32(0.02f, 0.02f, 0.05f, 1.0f),
+        const VkClearValue clearValueTest[3] = {makeClearValueColorF32(0.02f, 0.02f, 0.05f, 1.0f),
+                                                makeClearValueColorF32(0.02f, 0.02f, 0.05f, 1.0f),
                                                 makeClearValueColorF32(0.02f, 0.02f, 0.05f, 1.0f)};
 
         beginCommandBuffer(vk, cmdBufferTestCompare);
-        renderPassTest.begin(vk, cmdBufferTestCompare, makeRect2D(renderWidth, renderHeight), 2u, clearValueTest);
+        renderPassTest.begin(vk, cmdBufferTestCompare, makeRect2D(renderWidth, renderHeight),
+                             static_cast<uint32_t>(attachmentsTest.size()), clearValueTest);
 
         // Subpass 0 (4x MSAA left side)
         pipelineMsaaTestSub0.bind(cmdBufferTestCompare);
         vk.cmdDraw(cmdBufferTestCompare, 3u, 1u, 0u, 0u);
 
         // Subpass 1 (1x MSAA right side)
-        renderPassTest.nextSubpass(vk, cmdBufferTestCompare, VK_SUBPASS_CONTENTS_INLINE);
-        pipelineNoMsaaTestSub1.bind(cmdBufferTestCompare);
-        vk.cmdDraw(cmdBufferTestCompare, 3u, 1u, 3u, 0u);
+        if (!resolveToInput || m_drawAfterResolve)
+        {
+            renderPassTest.nextSubpass(vk, cmdBufferTestCompare, VK_SUBPASS_CONTENTS_INLINE);
+            pipelineNoMsaaTestSub1.bind(cmdBufferTestCompare);
+            vk.cmdDraw(cmdBufferTestCompare, 3u, 1u, 3u, 0u);
+        }
+
+        if (resolveToInput)
+        {
+            // Copy the resolved attachment into the stored one.
+            renderPassTest.nextSubpass(vk, cmdBufferTestCompare, VK_SUBPASS_CONTENTS_INLINE);
+            pipelineCopy.bind(cmdBufferTestCompare);
+            vk.cmdBindDescriptorSets(cmdBufferTestCompare, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayoutInput.get(),
+                                     0u, 1u, &descriptorSetInput.get(), 0u, nullptr);
+            vk.cmdDraw(cmdBufferTestCompare, 3u, 1u, 0u, 0u);
+        }
 
         renderPassTest.end(vk, cmdBufferTestCompare);
 
@@ -4064,14 +4247,20 @@ public:
 
 private:
     const SharedGroupParams m_groupParams;
+    const VkAttachmentStoreOp m_resolveStoreOp;
+    const bool m_drawAfterResolve;
 };
 
 class MsaaMixedSampleCountTest : public TestCase
 {
 public:
-    MsaaMixedSampleCountTest(tcu::TestContext &testCtx, const std::string &name, const SharedGroupParams groupParams)
+    MsaaMixedSampleCountTest(tcu::TestContext &testCtx, const std::string &name, const SharedGroupParams groupParams,
+                             VkAttachmentStoreOp resolveStoreOp = VK_ATTACHMENT_STORE_OP_STORE,
+                             bool drawAfterResolve              = false)
         : TestCase(testCtx, name)
         , m_groupParams(groupParams)
+        , m_resolveStoreOp(resolveStoreOp)
+        , m_drawAfterResolve(drawAfterResolve)
     {
     }
 
@@ -4079,7 +4268,7 @@ public:
 
     virtual void initPrograms(SourceCollections &programCollection) const
     {
-        initMsaaToggleCullingPrograms(programCollection);
+        initMsaaToggleCullingPrograms(programCollection, m_resolveStoreOp != VK_ATTACHMENT_STORE_OP_STORE);
     }
 
     virtual void checkSupport(Context &context) const
@@ -4088,6 +4277,13 @@ public:
                                               m_groupParams->pipelineConstructionType);
         if (m_groupParams->renderingType == RENDERING_TYPE_DYNAMIC_RENDERING)
             TCU_THROW(NotSupportedError, "Dynamic rendering is not supported in this test");
+
+        // VK_ATTACHMENT_STORE_OP_NONE is core in Vulkan 1.3 and also comes from several extensions.
+        if (m_resolveStoreOp == VK_ATTACHMENT_STORE_OP_NONE && !context.contextSupports(vk::ApiVersion(0, 1, 3, 0)) &&
+            !context.isDeviceFunctionalitySupported("VK_KHR_load_store_op_none") &&
+            !context.isDeviceFunctionalitySupported("VK_EXT_load_store_op_none") &&
+            !context.isDeviceFunctionalitySupported("VK_QCOM_render_pass_store_ops"))
+            TCU_THROW(NotSupportedError, "VK_ATTACHMENT_STORE_OP_NONE is not supported");
 
         // Check format properties to verify 4x MSAA is supported for optimal tiling color attachments
         VkImageFormatProperties properties;
@@ -4101,11 +4297,13 @@ public:
 
     virtual TestInstance *createInstance(Context &context) const
     {
-        return new MsaaMixedSampleCountTestInstance(context, m_groupParams);
+        return new MsaaMixedSampleCountTestInstance(context, m_groupParams, m_resolveStoreOp, m_drawAfterResolve);
     }
 
 private:
     const SharedGroupParams m_groupParams;
+    const VkAttachmentStoreOp m_resolveStoreOp;
+    const bool m_drawAfterResolve;
 };
 
 std::string formatToName(VkFormat format)
@@ -4338,6 +4536,14 @@ tcu::TestCaseGroup *createRenderPassMultisampleResolveTests(tcu::TestContext &te
     {
         de::MovePtr<tcu::TestCaseGroup> mixedSampleGroup(new tcu::TestCaseGroup(testCtx, "mixed_sample_count"));
         mixedSampleGroup->addChild(new MsaaMixedSampleCountTest(testCtx, "mixed_sample_count_subpasses", groupParams));
+        // Resolve attachment is not stored but is read in the next subpass
+        mixedSampleGroup->addChild(new MsaaMixedSampleCountTest(testCtx, "resolve_to_input_store_op_dont_care",
+                                                                groupParams, VK_ATTACHMENT_STORE_OP_DONT_CARE));
+        mixedSampleGroup->addChild(new MsaaMixedSampleCountTest(testCtx, "resolve_to_input_store_op_none", groupParams,
+                                                                VK_ATTACHMENT_STORE_OP_NONE));
+        // Same, but the resolve attachment is drawn to before it's read
+        mixedSampleGroup->addChild(new MsaaMixedSampleCountTest(testCtx, "resolve_draw_to_input_store_op_dont_care",
+                                                                groupParams, VK_ATTACHMENT_STORE_OP_DONT_CARE, true));
         testGroup->addChild(mixedSampleGroup.release());
     }
     return testGroup.release();
