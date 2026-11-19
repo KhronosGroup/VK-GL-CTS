@@ -3,6 +3,7 @@
  * ------------------------
  *
  * Copyright (c) 2016 The Khronos Group Inc.
+ * Copyright (c) 2026 Valve Corporation.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,11 +33,24 @@
 #include "tcuImageCompare.hpp"
 #include "tcuTestLog.hpp"
 #include "tcuVectorUtil.hpp"
+#include "tcuTextureUtil.hpp"
 #include "tcuCommandLine.hpp"
 #include "deUniquePtr.hpp"
 #include "deStringUtil.hpp"
+#include "deSTLUtil.hpp"
 #include "deRandom.hpp"
+#include "vkObjUtil.hpp"
+#include "vkCmdUtil.hpp"
+#include "vkBufferWithMemory.hpp"
+
+#include <cmath>
 #include <cstring>
+#include <iomanip>
+#include <limits>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
 
 namespace vkt::clipping
 {
@@ -1756,6 +1770,632 @@ tcu::TestStatus testCullDistance(Context &context)
 
 } // namespace CullDistance
 
+namespace GuardBand
+{
+
+/*
+ * TEST MECHANISM:
+ *
+ * Rasterizers usually convert window coordinates to a fixed-point format with a limited integer range, often 16
+ * signed bits (about +-2^15 pixels) relative to some anchor point, and rely on guard band clipping: primitives that
+ * stick out of the viewport but stay inside a larger "guard band" are not clipped, as long as the rasterizer can
+ * represent their coordinates. If the guard band is even slightly too large, or clipping is imprecise, vertices that
+ * cannot be represented reach the rasterizer and the primitive is rendered incorrectly. On some hardware this only
+ * happens for a line whose out-of-range coordinate is on the line's minor axis (Mesa issue 16755).
+ *
+ * Each case draws one primitive into a 512x512 framebuffer. One of its vertices (the far vertex) is placed very far
+ * away from the framebuffer, and the others (the near vertices) inside it. Each case has:
+ *
+ *     - A tested axis (X or Y): the one where the far vertex coordinate is placed close to the boundary under test,
+ *       on the positive or negative side.
+ *     - A cross axis: the other one. The far vertex coordinate along it is derived from the tested one to control the
+ *       direction of the line, always going in the positive direction. The viewport is 4096 pixels long along this
+ *       axis (see below).
+ *
+ *     c    = (256, 256)                                         // framebuffer center
+ *     far  = tested axis: reference +- (boundary + offset)      // reference: viewport center or window origin
+ *            cross axis:  c + |far.tested - c.tested| +- 256    // cross displacement 256 px larger (minor_overflow:
+ *                                                               // the tested axis is the line's minor axis) or
+ *                                                               // smaller (major_overflow) than the tested one
+ *
+ *     boundary: power of two where a typical fixed-point range ends (2^14, 2^15, 2^16), or very far (2^20).
+ *     offset:   sub-pixel distance around the boundary (-0.5, -0.25, 0, +0.25, +0.5 px), to place the far vertex
+ *               just inside, on or just beyond it, where an off-by-one guard band makes a difference.
+ *
+ *     dir  = (far - c) / abs(major-axis component of (far - c)) // unit step along the line's major axis
+ *     near = c - 128 * dir                                      // inside the viewport, never clipped
+ *
+ * The near vertices are rounded to multiples of 1/16 px, so no implementation needs to snap them, and the line's near
+ * end is nudged along the minor axis to cross the first checked row through a pixel center, away from rasterization
+ * ties.
+ *
+ *     line:   near -> far
+ *     wedge:  triangle with its base at near +- 10 px perpendicular to the line, and its apex at far; a thin wedge
+ *             along the line, with long steep edges ending at the far vertex
+ *
+ * The viewport is long (4096) along the cross axis, so the cross coordinate stays representable for implementations
+ * anchoring their range at the viewport center, which isolates an overflow on the tested axis. Implementations that
+ * anchor elsewhere (e.g. the window origin) see both coordinates far out, near a corner of their range, which is
+ * still valid coverage.
+ *
+ * Clip-space positions are scaled so that gl_Position.w is 4 for the far vertex and 0.5 for the near ones. This
+ * exercises clipping with w != 1, as in perspective projections, while keeping window coordinates exact, since the
+ * scale factors are powers of two.
+ *
+ * Checks, computed from the exact float positions used in the draw:
+ *     line:  every major-axis row the segment crosses (after the near endpoint row) has a lit pixel within 1.5 px of
+ *            the segment, except rows within 1/64 px of a rasterization tie; no pixel farther than 1.5 px is lit.
+ *     wedge: pixels inside every edge by more than 1 px are lit, pixels outside any edge by more than 1 px are not.
+ *
+ * Variants:
+ *     - Primitive: default, Bresenham and rectangular lines; wedge triangles.
+ *     - Viewport on the tested axis: [0, 512) or [-1536, 512) (negative origin and center, partly outside the
+ *       framebuffer).
+ *     - Minor or major axis overflow (the latter as a control), axis and side.
+ *     - Reference point, boundary (2^14, 2^15, 2^16 with sub-pixel offsets, and 2^20).
+ */
+
+enum class Primitive
+{
+    LineDefault = 0,
+    LineBresenham,
+    LineRectangular,
+    Wedge,
+};
+
+enum class ViewportType
+{
+    Normal = 0,
+    NegativeCenter,
+};
+
+enum class Reference
+{
+    Center = 0,
+    Origin,
+};
+
+struct Params
+{
+    Primitive primitive;
+    ViewportType viewportType;
+    uint32_t axis;      // Tested axis: 0 for X, 1 for Y.
+    bool positive;      // Side of the far vertex along the tested axis.
+    bool minorOverflow; // True: the tested axis is the line's minor axis.
+    Reference reference;
+    uint32_t boundaryLog2;
+    int32_t quarterOffset; // Additional distance from the boundary, in quarter pixels.
+
+    bool isLine() const
+    {
+        return (primitive != Primitive::Wedge);
+    }
+};
+
+using ParamsPtr = std::shared_ptr<const Params>;
+
+constexpr int32_t kFramebufferSize = 512;
+constexpr VkFormat kColorFormat    = VK_FORMAT_R8G8B8A8_UNORM;
+constexpr double kCrossViewportSz  = 4096.0;     // Viewport size along the cross axis, in pixels.
+constexpr double kSkew             = 256.0;      // Major minus minor displacement of the far vertex, in pixels.
+constexpr double kNearDistance     = 128.0;      // Major-axis distance from the framebuffer center to the near end.
+constexpr double kWedgeHalfWidth   = 10.0;       // Half width of the wedge base, in pixels.
+constexpr double kSubPixelGrid     = 16.0;       // Grid for the near vertices (sub-pixel precision bits >= 4).
+constexpr double kTieEpsilon       = 1.0 / 64.0; // Rows closer to a rasterization tie are not required to be lit.
+constexpr double kMaxLineDistance  = 1.5;        // Max distance from lit pixel centers to the ideal segment.
+constexpr double kWedgeMargin      = 1.0;        // Wedge pixels closer to an edge are not checked.
+constexpr double kMaxExemptRatio   = 0.1;        // Max ratio of exempt rows before treating it as a test bug.
+constexpr float kFarW              = 4.0f;       // gl_Position.w for the far vertex.
+constexpr float kNearW             = 0.5f;       // gl_Position.w for the near vertices.
+
+double snapToGrid(double v)
+{
+    return std::round(v * kSubPixelGrid) / kSubPixelGrid;
+}
+
+// Everything the draw and the checks need, computed on the host from the parameters.
+struct Geometry
+{
+    tcu::DVec2 vpOrigin;
+    tcu::DVec2 vpSize;
+    std::vector<tcu::Vec4> clipPositions; // Vertices as pushed to the shader.
+    std::vector<tcu::DVec2> window;       // The same vertices in window coordinates, from the float values.
+
+    // Lines only.
+    uint32_t majorAxis = 0u;
+    std::vector<int> checkedRows; // Major-axis pixel indices that need a lit pixel.
+    uint32_t exemptRows = 0u;     // Rows near a tie, not included in checkedRows.
+
+    tcu::DVec2 vpCenter() const
+    {
+        return vpOrigin + vpSize / 2.0;
+    }
+
+    tcu::DVec2 toNdc(const tcu::DVec2 &w) const
+    {
+        return (w - vpCenter()) / (vpSize / 2.0);
+    }
+
+    tcu::DVec2 toWindow(const tcu::Vec4 &clip) const
+    {
+        const tcu::DVec2 ndc(static_cast<double>(clip.x()) / static_cast<double>(clip.w()),
+                             static_cast<double>(clip.y()) / static_cast<double>(clip.w()));
+        return ndc * (vpSize / 2.0) + vpCenter();
+    }
+
+    tcu::Vec4 toClip(const tcu::DVec2 &w, float clipW) const
+    {
+        const auto ndc = toNdc(w);
+        return tcu::Vec4(static_cast<float>(ndc.x()) * clipW, static_cast<float>(ndc.y()) * clipW, 0.0f, clipW);
+    }
+};
+
+// Minor-axis coordinate of the line through a and b at the given major-axis coordinate.
+double minorAt(const tcu::DVec2 &a, const tcu::DVec2 &b, uint32_t majorAxis, double major)
+{
+    const auto minorAxis = 1u - majorAxis;
+    return a[minorAxis] + (major - a[majorAxis]) * (b[minorAxis] - a[minorAxis]) / (b[majorAxis] - a[majorAxis]);
+}
+
+// Distance from a line position to the nearest rasterization tie, in pixels. The argument is the window coordinate of
+// the line along its minor axis (the axis it advances less along, X for a mostly vertical line), taken where the line
+// crosses the center of a row (a line of pixels across the major axis). Pixel centers are at half-integer
+// coordinates, so an integer minor coordinate means the line passes exactly halfway between two pixel centers of the
+// row (through the shared corner of their Bresenham diamonds, or on the edge of a non-strict line parallelogram), and
+// which pixel gets the fragment depends on implementation-specific tie rules.
+double tieDistance(double minor)
+{
+    const double frac = minor - std::floor(minor);
+    return std::min(frac, 1.0 - frac);
+}
+
+Geometry computeGeometry(const Params &params)
+{
+    Geometry geom;
+
+    const auto axis   = params.axis;
+    const auto other  = 1u - axis;
+    const double fbSz = static_cast<double>(kFramebufferSize);
+
+    geom.vpOrigin[axis]  = ((params.viewportType == ViewportType::Normal) ? 0.0 : -1536.0);
+    geom.vpSize[axis]    = ((params.viewportType == ViewportType::Normal) ? fbSz : 2048.0);
+    geom.vpOrigin[other] = 0.0;
+    geom.vpSize[other]   = kCrossViewportSz;
+
+    const tcu::DVec2 center(fbSz / 2.0, fbSz / 2.0);
+    const double refPoint = ((params.reference == Reference::Center) ? geom.vpCenter()[axis] : 0.0);
+    const double sign     = (params.positive ? 1.0 : -1.0);
+    const double distance = std::ldexp(1.0, static_cast<int>(params.boundaryLog2)) + params.quarterOffset / 4.0;
+
+    tcu::DVec2 far;
+    far[axis]  = refPoint + sign * distance;
+    far[other] = center[other] + std::abs(far[axis] - center[axis]) + (params.minorOverflow ? kSkew : -kSkew);
+
+    const auto majorAxis = (params.minorOverflow ? other : axis);
+    const auto minorAxis = 1u - majorAxis;
+    const auto dir       = (far - center) / std::abs(far[majorAxis] - center[majorAxis]);
+    const auto majorDir  = ((far[majorAxis] > center[majorAxis]) ? 1 : -1);
+
+    tcu::DVec2 nearP(snapToGrid(center.x() - kNearDistance * dir.x()),
+                     snapToGrid(center.y() - kNearDistance * dir.y()));
+
+    // First row after the one containing the near endpoint.
+    const int nearRow  = static_cast<int>(std::floor(nearP[majorAxis]));
+    const int firstRow = nearRow + majorDir;
+
+    if (params.isLine())
+    {
+        // Move the near endpoint along the minor axis, on the sub-pixel grid, so that the line crosses the first
+        // checked row center as far from a tie as possible. This matters for nearly diagonal lines, where the tie
+        // phase barely changes from row to row.
+        const double firstRowCenter = static_cast<double>(firstRow) + 0.5;
+        const double baseMinor      = nearP[minorAxis];
+        double bestScore            = std::numeric_limits<double>::max();
+        for (int k = -8; k <= 8; ++k)
+        {
+            tcu::DVec2 candidate = nearP;
+            candidate[minorAxis] = baseMinor + k / kSubPixelGrid;
+            const double minor   = minorAt(candidate, far, majorAxis, firstRowCenter);
+            const double score   = std::abs((minor - std::floor(minor)) - 0.5);
+            if (score < bestScore)
+            {
+                bestScore = score;
+                nearP     = candidate;
+            }
+        }
+    }
+
+    // The near vertices must be inside the framebuffer and the viewport, so they are never clipped.
+    std::vector<tcu::DVec2> nearVertices;
+    if (params.isLine())
+        nearVertices.push_back(nearP);
+    else
+    {
+        const auto lineDir = (far - nearP) / tcu::length(far - nearP);
+        const tcu::DVec2 perp(-lineDir.y(), lineDir.x());
+        for (const double s : {1.0, -1.0})
+        {
+            const auto v = nearP + perp * (s * kWedgeHalfWidth);
+            nearVertices.emplace_back(snapToGrid(v.x()), snapToGrid(v.y()));
+        }
+    }
+
+    for (const auto &v : nearVertices)
+        for (uint32_t i = 0u; i < 2u; ++i)
+        {
+            if (v[i] < 0.0 || v[i] >= fbSz || v[i] < geom.vpOrigin[i] || v[i] >= geom.vpOrigin[i] + geom.vpSize[i])
+                TCU_THROW(InternalError, "Near vertex outside the framebuffer or viewport");
+        }
+
+    for (const auto &v : nearVertices)
+        geom.clipPositions.push_back(geom.toClip(v, kNearW));
+    geom.clipPositions.push_back(geom.toClip(far, kFarW));
+
+    for (const auto &clip : geom.clipPositions)
+        geom.window.push_back(geom.toWindow(clip));
+
+    if (params.isLine())
+    {
+        const auto &a     = geom.window.at(0u);
+        const auto &b     = geom.window.at(1u);
+        geom.majorAxis    = majorAxis;
+        const int lastRow = ((majorDir > 0) ? kFramebufferSize - 2 : 1);
+
+        for (int row = firstRow; (majorDir > 0) ? (row <= lastRow) : (row >= lastRow); row += majorDir)
+        {
+            const double minor = minorAt(a, b, majorAxis, static_cast<double>(row) + 0.5);
+
+            // Stop when the line leaves the framebuffer through a side, with a one-pixel margin.
+            if (minor < 1.0 || minor > fbSz - 1.0)
+                break;
+
+            if (tieDistance(minor) < kTieEpsilon)
+                ++geom.exemptRows;
+            else
+                geom.checkedRows.push_back(row);
+        }
+
+        const auto total = geom.checkedRows.size() + geom.exemptRows;
+        if (total == 0u || static_cast<double>(geom.exemptRows) > kMaxExemptRatio * static_cast<double>(total))
+            TCU_THROW(InternalError, "Too many rows near a rasterization tie");
+    }
+
+    return geom;
+}
+
+void checkSupport(Context &context, ParamsPtr params)
+{
+    if (params->primitive == Primitive::LineBresenham || params->primitive == Primitive::LineRectangular)
+    {
+        if (!context.isDeviceFunctionalitySupported("VK_KHR_line_rasterization") &&
+            !context.isDeviceFunctionalitySupported("VK_EXT_line_rasterization"))
+            TCU_THROW(NotSupportedError, "VK_KHR_line_rasterization not supported");
+
+        const auto &features = context.getLineRasterizationFeatures();
+        if (params->primitive == Primitive::LineBresenham && !features.bresenhamLines)
+            TCU_THROW(NotSupportedError, "bresenhamLines not supported");
+        if (params->primitive == Primitive::LineRectangular && !features.rectangularLines)
+            TCU_THROW(NotSupportedError, "rectangularLines not supported");
+    }
+}
+
+void initPrograms(SourceCollections &dst, ParamsPtr)
+{
+    std::ostringstream vert;
+    vert << "#version 460\n"
+         << "layout (location=0) in vec4 inPos;\n"
+         << "void main (void) {\n"
+         << "    gl_Position = inPos;\n"
+         << "}\n";
+    dst.glslSources.add("vert") << glu::VertexSource(vert.str());
+
+    std::ostringstream frag;
+    frag << "#version 460\n"
+         << "layout (location=0) out vec4 outColor;\n"
+         << "void main (void) {\n"
+         << "    outColor = vec4(1.0, 1.0, 1.0, 1.0);\n"
+         << "}\n";
+    dst.glslSources.add("frag") << glu::FragmentSource(frag.str());
+}
+
+// Distance from p to the segment ab.
+double segmentDistance(const tcu::DVec2 &p, const tcu::DVec2 &a, const tcu::DVec2 &b)
+{
+    const auto ab  = b - a;
+    const double t = de::clamp(tcu::dot(p - a, ab) / tcu::dot(ab, ab), 0.0, 1.0);
+    return tcu::length(p - (a + ab * t));
+}
+
+// Signed distance from p to the line through a and b, positive on the left side.
+double edgeDistance(const tcu::DVec2 &p, const tcu::DVec2 &a, const tcu::DVec2 &b)
+{
+    const auto ab = b - a;
+    return ((p.y() - a.y()) * ab.x() - (p.x() - a.x()) * ab.y()) / tcu::length(ab);
+}
+
+tcu::TestStatus testGuardBand(Context &context, ParamsPtr params)
+{
+    // Geometry first: a problem in it is a test bug, reported the same way on every implementation.
+    const auto geom = computeGeometry(*params);
+
+    const auto ctx = context.getContextCommonData();
+    const tcu::IVec3 fbExtent(kFramebufferSize, kFramebufferSize, 1);
+    const auto vkExtent   = makeExtent3D(fbExtent);
+    const auto tcuFormat  = mapVkFormat(kColorFormat);
+    const auto colorUsage = (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+    const tcu::Vec4 clearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    const tcu::Vec4 geomColor(1.0f, 1.0f, 1.0f, 1.0f);
+    auto &log = context.getTestContext().getLog();
+
+    {
+        std::ostringstream msg;
+        msg << std::setprecision(17) << "Viewport origin " << geom.vpOrigin << " size " << geom.vpSize
+            << "; vertices (window):";
+        for (const auto &w : geom.window)
+            msg << " " << w;
+        if (params->isLine())
+            msg << "; checked rows: " << geom.checkedRows.size() << ", rows near a tie: " << geom.exemptRows;
+        log << tcu::TestLog::Message << msg.str() << tcu::TestLog::EndMessage;
+    }
+
+    ImageWithBuffer colorBuffer(ctx.vkd, ctx.device, ctx.allocator, vkExtent, kColorFormat, colorUsage,
+                                VK_IMAGE_TYPE_2D);
+
+    // Vertex buffer with the clip-space positions.
+    const auto &positions       = geom.clipPositions;
+    const auto vertexBufferSize = static_cast<VkDeviceSize>(de::dataSize(positions));
+    const auto vertexBufferInfo = makeBufferCreateInfo(vertexBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+    BufferWithMemory vertexBuffer(ctx.vkd, ctx.device, ctx.allocator, vertexBufferInfo, HostIntent::W);
+    vertexBuffer.writeData(de::dataOrNull(positions), de::dataSize(positions));
+    const VkDeviceSize vertexBufferOffset = 0ull;
+
+    const auto pipelineLayout = makePipelineLayout(ctx.vkd, ctx.device);
+    const auto renderPass     = makeRenderPass(ctx.vkd, ctx.device, kColorFormat);
+    const auto framebuffer =
+        makeFramebuffer(ctx.vkd, ctx.device, *renderPass, colorBuffer.getImageView(), vkExtent.width, vkExtent.height);
+
+    const auto &binaries  = context.getBinaryCollection();
+    const auto vertShader = createShaderModule(ctx.vkd, ctx.device, binaries.get("vert"));
+    const auto fragShader = createShaderModule(ctx.vkd, ctx.device, binaries.get("frag"));
+
+    const std::vector<VkViewport> viewports(
+        1u, makeViewport(static_cast<float>(geom.vpOrigin.x()), static_cast<float>(geom.vpOrigin.y()),
+                         static_cast<float>(geom.vpSize.x()), static_cast<float>(geom.vpSize.y()), 0.0f, 1.0f));
+    const std::vector<VkRect2D> scissors(1u, makeRect2D(fbExtent));
+
+    VkPipelineRasterizationLineStateCreateInfoEXT lineState = initVulkanStructure();
+    lineState.lineRasterizationMode =
+        ((params->primitive == Primitive::LineBresenham) ? VK_LINE_RASTERIZATION_MODE_BRESENHAM_EXT :
+                                                           VK_LINE_RASTERIZATION_MODE_RECTANGULAR_EXT);
+    const bool useLineState =
+        (params->primitive == Primitive::LineBresenham || params->primitive == Primitive::LineRectangular);
+
+    VkPipelineRasterizationStateCreateInfo rasterizationState =
+        initVulkanStructure(useLineState ? &lineState : nullptr);
+    rasterizationState.polygonMode = VK_POLYGON_MODE_FILL;
+    rasterizationState.cullMode    = VK_CULL_MODE_NONE;
+    rasterizationState.frontFace   = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    rasterizationState.lineWidth   = 1.0f;
+
+    const auto topology = (params->isLine() ? VK_PRIMITIVE_TOPOLOGY_LINE_LIST : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
+
+    const auto pipeline =
+        makeGraphicsPipeline(ctx.vkd, ctx.device, *pipelineLayout, *vertShader, VK_NULL_HANDLE, VK_NULL_HANDLE,
+                             VK_NULL_HANDLE, *fragShader, *renderPass, viewports, scissors, topology, 0u, 0u,
+                             nullptr /* default: vec4 at location 0, binding 0 */, &rasterizationState);
+
+    CommandPoolWithBuffer cmd(ctx.vkd, ctx.device, ctx.qfIndex);
+    const auto cmdBuffer = *cmd.cmdBuffer;
+
+    beginCommandBuffer(ctx.vkd, cmdBuffer);
+    beginRenderPass(ctx.vkd, cmdBuffer, *renderPass, *framebuffer, scissors.at(0u), clearColor);
+    ctx.vkd.cmdBindPipeline(cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *pipeline);
+    ctx.vkd.cmdBindVertexBuffers(cmdBuffer, 0u, 1u, &vertexBuffer.get(), &vertexBufferOffset);
+    ctx.vkd.cmdDraw(cmdBuffer, de::sizeU32(positions), 1u, 0u, 0u);
+    endRenderPass(ctx.vkd, cmdBuffer);
+    copyImageToBuffer(ctx.vkd, cmdBuffer, colorBuffer.getImage(), colorBuffer.getBuffer(), fbExtent.swizzle(0, 1));
+    endCommandBuffer(ctx.vkd, cmdBuffer);
+    submitCommandsAndWait(ctx.vkd, ctx.device, ctx.queue, cmdBuffer);
+
+    invalidateAlloc(ctx.vkd, ctx.device, colorBuffer.getBufferAllocation());
+    const tcu::ConstPixelBufferAccess result(tcuFormat, fbExtent, colorBuffer.getBufferAllocation().getHostPtr());
+
+    // Verification mechanism: valid implementations may rasterize these primitives differently (line rules, tie
+    // breaking, clipping precision), so there is no single exact reference image. Instead of generating an approximate
+    // one, the reference is built on the fly from the result itself:
+    //
+    //   1. The reference starts as a copy of the result.
+    //   2. Pixels the rules decide get their expected value: pixels too far from the primitive must be black, pixels
+    //      well inside a wedge must be white, and for lines every checked row must have a lit pixel close to the
+    //      ideal line (if none is found, the pixel under the ideal line is set to white).
+    //   3. Pixels the rules do not decide (near edges, near ties) keep the result value.
+    //
+    // When the result is acceptable, the reference matches it entirely and a memcmp is enough. Otherwise,
+    // floatThresholdCompare logs the result, the reference and an error mask showing exactly where pixels were
+    // expected to be lit or unlit.
+    tcu::TextureLevel referenceLevel(tcuFormat, fbExtent.x(), fbExtent.y());
+    const auto reference = referenceLevel.getAccess();
+    tcu::copy(reference, result);
+
+    const auto isLit = [&result](int x, int y) { return (result.getPixel(x, y).x() > 0.5f); };
+
+    if (params->isLine())
+    {
+        const auto &a        = geom.window.at(0u);
+        const auto &b        = geom.window.at(1u);
+        const auto majorAxis = geom.majorAxis;
+
+        for (int y = 0; y < fbExtent.y(); ++y)
+            for (int x = 0; x < fbExtent.x(); ++x)
+            {
+                const tcu::DVec2 pc(x + 0.5, y + 0.5);
+                if (segmentDistance(pc, a, b) > kMaxLineDistance)
+                    reference.setPixel(clearColor, x, y);
+            }
+
+        for (const int row : geom.checkedRows)
+        {
+            const double minor = minorAt(a, b, majorAxis, static_cast<double>(row) + 0.5);
+            bool found         = false;
+            for (int m = static_cast<int>(std::floor(minor - kMaxLineDistance));
+                 m <= static_cast<int>(std::floor(minor + kMaxLineDistance)) && !found; ++m)
+            {
+                const int x = ((majorAxis == 0u) ? row : m);
+                const int y = ((majorAxis == 0u) ? m : row);
+                if (x < 0 || y < 0 || x >= fbExtent.x() || y >= fbExtent.y())
+                    continue;
+                found = (isLit(x, y) && segmentDistance(tcu::DVec2(x + 0.5, y + 0.5), a, b) <= kMaxLineDistance);
+            }
+
+            if (!found)
+            {
+                // Mark the pixel containing the ideal line as expected.
+                const int m = static_cast<int>(std::floor(minor));
+                const int x = ((majorAxis == 0u) ? row : m);
+                const int y = ((majorAxis == 0u) ? m : row);
+                reference.setPixel(geomColor, x, y);
+            }
+        }
+    }
+    else
+    {
+        const auto &v       = geom.window;
+        const double orient = ((edgeDistance(v.at(2u), v.at(0u), v.at(1u)) > 0.0) ? 1.0 : -1.0);
+
+        for (int y = 0; y < fbExtent.y(); ++y)
+            for (int x = 0; x < fbExtent.x(); ++x)
+            {
+                const tcu::DVec2 pc(x + 0.5, y + 0.5);
+                double minDist = std::numeric_limits<double>::max();
+                for (size_t e = 0u; e < v.size(); ++e)
+                    minDist = std::min(minDist, orient * edgeDistance(pc, v.at(e), v.at((e + 1u) % v.size())));
+
+                if (minDist > kWedgeMargin)
+                    reference.setPixel(geomColor, x, y);
+                else if (minDist < -kWedgeMargin)
+                    reference.setPixel(clearColor, x, y);
+            }
+    }
+
+    const auto dataSize = static_cast<size_t>(tcu::getPixelSize(tcuFormat) * fbExtent.x() * fbExtent.y());
+    if (!log.logAllImages() && std::memcmp(reference.getDataPtr(), result.getDataPtr(), dataSize) == 0)
+        return tcu::TestStatus::pass("Pass");
+
+    if (!tcu::floatThresholdCompare(log, "Result", "", reference, result, tcu::Vec4(0.0f), tcu::COMPARE_LOG_ON_ERROR))
+        TCU_FAIL("Unexpected primitive coverage; check log for details --");
+
+    return tcu::TestStatus::pass("Pass");
+}
+
+// Far vertex distances for each case: (boundary log2, quarter-pixel offset).
+std::vector<std::pair<uint32_t, int32_t>> getDistances(Primitive primitive, bool minorOverflow)
+{
+    std::vector<std::pair<uint32_t, int32_t>> distances;
+
+    if (!minorOverflow)
+        distances = {{15u, -1}, {15u, 0}, {15u, 1}};
+    else if (primitive == Primitive::Wedge)
+        distances = {{15u, -2}, {15u, -1}, {15u, 0}, {15u, 1}, {15u, 2}};
+    else
+    {
+        for (const uint32_t boundaryLog2 : {14u, 15u, 16u})
+            for (int32_t quarterOffset = -2; quarterOffset <= 2; ++quarterOffset)
+                distances.emplace_back(boundaryLog2, quarterOffset);
+        distances.emplace_back(20u, 0);
+    }
+
+    return distances;
+}
+
+std::string getCaseName(Reference reference, uint32_t boundaryLog2, int32_t quarterOffset)
+{
+    const auto absOffset = std::abs(quarterOffset);
+    DE_ASSERT(absOffset <= 2);
+    const std::string offsetName =
+        ((quarterOffset == 0) ? std::string("0") :
+                                std::string(quarterOffset < 0 ? "m" : "p") + ((absOffset == 1) ? "0_25" : "0_5"));
+
+    return std::string(reference == Reference::Center ? "from_center_" : "from_origin_") +
+           std::to_string(1u << boundaryLog2) + "_" + offsetName;
+}
+
+// Cases for one primitive, viewport type and overflow type.
+void addOverflowTests(tcu::TestCaseGroup *overflowGroup, Primitive primitive, ViewportType viewportType,
+                      bool minorOverflow)
+{
+    for (const uint32_t axis : {0u, 1u})
+        for (const bool positive : {true, false})
+        {
+            const auto sideName = std::string(positive ? "pos_" : "neg_") + (axis == 0u ? "x" : "y");
+
+            addTestGroup2(overflowGroup, sideName,
+                          [primitive, viewportType, minorOverflow, axis, positive](tcu::TestCaseGroup *sideGroup)
+                          {
+                              for (const auto reference : {Reference::Center, Reference::Origin})
+                                  for (const auto &distance : getDistances(primitive, minorOverflow))
+                                  {
+                                      const auto params = std::make_shared<const Params>(
+                                          Params{primitive, viewportType, axis, positive, minorOverflow, reference,
+                                                 distance.first, distance.second});
+                                      addFunctionCaseWithPrograms(
+                                          sideGroup, getCaseName(reference, distance.first, distance.second),
+                                          checkSupport, initPrograms, testGuardBand, params);
+                                  }
+                          });
+        }
+}
+
+// Overflow groups for one primitive and viewport type.
+void addViewportTests(tcu::TestCaseGroup *vpGroup, Primitive primitive, ViewportType viewportType)
+{
+    // Wedges only use the minor overflow geometry.
+    for (const bool minorOverflow : {true, false})
+    {
+        if (minorOverflow || primitive != Primitive::Wedge)
+        {
+            addTestGroup2(vpGroup, (minorOverflow ? "minor_overflow" : "major_overflow"),
+                          [primitive, viewportType, minorOverflow](tcu::TestCaseGroup *group)
+                          { addOverflowTests(group, primitive, viewportType, minorOverflow); });
+        }
+    }
+}
+
+// Viewport groups for one primitive.
+void addPrimitiveTests(tcu::TestCaseGroup *primGroup, Primitive primitive)
+{
+    const std::vector<std::pair<ViewportType, const char *>> viewportTypes{
+        {ViewportType::Normal, "normal"},
+        {ViewportType::NegativeCenter, "negative_center"},
+    };
+
+    for (const auto &viewportCase : viewportTypes)
+    {
+        const auto viewportType = viewportCase.first;
+        addTestGroup2(primGroup, viewportCase.second,
+                      [primitive, viewportType](tcu::TestCaseGroup *group)
+                      { addViewportTests(group, primitive, viewportType); });
+    }
+}
+
+void addGuardBandTests(tcu::TestCaseGroup *guardBandGroup)
+{
+    const std::vector<std::pair<Primitive, const char *>> primitives{
+        {Primitive::LineDefault, "line_default"},
+        {Primitive::LineBresenham, "line_bresenham"},
+        {Primitive::LineRectangular, "line_rectangular"},
+        {Primitive::Wedge, "wedge_triangle"},
+    };
+
+    for (const auto &primitiveCase : primitives)
+    {
+        const auto primitive = primitiveCase.first;
+        addTestGroup2(guardBandGroup, primitiveCase.second,
+                      [primitive](tcu::TestCaseGroup *group) { addPrimitiveTests(group, primitive); });
+    }
+}
+
+} // namespace GuardBand
+
 void addClippingTests(tcu::TestCaseGroup *clippingTestsGroup)
 {
     tcu::TestContext &testCtx = clippingTestsGroup->getTestContext();
@@ -1950,6 +2590,9 @@ void addClippingTests(tcu::TestCaseGroup *clippingTestsGroup)
             clippingTestsGroup->addChild(group.release());
         }
     }
+
+    // Guard band clipping with vertices far outside the viewport
+    addTestGroup2(clippingTestsGroup, "guard_band", GuardBand::addGuardBandTests);
 }
 
 } // namespace
