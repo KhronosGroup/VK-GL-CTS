@@ -31,6 +31,7 @@
 #include <bitset>
 #include <cctype>
 #include <charconv>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -52,6 +53,17 @@ namespace fs = std::filesystem;
 namespace tcu
 {
 
+// The shared memory name contains the main process's session stamp, so that simultaneous runs (e.g. two
+// fractions) don't share one mapping. A subprocess takes the stamp from the marker "@<stamp>@<cases>@<count>@".
+std::string makeSharedMemoryName(const tcu::CommandLine &cmdLine, uint64_t sessionStartTime)
+{
+    uint64_t stamp = sessionStartTime;
+    const std::string var(cmdLine.getDeviceFaultSubprocessCount());
+    if (isDeviceFaultSubprocessMarker(var))
+        stamp = std::strtoull(var.c_str() + 1, nullptr, 10);
+    return "SharedMemory" + std::to_string(stamp);
+}
+
 SubprocessTestExecutor::SubprocessTestExecutor(TestContext &testCtx, const std::vector<std::string> &groupPaths)
     : m_testCtx(testCtx)
     , m_subprocessCasesMax(0u)
@@ -62,7 +74,7 @@ SubprocessTestExecutor::SubprocessTestExecutor(TestContext &testCtx, const std::
     , m_subprocessCases()
     , m_subprocesses()
     , m_subprocessFiles()
-    , m_sharedMemory("SharedMemory")
+    , m_sharedMemory(makeSharedMemoryName(testCtx.getCommandLine(), m_sessionStartTime))
     , m_groupPaths(groupPaths)
 {
     if (inSubprocessCaseCount())
@@ -251,15 +263,17 @@ std::string makeCommandLine(const tcu::CommandLine &srcLine, uint64_t stamp, con
                             const std::vector<SubprocessTestExecutor::Item> &casePaths, std::string &processFile,
                             uint32_t first, uint32_t count, uint32_t rem, uint32_t casesMax)
 {
-    const auto [logDir, _] = resolvePath(srcLine.getLogFileName());
+    const auto [logDir, logName] = resolvePath(srcLine.getLogFileName());
 
     // Use the last dot-separated component of the group path (e.g. "device_fault" from
     // "dEQP-VK.postmortem.device_fault") as a short, group-specific label for the log file name.
     const auto lastDot           = groupPath.find_last_of('.');
     const std::string groupLabel = (lastDot == std::string::npos) ? groupPath : groupPath.substr(lastDot + 1);
 
+    // The name starts with the main log's name, so that simultaneous runs logging to one directory (e.g. two
+    // fractions) don't overwrite each other's subprocess logs.
     std::ostringstream logFileName;
-    logFileName << groupLabel;
+    logFileName << fs::path(logName).stem().string() << '_' << groupLabel;
     logFileName << '_' << (first / count) << '_' << count;
     logFileName << '_' << (rem ? rem : count) << ".qpa";
     processFile = logFileName.str();
