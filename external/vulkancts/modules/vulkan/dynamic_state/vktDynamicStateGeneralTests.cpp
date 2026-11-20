@@ -910,6 +910,387 @@ tcu::TestStatus doubleBindTest(Context &context)
     return tcu::TestStatus::pass("Pass");
 }
 
+// States checked by the rebind tests.
+enum class RebindState
+{
+    DEPTH_WRITE_ENABLE = 0,
+    STENCIL_WRITE_MASK,
+    DEPTH_TEST_ENABLE,
+    DEPTH_COMPARE_OP,
+    STENCIL_TEST_ENABLE,
+    STENCIL_OP,
+    CULL_MODE,
+};
+
+struct RebindParams
+{
+    RebindState state;
+    vk::PipelineConstructionType pipelineConstructionType;
+};
+
+void checkRebindSupport(Context &context, RebindParams params)
+{
+    checkPipelineConstructionRequirements(context.getInstanceInterface(), context.getPhysicalDevice(),
+                                          params.pipelineConstructionType);
+
+    // VK_DYNAMIC_STATE_STENCIL_WRITE_MASK is core 1.0; the others need extendedDynamicState (core in 1.3).
+    if (params.state != RebindState::STENCIL_WRITE_MASK)
+    {
+        context.requireDeviceFunctionality("VK_EXT_extended_dynamic_state");
+        if (!context.getExtendedDynamicStateFeaturesEXT().extendedDynamicState)
+            TCU_THROW(NotSupportedError, "extendedDynamicState not supported");
+    }
+}
+
+void initRebindPrograms(vk::SourceCollections &dst, RebindParams)
+{
+    // Full-screen triangle at depth 0.75. The static scissor of each pipeline selects one quadrant.
+    dst.glslSources.add("vert") << glu::VertexSource("#version 460\n"
+                                                     "void main (void) {\n"
+                                                     "    const vec2 pos = vec2(float((gl_VertexIndex << 1) & 2), "
+                                                     "float(gl_VertexIndex & 2));\n"
+                                                     "    gl_Position = vec4(pos * 2.0 - 1.0, 0.75, 1.0);\n"
+                                                     "}\n");
+    dst.glslSources.add("frag") << glu::FragmentSource("#version 460\n"
+                                                       "layout (location=0) out vec4 outColor;\n"
+                                                       "void main (void) {\n"
+                                                       "    outColor = vec4(0.0, 0.0, 1.0, 1.0);\n"
+                                                       "}\n");
+}
+
+// Checks that a dynamic state survives binding another pipeline that also declares it dynamic.
+//
+// Per the spec, binding a pipeline only overwrites state that the pipeline declares static. State declared dynamic
+// keeps the value last set with vkCmdSet*, and the value in the pipeline create info is ignored. The bug being caught
+// is a driver that falls back to that ignored create-info ("static") value after such a rebind. Unlike
+// state_persistence (which binds a second all-dynamic pipeline over Vulkan 1.0 dynamic states), rebind_* gives the
+// second pipeline a static create-info value that opposes the dynamic value in both directions (0 vs non-zero and
+// non-zero vs 0) and covers VK_EXT_extended_dynamic_state enables and ops.
+//
+// The 4x4 framebuffer is split into four 2x2 quadrants, each drawn by its own pipeline. Every pipeline declares the
+// tested state dynamic, and its static scissor limits the full-screen triangle to its own quadrant:
+//
+//                     left column                     right column
+//                     static value: 0                 static value: non-zero
+//                     dynamic value: non-zero         dynamic value: 0
+//                   +-------------------------------+-------------------------------+
+//   top quadrant    | bind, vkCmdSet*, draw         | bind, vkCmdSet*, draw         |
+//                   +-------------------------------+-------------------------------+
+//   bottom quadrant | bind, draw (no vkCmdSet*)     | bind, draw (no vkCmdSet*)     |
+//                   +-------------------------------+-------------------------------+
+//
+// Expected: each column is uniform, because both of its quadrants use the dynamic value. If the bottom quadrant
+// differs from the top one, the driver used the rebound pipeline's static value. The two columns cover both
+// directions (0 -> non-zero and non-zero -> 0).
+tcu::TestStatus rebindTest(Context &context, RebindParams params)
+{
+    const RebindState state = params.state;
+    const auto &ctx         = context.getContextCommonData();
+    const tcu::IVec3 fbExtent(4, 4, 1);
+    const int half         = fbExtent.x() / 2;
+    const auto vkExtent    = vk::makeExtent3D(fbExtent);
+    const auto fbFormat    = vk::VK_FORMAT_R8G8B8A8_UNORM;
+    const auto tcuFormat   = mapVkFormat(fbFormat);
+    const auto dsFormat    = chooseDepthStencilFormat(ctx.vki, ctx.physicalDevice);
+    const auto depthFormat = vk::getDepthCopyFormat(dsFormat);
+    const auto stencilFmt  = vk::getStencilCopyFormat(dsFormat);
+    const auto pixelCount  = static_cast<vk::VkDeviceSize>(fbExtent.x() * fbExtent.y());
+    const tcu::Vec4 clearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    const tcu::Vec4 geomColor(0.0f, 0.0f, 1.0f, 1.0f); // Must match frag shader.
+    const float clearDepth        = 0.5f;
+    const float geomDepth         = 0.75f; // Must match vert shader.
+    const uint32_t clearStencil   = 0x20u;
+    const uint32_t geomStencil    = 0x40u;
+    const uint32_t failingStencil = 0x10u; // Reference that does not match clearStencil.
+    const auto dsSRR = vk::makeImageSubresourceRange((vk::VK_IMAGE_ASPECT_DEPTH_BIT | vk::VK_IMAGE_ASPECT_STENCIL_BIT),
+                                                     0u, 1u, 0u, 1u);
+
+    vk::ImageWithBuffer colorBuffer(ctx.vkd, ctx.device, ctx.allocator, vkExtent, fbFormat,
+                                    (vk::VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | vk::VK_IMAGE_USAGE_TRANSFER_SRC_BIT),
+                                    vk::VK_IMAGE_TYPE_2D);
+    vk::VkImageCreateInfo dsCreateInfo = vk::initVulkanStructure();
+    dsCreateInfo.imageType             = vk::VK_IMAGE_TYPE_2D;
+    dsCreateInfo.format                = dsFormat;
+    dsCreateInfo.extent                = vkExtent;
+    dsCreateInfo.mipLevels             = 1u;
+    dsCreateInfo.arrayLayers           = 1u;
+    dsCreateInfo.samples               = vk::VK_SAMPLE_COUNT_1_BIT;
+    dsCreateInfo.tiling                = vk::VK_IMAGE_TILING_OPTIMAL;
+    dsCreateInfo.usage = (vk::VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | vk::VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+    vk::ImageWithMemory dsImage(ctx.vkd, ctx.device, ctx.allocator, dsCreateInfo, vk::MemoryRequirement::Any);
+    const auto dsView = vk::makeImageView(ctx.vkd, ctx.device, *dsImage, vk::VK_IMAGE_VIEW_TYPE_2D, dsFormat, dsSRR);
+    vk::BufferWithMemory depthBuffer(
+        ctx.vkd, ctx.device, ctx.allocator,
+        vk::makeBufferCreateInfo(tcu::getPixelSize(depthFormat) * pixelCount, vk::VK_BUFFER_USAGE_TRANSFER_DST_BIT),
+        vk::MemoryRequirement::HostVisible);
+    vk::BufferWithMemory stencilBuffer(
+        ctx.vkd, ctx.device, ctx.allocator,
+        vk::makeBufferCreateInfo(tcu::getPixelSize(stencilFmt) * pixelCount, vk::VK_BUFFER_USAGE_TRANSFER_DST_BIT),
+        vk::MemoryRequirement::HostVisible);
+
+    const auto renderPass = makeRenderPass(ctx.vkd, ctx.device, fbFormat, dsFormat);
+    const std::vector<vk::VkImageView> fbViews{colorBuffer.getImageView(), *dsView};
+    const auto framebuffer = makeFramebuffer(ctx.vkd, ctx.device, *renderPass, de::sizeU32(fbViews),
+                                             de::dataOrNull(fbViews), vkExtent.width, vkExtent.height);
+    const vk::PipelineLayoutWrapper pipelineLayout(params.pipelineConstructionType, ctx.vkd, ctx.device);
+    const auto &binaries = context.getBinaryCollection();
+    const vk::ShaderWrapper vertModule(ctx.vkd, ctx.device, binaries.get("vert"));
+    const vk::ShaderWrapper fragModule(ctx.vkd, ctx.device, binaries.get("frag"));
+    const std::vector<vk::VkViewport> viewports(1u, makeViewport(vkExtent));
+    const vk::VkPipelineVertexInputStateCreateInfo vertexInputState = vk::initVulkanStructure();
+
+    // Dynamic state, whether the geometry passes with a non-zero [0] or zero [1] dynamic value, and the expected
+    // depth/stencil contents of each column.
+    vk::VkDynamicState dynamicState = vk::VK_DYNAMIC_STATE_MAX_ENUM;
+    bool drawn[2]                   = {true, true};
+    float expectedDepth[2]          = {clearDepth, clearDepth};
+    uint32_t expectedStencil[2]     = {clearStencil, clearStencil};
+    switch (state)
+    {
+    case RebindState::DEPTH_WRITE_ENABLE:
+        dynamicState     = vk::VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE;
+        expectedDepth[0] = geomDepth;
+        break;
+    case RebindState::STENCIL_WRITE_MASK:
+        dynamicState       = vk::VK_DYNAMIC_STATE_STENCIL_WRITE_MASK;
+        expectedStencil[0] = geomStencil;
+        break;
+    case RebindState::DEPTH_TEST_ENABLE: // Compare op LESS fails: 0.75 vs 0.5.
+        dynamicState = vk::VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE;
+        drawn[0]     = false;
+        break;
+    case RebindState::DEPTH_COMPARE_OP: // ALWAYS vs NEVER.
+        dynamicState = vk::VK_DYNAMIC_STATE_DEPTH_COMPARE_OP;
+        drawn[1]     = false;
+        break;
+    case RebindState::STENCIL_TEST_ENABLE: // Compare op EQUAL fails: failingStencil vs clearStencil.
+        dynamicState = vk::VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE;
+        drawn[0]     = false;
+        break;
+    case RebindState::STENCIL_OP: // ALWAYS vs NEVER.
+        dynamicState = vk::VK_DYNAMIC_STATE_STENCIL_OP;
+        drawn[1]     = false;
+        break;
+    case RebindState::CULL_MODE: // FRONT_AND_BACK vs NONE.
+        dynamicState = vk::VK_DYNAMIC_STATE_CULL_MODE;
+        drawn[0]     = false;
+        break;
+    default:
+        DE_ASSERT(false);
+        break;
+    }
+    const vk::VkPipelineDynamicStateCreateInfo dynamicStateInfo = {
+        vk::VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, // VkStructureType sType;
+        nullptr,                                                  // const void* pNext;
+        0u,                                                       // VkPipelineDynamicStateCreateFlags flags;
+        1u,                                                       // uint32_t dynamicStateCount;
+        &dynamicState,                                            // const VkDynamicState* pDynamicStates;
+    };
+
+    // nonZero selects the non-zero value of the state under test (VK_TRUE, write mask 0xFF, VK_COMPARE_OP_ALWAYS,
+    // VK_CULL_MODE_FRONT_AND_BACK) instead of its zero value (VK_FALSE, 0, VK_COMPARE_OP_NEVER, VK_CULL_MODE_NONE).
+    // makePipeline uses it for the static value (non-zero in the right column) and setState for the dynamic value
+    // (non-zero in the left column), so each column tests one direction: 0 -> non-zero and non-zero -> 0.
+
+    // Pipeline with a zero or non-zero static value for the state under test, drawing to one quadrant.
+    const auto makePipeline = [&](int row, int col)
+    {
+        const bool nonZero                                            = (col == 1);
+        const bool depthWrite                                         = (state == RebindState::DEPTH_WRITE_ENABLE);
+        const bool stencilWrite                                       = (state == RebindState::STENCIL_WRITE_MASK);
+        vk::VkPipelineRasterizationStateCreateInfo rasterizationState = vk::initVulkanStructure();
+        rasterizationState.cullMode =
+            ((state == RebindState::CULL_MODE && nonZero) ? vk::VK_CULL_MODE_FRONT_AND_BACK : vk::VK_CULL_MODE_NONE);
+        rasterizationState.lineWidth = 1.0f;
+
+        const auto stencilCompare =
+            (state == RebindState::STENCIL_OP ? (nonZero ? vk::VK_COMPARE_OP_ALWAYS : vk::VK_COMPARE_OP_NEVER) :
+             state == RebindState::STENCIL_TEST_ENABLE ? vk::VK_COMPARE_OP_EQUAL :
+                                                         vk::VK_COMPARE_OP_ALWAYS);
+        const auto stencilOpState =
+            vk::makeStencilOpState(vk::VK_STENCIL_OP_KEEP, vk::VK_STENCIL_OP_REPLACE, vk::VK_STENCIL_OP_KEEP,
+                                   stencilCompare, 0xFFu, ((stencilWrite && nonZero) ? 0xFFu : 0u),
+                                   (state == RebindState::STENCIL_TEST_ENABLE ? failingStencil : geomStencil));
+
+        vk::VkPipelineDepthStencilStateCreateInfo depthStencilState = vk::initVulkanStructure();
+        depthStencilState.depthTestEnable =
+            (state == RebindState::DEPTH_TEST_ENABLE ? nonZero :
+                                                       (depthWrite || state == RebindState::DEPTH_COMPARE_OP));
+        depthStencilState.depthWriteEnable = (depthWrite && nonZero);
+        depthStencilState.depthCompareOp =
+            (state == RebindState::DEPTH_TEST_ENABLE ? vk::VK_COMPARE_OP_LESS :
+             state == RebindState::DEPTH_COMPARE_OP  ? (nonZero ? vk::VK_COMPARE_OP_ALWAYS : vk::VK_COMPARE_OP_NEVER) :
+                                                       vk::VK_COMPARE_OP_ALWAYS);
+        depthStencilState.stencilTestEnable =
+            (state == RebindState::STENCIL_TEST_ENABLE ? nonZero : (stencilWrite || state == RebindState::STENCIL_OP));
+        depthStencilState.front = stencilOpState;
+        depthStencilState.back  = stencilOpState;
+
+        const std::vector<vk::VkRect2D> scissors(1u, vk::makeRect2D(col * half, row * half, half, half));
+        vk::GraphicsPipelineWrapper pipeline(ctx.vki, ctx.vkd, ctx.physicalDevice, ctx.device,
+                                             context.getDeviceExtensions(), params.pipelineConstructionType);
+        pipeline.setDefaultTopology(vk::VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
+            .setDefaultMultisampleState()
+            .setDefaultColorBlendState()
+            .setDynamicState(&dynamicStateInfo)
+            .setupVertexInputState(&vertexInputState)
+            .setupPreRasterizationShaderState(viewports, scissors, pipelineLayout, *renderPass, 0u, vertModule,
+                                              &rasterizationState)
+            .setupFragmentShaderState(pipelineLayout, *renderPass, 0u, fragModule, &depthStencilState)
+            .setupFragmentOutputState(*renderPass)
+            .setMonolithicPipelineLayout(pipelineLayout)
+            .buildPipeline();
+        return pipeline;
+    };
+
+    const auto setState = [&](vk::VkCommandBuffer cmdBuffer, bool nonZero)
+    {
+        const auto compareOp = (nonZero ? vk::VK_COMPARE_OP_ALWAYS : vk::VK_COMPARE_OP_NEVER);
+        switch (state)
+        {
+        case RebindState::DEPTH_WRITE_ENABLE:
+#ifndef CTS_USES_VULKANSC
+            ctx.vkd.cmdSetDepthWriteEnable(cmdBuffer, nonZero);
+#else
+            ctx.vkd.cmdSetDepthWriteEnableEXT(cmdBuffer, nonZero);
+#endif // CTS_USES_VULKANSC
+            break;
+        case RebindState::STENCIL_WRITE_MASK:
+            ctx.vkd.cmdSetStencilWriteMask(cmdBuffer, vk::VK_STENCIL_FACE_FRONT_AND_BACK, (nonZero ? 0xFFu : 0u));
+            break;
+        case RebindState::DEPTH_TEST_ENABLE:
+#ifndef CTS_USES_VULKANSC
+            ctx.vkd.cmdSetDepthTestEnable(cmdBuffer, nonZero);
+#else
+            ctx.vkd.cmdSetDepthTestEnableEXT(cmdBuffer, nonZero);
+#endif // CTS_USES_VULKANSC
+            break;
+        case RebindState::DEPTH_COMPARE_OP:
+#ifndef CTS_USES_VULKANSC
+            ctx.vkd.cmdSetDepthCompareOp(cmdBuffer, compareOp);
+#else
+            ctx.vkd.cmdSetDepthCompareOpEXT(cmdBuffer, compareOp);
+#endif // CTS_USES_VULKANSC
+            break;
+        case RebindState::STENCIL_TEST_ENABLE:
+#ifndef CTS_USES_VULKANSC
+            ctx.vkd.cmdSetStencilTestEnable(cmdBuffer, nonZero);
+#else
+            ctx.vkd.cmdSetStencilTestEnableEXT(cmdBuffer, nonZero);
+#endif // CTS_USES_VULKANSC
+            break;
+        case RebindState::STENCIL_OP:
+#ifndef CTS_USES_VULKANSC
+            ctx.vkd.cmdSetStencilOp(cmdBuffer, vk::VK_STENCIL_FACE_FRONT_AND_BACK, vk::VK_STENCIL_OP_KEEP,
+                                    vk::VK_STENCIL_OP_REPLACE, vk::VK_STENCIL_OP_KEEP, compareOp);
+#else
+            ctx.vkd.cmdSetStencilOpEXT(cmdBuffer, vk::VK_STENCIL_FACE_FRONT_AND_BACK, vk::VK_STENCIL_OP_KEEP,
+                                       vk::VK_STENCIL_OP_REPLACE, vk::VK_STENCIL_OP_KEEP, compareOp);
+#endif // CTS_USES_VULKANSC
+            break;
+        case RebindState::CULL_MODE:
+#ifndef CTS_USES_VULKANSC
+            ctx.vkd.cmdSetCullMode(cmdBuffer, (nonZero ? vk::VK_CULL_MODE_FRONT_AND_BACK : vk::VK_CULL_MODE_NONE));
+#else
+            ctx.vkd.cmdSetCullModeEXT(cmdBuffer, (nonZero ? vk::VK_CULL_MODE_FRONT_AND_BACK : vk::VK_CULL_MODE_NONE));
+#endif // CTS_USES_VULKANSC
+            break;
+        default:
+            DE_ASSERT(false);
+            break;
+        }
+    };
+
+    // pipelines[col][row]: the left column has static value 0, the right column a non-zero static value.
+    const vk::GraphicsPipelineWrapper pipelines[2][2] = {
+        {makePipeline(0, 0), makePipeline(1, 0)},
+        {makePipeline(0, 1), makePipeline(1, 1)},
+    };
+
+    vk::CommandPoolWithBuffer cmd(ctx.vkd, ctx.device, ctx.qfIndex);
+    const auto cmdBuffer = *cmd.cmdBuffer;
+    beginCommandBuffer(ctx.vkd, cmdBuffer);
+    beginRenderPass(ctx.vkd, cmdBuffer, *renderPass, *framebuffer, vk::makeRect2D(vkExtent), clearColor, clearDepth,
+                    clearStencil);
+    for (int col = 0; col < 2; ++col)
+    {
+        pipelines[col][0].bind(cmdBuffer);
+        setState(cmdBuffer, col == 0);
+        ctx.vkd.cmdDraw(cmdBuffer, 3u, 1u, 0u, 0u);
+        pipelines[col][1].bind(cmdBuffer);
+        ctx.vkd.cmdDraw(cmdBuffer, 3u, 1u, 0u, 0u); // The state is not set again.
+    }
+    endRenderPass(ctx.vkd, cmdBuffer);
+    {
+        const std::vector<vk::VkImageMemoryBarrier> imageBarriers{
+            vk::makeImageMemoryBarrier(vk::VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, vk::VK_ACCESS_TRANSFER_READ_BIT,
+                                       vk::VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                       vk::VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, colorBuffer.getImage(),
+                                       vk::makeImageSubresourceRange(vk::VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u)),
+            vk::makeImageMemoryBarrier(vk::VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+                                       vk::VK_ACCESS_TRANSFER_READ_BIT,
+                                       vk::VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+                                       vk::VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, *dsImage, dsSRR),
+        };
+        ctx.vkd.cmdPipelineBarrier(cmdBuffer,
+                                   (vk::VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                    vk::VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+                                    vk::VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT),
+                                   vk::VK_PIPELINE_STAGE_TRANSFER_BIT, 0u, 0u, nullptr, 0u, nullptr,
+                                   de::sizeU32(imageBarriers), de::dataOrNull(imageBarriers));
+        const vk::VkImageAspectFlagBits aspects[3] = {vk::VK_IMAGE_ASPECT_COLOR_BIT, vk::VK_IMAGE_ASPECT_DEPTH_BIT,
+                                                      vk::VK_IMAGE_ASPECT_STENCIL_BIT};
+        const vk::VkImage srcImages[3]             = {colorBuffer.getImage(), *dsImage, *dsImage};
+        const vk::VkBuffer dstBuffers[3]           = {colorBuffer.getBuffer(), *depthBuffer, *stencilBuffer};
+        for (int i = 0; i < 3; ++i)
+        {
+            const auto region =
+                vk::makeBufferImageCopy(vkExtent, vk::makeImageSubresourceLayers(aspects[i], 0u, 0u, 1u));
+            ctx.vkd.cmdCopyImageToBuffer(cmdBuffer, srcImages[i], vk::VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                                         dstBuffers[i], 1u, &region);
+        }
+        const auto transfer2Host = vk::makeMemoryBarrier(vk::VK_ACCESS_TRANSFER_WRITE_BIT, vk::VK_ACCESS_HOST_READ_BIT);
+        ctx.vkd.cmdPipelineBarrier(cmdBuffer, vk::VK_PIPELINE_STAGE_TRANSFER_BIT, vk::VK_PIPELINE_STAGE_HOST_BIT, 0u,
+                                   1u, &transfer2Host, 0u, nullptr, 0u, nullptr);
+    }
+    endCommandBuffer(ctx.vkd, cmdBuffer);
+    submitCommandsAndWait(ctx.vkd, ctx.device, ctx.queue, cmdBuffer);
+
+    // References: each column is uniform.
+    tcu::TextureLevel refColor(tcuFormat, fbExtent.x(), fbExtent.y());
+    tcu::TextureLevel refDepth(depthFormat, fbExtent.x(), fbExtent.y());
+    tcu::TextureLevel refStencil(stencilFmt, fbExtent.x(), fbExtent.y());
+    for (int col = 0; col < 2; ++col)
+    {
+        tcu::clear(tcu::getSubregion(refColor.getAccess(), col * half, 0, half, fbExtent.y()),
+                   (drawn[col] ? geomColor : clearColor));
+        tcu::clearDepth(tcu::getSubregion(refDepth.getAccess(), col * half, 0, half, fbExtent.y()), expectedDepth[col]);
+        tcu::clearStencil(tcu::getSubregion(refStencil.getAccess(), col * half, 0, half, fbExtent.y()),
+                          static_cast<int>(expectedStencil[col]));
+    }
+
+    auto &log = context.getTestContext().getLog();
+    vk::invalidateAlloc(ctx.vkd, ctx.device, colorBuffer.getBufferAllocation());
+    vk::invalidateAlloc(ctx.vkd, ctx.device, depthBuffer.getAllocation());
+    vk::invalidateAlloc(ctx.vkd, ctx.device, stencilBuffer.getAllocation());
+    const tcu::ConstPixelBufferAccess resColor(tcuFormat, fbExtent, colorBuffer.getBufferAllocation().getHostPtr());
+    const tcu::ConstPixelBufferAccess resDepth(depthFormat, fbExtent, depthBuffer.getAllocation().getHostPtr());
+    const tcu::ConstPixelBufferAccess resStencil(stencilFmt, fbExtent, stencilBuffer.getAllocation().getHostPtr());
+
+    if (!tcu::floatThresholdCompare(log, "ColorResult", "", refColor.getAccess(), resColor, tcu::Vec4(0.0f),
+                                    tcu::COMPARE_LOG_ON_ERROR))
+        return tcu::TestStatus::fail("Unexpected color; a draw did not use the dynamic state value");
+    // The two possible depth values (0.5 and 0.75) are far apart; the threshold only absorbs UNORM rounding.
+    if (!tcu::dsThresholdCompare(log, "DepthResult", "", refDepth.getAccess(), resDepth, 0.01f,
+                                 tcu::COMPARE_LOG_ON_ERROR))
+        return tcu::TestStatus::fail("Unexpected depth; a draw did not use the dynamic state value");
+    if (!tcu::dsThresholdCompare(log, "StencilResult", "", refStencil.getAccess(), resStencil, 0.0f,
+                                 tcu::COMPARE_LOG_ON_ERROR))
+        return tcu::TestStatus::fail("Unexpected stencil; a draw did not use the dynamic state value");
+
+    return tcu::TestStatus::pass("Pass");
+}
+
 } // namespace
 
 // General tests for dynamic states
@@ -973,9 +1354,28 @@ void DynamicStateGeneralTests::init(void)
                                 initStaticStencilMaskZeroPrograms, staticStencilMaskZeroProgramsTest,
                                 m_pipelineConstructionType);
 
+    // Shader objects have no VkPipeline or static pipeline state to rebind.
     if (!vk::isConstructionTypeShaderObject(m_pipelineConstructionType))
     {
         addFunctionCaseWithPrograms(this, "double_static_bind", initDoubleBindPrograms, doubleBindTest);
+
+        // Dynamic state must persist when a second pipeline with the same dynamic state is bound without setting it again.
+        const struct
+        {
+            RebindState state;
+            const char *name;
+        } rebindCases[] = {
+            {RebindState::DEPTH_WRITE_ENABLE, "rebind_depth_write_enable"},
+            {RebindState::STENCIL_WRITE_MASK, "rebind_stencil_write_mask"},
+            {RebindState::DEPTH_TEST_ENABLE, "rebind_depth_test_enable"},
+            {RebindState::DEPTH_COMPARE_OP, "rebind_depth_compare_op"},
+            {RebindState::STENCIL_TEST_ENABLE, "rebind_stencil_test_enable"},
+            {RebindState::STENCIL_OP, "rebind_stencil_op"},
+            {RebindState::CULL_MODE, "rebind_cull_mode"},
+        };
+        for (const auto &rebindCase : rebindCases)
+            addFunctionCaseWithPrograms(this, rebindCase.name, checkRebindSupport, initRebindPrograms, rebindTest,
+                                        RebindParams{rebindCase.state, m_pipelineConstructionType});
     }
 }
 
