@@ -2011,7 +2011,7 @@ tcu::TestCaseGroup *createCallableShadersTests(tcu::TestContext &testCtx)
 
     for (int j = 0; j < 4; ++j)
     {
-        TestParams params;
+        TestParams params{};
 
         std::string name("callable_shader");
 

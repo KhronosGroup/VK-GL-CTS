@@ -332,7 +332,7 @@ private:
     mutable vk::VkRenderingInfo m_renderingInfo;
     uint32_t m_layers = 1;
     std::vector<uint32_t> m_viewMasks;
-    mutable bool m_secondaryCommandBuffers;
+    mutable bool m_secondaryCommandBuffers = false;
 
     // Returns true if any attachment was cleared.
     bool clearAttachments(const DeviceInterface &vk, const VkCommandBuffer commandBuffer) const;
