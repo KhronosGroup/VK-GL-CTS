@@ -132,6 +132,7 @@ dEQP-VK.pipeline.monolithic.timestamp.calibrated.host_domain_test
 dEQP-VK.pipeline.monolithic.timestamp.misc_tests.check_timestamp_compute_and_graphics
 dEQP-VK.pipeline.monolithic.timestamp.misc_tests.consistent_results
 dEQP-VK.pipeline.monolithic.timestamp.misc_tests.fill_buffer_before_copy
+dEQP-VK.pipeline.monolithic.timestamp.misc_tests.multiview_timestamp
 dEQP-VK.pipeline.monolithic.timestamp.misc_tests.reset_query_before_copy
 dEQP-VK.pipeline.monolithic.timestamp.misc_tests.reset_query_before_copy_large_stride_0
 dEQP-VK.pipeline.monolithic.timestamp.misc_tests.reset_query_before_copy_large_stride_1

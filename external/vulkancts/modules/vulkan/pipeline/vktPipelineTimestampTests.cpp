@@ -38,6 +38,9 @@
 #include "vkTypeUtil.hpp"
 #include "vkCmdUtil.hpp"
 #include "vkDeviceUtil.hpp"
+#include "vkBarrierUtil.hpp"
+#include "vkImageWithMemory.hpp"
+#include "vkObjUtil.hpp"
 #include "tcuCommandLine.hpp"
 #include "deUniquePtr.hpp"
 
@@ -4269,6 +4272,109 @@ tcu::TestStatus SequentialTimestampTestInstance::iterate(void)
     return tcu::TestStatus::pass("All timestamps are monotonically increasing");
 }
 
+#ifndef CTS_USES_VULKANSC
+class MultiviewTimestampTestInstance : public vkt::TestInstance
+{
+public:
+    MultiviewTimestampTestInstance(Context &context) : vkt::TestInstance(context)
+    {
+    }
+
+    tcu::TestStatus iterate() override;
+};
+
+tcu::TestStatus MultiviewTimestampTestInstance::iterate()
+{
+    const auto &vkd    = m_context.getDeviceInterface();
+    const auto device  = m_context.getDevice();
+    const auto qfIndex = m_context.getUniversalQueueFamilyIndex();
+    const auto queue   = m_context.getUniversalQueue();
+    auto &alloc        = m_context.getDefaultAllocator();
+
+    const auto colorFormat   = VK_FORMAT_R8G8B8A8_UNORM;
+    const auto extent        = makeExtent3D(32u, 32u, 1u);
+    const uint32_t viewCount = 4u;
+    const auto colorSRR      = makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, viewCount);
+
+    VkImageCreateInfo colorImageInfo = initVulkanStructure();
+    colorImageInfo.imageType         = VK_IMAGE_TYPE_2D;
+    colorImageInfo.format            = colorFormat;
+    colorImageInfo.extent            = extent;
+    colorImageInfo.mipLevels         = 1u;
+    colorImageInfo.arrayLayers       = viewCount;
+    colorImageInfo.samples           = VK_SAMPLE_COUNT_1_BIT;
+    colorImageInfo.tiling            = VK_IMAGE_TILING_OPTIMAL;
+    colorImageInfo.usage             = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+
+    ImageWithMemory colorImage(vkd, device, alloc, colorImageInfo, MemoryRequirement::Any);
+    const auto colorView = makeImageView(vkd, device, *colorImage, VK_IMAGE_VIEW_TYPE_2D_ARRAY, colorFormat, colorSRR);
+
+    VkQueryPoolCreateInfo queryPoolInfo = initVulkanStructure();
+    queryPoolInfo.queryType             = VK_QUERY_TYPE_TIMESTAMP;
+    queryPoolInfo.queryCount            = 1u;
+    const auto queryPool                = createQueryPool(vkd, device, &queryPoolInfo);
+
+    VkRenderingAttachmentInfo colorAttachment = initVulkanStructure();
+    colorAttachment.imageView                 = *colorView;
+    colorAttachment.imageLayout               = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    colorAttachment.loadOp                    = VK_ATTACHMENT_LOAD_OP_LOAD;
+    colorAttachment.storeOp                   = VK_ATTACHMENT_STORE_OP_STORE;
+
+    VkRenderingInfo renderingInfo      = initVulkanStructure();
+    renderingInfo.renderArea           = makeRect2D(extent);
+    renderingInfo.layerCount           = 1u;
+    renderingInfo.viewMask             = (1u << viewCount) - 1u;
+    renderingInfo.colorAttachmentCount = 1u;
+    renderingInfo.pColorAttachments    = &colorAttachment;
+
+    CommandPoolWithBuffer cmd(vkd, device, qfIndex);
+    const auto cmdBuffer = *cmd.cmdBuffer;
+
+    beginCommandBuffer(vkd, cmdBuffer);
+    const auto colorBarrier = makeImageMemoryBarrier(
+        0u, (VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT), VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, *colorImage, colorSRR);
+    cmdPipelineImageMemoryBarrier(vkd, cmdBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                                  VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, &colorBarrier);
+    vkd.cmdResetQueryPool(cmdBuffer, *queryPool, 0u, 1u);
+    vkd.cmdBeginRendering(cmdBuffer, &renderingInfo);
+    vkd.cmdEndRendering(cmdBuffer);
+    vkd.cmdWriteTimestamp(cmdBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, *queryPool, 0u);
+    endCommandBuffer(vkd, cmdBuffer);
+    submitCommandsAndWait(vkd, device, queue, cmdBuffer);
+
+    const auto timestampMask =
+        getTimestampMask(m_context.getInstanceInterface(), m_context.getPhysicalDevice(), qfIndex);
+    uint64_t timestamp = 0u;
+    VK_CHECK(vkd.getQueryPoolResults(device, *queryPool, 0u, 1u, sizeof(timestamp), &timestamp, sizeof(timestamp),
+                                     VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT));
+    checkTimestampBits(timestamp, timestampMask);
+
+    return tcu::TestStatus::pass("Pass");
+}
+
+class MultiviewTimestampTest : public vkt::TestCase
+{
+public:
+    MultiviewTimestampTest(tcu::TestContext &testCtx, const std::string &name) : vkt::TestCase(testCtx, name)
+    {
+    }
+
+    void checkSupport(Context &context) const override
+    {
+        checkTimestampValidBitsSupport(context.getInstanceInterface(), context.getPhysicalDevice(),
+                                       context.getUniversalQueueFamilyIndex());
+        context.requireDeviceFunctionality("VK_KHR_multiview");
+        context.requireDeviceFunctionality("VK_KHR_dynamic_rendering");
+    }
+
+    TestInstance *createInstance(Context &context) const override
+    {
+        return new MultiviewTimestampTestInstance(context);
+    }
+};
+#endif // CTS_USES_VULKANSC
+
 } // namespace
 
 tcu::TestCaseGroup *createTimestampTests(tcu::TestContext &testCtx_, PipelineConstructionType pipelineConstructionType)
@@ -4559,6 +4665,9 @@ tcu::TestCaseGroup *createTimestampTests(tcu::TestContext &testCtx_, PipelineCon
                         miscTests->addChild(
                             new CheckTimestampComputeAndGraphicsTest(testCtx, "check_timestamp_compute_and_graphics"));
                         miscTests->addChild(new SequentialTimestampTest(testCtx, "sequential_timestamps"));
+#ifndef CTS_USES_VULKANSC
+                        miscTests->addChild(new MultiviewTimestampTest(testCtx, "multiview_timestamp"));
+#endif // CTS_USES_VULKANSC
 
                         const VkPipelineStageFlagBits pipelineStages[] = {
                             VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
