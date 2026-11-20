@@ -4831,6 +4831,281 @@ std::string formatToName(VkFormat format)
     return de::toLower(formatStr.substr(prefix.length()));
 }
 
+constexpr uint32_t kMsaaSelfDepSize = 16u;
+
+struct MsaaSelfDepParams
+{
+    SharedGroupParams groupParams;
+    bool lazilyAllocated;
+};
+
+VkImageCreateInfo makeMsaaAttachmentImageInfo(VkExtent3D extent, VkFormat format, VkSampleCountFlagBits samples,
+                                              VkImageUsageFlags usage, bool lazilyAllocated)
+{
+    VkImageCreateInfo info = initVulkanStructure();
+    info.imageType         = VK_IMAGE_TYPE_2D;
+    info.format            = format;
+    info.extent            = extent;
+    info.mipLevels         = 1u;
+    info.arrayLayers       = 1u;
+    info.samples           = samples;
+    info.tiling            = VK_IMAGE_TILING_OPTIMAL;
+    info.usage = usage | (lazilyAllocated ? VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT : (VkImageUsageFlagBits)0);
+    return info;
+}
+
+VkFormat findSupportedMsaaDepthStencilFormat(const InstanceInterface &vki, VkPhysicalDevice physDev,
+                                             bool lazilyAllocated)
+{
+    const VkFormat formats[] = {VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D16_UNORM_S8_UINT};
+    const VkImageUsageFlags usage =
+        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT |
+        (lazilyAllocated ? VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT : (VkImageUsageFlagBits)0);
+    for (VkFormat fmt : formats)
+    {
+        VkImageFormatProperties props;
+        if (vki.getPhysicalDeviceImageFormatProperties(physDev, fmt, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, usage,
+                                                       0u, &props) == VK_SUCCESS &&
+            (props.sampleCounts & VK_SAMPLE_COUNT_4_BIT) != 0u)
+            return fmt;
+    }
+    TCU_THROW(NotSupportedError, "4x MSAA depth/stencil attachment not supported");
+}
+
+void checkMsaaSubpassSelfDependencySupport(Context &context, MsaaSelfDepParams params)
+{
+    const InstanceInterface &vki   = context.getInstanceInterface();
+    const VkPhysicalDevice physDev = context.getPhysicalDevice();
+
+    checkPipelineConstructionRequirements(vki, physDev, params.groupParams->pipelineConstructionType);
+    if (params.groupParams->renderingType == RENDERING_TYPE_RENDERPASS2)
+        context.requireDeviceFunctionality("VK_KHR_create_renderpass2");
+
+    if (params.lazilyAllocated && getCompatibleMemoryTypes(getPhysicalDeviceMemoryProperties(vki, physDev),
+                                                           MemoryRequirement::LazilyAllocated) == 0u)
+        TCU_THROW(NotSupportedError, "Lazily allocated memory not supported");
+
+    checkImageSupport(
+        vki, physDev,
+        makeMsaaAttachmentImageInfo(
+            makeExtent3D(kMsaaSelfDepSize, kMsaaSelfDepSize, 1u), VK_FORMAT_R8G8B8A8_UNORM, VK_SAMPLE_COUNT_4_BIT,
+            VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT, params.lazilyAllocated));
+
+    (void)findSupportedMsaaDepthStencilFormat(vki, physDev, params.lazilyAllocated);
+}
+
+void initMsaaSubpassSelfDependencyPrograms(vk::SourceCollections &dst, MsaaSelfDepParams params)
+{
+    DE_UNREF(params);
+    // The first draw uses firstInstance = 0 (gl_InstanceIndex == 0, z = 0.75).
+    // The second draw uses firstInstance = 1 (gl_InstanceIndex == 1, z = 0.5),
+    // which is nearer than 0.75 so VK_COMPARE_OP_LESS_OR_EQUAL passes.
+    dst.glslSources.add("vert") << glu::VertexSource(
+        "#version 450\n"
+        "void main (void) {\n"
+        "    vec2 pos = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2) * 2.0 - 1.0;\n"
+        "    gl_Position = vec4(pos, (gl_InstanceIndex == 0) ? 0.75 : 0.5, 1.0);\n"
+        "}\n");
+    dst.glslSources.add("frag_pre_barrier")
+        << glu::FragmentSource("#version 450\n"
+                               "layout(location = 0) out highp vec4 outColor;\n"
+                               "void main (void) { outColor = vec4(0.0, 102.0 / 255.0, 0.0, 1.0); }\n");
+    // Reading sample 0 only is fine since the first draw covers the whole pixel and all four samples are equal.
+    dst.glslSources.add("frag_post_barrier") << glu::FragmentSource(
+        "#version 450\n"
+        "layout(input_attachment_index = 0, set = 0, binding = 0) uniform highp subpassInputMS uInput;\n"
+        "layout(location = 0) out highp vec4 outColor;\n"
+        "void main (void) { outColor = subpassLoad(uInput, 0) + vec4(0.0, 153.0 / 255.0, 0.0, 0.0); }\n");
+}
+
+tcu::TestStatus testMsaaSubpassSelfDependency(Context &context, MsaaSelfDepParams params)
+{
+    const InstanceInterface &vki        = context.getInstanceInterface();
+    const DeviceInterface &vkd          = context.getDeviceInterface();
+    const VkPhysicalDevice physDev      = context.getPhysicalDevice();
+    const VkDevice device               = context.getDevice();
+    Allocator &allocator                = context.getDefaultAllocator();
+    const uint32_t size                 = kMsaaSelfDepSize;
+    const VkExtent3D extent             = makeExtent3D(size, size, 1u);
+    const VkFormat colorFormat          = VK_FORMAT_R8G8B8A8_UNORM;
+    const VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_4_BIT;
+    const VkFormat dsFormat             = findSupportedMsaaDepthStencilFormat(vki, physDev, params.lazilyAllocated);
+    const MemoryRequirement memReq =
+        params.lazilyAllocated ? MemoryRequirement::LazilyAllocated : MemoryRequirement::Any;
+
+    const ImageWithMemory msaaColorImage(
+        vkd, device, allocator,
+        makeMsaaAttachmentImageInfo(extent, colorFormat, samples,
+                                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT,
+                                    params.lazilyAllocated),
+        memReq);
+    const Move<VkImageView> msaaColorView =
+        makeImageView(vkd, device, *msaaColorImage, VK_IMAGE_VIEW_TYPE_2D, colorFormat,
+                      makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u));
+
+    const ImageWithBuffer resolveColorImage(vkd, device, allocator, extent, colorFormat,
+                                            VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+                                            VK_IMAGE_TYPE_2D);
+    zeroBuffer(vkd, device, resolveColorImage.getBufferAllocation(), resolveColorImage.getBufferSize());
+
+    const ImageWithMemory msaaDsImage(vkd, device, allocator,
+                                      makeMsaaAttachmentImageInfo(extent, dsFormat, samples,
+                                                                  VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+                                                                  params.lazilyAllocated),
+                                      memReq);
+    const Move<VkImageView> msaaDsView = makeImageView(
+        vkd, device, *msaaDsImage, VK_IMAGE_VIEW_TYPE_2D, dsFormat,
+        makeImageSubresourceRange(VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT, 0u, 1u, 0u, 1u));
+
+    const vector<Attachment> attachments{
+        Attachment(colorFormat, samples, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_DONT_CARE,
+                   VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_IMAGE_LAYOUT_UNDEFINED,
+                   VK_IMAGE_LAYOUT_GENERAL),
+        Attachment(colorFormat, VK_SAMPLE_COUNT_1_BIT, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_STORE,
+                   VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_IMAGE_LAYOUT_UNDEFINED,
+                   VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL),
+        Attachment(dsFormat, samples, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_DONT_CARE,
+                   VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_IMAGE_LAYOUT_UNDEFINED,
+                   VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)};
+
+    const vector<Subpass> subpasses{Subpass(
+        VK_PIPELINE_BIND_POINT_GRAPHICS, 0u,
+        vector<AttachmentReference>{AttachmentReference(0u, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_ASPECT_COLOR_BIT)},
+        vector<AttachmentReference>{AttachmentReference(0u, VK_IMAGE_LAYOUT_GENERAL)},
+        vector<AttachmentReference>{AttachmentReference(1u, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)},
+        AttachmentReference(2u, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL), vector<uint32_t>())};
+
+    const VkPipelineStageFlags srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    const VkPipelineStageFlags dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    const VkAccessFlags srcAccessMask       = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    const VkAccessFlags dstAccessMask       = VK_ACCESS_INPUT_ATTACHMENT_READ_BIT;
+    const vector<SubpassDependency> deps{SubpassDependency(0u, 0u, srcStageMask, dstStageMask, srcAccessMask,
+                                                           dstAccessMask, VK_DEPENDENCY_BY_REGION_BIT)};
+
+    const Move<VkRenderPass> renderPass =
+        createRenderPass(vkd, device, RenderPass(attachments, subpasses, deps), params.groupParams->renderingType);
+    const VkImageView fbAttachments[] = {*msaaColorView, resolveColorImage.getImageView(), *msaaDsView};
+    const Move<VkFramebuffer> fb =
+        makeFramebuffer(vkd, device, *renderPass, DE_LENGTH_OF_ARRAY(fbAttachments), fbAttachments, size, size);
+
+    const Move<VkDescriptorSetLayout> descSetLayout =
+        DescriptorSetLayoutBuilder()
+            .addSingleBinding(VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, VK_SHADER_STAGE_FRAGMENT_BIT)
+            .build(vkd, device);
+    const Move<VkDescriptorPool> descPool =
+        DescriptorPoolBuilder()
+            .addType(VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, 1u)
+            .build(vkd, device, VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT, 1u);
+    const Move<VkDescriptorSet> descSet = makeDescriptorSet(vkd, device, *descPool, *descSetLayout);
+    const VkDescriptorImageInfo inputImageInfo =
+        makeDescriptorImageInfo(VK_NULL_HANDLE, *msaaColorView, VK_IMAGE_LAYOUT_GENERAL);
+    DescriptorSetUpdateBuilder()
+        .writeSingle(*descSet, DescriptorSetUpdateBuilder::Location::binding(0u), VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT,
+                     &inputImageInfo)
+        .update(vkd, device);
+
+    const PipelineLayoutWrapper pipelineLayout(params.groupParams->pipelineConstructionType, vkd, device,
+                                               *descSetLayout);
+    const ShaderWrapper vertShader(vkd, device, context.getBinaryCollection().get("vert"), 0u);
+    const ShaderWrapper fragPreShader(vkd, device, context.getBinaryCollection().get("frag_pre_barrier"), 0u);
+    const ShaderWrapper fragPostShader(vkd, device, context.getBinaryCollection().get("frag_post_barrier"), 0u);
+
+    const vector<VkViewport> viewports{makeViewport(size, size)};
+    const vector<VkRect2D> scissors{makeRect2D(size, size)};
+    const VkPipelineVertexInputStateCreateInfo vertexInputState = initVulkanStructure();
+    VkPipelineMultisampleStateCreateInfo multisampleState       = initVulkanStructure();
+    multisampleState.rasterizationSamples                       = samples;
+
+    const auto buildPipeline =
+        [&](GraphicsPipelineWrapper &pipeline, const ShaderWrapper &fragShader, VkCompareOp stencilCompareOp)
+    {
+        const VkStencilOpState stencilState = {
+            VK_STENCIL_OP_KEEP, VK_STENCIL_OP_REPLACE, VK_STENCIL_OP_KEEP, stencilCompareOp, 0xFFu, 0xFFu, 1u};
+        VkPipelineDepthStencilStateCreateInfo dsState = initVulkanStructure();
+        dsState.depthTestEnable                       = VK_TRUE;
+        dsState.depthWriteEnable                      = VK_TRUE;
+        dsState.depthCompareOp                        = VK_COMPARE_OP_LESS_OR_EQUAL;
+        dsState.stencilTestEnable                     = VK_TRUE;
+        dsState.front                                 = stencilState;
+        dsState.back                                  = stencilState;
+        dsState.maxDepthBounds                        = 1.0f;
+        pipeline.setDefaultRasterizationState()
+            .setDefaultColorBlendState()
+            .setupVertexInputState(&vertexInputState)
+            .setupPreRasterizationShaderState(viewports, scissors, pipelineLayout, *renderPass, 0u, vertShader)
+            .setupFragmentShaderState(pipelineLayout, *renderPass, 0u, fragShader, &dsState, &multisampleState)
+            .setupFragmentOutputState(*renderPass, 0u, nullptr, &multisampleState)
+            .setMonolithicPipelineLayout(pipelineLayout)
+            .buildPipeline();
+    };
+
+    GraphicsPipelineWrapper pipelinePre(vki, vkd, physDev, device, context.getDeviceExtensions(),
+                                        params.groupParams->pipelineConstructionType);
+    GraphicsPipelineWrapper pipelinePost(vki, vkd, physDev, device, context.getDeviceExtensions(),
+                                         params.groupParams->pipelineConstructionType);
+    buildPipeline(pipelinePre, fragPreShader, VK_COMPARE_OP_ALWAYS);
+    buildPipeline(pipelinePost, fragPostShader, VK_COMPARE_OP_EQUAL);
+
+    const CommandPoolWithBuffer cmd(vkd, device, context.getUniversalQueueFamilyIndex());
+    beginCommandBuffer(vkd, *cmd.cmdBuffer);
+
+    const VkClearValue clearValues[]        = {makeClearValueColor(Vec4(0.0f, 0.0f, 0.0f, 1.0f)),
+                                               makeClearValueColor(Vec4(0.0f, 0.0f, 0.0f, 1.0f)),
+                                               makeClearValueDepthStencil(1.0f, 0u)};
+    const VkRenderPassBeginInfo rpBeginInfo = {
+        VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO, nullptr,     *renderPass, *fb, makeRect2D(size, size),
+        DE_LENGTH_OF_ARRAY(clearValues),          clearValues,
+    };
+    const bool useRenderPass2 = (params.groupParams->renderingType == RENDERING_TYPE_RENDERPASS2);
+    if (useRenderPass2)
+    {
+        const SubpassBeginInfo2 subpassBeginInfo(nullptr, VK_SUBPASS_CONTENTS_INLINE);
+        RenderpassSubpass2::cmdBeginRenderPass(vkd, *cmd.cmdBuffer, &rpBeginInfo, &subpassBeginInfo);
+    }
+    else
+    {
+        vkd.cmdBeginRenderPass(*cmd.cmdBuffer, &rpBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
+    }
+
+    pipelinePre.bind(*cmd.cmdBuffer);
+    vkd.cmdDraw(*cmd.cmdBuffer, 3u, 1u, 0u, 0u);
+
+    const VkMemoryBarrier selfDepBarrier = makeMemoryBarrier(srcAccessMask, dstAccessMask);
+    vkd.cmdPipelineBarrier(*cmd.cmdBuffer, srcStageMask, dstStageMask, VK_DEPENDENCY_BY_REGION_BIT, 1u, &selfDepBarrier,
+                           0u, nullptr, 0u, nullptr);
+
+    pipelinePost.bind(*cmd.cmdBuffer);
+    vkd.cmdBindDescriptorSets(*cmd.cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *pipelineLayout, 0u, 1u, &*descSet, 0u,
+                              nullptr);
+    // firstInstance = 1 selects z = 0.5 in the vertex shader so VK_COMPARE_OP_LESS_OR_EQUAL passes against 0.75.
+    vkd.cmdDraw(*cmd.cmdBuffer, 3u, 1u, 0u, 1u);
+
+    if (useRenderPass2)
+    {
+        const SubpassEndInfo2 subpassEndInfo(nullptr);
+        RenderpassSubpass2::cmdEndRenderPass(vkd, *cmd.cmdBuffer, &subpassEndInfo);
+    }
+    else
+    {
+        vkd.cmdEndRenderPass(*cmd.cmdBuffer);
+    }
+
+    copyImageToBuffer(vkd, *cmd.cmdBuffer, resolveColorImage.getImage(), resolveColorImage.getBuffer(),
+                      tcu::IVec2(size, size));
+
+    endCommandBuffer(vkd, *cmd.cmdBuffer);
+    submitCommandsAndWait(vkd, device, context.getUniversalQueue(), *cmd.cmdBuffer);
+    invalidateAlloc(vkd, device, resolveColorImage.getBufferAllocation());
+
+    const ConstPixelBufferAccess resultAccess(mapVkFormat(colorFormat), size, size, 1,
+                                              resolveColorImage.getBufferAllocation().getHostPtr());
+    if (!tcu::floatThresholdCompare(context.getTestContext().getLog(), "Rendered result", "",
+                                    Vec4(0.0f, 1.0f, 0.0f, 1.0f), resultAccess, Vec4(0.02f), tcu::COMPARE_LOG_ON_ERROR))
+        return tcu::TestStatus::fail("Image compare failed");
+
+    return tcu::TestStatus::pass("Pass");
+}
+
 void initTests(tcu::TestCaseGroup *group, const renderpass::SharedGroupParams groupParams)
 {
     using SubpassSupport                        = FunctionSupport1<SubpassTestConfig>::Args;
@@ -5160,6 +5435,17 @@ void initTests(tcu::TestCaseGroup *group, const renderpass::SharedGroupParams gr
                                                           testConfig)));
 
             selfDependencyGroup->addChild(renderSizeGroup.release());
+        }
+
+        {
+            de::MovePtr<tcu::TestCaseGroup> msaaRenderSizeGroup(new tcu::TestCaseGroup(testCtx, "render_size_16_16"));
+            addFunctionCaseWithPrograms(msaaRenderSizeGroup.get(), "msaa_attachment",
+                                        checkMsaaSubpassSelfDependencySupport, initMsaaSubpassSelfDependencyPrograms,
+                                        testMsaaSubpassSelfDependency, MsaaSelfDepParams{groupParams, false});
+            addFunctionCaseWithPrograms(msaaRenderSizeGroup.get(), "lazy_transient_msaa_attachment",
+                                        checkMsaaSubpassSelfDependencySupport, initMsaaSubpassSelfDependencyPrograms,
+                                        testMsaaSubpassSelfDependency, MsaaSelfDepParams{groupParams, true});
+            selfDependencyGroup->addChild(msaaRenderSizeGroup.release());
         }
 
         group->addChild(selfDependencyGroup.release());
