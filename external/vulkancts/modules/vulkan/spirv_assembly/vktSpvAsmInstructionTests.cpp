@@ -99,6 +99,7 @@
 #include "vktSpvAsmLdexpTests.hpp"
 #include "vktSpvAsmMaint9VectorizationTests.hpp"
 #include "vktSpvAsmOpUndefTests.hpp"
+#include "vktSpvAsmRelaxedPrecisionTests.hpp"
 
 #include <cmath>
 #include <limits>
@@ -22056,6 +22057,7 @@ static void createComputeChildren(tcu::TestCaseGroup *computeTests)
         computeTests->addChild(maintenance8ComputeTests.release());
     }
     computeTests->addChild(createLdexpGroup(testCtx));
+    computeTests->addChild(createRelaxedPrecisionGroup(testCtx));
 #endif // CTS_USES_VULKANSC
 }
 

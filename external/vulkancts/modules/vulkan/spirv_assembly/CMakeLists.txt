@@ -108,6 +108,8 @@ set(DEQP_VK_SPIRV_ASSEMBLY_SRCS
 	vktSpvAsmLdexpTests.hpp
 	vktSpvAsmOpSelectDifferentStridesTests.cpp
 	vktSpvAsmOpSelectDifferentStridesTests.hpp
+	vktSpvAsmRelaxedPrecisionTests.cpp
+	vktSpvAsmRelaxedPrecisionTests.hpp
 	)
 
 set(DEQP_VK_SPIRV_ASSEMBLY_LIBS
