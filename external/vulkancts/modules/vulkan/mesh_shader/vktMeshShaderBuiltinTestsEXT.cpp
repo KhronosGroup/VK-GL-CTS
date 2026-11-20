@@ -704,6 +704,53 @@ void PixelsInstance::verifyResults(const tcu::ConstPixelBufferAccess &result)
     }
 }
 
+class AllowedColorsInstance : public MeshShaderBuiltinInstance
+{
+public:
+    AllowedColorsInstance(Context &context, const IterationParams &params, const ColorVec &allowedColors)
+        : MeshShaderBuiltinInstance(context, params)
+        , m_allowedColors(allowedColors)
+    {
+    }
+    virtual ~AllowedColorsInstance()
+    {
+    }
+
+    void verifyResults(const tcu::ConstPixelBufferAccess &result) override;
+
+protected:
+    const ColorVec m_allowedColors;
+};
+
+void AllowedColorsInstance::verifyResults(const tcu::ConstPixelBufferAccess &result)
+{
+    auto &log         = m_context.getTestContext().getLog();
+    bool fail         = false;
+    const auto width  = result.getWidth();
+    const auto height = result.getHeight();
+
+    for (int y = 0; y < height; ++y)
+    {
+        for (int x = 0; x < width; ++x)
+        {
+            const auto resultColor = result.getPixel(x, y);
+            if (std::find(begin(m_allowedColors), end(m_allowedColors), resultColor) == end(m_allowedColors))
+            {
+                std::ostringstream msg;
+                msg << "Pixel (" << x << ", " << y << ") failed: unexpected color " << resultColor;
+                log << tcu::TestLog::Message << msg.str() << tcu::TestLog::EndMessage;
+                fail = true;
+            }
+        }
+    }
+
+    if (fail)
+    {
+        log << tcu::TestLog::Image("Result", "", result);
+        TCU_FAIL("Check log for details");
+    }
+}
+
 // Primitive ID case.
 class PrimitiveIdCase : public MeshShaderBuiltinCase
 {
@@ -2472,8 +2519,9 @@ TestInstance *PrimitiveShadingRateCase::createInstance(Context &context) const
 class CullPrimitivesCase : public MeshShaderBuiltinCase
 {
 public:
-    CullPrimitivesCase(tcu::TestContext &testCtx, const std::string &name)
+    CullPrimitivesCase(tcu::TestContext &testCtx, const std::string &name, bool perInvocation)
         : MeshShaderBuiltinCase(testCtx, name, false /*taskNeeded*/)
+        , m_perInvocation(perInvocation)
     {
     }
     virtual ~CullPrimitivesCase(void)
@@ -2482,11 +2530,15 @@ public:
 
     void initPrograms(vk::SourceCollections &programCollection) const override;
     TestInstance *createInstance(Context &context) const override;
+
+private:
+    const bool m_perInvocation;
 };
 
 void CullPrimitivesCase::initPrograms(vk::SourceCollections &programCollection) const
 {
     const auto buildOptions = getMinMeshEXTBuildOptions(programCollection.usedVulkanVersion);
+    const auto localSize    = (m_perInvocation ? 4u : 1u);
 
     // Mesh shader.
     {
@@ -2494,7 +2546,7 @@ void CullPrimitivesCase::initPrograms(vk::SourceCollections &programCollection) 
         mesh << "#version 460\n"
              << "#extension GL_EXT_mesh_shader : enable\n"
              << "\n"
-             << "layout (local_size_x=1) in;\n"
+             << "layout (local_size_x=" << localSize << ") in;\n"
              << "layout (triangles) out;\n"
              << "layout (max_vertices=6, max_primitives=4) out;\n"
              << "\n"
@@ -2513,25 +2565,54 @@ void CullPrimitivesCase::initPrograms(vk::SourceCollections &programCollection) 
              << "    const vec4 topRight = vec4( 1.0, -1.0, 0.0, 1.0);\n"
              << "    const vec4 midRight = vec4( 1.0,  0.0, 0.0, 1.0);\n"
              << "    const vec4 botRight = vec4( 1.0,  1.0, 0.0, 1.0);\n"
-             << "\n"
-             << "    gl_MeshVerticesEXT[0].gl_Position = topLeft;\n"
-             << "    gl_MeshVerticesEXT[1].gl_Position = midLeft;\n"
-             << "    gl_MeshVerticesEXT[2].gl_Position = botLeft;\n"
-             << "\n"
-             << "    gl_MeshVerticesEXT[3].gl_Position = topRight;\n"
-             << "    gl_MeshVerticesEXT[4].gl_Position = midRight;\n"
-             << "    gl_MeshVerticesEXT[5].gl_Position = botRight;\n"
-             << "\n"
-             << "    gl_PrimitiveTriangleIndicesEXT[0] = uvec3(0u, 1u, 3u);\n"
-             << "    gl_PrimitiveTriangleIndicesEXT[1] = uvec3(1u, 4u, 3u);\n"
-             << "    gl_PrimitiveTriangleIndicesEXT[2] = uvec3(1u, 2u, 4u);\n"
-             << "    gl_PrimitiveTriangleIndicesEXT[3] = uvec3(2u, 5u, 4u);\n"
-             << "\n"
-             << "    gl_MeshPrimitivesEXT[0].gl_CullPrimitiveEXT = false;\n"
-             << "    gl_MeshPrimitivesEXT[1].gl_CullPrimitiveEXT = false;\n"
-             << "    gl_MeshPrimitivesEXT[2].gl_CullPrimitiveEXT = true;\n"
-             << "    gl_MeshPrimitivesEXT[3].gl_CullPrimitiveEXT = true;\n"
-             << "}\n";
+             << "\n";
+
+        if (m_perInvocation)
+        {
+            mesh << "    const uint i = gl_LocalInvocationIndex;\n"
+                 << "\n"
+                 << "    if (i == 0u) {\n"
+                 << "        gl_MeshVerticesEXT[0].gl_Position = topLeft;\n"
+                 << "        gl_MeshVerticesEXT[1].gl_Position = midLeft;\n"
+                 << "        gl_MeshVerticesEXT[2].gl_Position = botLeft;\n"
+                 << "\n"
+                 << "        gl_MeshVerticesEXT[3].gl_Position = topRight;\n"
+                 << "        gl_MeshVerticesEXT[4].gl_Position = midRight;\n"
+                 << "        gl_MeshVerticesEXT[5].gl_Position = botRight;\n"
+                 << "    }\n"
+                 << "\n"
+                 << "    const uvec3 indices[4] = uvec3[](\n"
+                 << "        uvec3(0u, 1u, 3u),\n"
+                 << "        uvec3(1u, 4u, 3u),\n"
+                 << "        uvec3(1u, 2u, 4u),\n"
+                 << "        uvec3(2u, 5u, 4u)\n"
+                 << "    );\n"
+                 << "\n"
+                 << "    gl_PrimitiveTriangleIndicesEXT[i] = indices[i];\n"
+                 << "    gl_MeshPrimitivesEXT[i].gl_CullPrimitiveEXT = (i >= 2u);\n";
+        }
+        else
+        {
+            mesh << "    gl_MeshVerticesEXT[0].gl_Position = topLeft;\n"
+                 << "    gl_MeshVerticesEXT[1].gl_Position = midLeft;\n"
+                 << "    gl_MeshVerticesEXT[2].gl_Position = botLeft;\n"
+                 << "\n"
+                 << "    gl_MeshVerticesEXT[3].gl_Position = topRight;\n"
+                 << "    gl_MeshVerticesEXT[4].gl_Position = midRight;\n"
+                 << "    gl_MeshVerticesEXT[5].gl_Position = botRight;\n"
+                 << "\n"
+                 << "    gl_PrimitiveTriangleIndicesEXT[0] = uvec3(0u, 1u, 3u);\n"
+                 << "    gl_PrimitiveTriangleIndicesEXT[1] = uvec3(1u, 4u, 3u);\n"
+                 << "    gl_PrimitiveTriangleIndicesEXT[2] = uvec3(1u, 2u, 4u);\n"
+                 << "    gl_PrimitiveTriangleIndicesEXT[3] = uvec3(2u, 5u, 4u);\n"
+                 << "\n"
+                 << "    gl_MeshPrimitivesEXT[0].gl_CullPrimitiveEXT = false;\n"
+                 << "    gl_MeshPrimitivesEXT[1].gl_CullPrimitiveEXT = false;\n"
+                 << "    gl_MeshPrimitivesEXT[2].gl_CullPrimitiveEXT = true;\n"
+                 << "    gl_MeshPrimitivesEXT[3].gl_CullPrimitiveEXT = true;\n";
+        }
+
+        mesh << "}\n";
         programCollection.glslSources.add("mesh") << glu::MeshSource(mesh.str()) << buildOptions;
     }
 
@@ -2555,6 +2636,60 @@ TestInstance *CullPrimitivesCase::createInstance(Context &context) const
         m_pipelineConstructionType // PipelineConstructionType pipelineConstructionType
     };
     return new QuadrantsInstance(context, iterationParams, blue, blue, black, black);
+}
+
+class TriangleIndicesNoWriteCase : public MeshShaderBuiltinCase
+{
+public:
+    TriangleIndicesNoWriteCase(tcu::TestContext &testCtx, const std::string &name)
+        : MeshShaderBuiltinCase(testCtx, name, false)
+    {
+    }
+    virtual ~TriangleIndicesNoWriteCase()
+    {
+    }
+
+    void initPrograms(vk::SourceCollections &programCollection) const override;
+    TestInstance *createInstance(Context &context) const override;
+};
+
+void TriangleIndicesNoWriteCase::initPrograms(vk::SourceCollections &programCollection) const
+{
+    const auto buildOptions = getMinMeshEXTBuildOptions(programCollection.usedVulkanVersion);
+
+    std::ostringstream mesh;
+    mesh << "#version 460\n"
+         << "#extension GL_EXT_mesh_shader : enable\n"
+         << "\n"
+         << "layout (local_size_x=1) in;\n"
+         << "layout (triangles) out;\n"
+         << "layout (max_vertices=3, max_primitives=1) out;\n"
+         << "\n"
+         << "void main () {\n"
+         << "    SetMeshOutputsEXT(3u, 1u);\n"
+         << "    gl_MeshVerticesEXT[0].gl_Position = vec4(-1.0, -1.0, 0.0, 1.0);\n"
+         << "    gl_MeshVerticesEXT[1].gl_Position = vec4( 1.0, -1.0, 0.0, 1.0);\n"
+         << "    gl_MeshVerticesEXT[2].gl_Position = vec4( 0.0,  1.0, 0.0, 1.0);\n"
+         << "}\n";
+    programCollection.glslSources.add("mesh") << glu::MeshSource(mesh.str()) << buildOptions;
+    programCollection.glslSources.add("frag") << glu::FragmentSource(getBasicFragShader());
+}
+
+TestInstance *TriangleIndicesNoWriteCase::createInstance(Context &context) const
+{
+    const ColorVec allowedColors{getClearColor(), tcu::Vec4(0.0f, 0.0f, 1.0f, 1.0f)};
+
+    const IterationParams iterationParams = {
+        getDefaultExtent(),         // VkExtent2D colorExtent;
+        1u,                         // uint32_t numLayers;
+        false,                      // bool multiview;
+        false,                      // bool indirect;
+        tcu::Nothing,               // tcu::Maybe<FragmentSize> fragmentSize;
+        getDefaultDrawCommands(2u), // DrawCommandVec drawArgs;
+        {},                         // ViewportVec viewports;
+        m_pipelineConstructionType  // PipelineConstructionType pipelineConstructionType
+    };
+    return new AllowedColorsInstance(context, iterationParams, allowedColors);
 }
 
 } // namespace
@@ -2604,7 +2739,10 @@ tcu::TestCaseGroup *createMeshShaderBuiltinTestsEXT(tcu::TestContext &testContex
             mainGroup->addChild(new DrawIndexCase(testCtx, "draw_index_in_mesh", false /*taskNeeded*/));
             mainGroup->addChild(new DrawIndexCase(testCtx, "draw_index_in_task", true /*taskNeeded*/));
             mainGroup->addChild(new ViewIndexCase(testCtx, "view_index"));
-            mainGroup->addChild(new CullPrimitivesCase(testCtx, "cull_primitives"));
+            mainGroup->addChild(new CullPrimitivesCase(testCtx, "cull_primitives", false /*perInvocation*/));
+            mainGroup->addChild(
+                new CullPrimitivesCase(testCtx, "cull_primitives_per_invocation", true /*perInvocation*/));
+            mainGroup->addChild(new TriangleIndicesNoWriteCase(testCtx, "triangle_indices_no_write"));
 
             // Primitive shading rate tests.
             {

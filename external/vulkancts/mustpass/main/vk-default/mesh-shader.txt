@@ -560,6 +560,7 @@ dEQP-VK.mesh_shader.ext.builtin.clip_distance_mix
 dEQP-VK.mesh_shader.ext.builtin.cull_distance
 dEQP-VK.mesh_shader.ext.builtin.cull_distance_mix
 dEQP-VK.mesh_shader.ext.builtin.cull_primitives
+dEQP-VK.mesh_shader.ext.builtin.cull_primitives_per_invocation
 dEQP-VK.mesh_shader.ext.builtin.draw_index_in_mesh
 dEQP-VK.mesh_shader.ext.builtin.draw_index_in_task
 dEQP-VK.mesh_shader.ext.builtin.global_invocation_id_in_mesh
@@ -586,6 +587,7 @@ dEQP-VK.mesh_shader.ext.builtin.primitive_shading_rate_2x1_2x2
 dEQP-VK.mesh_shader.ext.builtin.primitive_shading_rate_2x2_1x1
 dEQP-VK.mesh_shader.ext.builtin.primitive_shading_rate_2x2_2x1
 dEQP-VK.mesh_shader.ext.builtin.primitive_shading_rate_2x2_2x2
+dEQP-VK.mesh_shader.ext.builtin.triangle_indices_no_write
 dEQP-VK.mesh_shader.ext.builtin.view_index
 dEQP-VK.mesh_shader.ext.builtin.viewport_index
 dEQP-VK.mesh_shader.ext.builtin.viewport_index_no_write
