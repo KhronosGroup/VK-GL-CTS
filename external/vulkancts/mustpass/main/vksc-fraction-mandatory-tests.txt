@@ -13,6 +13,7 @@ dEQP-VKSC.info.device_memory_properties
 dEQP-VKSC.info.device_no_khx_extensions
 dEQP-VKSC.info.device_properties
 dEQP-VKSC.info.device_queue_family_properties
+dEQP-VKSC.info.device_queue_family_properties_zero_count
 dEQP-VKSC.info.instance_extension_dependencies
 dEQP-VKSC.info.instance_extension_device_functions
 dEQP-VKSC.info.instance_extensions

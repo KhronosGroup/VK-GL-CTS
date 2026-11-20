@@ -3336,6 +3336,25 @@ tcu::TestStatus deviceQueueFamilyProperties(Context &context)
     return tcu::TestStatus::pass("Querying queue properties succeeded");
 }
 
+tcu::TestStatus deviceQueueFamilyPropertiesZeroCount(Context &context)
+{
+    const InstanceInterface &vki          = context.getInstanceInterface();
+    const VkPhysicalDevice physicalDevice = context.getPhysicalDevice();
+    const uint32_t arraySize              = 4u;
+
+    std::vector<VkQueueFamilyProperties> properties(arraySize);
+    memset(properties.data(), 0xFF, sizeof(VkQueueFamilyProperties) * arraySize);
+
+    uint32_t count = 0u;
+    vki.getPhysicalDeviceQueueFamilyProperties(physicalDevice, &count, properties.data());
+    if (count != 0u)
+        return tcu::TestStatus::fail("Count was modified");
+    if (!ValidateQueryBits::checkBits(properties.begin(), properties.end(), 0xFF))
+        return tcu::TestStatus::fail("Data was modified when count was 0");
+
+    return tcu::TestStatus::pass("Pass");
+}
+
 tcu::TestStatus deviceMemoryProperties(Context &context)
 {
     TestLog &log = context.getTestContext().getLog();
@@ -9465,6 +9484,7 @@ void createFeatureInfoDeviceTests(tcu::TestCaseGroup *testGroup)
     addFunctionCase(testGroup, "device_features", deviceFeatures);
     addFunctionCase(testGroup, "device_properties", deviceProperties);
     addFunctionCase(testGroup, "device_queue_family_properties", deviceQueueFamilyProperties);
+    addFunctionCase(testGroup, "device_queue_family_properties_zero_count", deviceQueueFamilyPropertiesZeroCount);
     addFunctionCase(testGroup, "device_memory_properties", deviceMemoryProperties);
     addFunctionCase(testGroup, "device_layers", enumerateDeviceLayers);
     addFunctionCase(testGroup, "device_extensions", enumerateDeviceExtensions);
