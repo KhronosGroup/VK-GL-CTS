@@ -6852,6 +6852,724 @@ tcu::TestStatus testResolveAsInput(Context &context, const TestParams params)
     return verify(context, params, wd);
 }
 
+class SuspendResumeTestInstance : public vkt::TestInstance
+{
+public:
+    SuspendResumeTestInstance(Context &context, const PipelineConstructionType pipelineConstructionType)
+        : vkt::TestInstance(context)
+        , m_pipelineConstructionType(pipelineConstructionType)
+    {
+    }
+
+    tcu::TestStatus iterate() override;
+
+private:
+    struct PushConstants
+    {
+        Vec4 color;
+        uint32_t sampleMask;
+    };
+
+    const PipelineConstructionType m_pipelineConstructionType;
+};
+
+tcu::TestStatus SuspendResumeTestInstance::iterate()
+{
+    const InstanceInterface &vki          = m_context.getInstanceInterface();
+    const DeviceInterface &vk             = m_context.getDeviceInterface();
+    const VkPhysicalDevice physicalDevice = m_context.getPhysicalDevice();
+    const VkDevice device                 = m_context.getDevice();
+    const VkQueue queue                   = m_context.getUniversalQueue();
+    const uint32_t queueFamilyIndex       = m_context.getUniversalQueueFamilyIndex();
+    Allocator &allocator                  = m_context.getDefaultAllocator();
+    tcu::TestLog &log                     = m_context.getTestContext().getLog();
+
+    const VkFormat format = VK_FORMAT_R8G8B8A8_UNORM;
+    const tcu::IVec3 extent(32, 32, 1);
+    const VkExtent3D extentVk              = makeExtent3D(extent);
+    const tcu::TextureFormat tcuFormat     = mapVkFormat(format);
+    const VkImageSubresourceRange colorSRR = makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u);
+
+    VkImageCreateInfo imageCreateInfo = initVulkanStructure();
+    imageCreateInfo.flags             = VK_IMAGE_CREATE_MULTISAMPLED_RENDER_TO_SINGLE_SAMPLED_BIT_EXT;
+    imageCreateInfo.imageType         = VK_IMAGE_TYPE_2D;
+    imageCreateInfo.format            = format;
+    imageCreateInfo.extent            = extentVk;
+    imageCreateInfo.mipLevels         = 1u;
+    imageCreateInfo.arrayLayers       = 1u;
+    imageCreateInfo.samples           = VK_SAMPLE_COUNT_1_BIT;
+    imageCreateInfo.tiling            = VK_IMAGE_TILING_OPTIMAL;
+    imageCreateInfo.usage             = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+
+    ImageWithMemory image(vk, device, allocator, imageCreateInfo, MemoryRequirement::Any);
+    const auto imageView = makeImageView(vk, device, *image, VK_IMAGE_VIEW_TYPE_2D, format, colorSRR);
+
+    const VkDeviceSize outputBufferSize = extentVk.width * extentVk.height * tcu::getPixelSize(tcuFormat);
+    BufferWithMemory outputBuffer(vk, device, allocator,
+                                  makeBufferCreateInfo(outputBufferSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT),
+                                  MemoryRequirement::HostVisible);
+
+    const VkPushConstantRange pushConstantRange = {VK_SHADER_STAGE_FRAGMENT_BIT, 0u, sizeof(PushConstants)};
+    const PipelineLayoutWrapper pipelineLayout(m_pipelineConstructionType, vk, device, VK_NULL_HANDLE,
+                                               &pushConstantRange);
+    const ShaderWrapper vertShader(vk, device, m_context.getBinaryCollection().get("vert"));
+    const ShaderWrapper fragShader(vk, device, m_context.getBinaryCollection().get("frag"));
+
+    const VkPipelineVertexInputStateCreateInfo vertexInputState = initVulkanStructure();
+
+    const std::vector<VkViewport> viewports{makeViewport(extent)};
+    const std::vector<VkRect2D> scissors{makeRect2D(extent)};
+
+    VkPipelineMultisampleStateCreateInfo multisampleState = initVulkanStructure();
+    multisampleState.rasterizationSamples                 = VK_SAMPLE_COUNT_4_BIT;
+
+    VkPipelineRenderingCreateInfo renderingCreateInfo = initVulkanStructure();
+    renderingCreateInfo.colorAttachmentCount          = 1u;
+    renderingCreateInfo.pColorAttachmentFormats       = &format;
+
+    GraphicsPipelineWrapper graphicsPipeline(vki, vk, physicalDevice, device, m_context.getDeviceExtensions(),
+                                             m_pipelineConstructionType);
+    graphicsPipeline.setDefaultTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP)
+        .setDefaultRasterizationState()
+        .setDefaultDepthStencilState()
+        .setDefaultColorBlendState()
+        .setupVertexInputState(&vertexInputState)
+        .setupPreRasterizationShaderState(viewports, scissors, pipelineLayout, VK_NULL_HANDLE, 0u, vertShader, nullptr,
+                                          ShaderWrapper(), ShaderWrapper(), ShaderWrapper(), nullptr, nullptr,
+                                          &renderingCreateInfo)
+        .setupFragmentShaderState(pipelineLayout, VK_NULL_HANDLE, 0u, fragShader, nullptr, &multisampleState)
+        .setupFragmentOutputState(VK_NULL_HANDLE, 0u, nullptr, &multisampleState)
+        .setMonolithicPipelineLayout(pipelineLayout)
+        .buildPipeline();
+
+    VkMultisampledRenderToSingleSampledInfoEXT multisampledRenderToSingleSampledInfo = initVulkanStructure();
+    multisampledRenderToSingleSampledInfo.multisampledRenderToSingleSampledEnable    = VK_TRUE;
+    multisampledRenderToSingleSampledInfo.rasterizationSamples                       = VK_SAMPLE_COUNT_4_BIT;
+
+    VkRenderingAttachmentInfo colorAttachment = initVulkanStructure();
+    colorAttachment.imageView                 = *imageView;
+    colorAttachment.imageLayout               = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    colorAttachment.resolveMode               = VK_RESOLVE_MODE_AVERAGE_BIT;
+    colorAttachment.loadOp                    = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    colorAttachment.storeOp                   = VK_ATTACHMENT_STORE_OP_STORE;
+    colorAttachment.clearValue                = makeClearValueColorF32(0.0f, 0.0f, 0.0f, 0.0f);
+
+    VkRenderingInfo renderingInfo      = initVulkanStructure(&multisampledRenderToSingleSampledInfo);
+    renderingInfo.flags                = VK_RENDERING_SUSPENDING_BIT;
+    renderingInfo.renderArea           = makeRect2D(extent);
+    renderingInfo.layerCount           = 1u;
+    renderingInfo.colorAttachmentCount = 1u;
+    renderingInfo.pColorAttachments    = &colorAttachment;
+
+    const PushConstants suspendingPushConstants = {Vec4(1.0f, 0.0f, 0.0f, 1.0f), 0x3u};
+    const PushConstants resumingPushConstants   = {Vec4(0.0f, 0.0f, 1.0f, 1.0f), 0xCu};
+
+    const VkImageMemoryBarrier imageBarrier =
+        makeImageMemoryBarrier(0u, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
+                               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, *image, colorSRR);
+
+    const auto cmdPool             = makeCommandPool(vk, device, queueFamilyIndex);
+    const auto suspendingCmdBuffer = allocateCommandBuffer(vk, device, *cmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+    const auto resumingCmdBuffer   = allocateCommandBuffer(vk, device, *cmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+
+    beginCommandBuffer(vk, *suspendingCmdBuffer);
+    cmdPipelineImageMemoryBarrier(vk, *suspendingCmdBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                                  VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, &imageBarrier);
+    vk.cmdBeginRendering(*suspendingCmdBuffer, &renderingInfo);
+    graphicsPipeline.bind(*suspendingCmdBuffer);
+    vk.cmdPushConstants(*suspendingCmdBuffer, *pipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0u, sizeof(PushConstants),
+                        &suspendingPushConstants);
+    vk.cmdDraw(*suspendingCmdBuffer, 4u, 1u, 0u, 0u);
+    vk.cmdEndRendering(*suspendingCmdBuffer);
+    endCommandBuffer(vk, *suspendingCmdBuffer);
+
+    renderingInfo.flags = VK_RENDERING_RESUMING_BIT;
+
+    beginCommandBuffer(vk, *resumingCmdBuffer);
+    vk.cmdBeginRendering(*resumingCmdBuffer, &renderingInfo);
+    graphicsPipeline.bind(*resumingCmdBuffer);
+    vk.cmdPushConstants(*resumingCmdBuffer, *pipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0u, sizeof(PushConstants),
+                        &resumingPushConstants);
+    vk.cmdDraw(*resumingCmdBuffer, 4u, 1u, 4u, 0u);
+    vk.cmdEndRendering(*resumingCmdBuffer);
+    copyImageToBuffer(vk, *resumingCmdBuffer, *image, *outputBuffer, extent.swizzle(0, 1));
+    endCommandBuffer(vk, *resumingCmdBuffer);
+
+    const VkCommandBuffer cmdBuffers[] = {*suspendingCmdBuffer, *resumingCmdBuffer};
+
+    VkSubmitInfo submitInfo       = initVulkanStructure();
+    submitInfo.commandBufferCount = 2u;
+    submitInfo.pCommandBuffers    = cmdBuffers;
+
+    const auto fence = createFence(vk, device);
+    VK_CHECK(vk.queueSubmit(queue, 1u, &submitInfo, *fence));
+    waitForFence(vk, device, *fence);
+
+    invalidateAlloc(vk, device, outputBuffer.getAllocation());
+    const tcu::ConstPixelBufferAccess result(tcuFormat, extent, outputBuffer.getAllocation().getHostPtr());
+
+    tcu::TextureLevel referenceLevel(tcuFormat, extent.x(), extent.y(), extent.z());
+    const tcu::PixelBufferAccess reference = referenceLevel.getAccess();
+    tcu::clear(tcu::getSubregion(reference, 0, 0, extent.x(), extent.y() / 2), Vec4(0.5f, 0.0f, 0.5f, 1.0f));
+    tcu::clear(tcu::getSubregion(reference, 0, extent.y() / 2, extent.x(), extent.y() / 2),
+               Vec4(0.5f, 0.0f, 0.0f, 0.5f));
+
+    const Vec4 threshold(0.02f);
+    if (!tcu::floatThresholdCompare(log, "Result", "", reference, result, threshold, tcu::COMPARE_LOG_ON_ERROR))
+        return tcu::TestStatus::fail("Fail");
+
+    return tcu::TestStatus::pass("Pass");
+}
+
+class SuspendResumeTestCase : public vkt::TestCase
+{
+public:
+    SuspendResumeTestCase(tcu::TestContext &testCtx, const std::string &name,
+                          const PipelineConstructionType pipelineConstructionType)
+        : vkt::TestCase(testCtx, name)
+        , m_pipelineConstructionType(pipelineConstructionType)
+    {
+    }
+
+    void checkSupport(Context &context) const override;
+    void initPrograms(SourceCollections &programCollection) const override;
+    TestInstance *createInstance(Context &context) const override
+    {
+        return new SuspendResumeTestInstance(context, m_pipelineConstructionType);
+    }
+
+private:
+    const PipelineConstructionType m_pipelineConstructionType;
+};
+
+void SuspendResumeTestCase::checkSupport(Context &context) const
+{
+    checkPipelineConstructionRequirements(context.getInstanceInterface(), context.getPhysicalDevice(),
+                                          m_pipelineConstructionType);
+    context.requireDeviceFunctionality("VK_KHR_dynamic_rendering");
+    context.requireDeviceFunctionality("VK_EXT_multisampled_render_to_single_sampled");
+    context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SAMPLE_RATE_SHADING);
+
+    if (!context.getMultisampledRenderToSingleSampledFeaturesEXT().multisampledRenderToSingleSampled)
+        TCU_THROW(NotSupportedError, "multisampledRenderToSingleSampled not supported");
+
+    VkImageFormatProperties imageProperties;
+    checkImageRequirements(context, VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT,
+                           VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_SAMPLE_COUNT_1_BIT,
+                           1u, imageProperties);
+    if ((imageProperties.sampleCounts & VK_SAMPLE_COUNT_4_BIT) == 0u)
+        TCU_THROW(NotSupportedError, "Format does not support required sample count");
+}
+
+void SuspendResumeTestCase::initPrograms(SourceCollections &programCollection) const
+{
+    std::string vertexShader = R"(#version 450
+void main() {
+    vec2 pos = vec2(float(gl_VertexIndex & 1), float((gl_VertexIndex >> 1) & 1));
+    if (gl_VertexIndex >= 4)
+        pos.y *= 0.5f;
+    gl_Position = vec4(pos * 2.0f - 1.0f, 0.0f, 1.0f);
+}
+)";
+
+    std::string fragmentShader = R"(#version 450
+layout(location = 0) out vec4 outColor;
+layout(push_constant) uniform PushConstants {
+    vec4 color;
+    uint sampleMask;
+} pc;
+void main() {
+    if ((pc.sampleMask & (1u << gl_SampleID)) == 0u)
+        discard;
+    outColor = pc.color;
+}
+)";
+
+    programCollection.glslSources.add("vert") << glu::VertexSource(vertexShader);
+    programCollection.glslSources.add("frag") << glu::FragmentSource(fragmentShader);
+}
+
+class DepthDontCareResolveNoneTestInstance : public vkt::TestInstance
+{
+public:
+    DepthDontCareResolveNoneTestInstance(Context &context, const PipelineConstructionType pipelineConstructionType)
+        : vkt::TestInstance(context)
+        , m_pipelineConstructionType(pipelineConstructionType)
+    {
+    }
+
+    tcu::TestStatus iterate() override;
+
+private:
+    struct PushConstants
+    {
+        Vec4 color;
+        Vec2 scale;
+        float depth;
+    };
+
+    const PipelineConstructionType m_pipelineConstructionType;
+};
+
+tcu::TestStatus DepthDontCareResolveNoneTestInstance::iterate()
+{
+    const InstanceInterface &vki          = m_context.getInstanceInterface();
+    const DeviceInterface &vk             = m_context.getDeviceInterface();
+    const VkPhysicalDevice physicalDevice = m_context.getPhysicalDevice();
+    const VkDevice device                 = m_context.getDevice();
+    const VkQueue queue                   = m_context.getUniversalQueue();
+    const uint32_t queueFamilyIndex       = m_context.getUniversalQueueFamilyIndex();
+    Allocator &allocator                  = m_context.getDefaultAllocator();
+    tcu::TestLog &log                     = m_context.getTestContext().getLog();
+
+    const VkFormat colorFormat = VK_FORMAT_R8G8B8A8_UNORM;
+    const VkFormat depthFormat = VK_FORMAT_D16_UNORM;
+    const tcu::IVec3 extent(32, 32, 1);
+    const VkExtent3D extentVk              = makeExtent3D(extent);
+    const tcu::TextureFormat tcuFormat     = mapVkFormat(colorFormat);
+    const VkImageSubresourceRange colorSRR = makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u);
+    const VkImageSubresourceRange depthSRR = makeImageSubresourceRange(VK_IMAGE_ASPECT_DEPTH_BIT, 0u, 1u, 0u, 1u);
+
+    VkImageCreateInfo colorImageCreateInfo = initVulkanStructure();
+    colorImageCreateInfo.flags             = VK_IMAGE_CREATE_MULTISAMPLED_RENDER_TO_SINGLE_SAMPLED_BIT_EXT;
+    colorImageCreateInfo.imageType         = VK_IMAGE_TYPE_2D;
+    colorImageCreateInfo.format            = colorFormat;
+    colorImageCreateInfo.extent            = extentVk;
+    colorImageCreateInfo.mipLevels         = 1u;
+    colorImageCreateInfo.arrayLayers       = 1u;
+    colorImageCreateInfo.samples           = VK_SAMPLE_COUNT_1_BIT;
+    colorImageCreateInfo.tiling            = VK_IMAGE_TILING_OPTIMAL;
+    colorImageCreateInfo.usage             = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+
+    VkImageCreateInfo depthImageCreateInfo = colorImageCreateInfo;
+    depthImageCreateInfo.format            = depthFormat;
+    depthImageCreateInfo.usage             = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+
+    ImageWithMemory colorImage(vk, device, allocator, colorImageCreateInfo, MemoryRequirement::Any);
+    ImageWithMemory depthImage(vk, device, allocator, depthImageCreateInfo, MemoryRequirement::Any);
+    const auto colorImageView = makeImageView(vk, device, *colorImage, VK_IMAGE_VIEW_TYPE_2D, colorFormat, colorSRR);
+    const auto depthImageView = makeImageView(vk, device, *depthImage, VK_IMAGE_VIEW_TYPE_2D, depthFormat, depthSRR);
+
+    const VkDeviceSize outputBufferSize = extentVk.width * extentVk.height * tcu::getPixelSize(tcuFormat);
+    BufferWithMemory outputBuffer(vk, device, allocator,
+                                  makeBufferCreateInfo(outputBufferSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT),
+                                  MemoryRequirement::HostVisible);
+
+    const VkShaderStageFlags pushConstantStages = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+    const VkPushConstantRange pushConstantRange = {pushConstantStages, 0u, sizeof(PushConstants)};
+    const PipelineLayoutWrapper pipelineLayout(m_pipelineConstructionType, vk, device, VK_NULL_HANDLE,
+                                               &pushConstantRange);
+    const ShaderWrapper vertShader(vk, device, m_context.getBinaryCollection().get("vert"));
+    const ShaderWrapper fragShader(vk, device, m_context.getBinaryCollection().get("frag"));
+
+    const VkPipelineVertexInputStateCreateInfo vertexInputState = initVulkanStructure();
+
+    const std::vector<VkViewport> viewports{makeViewport(extent)};
+    const std::vector<VkRect2D> scissors{makeRect2D(extent)};
+
+    VkPipelineDepthStencilStateCreateInfo depthStencilState = initVulkanStructure();
+    depthStencilState.depthTestEnable                       = VK_TRUE;
+    depthStencilState.depthWriteEnable                      = VK_TRUE;
+    depthStencilState.depthCompareOp                        = VK_COMPARE_OP_GREATER;
+
+    VkPipelineMultisampleStateCreateInfo multisampleState = initVulkanStructure();
+    multisampleState.rasterizationSamples                 = VK_SAMPLE_COUNT_4_BIT;
+
+    VkPipelineRenderingCreateInfo renderingCreateInfo = initVulkanStructure();
+    renderingCreateInfo.colorAttachmentCount          = 1u;
+    renderingCreateInfo.pColorAttachmentFormats       = &colorFormat;
+    renderingCreateInfo.depthAttachmentFormat         = depthFormat;
+
+    GraphicsPipelineWrapper graphicsPipeline(vki, vk, physicalDevice, device, m_context.getDeviceExtensions(),
+                                             m_pipelineConstructionType);
+    graphicsPipeline.setDefaultTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP)
+        .setDefaultRasterizationState()
+        .setDefaultColorBlendState()
+        .setupVertexInputState(&vertexInputState)
+        .setupPreRasterizationShaderState(viewports, scissors, pipelineLayout, VK_NULL_HANDLE, 0u, vertShader, nullptr,
+                                          ShaderWrapper(), ShaderWrapper(), ShaderWrapper(), nullptr, nullptr,
+                                          &renderingCreateInfo)
+        .setupFragmentShaderState(pipelineLayout, VK_NULL_HANDLE, 0u, fragShader, &depthStencilState, &multisampleState)
+        .setupFragmentOutputState(VK_NULL_HANDLE, 0u, nullptr, &multisampleState)
+        .setMonolithicPipelineLayout(pipelineLayout)
+        .buildPipeline();
+
+    VkMultisampledRenderToSingleSampledInfoEXT multisampledRenderToSingleSampledInfo = initVulkanStructure();
+    multisampledRenderToSingleSampledInfo.multisampledRenderToSingleSampledEnable    = VK_TRUE;
+    multisampledRenderToSingleSampledInfo.rasterizationSamples                       = VK_SAMPLE_COUNT_4_BIT;
+
+    VkRenderingAttachmentInfo colorAttachment = initVulkanStructure();
+    colorAttachment.imageView                 = *colorImageView;
+    colorAttachment.imageLayout               = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    colorAttachment.resolveMode               = VK_RESOLVE_MODE_AVERAGE_BIT;
+    colorAttachment.loadOp                    = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    colorAttachment.storeOp                   = VK_ATTACHMENT_STORE_OP_STORE;
+    colorAttachment.clearValue                = makeClearValueColorF32(0.0f, 0.0f, 0.0f, 0.0f);
+
+    VkRenderingAttachmentInfo depthAttachment = initVulkanStructure();
+    depthAttachment.imageView                 = *depthImageView;
+    depthAttachment.imageLayout               = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+    depthAttachment.resolveMode               = VK_RESOLVE_MODE_NONE;
+    depthAttachment.loadOp                    = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    depthAttachment.storeOp                   = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    depthAttachment.clearValue                = makeClearValueDepthStencil(0.5f, 0u);
+
+    VkRenderingInfo renderingInfo      = initVulkanStructure(&multisampledRenderToSingleSampledInfo);
+    renderingInfo.renderArea           = makeRect2D(extent);
+    renderingInfo.layerCount           = 1u;
+    renderingInfo.colorAttachmentCount = 1u;
+    renderingInfo.pColorAttachments    = &colorAttachment;
+    renderingInfo.pDepthAttachment     = &depthAttachment;
+
+    const PushConstants leftHalf   = {Vec4(1.0f, 0.0f, 0.0f, 1.0f), Vec2(0.5f, 1.0f), 0.75f};
+    const PushConstants fullScreen = {Vec4(0.0f, 1.0f, 0.0f, 1.0f), Vec2(1.0f, 1.0f), 0.6f};
+    const PushConstants topHalf    = {Vec4(0.0f, 0.0f, 1.0f, 1.0f), Vec2(1.0f, 0.5f), 0.6f};
+
+    const VkPipelineStageFlags attachmentStages = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                                  VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+                                                  VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+
+    const VkImageMemoryBarrier imageBarriers[] = {
+        makeImageMemoryBarrier(0u, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
+                               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, *colorImage, colorSRR),
+        makeImageMemoryBarrier(
+            0u, VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+            VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, *depthImage, depthSRR),
+    };
+    const VkMemoryBarrier memoryBarrier = makeMemoryBarrier(
+        VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+        VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+            VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
+
+    const auto cmdPool   = makeCommandPool(vk, device, queueFamilyIndex);
+    const auto cmdBuffer = allocateCommandBuffer(vk, device, *cmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+
+    beginCommandBuffer(vk, *cmdBuffer);
+    cmdPipelineImageMemoryBarrier(vk, *cmdBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, attachmentStages, imageBarriers,
+                                  2u);
+    vk.cmdBeginRendering(*cmdBuffer, &renderingInfo);
+    graphicsPipeline.bind(*cmdBuffer);
+    vk.cmdPushConstants(*cmdBuffer, *pipelineLayout, pushConstantStages, 0u, sizeof(PushConstants), &leftHalf);
+    vk.cmdDraw(*cmdBuffer, 4u, 1u, 0u, 0u);
+    vk.cmdPushConstants(*cmdBuffer, *pipelineLayout, pushConstantStages, 0u, sizeof(PushConstants), &fullScreen);
+    vk.cmdDraw(*cmdBuffer, 4u, 1u, 0u, 0u);
+    vk.cmdEndRendering(*cmdBuffer);
+    cmdPipelineMemoryBarrier(vk, *cmdBuffer, attachmentStages, attachmentStages, &memoryBarrier);
+
+    colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+
+    vk.cmdBeginRendering(*cmdBuffer, &renderingInfo);
+    graphicsPipeline.bind(*cmdBuffer);
+    vk.cmdPushConstants(*cmdBuffer, *pipelineLayout, pushConstantStages, 0u, sizeof(PushConstants), &topHalf);
+    vk.cmdDraw(*cmdBuffer, 4u, 1u, 0u, 0u);
+    vk.cmdEndRendering(*cmdBuffer);
+    copyImageToBuffer(vk, *cmdBuffer, *colorImage, *outputBuffer, extent.swizzle(0, 1));
+    endCommandBuffer(vk, *cmdBuffer);
+    submitCommandsAndWait(vk, device, queue, *cmdBuffer);
+
+    invalidateAlloc(vk, device, outputBuffer.getAllocation());
+    const tcu::ConstPixelBufferAccess result(tcuFormat, extent, outputBuffer.getAllocation().getHostPtr());
+
+    tcu::TextureLevel referenceLevel(tcuFormat, extent.x(), extent.y(), extent.z());
+    const tcu::PixelBufferAccess reference = referenceLevel.getAccess();
+    tcu::clear(tcu::getSubregion(reference, 0, 0, extent.x(), extent.y() / 2), topHalf.color);
+    tcu::clear(tcu::getSubregion(reference, 0, extent.y() / 2, extent.x() / 2, extent.y() / 2), leftHalf.color);
+    tcu::clear(tcu::getSubregion(reference, extent.x() / 2, extent.y() / 2, extent.x() / 2, extent.y() / 2),
+               fullScreen.color);
+
+    const Vec4 threshold(0.0f);
+    if (!tcu::floatThresholdCompare(log, "Result", "", reference, result, threshold, tcu::COMPARE_LOG_ON_ERROR))
+        return tcu::TestStatus::fail("Fail");
+
+    return tcu::TestStatus::pass("Pass");
+}
+
+class DepthDontCareResolveNoneTestCase : public vkt::TestCase
+{
+public:
+    DepthDontCareResolveNoneTestCase(tcu::TestContext &testCtx, const std::string &name,
+                                     const PipelineConstructionType pipelineConstructionType)
+        : vkt::TestCase(testCtx, name)
+        , m_pipelineConstructionType(pipelineConstructionType)
+    {
+    }
+
+    void checkSupport(Context &context) const override;
+    void initPrograms(SourceCollections &programCollection) const override;
+    TestInstance *createInstance(Context &context) const override
+    {
+        return new DepthDontCareResolveNoneTestInstance(context, m_pipelineConstructionType);
+    }
+
+private:
+    const PipelineConstructionType m_pipelineConstructionType;
+};
+
+void DepthDontCareResolveNoneTestCase::checkSupport(Context &context) const
+{
+    checkPipelineConstructionRequirements(context.getInstanceInterface(), context.getPhysicalDevice(),
+                                          m_pipelineConstructionType);
+    context.requireDeviceFunctionality("VK_KHR_dynamic_rendering");
+    context.requireDeviceFunctionality("VK_KHR_separate_depth_stencil_layouts");
+    context.requireDeviceFunctionality("VK_EXT_multisampled_render_to_single_sampled");
+
+    if (!context.getMultisampledRenderToSingleSampledFeaturesEXT().multisampledRenderToSingleSampled)
+        TCU_THROW(NotSupportedError, "multisampledRenderToSingleSampled not supported");
+
+    VkImageFormatProperties imageProperties;
+    checkImageRequirements(context, VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT,
+                           VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_SAMPLE_COUNT_1_BIT,
+                           1u, imageProperties);
+    if ((imageProperties.sampleCounts & VK_SAMPLE_COUNT_4_BIT) == 0u)
+        TCU_THROW(NotSupportedError, "Format does not support required sample count");
+
+    checkImageRequirements(context, VK_FORMAT_D16_UNORM, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT,
+                           VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_SAMPLE_COUNT_1_BIT, 1u, imageProperties);
+    if ((imageProperties.sampleCounts & VK_SAMPLE_COUNT_4_BIT) == 0u)
+        TCU_THROW(NotSupportedError, "Format does not support required sample count");
+}
+
+void DepthDontCareResolveNoneTestCase::initPrograms(SourceCollections &programCollection) const
+{
+    std::string vertexShader = R"(#version 450
+layout(push_constant) uniform PushConstants {
+    vec4 color;
+    vec2 scale;
+    float depth;
+} pc;
+void main() {
+    vec2 pos = vec2(float(gl_VertexIndex & 1), float((gl_VertexIndex >> 1) & 1)) * pc.scale;
+    gl_Position = vec4(pos * 2.0f - 1.0f, pc.depth, 1.0f);
+}
+)";
+
+    std::string fragmentShader = R"(#version 450
+layout(location = 0) out vec4 outColor;
+layout(push_constant) uniform PushConstants {
+    vec4 color;
+    vec2 scale;
+    float depth;
+} pc;
+void main() {
+    outColor = pc.color;
+}
+)";
+
+    programCollection.glslSources.add("vert") << glu::VertexSource(vertexShader);
+    programCollection.glslSources.add("frag") << glu::FragmentSource(fragmentShader);
+}
+
+class UnusedDepthStencilResolveNoneTestInstance : public vkt::TestInstance
+{
+public:
+    UnusedDepthStencilResolveNoneTestInstance(Context &context, const PipelineConstructionType pipelineConstructionType)
+        : vkt::TestInstance(context)
+        , m_pipelineConstructionType(pipelineConstructionType)
+    {
+    }
+
+    tcu::TestStatus iterate() override;
+
+private:
+    const PipelineConstructionType m_pipelineConstructionType;
+};
+
+tcu::TestStatus UnusedDepthStencilResolveNoneTestInstance::iterate()
+{
+    const InstanceInterface &vki          = m_context.getInstanceInterface();
+    const DeviceInterface &vk             = m_context.getDeviceInterface();
+    const VkPhysicalDevice physicalDevice = m_context.getPhysicalDevice();
+    const VkDevice device                 = m_context.getDevice();
+    const VkQueue queue                   = m_context.getUniversalQueue();
+    const uint32_t queueFamilyIndex       = m_context.getUniversalQueueFamilyIndex();
+    Allocator &allocator                  = m_context.getDefaultAllocator();
+    tcu::TestLog &log                     = m_context.getTestContext().getLog();
+
+    const VkFormat format = VK_FORMAT_R8G8B8A8_UNORM;
+    const tcu::IVec3 extent(32, 32, 1);
+    const VkExtent3D extentVk              = makeExtent3D(extent);
+    const tcu::TextureFormat tcuFormat     = mapVkFormat(format);
+    const VkImageSubresourceRange colorSRR = makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u);
+    const Vec4 clearColor(0.0f, 1.0f, 0.0f, 1.0f);
+
+    VkImageCreateInfo imageCreateInfo = initVulkanStructure();
+    imageCreateInfo.flags             = VK_IMAGE_CREATE_MULTISAMPLED_RENDER_TO_SINGLE_SAMPLED_BIT_EXT;
+    imageCreateInfo.imageType         = VK_IMAGE_TYPE_2D;
+    imageCreateInfo.format            = format;
+    imageCreateInfo.extent            = extentVk;
+    imageCreateInfo.mipLevels         = 1u;
+    imageCreateInfo.arrayLayers       = 1u;
+    imageCreateInfo.samples           = VK_SAMPLE_COUNT_1_BIT;
+    imageCreateInfo.tiling            = VK_IMAGE_TILING_OPTIMAL;
+    imageCreateInfo.usage             = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+
+    ImageWithMemory image(vk, device, allocator, imageCreateInfo, MemoryRequirement::Any);
+    const auto imageView = makeImageView(vk, device, *image, VK_IMAGE_VIEW_TYPE_2D, format, colorSRR);
+
+    const VkDeviceSize outputBufferSize = extentVk.width * extentVk.height * tcu::getPixelSize(tcuFormat);
+    BufferWithMemory outputBuffer(vk, device, allocator,
+                                  makeBufferCreateInfo(outputBufferSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT),
+                                  MemoryRequirement::HostVisible);
+
+    VkAttachmentDescription2 attachmentDescription = initVulkanStructure();
+    attachmentDescription.format                   = format;
+    attachmentDescription.samples                  = VK_SAMPLE_COUNT_1_BIT;
+    attachmentDescription.loadOp                   = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    attachmentDescription.storeOp                  = VK_ATTACHMENT_STORE_OP_STORE;
+    attachmentDescription.stencilLoadOp            = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    attachmentDescription.stencilStoreOp           = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    attachmentDescription.initialLayout            = VK_IMAGE_LAYOUT_UNDEFINED;
+    attachmentDescription.finalLayout              = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
+    VkAttachmentReference2 colorAttachmentRef = initVulkanStructure();
+    colorAttachmentRef.attachment             = 0u;
+    colorAttachmentRef.layout                 = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    colorAttachmentRef.aspectMask             = VK_IMAGE_ASPECT_COLOR_BIT;
+
+    VkAttachmentReference2 depthStencilAttachmentRef = initVulkanStructure();
+    depthStencilAttachmentRef.attachment             = VK_ATTACHMENT_UNUSED;
+
+    VkSubpassDescriptionDepthStencilResolve depthStencilResolve = initVulkanStructure();
+    depthStencilResolve.depthResolveMode                        = VK_RESOLVE_MODE_NONE;
+    depthStencilResolve.stencilResolveMode                      = VK_RESOLVE_MODE_NONE;
+
+    VkMultisampledRenderToSingleSampledInfoEXT multisampledRenderToSingleSampledInfo =
+        initVulkanStructure(&depthStencilResolve);
+    multisampledRenderToSingleSampledInfo.multisampledRenderToSingleSampledEnable = VK_TRUE;
+    multisampledRenderToSingleSampledInfo.rasterizationSamples                    = VK_SAMPLE_COUNT_4_BIT;
+
+    VkSubpassDescription2 subpassDescription   = initVulkanStructure(&multisampledRenderToSingleSampledInfo);
+    subpassDescription.pipelineBindPoint       = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpassDescription.colorAttachmentCount    = 1u;
+    subpassDescription.pColorAttachments       = &colorAttachmentRef;
+    subpassDescription.pDepthStencilAttachment = &depthStencilAttachmentRef;
+
+    VkRenderPassCreateInfo2 renderPassCreateInfo = initVulkanStructure();
+    renderPassCreateInfo.attachmentCount         = 1u;
+    renderPassCreateInfo.pAttachments            = &attachmentDescription;
+    renderPassCreateInfo.subpassCount            = 1u;
+    renderPassCreateInfo.pSubpasses              = &subpassDescription;
+
+    RenderPassWrapper renderPass(m_pipelineConstructionType, vk, device, &renderPassCreateInfo);
+    renderPass.createFramebuffer(vk, device, *image, *imageView, extentVk.width, extentVk.height);
+
+    const PipelineLayoutWrapper pipelineLayout(m_pipelineConstructionType, vk, device);
+    const ShaderWrapper vertShader(vk, device, m_context.getBinaryCollection().get("vert"));
+    const ShaderWrapper fragShader(vk, device, m_context.getBinaryCollection().get("frag"));
+
+    const VkPipelineVertexInputStateCreateInfo vertexInputState = initVulkanStructure();
+
+    const std::vector<VkViewport> viewports{makeViewport(extent)};
+    const std::vector<VkRect2D> scissors{makeRect2D(extent)};
+
+    VkPipelineMultisampleStateCreateInfo multisampleState = initVulkanStructure();
+    multisampleState.rasterizationSamples                 = VK_SAMPLE_COUNT_4_BIT;
+
+    GraphicsPipelineWrapper graphicsPipeline(vki, vk, physicalDevice, device, m_context.getDeviceExtensions(),
+                                             m_pipelineConstructionType);
+    graphicsPipeline.setDefaultTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP)
+        .setDefaultRasterizationState()
+        .setDefaultDepthStencilState()
+        .setDefaultColorBlendState()
+        .setupVertexInputState(&vertexInputState)
+        .setupPreRasterizationShaderState(viewports, scissors, pipelineLayout, *renderPass, 0u, vertShader)
+        .setupFragmentShaderState(pipelineLayout, *renderPass, 0u, fragShader, nullptr, &multisampleState)
+        .setupFragmentOutputState(*renderPass, 0u, nullptr, &multisampleState)
+        .setMonolithicPipelineLayout(pipelineLayout)
+        .buildPipeline();
+
+    const auto cmdPool   = makeCommandPool(vk, device, queueFamilyIndex);
+    const auto cmdBuffer = allocateCommandBuffer(vk, device, *cmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+
+    beginCommandBuffer(vk, *cmdBuffer);
+    renderPass.begin(vk, *cmdBuffer, makeRect2D(extent), clearColor);
+    graphicsPipeline.bind(*cmdBuffer);
+    vk.cmdDraw(*cmdBuffer, 4u, 1u, 0u, 0u);
+    renderPass.end(vk, *cmdBuffer);
+    copyImageToBuffer(vk, *cmdBuffer, *image, *outputBuffer, extent.swizzle(0, 1));
+    endCommandBuffer(vk, *cmdBuffer);
+    submitCommandsAndWait(vk, device, queue, *cmdBuffer);
+
+    invalidateAlloc(vk, device, outputBuffer.getAllocation());
+    const tcu::ConstPixelBufferAccess result(tcuFormat, extent, outputBuffer.getAllocation().getHostPtr());
+
+    tcu::TextureLevel referenceLevel(tcuFormat, extent.x(), extent.y(), extent.z());
+    const tcu::PixelBufferAccess reference = referenceLevel.getAccess();
+    tcu::clear(tcu::getSubregion(reference, 0, 0, extent.x() / 2, extent.y()), Vec4(0.5f, 0.0f, 0.5f, 1.0f));
+    tcu::clear(tcu::getSubregion(reference, extent.x() / 2, 0, extent.x() / 2, extent.y()), clearColor);
+
+    const Vec4 threshold(0.02f);
+    if (!tcu::floatThresholdCompare(log, "Result", "", reference, result, threshold, tcu::COMPARE_LOG_ON_ERROR))
+        return tcu::TestStatus::fail("Fail");
+
+    return tcu::TestStatus::pass("Pass");
+}
+
+class UnusedDepthStencilResolveNoneTestCase : public vkt::TestCase
+{
+public:
+    UnusedDepthStencilResolveNoneTestCase(tcu::TestContext &testCtx, const std::string &name,
+                                          const PipelineConstructionType pipelineConstructionType)
+        : vkt::TestCase(testCtx, name)
+        , m_pipelineConstructionType(pipelineConstructionType)
+    {
+    }
+
+    void checkSupport(Context &context) const override;
+    void initPrograms(SourceCollections &programCollection) const override;
+    TestInstance *createInstance(Context &context) const override
+    {
+        return new UnusedDepthStencilResolveNoneTestInstance(context, m_pipelineConstructionType);
+    }
+
+private:
+    const PipelineConstructionType m_pipelineConstructionType;
+};
+
+void UnusedDepthStencilResolveNoneTestCase::checkSupport(Context &context) const
+{
+    checkPipelineConstructionRequirements(context.getInstanceInterface(), context.getPhysicalDevice(),
+                                          m_pipelineConstructionType);
+    context.requireDeviceFunctionality("VK_KHR_create_renderpass2");
+    context.requireDeviceFunctionality("VK_KHR_depth_stencil_resolve");
+    context.requireDeviceFunctionality("VK_EXT_multisampled_render_to_single_sampled");
+    context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SAMPLE_RATE_SHADING);
+
+    if (!context.getMultisampledRenderToSingleSampledFeaturesEXT().multisampledRenderToSingleSampled)
+        TCU_THROW(NotSupportedError, "multisampledRenderToSingleSampled not supported");
+
+    VkImageFormatProperties imageProperties;
+    checkImageRequirements(context, VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT,
+                           VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_SAMPLE_COUNT_1_BIT,
+                           1u, imageProperties);
+    if ((imageProperties.sampleCounts & VK_SAMPLE_COUNT_4_BIT) == 0u)
+        TCU_THROW(NotSupportedError, "Format does not support required sample count");
+}
+
+void UnusedDepthStencilResolveNoneTestCase::initPrograms(SourceCollections &programCollection) const
+{
+    std::string vertexShader = R"(#version 450
+void main() {
+    vec2 pos = vec2(float(gl_VertexIndex & 1) * 0.5f, float((gl_VertexIndex >> 1) & 1));
+    gl_Position = vec4(pos * 2.0f - 1.0f, 0.0f, 1.0f);
+}
+)";
+
+    std::string fragmentShader = R"(#version 450
+layout(location = 0) out vec4 outColor;
+void main() {
+    if (gl_SampleID < 2) {
+        outColor = vec4(1.0f, 0.0f, 0.0f, 1.0f);
+    } else {
+        outColor = vec4(0.0f, 0.0f, 1.0f, 1.0f);
+    }
+}
+)";
+
+    programCollection.glslSources.add("vert") << glu::VertexSource(vertexShader);
+    programCollection.glslSources.add("frag") << glu::FragmentSource(fragmentShader);
+}
+
 std::string getFormatShortString(const VkFormat format)
 {
     std::string s(de::toLower(getFormatName(format)));
@@ -7506,6 +8224,26 @@ void createMultisampledTestsInGroup(tcu::TestCaseGroup *rootGroup, const bool is
                                                     testParams);
                         testParams.useDescriptorHeap = false;
                     }
+
+        rootGroup->addChild(group.release());
+    }
+
+    if (isMultisampledRenderToSingleSampled)
+    {
+        MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(rootGroup->getTestContext(), "misc"));
+
+        if (dynamicRendering)
+        {
+            group->addChild(
+                new SuspendResumeTestCase(rootGroup->getTestContext(), "suspend_resume", pipelineConstructionType));
+            group->addChild(new DepthDontCareResolveNoneTestCase(
+                rootGroup->getTestContext(), "depth_dont_care_resolve_none", pipelineConstructionType));
+        }
+        else
+        {
+            group->addChild(new UnusedDepthStencilResolveNoneTestCase(
+                rootGroup->getTestContext(), "unused_depth_stencil_resolve_none", pipelineConstructionType));
+        }
 
         rootGroup->addChild(group.release());
     }
