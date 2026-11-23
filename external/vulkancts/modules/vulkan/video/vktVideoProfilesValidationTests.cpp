@@ -21,9 +21,12 @@
  * \brief Video Profiles Validation tests
  *//*--------------------------------------------------------------------*/
 
+#include <array>
+
 #include "vktVideoProfilesValidationTests.hpp"
 #include "deStringUtil.hpp"
 #include "vkDefs.hpp"
+#include "vktTestGroupUtil.hpp"
 #include "vktVideoTestUtils.hpp"
 
 namespace vkt
@@ -83,6 +86,52 @@ struct TestParams
                 profile.videoCodecOperation == VK_VIDEO_CODEC_OPERATION_DECODE_VP9_BIT_KHR);
     }
 };
+
+constexpr std::array<VkVideoChromaSubsamplingFlagsKHR, 4> g_subsamplingFlags = {
+    VK_VIDEO_CHROMA_SUBSAMPLING_MONOCHROME_BIT_KHR,
+    VK_VIDEO_CHROMA_SUBSAMPLING_420_BIT_KHR,
+    VK_VIDEO_CHROMA_SUBSAMPLING_422_BIT_KHR,
+    VK_VIDEO_CHROMA_SUBSAMPLING_444_BIT_KHR,
+};
+
+constexpr std::array<VkVideoDecodeH264PictureLayoutFlagBitsKHR, 3> g_h264PicLayouts = {
+    VK_VIDEO_DECODE_H264_PICTURE_LAYOUT_PROGRESSIVE_KHR,
+    VK_VIDEO_DECODE_H264_PICTURE_LAYOUT_INTERLACED_INTERLEAVED_LINES_BIT_KHR,
+    VK_VIDEO_DECODE_H264_PICTURE_LAYOUT_INTERLACED_SEPARATE_PLANES_BIT_KHR,
+};
+
+constexpr std::array<StdVideoH264ProfileIdc, 4> g_h264ProfileIdc = {
+    STD_VIDEO_H264_PROFILE_IDC_BASELINE,
+    STD_VIDEO_H264_PROFILE_IDC_MAIN,
+    STD_VIDEO_H264_PROFILE_IDC_HIGH,
+    STD_VIDEO_H264_PROFILE_IDC_HIGH_444_PREDICTIVE,
+};
+
+constexpr std::array<StdVideoH265ProfileIdc, 5> g_h265ProfileIdc = {
+    STD_VIDEO_H265_PROFILE_IDC_MAIN,
+    STD_VIDEO_H265_PROFILE_IDC_MAIN_10,
+    STD_VIDEO_H265_PROFILE_IDC_MAIN_STILL_PICTURE,
+    STD_VIDEO_H265_PROFILE_IDC_FORMAT_RANGE_EXTENSIONS,
+    STD_VIDEO_H265_PROFILE_IDC_SCC_EXTENSIONS,
+};
+
+constexpr std::array<StdVideoAV1Profile, 3> g_av1Profile = {
+    STD_VIDEO_AV1_PROFILE_MAIN,
+    STD_VIDEO_AV1_PROFILE_HIGH,
+    STD_VIDEO_AV1_PROFILE_PROFESSIONAL,
+};
+
+constexpr std::array<StdVideoVP9Profile, 4> g_vp9Profile = {
+    STD_VIDEO_VP9_PROFILE_0,
+    STD_VIDEO_VP9_PROFILE_1,
+    STD_VIDEO_VP9_PROFILE_2,
+    STD_VIDEO_VP9_PROFILE_3,
+};
+
+constexpr std::array<VkVideoComponentBitDepthFlagsKHR, 3> g_bitdepthFlags = {VK_VIDEO_COMPONENT_BIT_DEPTH_8_BIT_KHR,
+                                                                             VK_VIDEO_COMPONENT_BIT_DEPTH_10_BIT_KHR,
+                                                                             VK_VIDEO_COMPONENT_BIT_DEPTH_12_BIT_KHR};
+
 #ifdef DE_BUILD_VIDEO
 auto getComponentBitdepth = [](VkVideoComponentBitDepthFlagsKHR flags)
 {
@@ -1094,8 +1143,6 @@ std::string getTestName(const TestParams &params)
     return de::toLower(ss.str());
 }
 
-} // namespace
-
 static void setProfiles(SharedTestParams &params, VkVideoCodecOperationFlagBitsKHR codec,
                         VkVideoChromaSubsamplingFlagsKHR subsampling, VkVideoComponentBitDepthFlagsKHR lumaBitDepth,
                         VkVideoComponentBitDepthFlagsKHR chromaBitDepth)
@@ -1106,81 +1153,25 @@ static void setProfiles(SharedTestParams &params, VkVideoCodecOperationFlagBitsK
     params->profile.chromaBitDepth      = chromaBitDepth;
 }
 
-tcu::TestCaseGroup *createVideoProfilesValidationTests(tcu::TestContext &testCtx)
+void createDecodeGroupTests(tcu::TestCaseGroup *group)
 {
-    de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, "profiles"));
+    tcu::TestContext &testCtx = group->getTestContext();
 
     std::vector<VkVideoCodecOperationFlagBitsKHR> codecs = {
         VK_VIDEO_CODEC_OPERATION_DECODE_H264_BIT_KHR, VK_VIDEO_CODEC_OPERATION_DECODE_H265_BIT_KHR,
-        VK_VIDEO_CODEC_OPERATION_DECODE_AV1_BIT_KHR,  VK_VIDEO_CODEC_OPERATION_DECODE_VP9_BIT_KHR,
-        VK_VIDEO_CODEC_OPERATION_ENCODE_H264_BIT_KHR, VK_VIDEO_CODEC_OPERATION_ENCODE_H265_BIT_KHR,
-        VK_VIDEO_CODEC_OPERATION_ENCODE_AV1_BIT_KHR};
+        VK_VIDEO_CODEC_OPERATION_DECODE_AV1_BIT_KHR, VK_VIDEO_CODEC_OPERATION_DECODE_VP9_BIT_KHR};
 
-    std::vector<VkImageUsageFlagBits> usageFlags = {
-        VK_IMAGE_USAGE_VIDEO_DECODE_DST_BIT_KHR, VK_IMAGE_USAGE_VIDEO_DECODE_DPB_BIT_KHR,
-        VK_IMAGE_USAGE_VIDEO_ENCODE_SRC_BIT_KHR, VK_IMAGE_USAGE_VIDEO_ENCODE_DPB_BIT_KHR};
-
-    std::vector<VkVideoChromaSubsamplingFlagsKHR> subsamplingFlags = {
-        VK_VIDEO_CHROMA_SUBSAMPLING_MONOCHROME_BIT_KHR,
-        VK_VIDEO_CHROMA_SUBSAMPLING_420_BIT_KHR,
-        VK_VIDEO_CHROMA_SUBSAMPLING_422_BIT_KHR,
-        VK_VIDEO_CHROMA_SUBSAMPLING_444_BIT_KHR,
-    };
-
-    std::vector<VkVideoDecodeH264PictureLayoutFlagBitsKHR> h264PicLayouts = {
-        VK_VIDEO_DECODE_H264_PICTURE_LAYOUT_PROGRESSIVE_KHR,
-        VK_VIDEO_DECODE_H264_PICTURE_LAYOUT_INTERLACED_INTERLEAVED_LINES_BIT_KHR,
-        VK_VIDEO_DECODE_H264_PICTURE_LAYOUT_INTERLACED_SEPARATE_PLANES_BIT_KHR,
-    };
-
-    std::vector<StdVideoH264ProfileIdc> h264ProfileIdc = {
-        STD_VIDEO_H264_PROFILE_IDC_BASELINE,
-        STD_VIDEO_H264_PROFILE_IDC_MAIN,
-        STD_VIDEO_H264_PROFILE_IDC_HIGH,
-        STD_VIDEO_H264_PROFILE_IDC_HIGH_444_PREDICTIVE,
-    };
-
-    std::vector<StdVideoH265ProfileIdc> h265ProfileIdc = {
-        STD_VIDEO_H265_PROFILE_IDC_MAIN,
-        STD_VIDEO_H265_PROFILE_IDC_MAIN_10,
-        STD_VIDEO_H265_PROFILE_IDC_MAIN_STILL_PICTURE,
-        STD_VIDEO_H265_PROFILE_IDC_FORMAT_RANGE_EXTENSIONS,
-        STD_VIDEO_H265_PROFILE_IDC_SCC_EXTENSIONS,
-    };
-
-    std::vector<StdVideoAV1Profile> av1Profile = {
-        STD_VIDEO_AV1_PROFILE_MAIN,
-        STD_VIDEO_AV1_PROFILE_HIGH,
-        STD_VIDEO_AV1_PROFILE_PROFESSIONAL,
-    };
-
-    std::vector<StdVideoVP9Profile> vp9Profile = {
-        STD_VIDEO_VP9_PROFILE_0,
-        STD_VIDEO_VP9_PROFILE_1,
-        STD_VIDEO_VP9_PROFILE_2,
-        STD_VIDEO_VP9_PROFILE_3,
-    };
-
-    std::vector<bool> filmGrainSupport = {false, true};
-
-    std::vector<VkVideoComponentBitDepthFlagsKHR> bitdepthFlags = {VK_VIDEO_COMPONENT_BIT_DEPTH_8_BIT_KHR,
-                                                                   VK_VIDEO_COMPONENT_BIT_DEPTH_10_BIT_KHR,
-                                                                   VK_VIDEO_COMPONENT_BIT_DEPTH_12_BIT_KHR};
-
-    de::MovePtr<tcu::TestCaseGroup> decGroup(new tcu::TestCaseGroup(testCtx, "decode"));
-    de::MovePtr<tcu::TestCaseGroup> encGroup(new tcu::TestCaseGroup(testCtx, "encode"));
     de::MovePtr<tcu::TestCaseGroup> h264DecGroup(new tcu::TestCaseGroup(testCtx, "h264", "H.264 video decoder"));
     de::MovePtr<tcu::TestCaseGroup> h265DecGroup(new tcu::TestCaseGroup(testCtx, "h265", "H.265 video decoder"));
     de::MovePtr<tcu::TestCaseGroup> av1DecGroup(new tcu::TestCaseGroup(testCtx, "av1", "AV1 video decoder"));
     de::MovePtr<tcu::TestCaseGroup> vp9DecGroup(new tcu::TestCaseGroup(testCtx, "vp9", "VP9 video decoder"));
-    de::MovePtr<tcu::TestCaseGroup> h264EncGroup(new tcu::TestCaseGroup(testCtx, "h264", "H.264 video encoder"));
-    de::MovePtr<tcu::TestCaseGroup> h265EncGroup(new tcu::TestCaseGroup(testCtx, "h265", "H.265 video encoder"));
-    de::MovePtr<tcu::TestCaseGroup> av1EncGroup(new tcu::TestCaseGroup(testCtx, "av1", "AV1 video encoder"));
+
+    std::vector<bool> filmGrainSupport = {false, true};
 
     for (VkVideoCodecOperationFlagBitsKHR codec : codecs)
-        for (VkVideoChromaSubsamplingFlagsKHR subsampling : subsamplingFlags)
-            for (VkVideoComponentBitDepthFlagsKHR lumaBitdepth : bitdepthFlags)
-                for (VkVideoComponentBitDepthFlagsKHR chromaBitdepth : bitdepthFlags)
+        for (VkVideoChromaSubsamplingFlagsKHR subsampling : g_subsamplingFlags)
+            for (VkVideoComponentBitDepthFlagsKHR lumaBitdepth : g_bitdepthFlags)
+                for (VkVideoComponentBitDepthFlagsKHR chromaBitdepth : g_bitdepthFlags)
                 {
                     /* Just ignore the chroma bit depth for monochrome */
                     if (subsampling == VK_VIDEO_CHROMA_SUBSAMPLING_MONOCHROME_BIT_KHR && lumaBitdepth != chromaBitdepth)
@@ -1189,8 +1180,8 @@ tcu::TestCaseGroup *createVideoProfilesValidationTests(tcu::TestContext &testCtx
                     switch (codec)
                     {
                     case VK_VIDEO_CODEC_OPERATION_DECODE_H264_BIT_KHR:
-                        for (VkVideoDecodeH264PictureLayoutFlagBitsKHR picLayout : h264PicLayouts)
-                            for (StdVideoH264ProfileIdc profile : h264ProfileIdc)
+                        for (VkVideoDecodeH264PictureLayoutFlagBitsKHR picLayout : g_h264PicLayouts)
+                            for (StdVideoH264ProfileIdc profile : g_h264ProfileIdc)
                             {
                                 SharedTestParams params(new TestParams());
                                 params->codecProfile.h264Dec               = initVulkanStructure();
@@ -1209,7 +1200,7 @@ tcu::TestCaseGroup *createVideoProfilesValidationTests(tcu::TestContext &testCtx
                             }
                         break;
                     case VK_VIDEO_CODEC_OPERATION_DECODE_H265_BIT_KHR:
-                        for (StdVideoH265ProfileIdc profile : h265ProfileIdc)
+                        for (StdVideoH265ProfileIdc profile : g_h265ProfileIdc)
                         {
                             SharedTestParams params(new TestParams());
                             params->codecProfile.h265Dec               = initVulkanStructure();
@@ -1228,7 +1219,7 @@ tcu::TestCaseGroup *createVideoProfilesValidationTests(tcu::TestContext &testCtx
                         break;
                     case VK_VIDEO_CODEC_OPERATION_DECODE_AV1_BIT_KHR:
                         for (bool fg : filmGrainSupport)
-                            for (StdVideoAV1Profile profile : av1Profile)
+                            for (StdVideoAV1Profile profile : g_av1Profile)
                             {
                                 SharedTestParams params(new TestParams());
                                 params->codecProfile.av1Dec                  = initVulkanStructure();
@@ -1247,7 +1238,7 @@ tcu::TestCaseGroup *createVideoProfilesValidationTests(tcu::TestContext &testCtx
                             }
                         break;
                     case VK_VIDEO_CODEC_OPERATION_DECODE_VP9_BIT_KHR:
-                        for (StdVideoVP9Profile profile : vp9Profile)
+                        for (StdVideoVP9Profile profile : g_vp9Profile)
                         {
                             SharedTestParams params(new TestParams());
                             params->codecProfile.vp9Dec            = initVulkanStructure();
@@ -1264,8 +1255,42 @@ tcu::TestCaseGroup *createVideoProfilesValidationTests(tcu::TestContext &testCtx
                                 new VideoProfilesValidationTestCase(testCtx, testName.c_str(), params));
                         }
                         break;
+                    default:
+                        TCU_THROW(InternalError, "unsupported decoder");
+                    }
+                }
+
+    group->addChild(h264DecGroup.release());
+    group->addChild(h265DecGroup.release());
+    group->addChild(av1DecGroup.release());
+    group->addChild(vp9DecGroup.release());
+}
+
+void createEncodeGroupTests(tcu::TestCaseGroup *group)
+{
+    tcu::TestContext &testCtx = group->getTestContext();
+
+    std::vector<VkVideoCodecOperationFlagBitsKHR> codecs = {VK_VIDEO_CODEC_OPERATION_ENCODE_H264_BIT_KHR,
+                                                            VK_VIDEO_CODEC_OPERATION_ENCODE_H265_BIT_KHR,
+                                                            VK_VIDEO_CODEC_OPERATION_ENCODE_AV1_BIT_KHR};
+
+    de::MovePtr<tcu::TestCaseGroup> h264EncGroup(new tcu::TestCaseGroup(testCtx, "h264", "H.264 video encoder"));
+    de::MovePtr<tcu::TestCaseGroup> h265EncGroup(new tcu::TestCaseGroup(testCtx, "h265", "H.265 video encoder"));
+    de::MovePtr<tcu::TestCaseGroup> av1EncGroup(new tcu::TestCaseGroup(testCtx, "av1", "AV1 video encoder"));
+
+    for (VkVideoCodecOperationFlagBitsKHR codec : codecs)
+        for (VkVideoChromaSubsamplingFlagsKHR subsampling : g_subsamplingFlags)
+            for (VkVideoComponentBitDepthFlagsKHR lumaBitdepth : g_bitdepthFlags)
+                for (VkVideoComponentBitDepthFlagsKHR chromaBitdepth : g_bitdepthFlags)
+                {
+                    /* Just ignore the chroma bit depth for monochrome */
+                    if (subsampling == VK_VIDEO_CHROMA_SUBSAMPLING_MONOCHROME_BIT_KHR && lumaBitdepth != chromaBitdepth)
+                        continue;
+
+                    switch (codec)
+                    {
                     case VK_VIDEO_CODEC_OPERATION_ENCODE_H264_BIT_KHR:
-                        for (StdVideoH264ProfileIdc profile : h264ProfileIdc)
+                        for (StdVideoH264ProfileIdc profile : g_h264ProfileIdc)
                         {
                             SharedTestParams params(new TestParams());
                             params->codecProfile.h264Enc               = initVulkanStructure();
@@ -1283,7 +1308,7 @@ tcu::TestCaseGroup *createVideoProfilesValidationTests(tcu::TestContext &testCtx
                         }
                         break;
                     case VK_VIDEO_CODEC_OPERATION_ENCODE_H265_BIT_KHR:
-                        for (StdVideoH265ProfileIdc profile : h265ProfileIdc)
+                        for (StdVideoH265ProfileIdc profile : g_h265ProfileIdc)
                         {
                             SharedTestParams params(new TestParams());
                             params->codecProfile.h265Enc               = initVulkanStructure();
@@ -1301,7 +1326,7 @@ tcu::TestCaseGroup *createVideoProfilesValidationTests(tcu::TestContext &testCtx
                         }
                         break;
                     case VK_VIDEO_CODEC_OPERATION_ENCODE_AV1_BIT_KHR:
-                        for (StdVideoAV1Profile profile : av1Profile)
+                        for (StdVideoAV1Profile profile : g_av1Profile)
                         {
                             SharedTestParams params(new TestParams());
                             params->codecProfile.av1Enc            = initVulkanStructure();
@@ -1319,20 +1344,23 @@ tcu::TestCaseGroup *createVideoProfilesValidationTests(tcu::TestContext &testCtx
                         }
                         break;
                     default:
-                        TCU_THROW(InternalError, "unsupported codec");
+                        TCU_THROW(InternalError, "unsupported encoder");
                     }
                 }
 
-    decGroup->addChild(h264DecGroup.release());
-    encGroup->addChild(h264EncGroup.release());
-    decGroup->addChild(h265DecGroup.release());
-    encGroup->addChild(h265EncGroup.release());
-    decGroup->addChild(av1DecGroup.release());
-    encGroup->addChild(av1EncGroup.release());
-    decGroup->addChild(vp9DecGroup.release());
+    group->addChild(h264EncGroup.release());
+    group->addChild(h265EncGroup.release());
+    group->addChild(av1EncGroup.release());
+}
 
-    group->addChild(decGroup.release());
-    group->addChild(encGroup.release());
+} // namespace
+
+tcu::TestCaseGroup *createVideoProfilesValidationTests(tcu::TestContext &testCtx)
+{
+    de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, "profiles"));
+
+    addTestGroup(group.get(), "decode", createDecodeGroupTests);
+    addTestGroup(group.get(), "encode", createEncodeGroupTests);
 
     return group.release();
 }
