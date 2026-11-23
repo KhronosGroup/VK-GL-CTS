@@ -103694,6 +103694,7 @@ dEQP-VK.pipeline.monolithic.logic_op_na_formats.r8g8b8a8_srgb.xor_noblend
 dEQP-VK.pipeline.monolithic.misc.color_write_mask_none
 dEQP-VK.pipeline.monolithic.misc.identically_defined_layout
 dEQP-VK.pipeline.monolithic.misc.no_rendering_unused_attachment
+dEQP-VK.pipeline.monolithic.misc.subgroup_shuffle_xor
 dEQP-VK.pipeline.monolithic.multisample.3d.64x64x8_1.r8g8b8a8_unorm.samples_16
 dEQP-VK.pipeline.monolithic.multisample.3d.64x64x8_1.r8g8b8a8_unorm.samples_2
 dEQP-VK.pipeline.monolithic.multisample.3d.64x64x8_1.r8g8b8a8_unorm.samples_32

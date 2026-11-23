@@ -68,6 +68,7 @@ enum AmberFeatureBits
     AMBER_FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS = (1 << 0),
     AMBER_FEATURE_TESSELATION_SHADER                 = (1 << 1),
     AMBER_FEATURE_GEOMETRY_SHADER                    = (1 << 2),
+    AMBER_FEATURE_SUBGROUP_STAGE_FRAGMENT            = (1 << 3),
 };
 
 using AmberFeatureFlags = uint32_t;
@@ -86,7 +87,33 @@ std::vector<std::string> getFeatureList(AmberFeatureFlags flags)
     if (flags & AMBER_FEATURE_GEOMETRY_SHADER)
         requirements.push_back("Features.geometryShader");
 
+    if (flags & AMBER_FEATURE_SUBGROUP_STAGE_FRAGMENT)
+        requirements.push_back("SubgroupSupportedStages.fragment");
+
     return requirements;
+}
+#endif // CTS_USES_VULKANSC
+
+#ifndef CTS_USES_VULKANSC
+void checkSubgroupShuffleXorSupport(Context &context, std::string testName)
+{
+    DE_UNREF(testName);
+
+    if (!context.contextSupports(vk::ApiVersion(0, 1, 1, 0)))
+        TCU_THROW(NotSupportedError, "Vulkan 1.1 not supported");
+
+    if ((context.getSubgroupProperties().supportedOperations & VK_SUBGROUP_FEATURE_SHUFFLE_BIT) == 0)
+        TCU_THROW(NotSupportedError, "Subgroup shuffle operations not supported");
+
+    if (context.getSubgroupProperties().subgroupSize < 2)
+        TCU_THROW(NotSupportedError, "Subgroup size must be at least 2");
+
+    const auto &vki           = context.getInstanceInterface();
+    const auto physicalDevice = context.getPhysicalDevice();
+    VkFormatProperties formatProperties;
+    vki.getPhysicalDeviceFormatProperties(physicalDevice, VK_FORMAT_R32_UINT, &formatProperties);
+    if ((formatProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT) == 0)
+        TCU_THROW(NotSupportedError, "VK_FORMAT_R32_UINT does not support color attachment");
 }
 #endif // CTS_USES_VULKANSC
 
@@ -100,21 +127,35 @@ void addMonolithicAmberTests(tcu::TestCaseGroup *tests)
     {
         const char *basename;
         AmberFeatureFlags flags;
+        void (*supportFunc)(Context &, std::string);
+        bool spv1p3;
     };
 
     const Case cases[] = {
         {
             "position_to_ssbo",
             (AMBER_FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS),
+            nullptr,
+            false,
         },
         {
             "primitive_id_from_tess",
             (AMBER_FEATURE_TESSELATION_SHADER | AMBER_FEATURE_GEOMETRY_SHADER),
+            nullptr,
+            false,
         },
         // Read gl_layer from fragment shaders without previous writes
         {
             "layer_read_from_frag",
             (AMBER_FEATURE_GEOMETRY_SHADER),
+            nullptr,
+            false,
+        },
+        {
+            "subgroup_shuffle_xor",
+            (AMBER_FEATURE_SUBGROUP_STAGE_FRAGMENT),
+            checkSubgroupShuffleXorSupport,
+            true,
         },
     };
     for (unsigned i = 0; i < DE_LENGTH_OF_ARRAY(cases); ++i)
@@ -123,6 +164,13 @@ void addMonolithicAmberTests(tcu::TestCaseGroup *tests)
         std::vector<std::string> requirements = getFeatureList(cases[i].flags);
         cts_amber::AmberTestCase *testCase =
             cts_amber::createAmberTestCase(testCtx, cases[i].basename, "pipeline", file, requirements);
+
+        if (cases[i].supportFunc)
+            testCase->setCheckSupportCallback(cases[i].supportFunc);
+
+        if (cases[i].spv1p3)
+            testCase->setSpirVAsmBuildOptions(
+                vk::SpirVAsmBuildOptions(VK_MAKE_API_VERSION(0, 1, 1, 0), vk::SPIRV_VERSION_1_3));
 
         tests->addChild(testCase);
     }

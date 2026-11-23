@@ -11,3 +11,4 @@ dEQP-VK.pipeline.monolithic.misc.no_rendering
 dEQP-VK.pipeline.monolithic.misc.no_rendering_unused_attachment
 dEQP-VK.pipeline.monolithic.misc.position_to_ssbo
 dEQP-VK.pipeline.monolithic.misc.primitive_id_from_tess
+dEQP-VK.pipeline.monolithic.misc.subgroup_shuffle_xor
