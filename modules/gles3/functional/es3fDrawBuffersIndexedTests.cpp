@@ -41,7 +41,6 @@
 
 #include "tcuEither.hpp"
 #include "tcuImageCompare.hpp"
-#include "tcuMaybe.hpp"
 #include "tcuResultCollector.hpp"
 #include "tcuStringTemplate.hpp"
 #include "tcuTestLog.hpp"
@@ -60,14 +59,13 @@
 
 #include <string>
 #include <vector>
+#include <optional>
 #include <map>
 
 using tcu::BVec4;
 using tcu::Either;
 using tcu::IVec2;
 using tcu::IVec4;
-using tcu::just;
-using tcu::Maybe;
 using tcu::TestLog;
 using tcu::TextureFormat;
 using tcu::TextureLevel;
@@ -171,8 +169,9 @@ struct BlendState
     {
     }
 
-    BlendState(const Maybe<bool> &enableBlend_, const Maybe<Either<BlendEq, SeparateBlendEq>> &blendEq_,
-               const Maybe<Either<BlendFunc, SeparateBlendFunc>> &blendFunc_, const Maybe<BVec4> &colorMask_)
+    BlendState(const std::optional<bool> &enableBlend_, const std::optional<Either<BlendEq, SeparateBlendEq>> &blendEq_,
+               const std::optional<Either<BlendFunc, SeparateBlendFunc>> &blendFunc_,
+               const std::optional<BVec4> &colorMask_)
         : enableBlend(enableBlend_)
         , blendEq(blendEq_)
         , blendFunc(blendFunc_)
@@ -185,10 +184,10 @@ struct BlendState
         return (!enableBlend) && (!blendEq) && (!blendFunc) && (!colorMask);
     }
 
-    Maybe<bool> enableBlend;
-    Maybe<Either<BlendEq, SeparateBlendEq>> blendEq;
-    Maybe<Either<BlendFunc, SeparateBlendFunc>> blendFunc;
-    Maybe<BVec4> colorMask;
+    std::optional<bool> enableBlend;
+    std::optional<Either<BlendEq, SeparateBlendEq>> blendEq;
+    std::optional<Either<BlendFunc, SeparateBlendFunc>> blendFunc;
+    std::optional<BVec4> colorMask;
 };
 
 static bool checkES32orGL45Support(Context &ctx)
@@ -1376,23 +1375,23 @@ void genRandomTest(de::Random &rng, BlendState &preCommon, BlendState &postCommo
         if (format.type == tcu::TextureFormat::FLOAT)
         {
             // If format is 32bit float post common can't enable blending
-            if (postCommon.enableBlend && *postCommon.enableBlend)
+            if (postCommon.enableBlend.has_value() && *postCommon.enableBlend)
             {
                 // Either don't set enable blend or disable blending
                 if (rng.getBool())
-                    postCommon.enableBlend = tcu::Nothing;
+                    postCommon.enableBlend = std::nullopt;
                 else
-                    postCommon.enableBlend = tcu::just(false);
+                    postCommon.enableBlend = false;
             }
 
             // If post common doesn't disable blending, per attachment state or
             // pre common must.
-            if (!postCommon.enableBlend)
+            if (!postCommon.enableBlend.has_value())
             {
                 // If pre common enables blend per attachment must disable it
                 // If per attachment state changes blend state it must disable it
                 if ((preCommon.enableBlend && *preCommon.enableBlend) || blendState.enableBlend)
-                    blendState.enableBlend = tcu::just(false);
+                    blendState.enableBlend = false;
             }
         }
 
@@ -1504,15 +1503,15 @@ enum PrePost
 TestCase *createDiffTest(Context &context, PrePost prepost, const char *name, const BlendState &commonState,
                          const BlendState &drawBufferState)
 {
-    const BlendState emptyState = BlendState(tcu::Nothing, tcu::Nothing, tcu::Nothing, tcu::Nothing);
+    const BlendState emptyState = BlendState(std::nullopt, std::nullopt, std::nullopt, std::nullopt);
 
     if (prepost == PRE)
     {
-        const BlendState preState =
-            BlendState((commonState.enableBlend ? commonState.enableBlend : just(true)), commonState.blendEq,
-                       (commonState.blendFunc ? commonState.blendFunc :
-                                                just(Either<BlendFunc, SeparateBlendFunc>(BlendFunc(GL_ONE, GL_ONE)))),
-                       tcu::Nothing);
+        const BlendState preState = BlendState(
+            (commonState.enableBlend.has_value() ? commonState.enableBlend : true), commonState.blendEq,
+            (commonState.blendFunc.has_value() ? commonState.blendFunc :
+                                                 Either<BlendFunc, SeparateBlendFunc>(BlendFunc(GL_ONE, GL_ONE))),
+            std::nullopt);
         vector<DrawBufferInfo> drawBuffers;
 
         drawBuffers.push_back(DrawBufferInfo(true, IVec2(64, 64), emptyState,
@@ -1525,8 +1524,8 @@ TestCase *createDiffTest(Context &context, PrePost prepost, const char *name, co
     else if (prepost == POST)
     {
         const BlendState preState =
-            BlendState(just(true), tcu::Nothing, Maybe<Either<BlendFunc, SeparateBlendFunc>>(BlendFunc(GL_ONE, GL_ONE)),
-                       tcu::Nothing);
+            BlendState(true, std::nullopt,
+                       std::optional<Either<BlendFunc, SeparateBlendFunc>>(BlendFunc(GL_ONE, GL_ONE)), std::nullopt);
         vector<DrawBufferInfo> drawBuffers;
 
         drawBuffers.push_back(DrawBufferInfo(true, IVec2(64, 64), emptyState,
@@ -1546,15 +1545,15 @@ TestCase *createDiffTest(Context &context, PrePost prepost, const char *name, co
 TestCase *createAdvancedEqDiffTest(Context &context, PrePost prepost, const char *name, const BlendState &commonState,
                                    const BlendState &drawBufferState)
 {
-    const BlendState emptyState = BlendState(tcu::Nothing, tcu::Nothing, tcu::Nothing, tcu::Nothing);
+    const BlendState emptyState = BlendState(std::nullopt, std::nullopt, std::nullopt, std::nullopt);
 
     if (prepost == PRE)
     {
-        const BlendState preState =
-            BlendState((commonState.enableBlend ? commonState.enableBlend : just(true)), commonState.blendEq,
-                       (commonState.blendFunc ? commonState.blendFunc :
-                                                just(Either<BlendFunc, SeparateBlendFunc>(BlendFunc(GL_ONE, GL_ONE)))),
-                       tcu::Nothing);
+        const BlendState preState = BlendState(
+            (commonState.enableBlend.has_value() ? commonState.enableBlend : true), commonState.blendEq,
+            (commonState.blendFunc.has_value() ? commonState.blendFunc :
+                                                 Either<BlendFunc, SeparateBlendFunc>(BlendFunc(GL_ONE, GL_ONE))),
+            std::nullopt);
         vector<DrawBufferInfo> drawBuffers;
 
         drawBuffers.push_back(DrawBufferInfo(true, IVec2(64, 64), drawBufferState,
@@ -1565,8 +1564,8 @@ TestCase *createAdvancedEqDiffTest(Context &context, PrePost prepost, const char
     else if (prepost == POST)
     {
         const BlendState preState =
-            BlendState(just(true), tcu::Nothing, Maybe<Either<BlendFunc, SeparateBlendFunc>>(BlendFunc(GL_ONE, GL_ONE)),
-                       tcu::Nothing);
+            BlendState(true, std::nullopt,
+                       std::optional<Either<BlendFunc, SeparateBlendFunc>>(BlendFunc(GL_ONE, GL_ONE)), std::nullopt);
         vector<DrawBufferInfo> drawBuffers;
 
         drawBuffers.push_back(DrawBufferInfo(true, IVec2(64, 64), drawBufferState,
@@ -1583,14 +1582,11 @@ TestCase *createAdvancedEqDiffTest(Context &context, PrePost prepost, const char
 
 void addDrawBufferCommonTests(TestCaseGroup *root, PrePost prepost)
 {
-    const BlendState emptyState = BlendState(Maybe<bool>(), Maybe<Either<BlendEq, SeparateBlendEq>>(),
-                                             Maybe<Either<BlendFunc, SeparateBlendFunc>>(), Maybe<BVec4>());
+    const BlendState emptyState = BlendState(std::nullopt, std::nullopt, std::nullopt, std::nullopt);
 
     {
-        const BlendState disableState = BlendState(just(false), Maybe<Either<BlendEq, SeparateBlendEq>>(),
-                                                   Maybe<Either<BlendFunc, SeparateBlendFunc>>(), Maybe<BVec4>());
-        const BlendState enableState  = BlendState(just(true), Maybe<Either<BlendEq, SeparateBlendEq>>(),
-                                                   Maybe<Either<BlendFunc, SeparateBlendFunc>>(), Maybe<BVec4>());
+        const BlendState disableState = BlendState(false, std::nullopt, std::nullopt, std::nullopt);
+        const BlendState enableState  = BlendState(true, std::nullopt, std::nullopt, std::nullopt);
 
         root->addChild(
             createDiffTest(root->getContext(), prepost, "common_enable_buffer_enable", enableState, enableState));
@@ -1603,23 +1599,28 @@ void addDrawBufferCommonTests(TestCaseGroup *root, PrePost prepost)
     }
 
     {
-        const BlendState eqStateA = BlendState(tcu::Nothing, Maybe<Either<BlendEq, SeparateBlendEq>>(GL_FUNC_ADD),
-                                               Maybe<Either<BlendFunc, SeparateBlendFunc>>(), Maybe<BVec4>());
-        const BlendState eqStateB = BlendState(tcu::Nothing, Maybe<Either<BlendEq, SeparateBlendEq>>(GL_FUNC_SUBTRACT),
-                                               Maybe<Either<BlendFunc, SeparateBlendFunc>>(), Maybe<BVec4>());
+        const BlendState eqStateA =
+            BlendState(std::nullopt, std::optional<Either<BlendEq, SeparateBlendEq>>(GL_FUNC_ADD),
+                       std::optional<Either<BlendFunc, SeparateBlendFunc>>(), std::nullopt);
+        const BlendState eqStateB =
+            BlendState(std::nullopt, std::optional<Either<BlendEq, SeparateBlendEq>>(GL_FUNC_SUBTRACT),
+                       std::optional<Either<BlendFunc, SeparateBlendFunc>>(), std::nullopt);
 
-        const BlendState separateEqStateA = BlendState(
-            tcu::Nothing, Maybe<Either<BlendEq, SeparateBlendEq>>(SeparateBlendEq(GL_FUNC_ADD, GL_FUNC_SUBTRACT)),
-            Maybe<Either<BlendFunc, SeparateBlendFunc>>(), Maybe<BVec4>());
-        const BlendState separateEqStateB = BlendState(
-            tcu::Nothing, Maybe<Either<BlendEq, SeparateBlendEq>>(SeparateBlendEq(GL_FUNC_SUBTRACT, GL_FUNC_ADD)),
-            Maybe<Either<BlendFunc, SeparateBlendFunc>>(), Maybe<BVec4>());
+        const BlendState separateEqStateA =
+            BlendState(std::nullopt,
+                       std::optional<Either<BlendEq, SeparateBlendEq>>(SeparateBlendEq(GL_FUNC_ADD, GL_FUNC_SUBTRACT)),
+                       std::optional<Either<BlendFunc, SeparateBlendFunc>>(), std::nullopt);
+        const BlendState separateEqStateB =
+            BlendState(std::nullopt,
+                       std::optional<Either<BlendEq, SeparateBlendEq>>(SeparateBlendEq(GL_FUNC_SUBTRACT, GL_FUNC_ADD)),
+                       std::optional<Either<BlendFunc, SeparateBlendFunc>>(), std::nullopt);
 
         const BlendState advancedEqStateA =
-            BlendState(tcu::Nothing, Maybe<Either<BlendEq, SeparateBlendEq>>(GL_DIFFERENCE),
-                       Maybe<Either<BlendFunc, SeparateBlendFunc>>(), Maybe<BVec4>());
-        const BlendState advancedEqStateB = BlendState(tcu::Nothing, Maybe<Either<BlendEq, SeparateBlendEq>>(GL_SCREEN),
-                                                       Maybe<Either<BlendFunc, SeparateBlendFunc>>(), Maybe<BVec4>());
+            BlendState(std::nullopt, std::optional<Either<BlendEq, SeparateBlendEq>>(GL_DIFFERENCE),
+                       std::optional<Either<BlendFunc, SeparateBlendFunc>>(), std::nullopt);
+        const BlendState advancedEqStateB =
+            BlendState(std::nullopt, std::optional<Either<BlendEq, SeparateBlendEq>>(GL_SCREEN),
+                       std::optional<Either<BlendFunc, SeparateBlendFunc>>(), std::nullopt);
 
         root->addChild(
             createDiffTest(root->getContext(), prepost, "common_blend_eq_buffer_blend_eq", eqStateA, eqStateB));
@@ -1648,21 +1649,21 @@ void addDrawBufferCommonTests(TestCaseGroup *root, PrePost prepost)
 
     {
         const BlendState funcStateA = BlendState(
-            tcu::Nothing, Maybe<Either<BlendEq, SeparateBlendEq>>(),
-            Maybe<Either<BlendFunc, SeparateBlendFunc>>(BlendFunc(GL_SRC_ALPHA, GL_DST_ALPHA)), Maybe<BVec4>());
+            std::nullopt, std::optional<Either<BlendEq, SeparateBlendEq>>(),
+            std::optional<Either<BlendFunc, SeparateBlendFunc>>(BlendFunc(GL_SRC_ALPHA, GL_DST_ALPHA)), std::nullopt);
         const BlendState funcStateB = BlendState(
-            tcu::Nothing, Maybe<Either<BlendEq, SeparateBlendEq>>(),
-            Maybe<Either<BlendFunc, SeparateBlendFunc>>(BlendFunc(GL_DST_ALPHA, GL_SRC_ALPHA)), Maybe<BVec4>());
+            std::nullopt, std::optional<Either<BlendEq, SeparateBlendEq>>(),
+            std::optional<Either<BlendFunc, SeparateBlendFunc>>(BlendFunc(GL_DST_ALPHA, GL_SRC_ALPHA)), std::nullopt);
         const BlendState separateFuncStateA = BlendState(
-            tcu::Nothing, Maybe<Either<BlendEq, SeparateBlendEq>>(),
-            Maybe<Either<BlendFunc, SeparateBlendFunc>>(SeparateBlendFunc(
+            std::nullopt, std::optional<Either<BlendEq, SeparateBlendEq>>(),
+            std::optional<Either<BlendFunc, SeparateBlendFunc>>(SeparateBlendFunc(
                 BlendFunc(GL_SRC_ALPHA, GL_DST_ALPHA), BlendFunc(GL_ONE_MINUS_SRC_ALPHA, GL_ONE_MINUS_DST_ALPHA))),
-            Maybe<BVec4>());
+            std::nullopt);
         const BlendState separateFuncStateB = BlendState(
-            tcu::Nothing, Maybe<Either<BlendEq, SeparateBlendEq>>(),
-            Maybe<Either<BlendFunc, SeparateBlendFunc>>(SeparateBlendFunc(
+            std::nullopt, std::optional<Either<BlendEq, SeparateBlendEq>>(),
+            std::optional<Either<BlendFunc, SeparateBlendFunc>>(SeparateBlendFunc(
                 BlendFunc(GL_DST_ALPHA, GL_SRC_ALPHA), BlendFunc(GL_ONE_MINUS_DST_ALPHA, GL_ONE_MINUS_SRC_ALPHA))),
-            Maybe<BVec4>());
+            std::nullopt);
 
         root->addChild(
             createDiffTest(root->getContext(), prepost, "common_blend_func_buffer_blend_func", funcStateA, funcStateB));
@@ -1677,11 +1678,13 @@ void addDrawBufferCommonTests(TestCaseGroup *root, PrePost prepost)
 
     {
         const BlendState commonColorMaskState =
-            BlendState(tcu::Nothing, Maybe<Either<BlendEq, SeparateBlendEq>>(),
-                       Maybe<Either<BlendFunc, SeparateBlendFunc>>(), Maybe<BVec4>(BVec4(true, false, true, false)));
+            BlendState(std::nullopt, std::optional<Either<BlendEq, SeparateBlendEq>>(),
+                       std::optional<Either<BlendFunc, SeparateBlendFunc>>(),
+                       std::optional<BVec4>(BVec4(true, false, true, false)));
         const BlendState bufferColorMaskState =
-            BlendState(tcu::Nothing, Maybe<Either<BlendEq, SeparateBlendEq>>(),
-                       Maybe<Either<BlendFunc, SeparateBlendFunc>>(), Maybe<BVec4>(BVec4(false, true, false, true)));
+            BlendState(std::nullopt, std::optional<Either<BlendEq, SeparateBlendEq>>(),
+                       std::optional<Either<BlendFunc, SeparateBlendFunc>>(),
+                       std::optional<BVec4>(BVec4(false, true, false, true)));
 
         root->addChild(createDiffTest(root->getContext(), prepost, "common_color_mask_buffer_color_mask",
                                       commonColorMaskState, bufferColorMaskState));
@@ -1704,8 +1707,8 @@ void addRandomImplMaxTest(TestCaseGroup *root)
 
 TestCaseGroup *createDrawBuffersIndexedTests(Context &context)
 {
-    const BlendState emptyState = BlendState(Maybe<bool>(), Maybe<Either<BlendEq, SeparateBlendEq>>(),
-                                             Maybe<Either<BlendFunc, SeparateBlendFunc>>(), Maybe<BVec4>());
+    const BlendState emptyState = BlendState(std::nullopt, std::optional<Either<BlendEq, SeparateBlendEq>>(),
+                                             std::optional<Either<BlendFunc, SeparateBlendFunc>>(), std::nullopt);
     TestCaseGroup *const group  = new TestCaseGroup(context, "draw_buffers_indexed",
                                                     "Test for indexed draw buffers. GL_EXT_draw_buffers_indexed.");
 

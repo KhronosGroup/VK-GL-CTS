@@ -292,8 +292,8 @@ tcu::TestNode::IterateResult MeshApiCase::iterate()
     if (m_params.drawType != DrawType::DRAW)
     {
         // Indirect draws.
-        DE_ASSERT(static_cast<bool>(m_params.indirectArgs));
-        const auto &indirectArgs = m_params.indirectArgs.get();
+        DE_ASSERT(m_params.indirectArgs.has_value());
+        const auto &indirectArgs = m_params.indirectArgs.value();
         const auto padding       = static_cast<uint32_t>(sizeof(DrawMeshTasksIndirectCommand));
 
         // Check stride and offset validity.
@@ -322,16 +322,16 @@ tcu::TestNode::IterateResult MeshApiCase::iterate()
         // Prepare count buffer if needed.
         if (m_params.drawType == DrawType::DRAW_INDIRECT_COUNT)
         {
-            DE_ASSERT(static_cast<bool>(m_params.indirectCountLimit));
-            DE_ASSERT(static_cast<bool>(m_params.indirectCountOffset));
+            DE_ASSERT(m_params.indirectCountLimit.has_value());
+            DE_ASSERT(m_params.indirectCountOffset.has_value());
 
             const auto countBufferValue =
-                ((m_params.indirectCountLimit.get() == IndirectCountLimitType::BUFFER_VALUE) ? m_params.drawCount :
-                                                                                               largeDrawCount);
+                ((m_params.indirectCountLimit.value() == IndirectCountLimitType::BUFFER_VALUE) ? m_params.drawCount :
+                                                                                                 largeDrawCount);
 
             const std::vector<uint32_t> singleCount(1u, countBufferValue);
 
-            const auto &indirectCountOffset = m_params.indirectCountOffset.get();
+            const auto &indirectCountOffset = m_params.indirectCountOffset.value();
             const auto countBufferSize      = indirectCountOffset + de::dataSize(singleCount);
 
             gl.genBuffers(1, &m_countBuffer);
@@ -370,7 +370,7 @@ tcu::TestNode::IterateResult MeshApiCase::iterate()
     }
     else if (m_params.drawType == DrawType::DRAW_INDIRECT)
     {
-        const auto &indirectArgs = m_params.indirectArgs.get();
+        const auto &indirectArgs = m_params.indirectArgs.value();
 
         gl.bindBuffer(GL_DRAW_INDIRECT_BUFFER, m_indirectBuffer);
         ext.MultiDrawMeshTasksIndirectEXT(indirectArgs.offset, m_params.drawCount, indirectArgs.stride);
@@ -384,9 +384,9 @@ tcu::TestNode::IterateResult MeshApiCase::iterate()
     }
     else if (m_params.drawType == DrawType::DRAW_INDIRECT_COUNT)
     {
-        const auto &indirectArgs        = m_params.indirectArgs.get();
-        const auto &indirectCountOffset = m_params.indirectCountOffset.get();
-        const auto &indirectCountLimit  = m_params.indirectCountLimit.get();
+        const auto &indirectArgs        = m_params.indirectArgs.value();
+        const auto &indirectCountOffset = m_params.indirectCountOffset.value();
+        const auto &indirectCountLimit  = m_params.indirectCountLimit.value();
         const auto maxCount =
             ((indirectCountLimit == IndirectCountLimitType::MAX_COUNT) ? m_params.drawCount : largeDrawCount);
 
@@ -517,40 +517,40 @@ void MeshShaderApiTestsGroup::init()
 
     const struct
     {
-        tcu::Maybe<IndirectArgs> indirectArgs;
+        std::optional<IndirectArgs> indirectArgs;
         const char *name;
     } indirectArgsCases[] = {
-        {tcu::nothing<IndirectArgs>(), "no_indirect_args"},
+        {std::nullopt, "no_indirect_args"},
 
         // Offset 0, varying strides.
-        {tcu::just(IndirectArgs{0u, 0u}), "offset_0_stride_0"},
-        {tcu::just(IndirectArgs{0u, normalStride}), "offset_0_stride_normal"},
-        {tcu::just(IndirectArgs{0u, largeStride}), "offset_0_stride_large"},
+        {std::optional{IndirectArgs{0u, 0u}}, "offset_0_stride_0"},
+        {std::optional{IndirectArgs{0u, normalStride}}, "offset_0_stride_normal"},
+        {std::optional{IndirectArgs{0u, largeStride}}, "offset_0_stride_large"},
 
         // Nonzero offset, varying strides.
-        {tcu::just(IndirectArgs{altOffset, 0u}), "offset_alt_stride_0"},
-        {tcu::just(IndirectArgs{altOffset, normalStride}), "offset_alt_stride_normal"},
-        {tcu::just(IndirectArgs{altOffset, largeStride}), "offset_alt_stride_large"},
+        {std::optional{IndirectArgs{altOffset, 0u}}, "offset_alt_stride_0"},
+        {std::optional{IndirectArgs{altOffset, normalStride}}, "offset_alt_stride_normal"},
+        {std::optional{IndirectArgs{altOffset, largeStride}}, "offset_alt_stride_large"},
     };
 
     const struct
     {
-        tcu::Maybe<IndirectCountLimitType> limitType;
+        std::optional<IndirectCountLimitType> limitType;
         const char *name;
     } countLimitCases[] = {
-        {tcu::nothing<IndirectCountLimitType>(), "no_count_limit"},
-        {tcu::just(IndirectCountLimitType::BUFFER_VALUE), "count_limit_buffer"},
-        {tcu::just(IndirectCountLimitType::MAX_COUNT), "count_limit_max_count"},
+        {std::nullopt, "no_count_limit"},
+        {std::optional{IndirectCountLimitType::BUFFER_VALUE}, "count_limit_buffer"},
+        {std::optional{IndirectCountLimitType::MAX_COUNT}, "count_limit_max_count"},
     };
 
     const struct
     {
-        tcu::Maybe<uint32_t> countOffset;
+        std::optional<uint32_t> countOffset;
         const char *name;
     } countOffsetCases[] = {
-        {tcu::nothing<uint32_t>(), "no_count_offset"},
-        {tcu::just(uint32_t{0u}), "count_offset_0"},
-        {tcu::just(altOffset), "count_offset_alt"},
+        {std::nullopt, "no_count_offset"},
+        {std::optional{0u}, "count_offset_0"},
+        {std::optional{altOffset}, "count_offset_alt"},
     };
 
     const struct
@@ -580,12 +580,12 @@ void MeshShaderApiTestsGroup::init()
 
             for (const auto &indirectArgsCase : indirectArgsCases)
             {
-                const bool hasIndirectArgs = static_cast<bool>(indirectArgsCase.indirectArgs);
-                const bool strideZero      = (hasIndirectArgs && indirectArgsCase.indirectArgs.get().stride == 0u);
+                const bool hasIndirectArgs = indirectArgsCase.indirectArgs.has_value();
 
                 if (isIndirect != hasIndirectArgs)
                     continue;
 
+                const bool strideZero = (hasIndirectArgs && indirectArgsCase.indirectArgs->stride == 0u);
                 if (((isIndirectNoCount && drawCountCase > 1u) || isIndirectCount) && strideZero)
                     continue;
 
@@ -593,16 +593,14 @@ void MeshShaderApiTestsGroup::init()
 
                 for (const auto &countLimitCase : countLimitCases)
                 {
-                    const bool hasCountLimit = static_cast<bool>(countLimitCase.limitType);
-
-                    if (isIndirectCount != hasCountLimit)
+                    if (isIndirectCount != countLimitCase.limitType.has_value())
                         continue;
 
                     GroupPtr countLimitGroup(new tcu::TestCaseGroup(m_context.getTestContext(), countLimitCase.name));
 
                     for (const auto &countOffsetCase : countOffsetCases)
                     {
-                        const bool hasCountOffsetType = static_cast<bool>(countOffsetCase.countOffset);
+                        const bool hasCountOffsetType = countOffsetCase.countOffset.has_value();
 
                         if (isIndirectCount != hasCountOffsetType)
                             continue;
@@ -617,11 +615,11 @@ void MeshShaderApiTestsGroup::init()
                                 drawCase,                      // DrawType drawType;
                                 seed++,                        // uint32_t seed;
                                 drawCountCase,                 // uint32_t drawCount;
-                                indirectArgsCase.indirectArgs, // tcu::Maybe<IndirectArgs> indirectArgs;
-                                countLimitCase.limitType,      // tcu::Maybe<IndirectCountLimitType> indirectCountLimit;
-                                countOffsetCase.countOffset,   // tcu::Maybe<uint32_t> indirectCountOffset;
-                                taskCase.useTask,              // bool useTask;
-                                0,                             // program;
+                                indirectArgsCase.indirectArgs, // std::optional<IndirectArgs> indirectArgs;
+                                countLimitCase.limitType, // std::optional<IndirectCountLimitType> indirectCountLimit;
+                                countOffsetCase.countOffset, // std::optional<uint32_t> indirectCountOffset;
+                                taskCase.useTask,            // bool useTask;
+                                0,                           // program;
                             };
 
                             countOffsetGroup->addChild(new MeshApiCase(m_context, testName.c_str(), params));

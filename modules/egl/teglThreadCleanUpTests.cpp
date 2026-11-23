@@ -30,10 +30,10 @@
 #include "eglwLibrary.hpp"
 #include "eglwEnums.hpp"
 
-#include "tcuMaybe.hpp"
 #include "tcuTestLog.hpp"
 
 #include "deThread.hpp"
+#include <optional>
 
 namespace deqp
 {
@@ -59,7 +59,7 @@ class Thread : public de::Thread
 {
 public:
     Thread(const Library &egl, EGLDisplay display, EGLSurface surface, EGLContext context, EGLConfig config,
-           tcu::Maybe<eglu::Error> &error)
+           std::optional<eglu::Error> &error)
         : m_egl(egl)
         , m_display(display)
         , m_surface(surface)
@@ -111,7 +111,7 @@ public:
         }
         catch (const eglu::Error &error)
         {
-            m_error = error;
+            m_error.emplace(error);
         }
 
         m_egl.releaseThread();
@@ -123,7 +123,7 @@ private:
     const EGLSurface m_surface;
     const EGLContext m_context;
     const EGLConfig m_config;
-    tcu::Maybe<eglu::Error> &m_error;
+    std::optional<eglu::Error> &m_error;
 };
 
 class ThreadCleanUpTest : public TestCase
@@ -234,14 +234,14 @@ public:
     {
         if (m_iterNdx < m_iterCount)
         {
-            tcu::Maybe<eglu::Error> error;
+            std::optional<eglu::Error> error;
 
             Thread thread(m_eglTestCtx.getLibrary(), m_display, m_surface, m_context, m_config, error);
 
             thread.start();
             thread.join();
 
-            if (error)
+            if (error.has_value())
             {
                 m_testCtx.getLog() << TestLog::Message << "Failed. Got error: " << error->getMessage()
                                    << TestLog::EndMessage;

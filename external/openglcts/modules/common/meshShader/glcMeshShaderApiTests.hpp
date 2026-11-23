@@ -27,7 +27,7 @@
 
 #include "tcuDefs.hpp"
 #include "glcTestCase.hpp"
-#include "tcuMaybe.hpp"
+#include <optional>
 
 namespace glc
 {
@@ -58,10 +58,10 @@ struct ApiTestParams
 {
     DrawType drawType;
     uint32_t seed;
-    uint32_t drawCount;                                    // Equivalent to taskCount or drawCount.
-    tcu::Maybe<IndirectArgs> indirectArgs;                 // Only used for DRAW_INDIRECT*.
-    tcu::Maybe<IndirectCountLimitType> indirectCountLimit; // Only used for DRAW_INDIRECT_COUNT.
-    tcu::Maybe<uint32_t> indirectCountOffset;              // Only used for DRAW_INDIRECT_COUNT.
+    uint32_t drawCount;                                       // Equivalent to taskCount or drawCount.
+    std::optional<IndirectArgs> indirectArgs;                 // Only used for DRAW_INDIRECT*.
+    std::optional<IndirectCountLimitType> indirectCountLimit; // Only used for DRAW_INDIRECT_COUNT.
+    std::optional<uint32_t> indirectCountOffset;              // Only used for DRAW_INDIRECT_COUNT.
     bool useTask;
     glw::GLuint program;
 };
