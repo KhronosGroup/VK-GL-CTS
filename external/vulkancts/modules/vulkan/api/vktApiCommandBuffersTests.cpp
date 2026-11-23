@@ -408,6 +408,74 @@ tcu::TestStatus createPoolNonNullAllocatorTest(Context &context)
 
     return tcu::TestStatus::pass("Command Pool allocated correctly.");
 }
+
+// Validate the command pool allocation callbacks when a simultaneous-use command buffer is submitted and released.
+tcu::TestStatus simultaneousUseFreeMemoryTest(Context &context)
+{
+    const DeviceInterface &vk = context.getDeviceInterface();
+    const VkDevice vkDevice   = context.getDevice();
+    const VkQueue queue       = context.getUniversalQueue();
+    tcu::TestLog &log         = context.getTestContext().getLog();
+
+    // Render pass without attachments: nothing to synchronize between executions.
+    const Unique<VkRenderPass> renderPass(makeRenderPass(vk, vkDevice));
+    const Unique<VkFramebuffer> framebuffer(makeFramebuffer(vk, vkDevice, *renderPass, 0u, nullptr, 1u, 1u));
+
+    // One release call per iteration; every iteration ends by destroying the pool.
+    const char *const releaseCalls[] = {"vkResetCommandBuffer", "vkFreeCommandBuffers", "vkResetCommandPool",
+                                        "vkDestroyCommandPool"};
+    std::string failedCalls;
+    bool cmdBufferAllocated = false;
+
+    for (int callNdx = 0; callNdx < DE_LENGTH_OF_ARRAY(releaseCalls); ++callNdx)
+    {
+        AllocationCallbackRecorder recorder(getSystemAllocator());
+        {
+            const Unique<VkCommandPool> cmdPool(
+                createCommandPool(vk, vkDevice, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
+                                  context.getUniversalQueueFamilyIndex(), recorder.getCallbacks()));
+            const size_t recordsAfterPool = recorder.getNumRecords();
+
+            // Not wrapped in Move<>: freed by the release call or with the pool.
+            const VkCommandBuffer cmdBuffer =
+                allocateCommandBuffer(vk, vkDevice, *cmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY).disown();
+
+            beginCommandBuffer(vk, cmdBuffer, VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT);
+            beginRenderPass(vk, cmdBuffer, *renderPass, *framebuffer, makeRect2D(0, 0, 1u, 1u));
+            endRenderPass(vk, cmdBuffer);
+            endCommandBuffer(vk, cmdBuffer);
+
+            // Submitting it twice in one batch requires SIMULTANEOUS_USE.
+            const VkCommandBuffer cmdBuffers[] = {cmdBuffer, cmdBuffer};
+            VkSubmitInfo submitInfo            = initVulkanStructure();
+            submitInfo.commandBufferCount      = DE_LENGTH_OF_ARRAY(cmdBuffers);
+            submitInfo.pCommandBuffers         = cmdBuffers;
+            VK_CHECK(vk.queueSubmit(queue, 1u, &submitInfo, VK_NULL_HANDLE));
+            VK_CHECK(vk.queueWaitIdle(queue));
+
+            if (recorder.getNumRecords() > recordsAfterPool)
+                cmdBufferAllocated = true;
+
+            if (callNdx == 0)
+                VK_CHECK(vk.resetCommandBuffer(cmdBuffer, VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT));
+            else if (callNdx == 1)
+                vk.freeCommandBuffers(vkDevice, *cmdPool, 1u, &cmdBuffer);
+            else if (callNdx == 2)
+                VK_CHECK(vk.resetCommandPool(vkDevice, *cmdPool, VK_COMMAND_POOL_RESET_RELEASE_RESOURCES_BIT));
+        }
+
+        // Every free must match an allocation and nothing may remain allocated.
+        const tcu::ScopedLogSection section(log, releaseCalls[callNdx], releaseCalls[callNdx]);
+        if (!validateAndLog(log, recorder, 0u))
+            failedCalls += std::string(" ") + releaseCalls[callNdx];
+    }
+
+    if (!failedCalls.empty())
+        return tcu::TestStatus::fail("Invalid allocation callbacks in the iteration(s) using" + failedCalls);
+    if (!cmdBufferAllocated)
+        return tcu::TestStatus(QP_TEST_RESULT_QUALITY_WARNING, "Allocation callbacks not called");
+    return tcu::TestStatus::pass("Pass");
+}
 #endif // CTS_USES_VULKANSC
 
 tcu::TestStatus createPoolTransientBitTest(Context &context)
@@ -6359,6 +6427,7 @@ tcu::TestCaseGroup *createCommandBuffersTests(tcu::TestContext &testCtx)
     addFunctionCase(commandBuffersTests.get(), "pool_reset_no_flags_res", resetPoolNoFlagsTest);
 #ifndef CTS_USES_VULKANSC
     addFunctionCase(commandBuffersTests.get(), "pool_reset_reuse", checkEventSupport, resetPoolReuseTest);
+    addFunctionCase(commandBuffersTests.get(), "simul_use_free_memory", simultaneousUseFreeMemoryTest);
 #endif // CTS_USES_VULKANSC
     /* 19.2. Command Buffer Lifetime (5.2 in VK 1.0 Spec) */
     addFunctionCase(commandBuffersTests.get(), "allocate_single_primary", allocatePrimaryBufferTest);

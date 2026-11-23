@@ -4671,6 +4671,7 @@ dEQP-VK.api.command_buffers.secondary_on_transfer_queue
 dEQP-VK.api.command_buffers.secondary_push_constants_2
 dEQP-VK.api.command_buffers.secondary_push_descriptor_set_2
 dEQP-VK.api.command_buffers.secondary_push_descriptor_set_with_template
+dEQP-VK.api.command_buffers.simul_use_free_memory
 dEQP-VK.api.command_buffers.submit_count_equal_zero
 dEQP-VK.api.command_buffers.submit_count_non_zero
 dEQP-VK.api.command_buffers.submit_null_fence

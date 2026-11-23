@@ -123,6 +123,7 @@ dEQP-VK.api.command_buffers.secondary_on_transfer_queue
 dEQP-VK.api.command_buffers.secondary_push_constants_2
 dEQP-VK.api.command_buffers.secondary_push_descriptor_set_2
 dEQP-VK.api.command_buffers.secondary_push_descriptor_set_with_template
+dEQP-VK.api.command_buffers.simul_use_free_memory
 dEQP-VK.api.copy_and_blit.copy_commands2.blit_image.all_formats.color.2d.r10x6_unorm_pack16.e5b9g9r9_ufloat_pack32.general_general_cubic
 dEQP-VK.api.copy_and_blit.copy_commands2.blit_image.all_formats.color.2d.r10x6_unorm_pack16.e5b9g9r9_ufloat_pack32.general_general_linear
 dEQP-VK.api.copy_and_blit.copy_commands2.blit_image.all_formats.color.2d.r10x6_unorm_pack16.e5b9g9r9_ufloat_pack32.general_general_nearest
