@@ -41,6 +41,7 @@
 #include <memory>
 #include <utility>
 #include <cstring>
+#include <typeinfo>
 
 namespace vkt
 {
@@ -1502,6 +1503,335 @@ tcu::TestStatus viewportScissorCountIncreaseTest(Context &context, Params params
 
 } // namespace VPCountIncrease
 
+#ifndef CTS_USES_VULKANSC
+// Core Vulkan 1.3 dynamic depth/stencil test enable on a minimal device.
+//
+// TEST MECHANISM:
+//
+// Since Vulkan 1.3, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE and VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE are core and can be
+// used without enabling any feature. The default device enables every supported feature, including the extended
+// dynamic state ones, so implementations could wrongly gate the code paths for these states on those features and
+// the default device would never notice. These cases use a custom device created with the default instance API version
+// and no features enabled at all. The only extension it may have is VK_EXT_shader_stencil_export.
+//
+// The fragment shader writes a depth or stencil value that differs from the one the fixed-function pipeline would use,
+// so the implementation may need to handle the shader output differently depending on the dynamic test enable value.
+//
+//   clear depth to 0.5 or stencil to 0
+//   bind pipeline with dynamic depth or stencil test enable
+//   left half (dynamic scissor):  set test enable to false, draw (no depth or stencil writes)
+//   right half (dynamic scissor): set test enable to true, draw
+//
+// Depth case: vertex depth 0.75, gl_FragDepth 0.25, depth compare op LESS, depth writes enabled. The right half only
+// passes the depth test and stores 0.25 if the shader value is used.
+//
+// Stencil case: static stencil reference 1, gl_FragStencilRefARB 2, compare op ALWAYS, pass op REPLACE. The right half
+// stores 2 if the shader value is used.
+//
+// In both cases, the color buffer must be fully covered by the geometry color, and the depth/stencil buffer must keep
+// the clear value on the left half and contain the shader value on the right half.
+namespace CoreMinimalDevice
+{
+
+struct Params
+{
+    VkImageAspectFlagBits aspect; // Depth or stencil: aspect being tested and copied for verification.
+
+    bool isDepth() const
+    {
+        DE_ASSERT(aspect == VK_IMAGE_ASPECT_DEPTH_BIT || aspect == VK_IMAGE_ASPECT_STENCIL_BIT);
+        return (aspect == VK_IMAGE_ASPECT_DEPTH_BIT);
+    }
+};
+
+using ParamsPtr = std::shared_ptr<const Params>;
+
+constexpr float kClearDepth      = 0.5f;
+constexpr float kVertexDepth     = 0.75f;
+constexpr float kFragDepth       = 0.25f;
+constexpr uint32_t kClearStencil = 0u;
+constexpr uint32_t kStencilRef   = 1u;
+constexpr uint32_t kFragStencil  = 2u;
+
+const tcu::Vec4 kClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+const tcu::Vec4 kGeomColor(0.0f, 0.0f, 1.0f, 1.0f); // Must match the fragment shader.
+
+// Returns VK_FORMAT_UNDEFINED if no suitable format is found.
+VkFormat chooseDepthStencilFormat(const InstanceInterface &vki, VkPhysicalDevice physicalDevice, bool isDepth)
+{
+    // D16 must support depth/stencil attachments and sampling, and sampling implies transfer source in Vulkan 1.1+.
+    if (isDepth)
+        return VK_FORMAT_D16_UNORM;
+
+    const VkFormatFeatureFlags requiredFeatures =
+        (VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT);
+
+    // One of these must support depth/stencil attachments, but transfer source support is not guaranteed.
+    const std::vector<VkFormat> candidates{VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT};
+
+    for (const auto format : candidates)
+    {
+        const auto properties = getPhysicalDeviceFormatProperties(vki, physicalDevice, format);
+        if ((properties.optimalTilingFeatures & requiredFeatures) == requiredFeatures)
+            return format;
+    }
+
+    return VK_FORMAT_UNDEFINED;
+}
+
+class CoreMinimalDeviceInstance : public vkt::TestInstance
+{
+public:
+    CoreMinimalDeviceInstance(Context &context, ParamsPtr params) : vkt::TestInstance(context), m_params(params)
+    {
+    }
+
+    tcu::TestStatus iterate() override;
+
+protected:
+    const ParamsPtr m_params;
+};
+
+class CoreMinimalDeviceCase : public vkt::TestCase
+{
+public:
+    CoreMinimalDeviceCase(tcu::TestContext &testCtx, const std::string &name, ParamsPtr params)
+        : vkt::TestCase(testCtx, name)
+        , m_params(params)
+    {
+    }
+
+    void checkSupport(Context &context) const override;
+    void initPrograms(vk::SourceCollections &programCollection) const override;
+    TestInstance *createInstance(Context &context) const override;
+    std::string getRequiredCapabilitiesId() const override;
+    void initDeviceCapabilities(DevCaps &caps) override;
+
+protected:
+    const ParamsPtr m_params;
+};
+
+void CoreMinimalDeviceCase::checkSupport(Context &context) const
+{
+    if (!context.contextSupports(vk::ApiVersion(0u, 1u, 3u, 0u)))
+        TCU_THROW(NotSupportedError, "Vulkan 1.3 not supported");
+
+    if (!m_params->isDepth())
+        context.requireDeviceFunctionality("VK_EXT_shader_stencil_export");
+
+    const auto format =
+        chooseDepthStencilFormat(context.getInstanceInterface(), context.getPhysicalDevice(), m_params->isDepth());
+    if (format == VK_FORMAT_UNDEFINED)
+        TCU_THROW(NotSupportedError, "No suitable depth/stencil format found");
+}
+
+void CoreMinimalDeviceCase::initPrograms(vk::SourceCollections &programCollection) const
+{
+    // Full-screen triangle strip.
+    std::ostringstream vert;
+    vert << "#version 460\n"
+         << "void main (void) {\n"
+         << "    const float x = (((gl_VertexIndex & 2) == 0) ? -1.0 : 1.0);\n"
+         << "    const float y = (((gl_VertexIndex & 1) == 0) ? -1.0 : 1.0);\n"
+         << "    gl_Position = vec4(x, y, " << kVertexDepth << ", 1.0);\n"
+         << "}\n";
+    programCollection.glslSources.add("vert") << glu::VertexSource(vert.str());
+
+    const bool isDepth = m_params->isDepth();
+
+    std::ostringstream frag;
+    frag << "#version 460\n"
+         << (isDepth ? "" : "#extension GL_ARB_shader_stencil_export : require\n")
+         << "layout (location=0) out vec4 outColor;\n"
+         << "void main (void) {\n"
+         << (isDepth ? "    gl_FragDepth = " : "    gl_FragStencilRefARB = ")
+         << (isDepth ? std::to_string(kFragDepth) : std::to_string(kFragStencil)) << ";\n"
+         << "    outColor = vec4" << kGeomColor << ";\n"
+         << "}\n";
+    programCollection.glslSources.add("frag") << glu::FragmentSource(frag.str());
+}
+
+TestInstance *CoreMinimalDeviceCase::createInstance(Context &context) const
+{
+    return new CoreMinimalDeviceInstance(context, m_params);
+}
+
+std::string CoreMinimalDeviceCase::getRequiredCapabilitiesId() const
+{
+    // Both cases can share the same device.
+    return typeid(CoreMinimalDeviceCase).name();
+}
+
+void CoreMinimalDeviceCase::initDeviceCapabilities(DevCaps &caps)
+{
+    // Deliberately do not enable any feature: the dynamic states used by these cases must work without them. The
+    // extension is only added if supported, and it is harmless for the depth case.
+    caps.addExtension("VK_EXT_shader_stencil_export");
+}
+
+tcu::TestStatus CoreMinimalDeviceInstance::iterate()
+{
+    const auto ctx      = m_context.getContextCommonData();
+    const bool isDepth  = m_params->isDepth();
+    const auto dsFormat = chooseDepthStencilFormat(ctx.vki, ctx.physicalDevice, isDepth);
+    const tcu::IVec3 fbExtent(2, 1, 1); // One pixel for each half.
+    const auto vkExtent    = makeExtent3D(fbExtent);
+    const auto colorFormat = VK_FORMAT_R8G8B8A8_UNORM;
+    const auto colorUsage  = (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+    const auto dsUsage     = (VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+    const auto tcuDSFormat = mapVkFormat(dsFormat);
+    const auto dsAspects   = getImageAspectFlags(tcuDSFormat);
+    const auto bindPoint   = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    const auto dsSRR       = makeImageSubresourceRange(dsAspects, 0u, 1u, 0u, 1u);
+    const auto copyFormat  = getEffectiveDepthStencilTextureFormat(
+        tcuDSFormat, (isDepth ? tcu::Sampler::MODE_DEPTH : tcu::Sampler::MODE_STENCIL));
+    const auto halfWidth  = fbExtent.x() / 2;
+    const auto halfWidthU = static_cast<uint32_t>(halfWidth);
+    const auto kDrawCount = 2u;
+    const auto dsStages   = (VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT);
+    const auto dynamicTestEnable =
+        (isDepth ? VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE : VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE);
+
+    ImageWithBuffer colorBuffer(ctx.vkd, ctx.device, ctx.allocator, vkExtent, colorFormat, colorUsage,
+                                VK_IMAGE_TYPE_2D);
+    ImageWithBuffer dsBuffer(ctx.vkd, ctx.device, ctx.allocator, vkExtent, dsFormat, dsUsage, VK_IMAGE_TYPE_2D, dsSRR);
+
+    const auto renderPass = makeRenderPass(ctx.vkd, ctx.device, colorFormat, dsFormat);
+    const std::vector<VkImageView> imageViews{colorBuffer.getImageView(), dsBuffer.getImageView()};
+    const auto framebuffer = makeFramebuffer(ctx.vkd, ctx.device, *renderPass, de::sizeU32(imageViews),
+                                             de::dataOrNull(imageViews), vkExtent.width, vkExtent.height);
+
+    const auto &binaries  = m_context.getBinaryCollection();
+    const auto vertModule = createShaderModule(ctx.vkd, ctx.device, binaries.get("vert"));
+    const auto fragModule = createShaderModule(ctx.vkd, ctx.device, binaries.get("frag"));
+
+    const auto pipelineLayout = makePipelineLayout(ctx.vkd, ctx.device);
+
+    const VkPipelineVertexInputStateCreateInfo vertexInputStateCreateInfo = initVulkanStructureConst();
+
+    const auto stencilOpState = makeStencilOpState(VK_STENCIL_OP_KEEP, VK_STENCIL_OP_REPLACE, VK_STENCIL_OP_KEEP,
+                                                   VK_COMPARE_OP_ALWAYS, 0xFFu, 0xFFu, kStencilRef);
+
+    // The static test enable values are ignored because they are dynamic.
+    VkPipelineDepthStencilStateCreateInfo depthStencilStateCreateInfo = initVulkanStructure();
+    depthStencilStateCreateInfo.depthTestEnable                       = makeVkBool(isDepth);
+    depthStencilStateCreateInfo.depthWriteEnable                      = makeVkBool(isDepth);
+    depthStencilStateCreateInfo.depthCompareOp                        = VK_COMPARE_OP_LESS;
+    depthStencilStateCreateInfo.stencilTestEnable                     = makeVkBool(!isDepth);
+    depthStencilStateCreateInfo.front                                 = stencilOpState;
+    depthStencilStateCreateInfo.back                                  = stencilOpState;
+
+    const std::vector<VkDynamicState> dynamicStates{VK_DYNAMIC_STATE_SCISSOR, dynamicTestEnable};
+
+    const VkPipelineDynamicStateCreateInfo dynamicStateCreateInfo = {
+        VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, // VkStructureType sType;
+        nullptr,                                              // const void* pNext;
+        0u,                                                   // VkPipelineDynamicStateCreateFlags flags;
+        de::sizeU32(dynamicStates),                           // uint32_t dynamicStateCount;
+        de::dataOrNull(dynamicStates),                        // const VkDynamicState* pDynamicStates;
+    };
+
+    const std::vector<VkViewport> viewports(1u, makeViewport(vkExtent));
+    const std::vector<VkRect2D> scissors(1u, makeRect2D(vkExtent));
+
+    const auto pipeline = makeGraphicsPipeline(
+        ctx.vkd, ctx.device, *pipelineLayout, *vertModule, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, *fragModule,
+        *renderPass, viewports, scissors, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP, 0u, 0u, &vertexInputStateCreateInfo,
+        nullptr, nullptr, &depthStencilStateCreateInfo, nullptr, &dynamicStateCreateInfo);
+
+    CommandPoolWithBuffer cmd(ctx.vkd, ctx.device, ctx.qfIndex);
+    const auto cmdBuffer = cmd.cmdBuffer.get();
+
+    beginCommandBuffer(ctx.vkd, cmdBuffer);
+    beginRenderPass(ctx.vkd, cmdBuffer, *renderPass, *framebuffer, scissors.at(0u), kClearColor, kClearDepth,
+                    kClearStencil);
+    ctx.vkd.cmdBindPipeline(cmdBuffer, bindPoint, *pipeline);
+    for (uint32_t drawIdx = 0u; drawIdx < kDrawCount; ++drawIdx)
+    {
+        // First draw: left half with the test disabled. Second draw: right half with the test enabled.
+        const auto testEnable = makeVkBool(drawIdx > 0u);
+        const auto scissor    = makeRect2D(halfWidth * static_cast<int32_t>(drawIdx), 0, halfWidthU, vkExtent.height);
+
+        ctx.vkd.cmdSetScissor(cmdBuffer, 0u, 1u, &scissor);
+        if (isDepth)
+            ctx.vkd.cmdSetDepthTestEnable(cmdBuffer, testEnable);
+        else
+            ctx.vkd.cmdSetStencilTestEnable(cmdBuffer, testEnable);
+        ctx.vkd.cmdDraw(cmdBuffer, 4u, 1u, 0u, 0u);
+    }
+    endRenderPass(ctx.vkd, cmdBuffer);
+    copyImageToBuffer(ctx.vkd, cmdBuffer, colorBuffer.getImage(), colorBuffer.getBuffer(), fbExtent.swizzle(0, 1),
+                      VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 1u,
+                      VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_ASPECT_COLOR_BIT,
+                      VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+    copyImageToBuffer(ctx.vkd, cmdBuffer, dsBuffer.getImage(), dsBuffer.getBuffer(), fbExtent.swizzle(0, 1),
+                      VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+                      1u, dsAspects, m_params->aspect, dsStages);
+    endCommandBuffer(ctx.vkd, cmdBuffer);
+    submitCommandsAndWait(ctx.vkd, ctx.device, ctx.queue, cmdBuffer);
+
+    invalidateAlloc(ctx.vkd, ctx.device, colorBuffer.getBufferAllocation());
+    invalidateAlloc(ctx.vkd, ctx.device, dsBuffer.getBufferAllocation());
+
+    auto &log = m_context.getTestContext().getLog();
+    std::vector<std::string> failures;
+
+    // Color buffer: fully covered by the geometry.
+    {
+        const tcu::Vec4 threshold(0.0f, 0.0f, 0.0f, 0.0f);
+        const tcu::ConstPixelBufferAccess resultAccess(mapVkFormat(colorFormat), fbExtent,
+                                                       colorBuffer.getBufferAllocation().getHostPtr());
+
+        if (!tcu::floatThresholdCompare(log, "ColorResult", "", kGeomColor, resultAccess, threshold,
+                                        tcu::COMPARE_LOG_ON_ERROR))
+            failures.push_back("color buffer");
+    }
+
+    // Depth/stencil buffer: clear value on the left half, shader value on the right half.
+    {
+        const tcu::ConstPixelBufferAccess resultAccess(copyFormat, fbExtent,
+                                                       dsBuffer.getBufferAllocation().getHostPtr());
+
+        tcu::TextureLevel referenceLevel(copyFormat, fbExtent.x(), fbExtent.y());
+        const auto referenceAccess = referenceLevel.getAccess();
+        const auto leftHalf        = tcu::getSubregion(referenceAccess, 0, 0, halfWidth, fbExtent.y());
+        const auto rightHalf       = tcu::getSubregion(referenceAccess, halfWidth, 0, halfWidth, fbExtent.y());
+
+        if (isDepth)
+        {
+            tcu::clearDepth(leftHalf, kClearDepth);
+            tcu::clearDepth(rightHalf, kFragDepth);
+        }
+        else
+        {
+            tcu::clearStencil(leftHalf, static_cast<int>(kClearStencil));
+            tcu::clearStencil(rightHalf, static_cast<int>(kFragStencil));
+        }
+
+        // Allow a 1-unit error for D16 (the only depth format used). Stencil values are compared exactly.
+        const float depthThreshold = 1.0f / 65535.0f;
+
+        if (!tcu::dsThresholdCompare(log, "DepthStencilResult", "", referenceAccess, resultAccess, depthThreshold,
+                                     tcu::COMPARE_LOG_ON_ERROR))
+            failures.push_back(isDepth ? "depth buffer" : "stencil buffer");
+    }
+
+    if (!failures.empty())
+    {
+        std::ostringstream msg;
+        msg << "Unexpected contents in";
+        for (size_t i = 0; i < failures.size(); ++i)
+            msg << ((i == 0) ? " " : " and ") << failures.at(i);
+        msg << "; check log for details --";
+        TCU_FAIL(msg.str());
+    }
+
+    return tcu::TestStatus::pass("Pass");
+}
+
+} // namespace CoreMinimalDevice
+#endif // CTS_USES_VULKANSC
+
 using GroupPtr = de::MovePtr<tcu::TestCaseGroup>;
 
 } // anonymous namespace
@@ -1540,6 +1870,19 @@ tcu::TestCaseGroup *createExtendedDynamicStateMiscTests(tcu::TestContext &testCt
                 addFunctionCaseWithPrograms(miscGroup.get(), testName, dynamicSampleShadingSupport,
                                             dynamicSampleShadingPrograms, dynamicSampleShadingTest, params);
             }
+    }
+
+    // These cases need a custom device without extension features, so other construction types cannot be used.
+    if (pipelineConstructionType == PIPELINE_CONSTRUCTION_TYPE_MONOLITHIC)
+    {
+        using namespace CoreMinimalDevice;
+
+        miscGroup->addChild(
+            new CoreMinimalDeviceCase(testCtx, "core_depth_test_enable_frag_depth_minimal_device",
+                                      std::make_shared<const Params>(Params{VK_IMAGE_ASPECT_DEPTH_BIT})));
+        miscGroup->addChild(
+            new CoreMinimalDeviceCase(testCtx, "core_stencil_test_enable_stencil_export_minimal_device",
+                                      std::make_shared<const Params>(Params{VK_IMAGE_ASPECT_STENCIL_BIT})));
     }
 #endif // CTS_USES_VULKANSC
 
