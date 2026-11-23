@@ -435,7 +435,8 @@ tcu::TestStatus listModifiersConsistency(Context &context, VkFormat format)
             fail = true;
         }
 
-        const auto features1 = static_cast<VkFormatFeatureFlags2>(keyValue.second->drmFormatModifierTilingFeatures);
+        const auto features1 = static_cast<VkFormatFeatureFlags2>(keyValue.second->drmFormatModifierTilingFeatures) &
+                               static_cast<VkFlags64>(0x7FFFFFFFu);
         const auto features2 = (itr->second->drmFormatModifierTilingFeatures & static_cast<VkFlags64>(0x7FFFFFFFu));
         const auto commonFeatures = (features1 & features2);
 
