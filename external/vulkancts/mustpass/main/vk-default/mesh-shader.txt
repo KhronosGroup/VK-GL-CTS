@@ -2029,6 +2029,10 @@ dEQP-VK.mesh_shader.ext.misc.single_line
 dEQP-VK.mesh_shader.ext.misc.single_point
 dEQP-VK.mesh_shader.ext.misc.single_point_default_size
 dEQP-VK.mesh_shader.ext.misc.single_triangle
+dEQP-VK.mesh_shader.ext.misc.successive_draw_indirect_count2_indirect
+dEQP-VK.mesh_shader.ext.misc.successive_draw_indirect_count2_indirect2
+dEQP-VK.mesh_shader.ext.misc.successive_draw_indirect_count_indirect
+dEQP-VK.mesh_shader.ext.misc.successive_draw_indirect_count_indirect2
 dEQP-VK.mesh_shader.ext.misc.vertex_state_bind_ibo
 dEQP-VK.mesh_shader.ext.misc.vertex_state_bind_ibo_dynamic_prim_restart
 dEQP-VK.mesh_shader.ext.misc.vertex_state_bind_ibo_dynamic_prim_restart_dynamic_topo

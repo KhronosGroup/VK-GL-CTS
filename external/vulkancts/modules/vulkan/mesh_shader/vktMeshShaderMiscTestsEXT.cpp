@@ -36,6 +36,7 @@
 #include "vkCmdUtil.hpp"
 #include "vkImageUtil.hpp"
 #include "vkBarrierUtil.hpp"
+#include "vkQueryUtil.hpp"
 
 #include "tcuDefs.hpp"
 #include "tcuVectorType.hpp"
@@ -7587,6 +7588,327 @@ tcu::TestStatus runTest(Context &context, ParamsPtr params)
 
 } // namespace DrawIdMix
 
+// Test a draw indirect after a draw indirect with count.
+// Count buffer value is kept smaller than the second draw's draw count
+// to check that the second draw count is not ignored.
+struct SuccessiveDrawParams : public MiscTestParams
+{
+    SuccessiveDrawParams(uint32_t width_, uint32_t height_, bool useIndirectCount2_, bool useIndirect2_)
+        : MiscTestParams(tcu::Nothing, tcu::UVec3(1u, 1u, 1u), width_, height_)
+        , useIndirectCount2(useIndirectCount2_)
+        , useIndirect2(useIndirect2_)
+    {
+    }
+
+    bool useIndirectCount2; // Use vkCmdDrawMeshTasksIndirectCount2EXT for the first draw.
+    bool useIndirect2;      // Use vkCmdDrawMeshTasksIndirect2EXT for the second draw.
+
+    bool useDeviceAddressCommands() const
+    {
+        return (useIndirectCount2 || useIndirect2);
+    }
+};
+
+class SuccessiveDrawCase : public MeshShaderMiscCase
+{
+public:
+    SuccessiveDrawCase(tcu::TestContext &testCtx, const std::string &name, ParamsPtr params)
+        : MeshShaderMiscCase(testCtx, name, std::move(params))
+    {
+    }
+
+    void checkSupport(Context &context) const override;
+    void initPrograms(vk::SourceCollections &programCollection) const override;
+    TestInstance *createInstance(Context &context) const override;
+};
+
+class SuccessiveDrawInstance : public MeshShaderMiscInstance
+{
+public:
+    SuccessiveDrawInstance(Context &context, const MiscTestParams *params) : MeshShaderMiscInstance(context, params)
+    {
+    }
+
+    void generateReferenceLevel() override;
+    tcu::TestStatus iterate() override;
+};
+
+TestInstance *SuccessiveDrawCase::createInstance(Context &context) const
+{
+    return new SuccessiveDrawInstance(context, m_params.get());
+}
+
+void SuccessiveDrawInstance::generateReferenceLevel()
+{
+    const auto format    = getOutputFormat();
+    const auto tcuFormat = mapVkFormat(format);
+
+    const auto iWidth  = static_cast<int>(m_params->width);
+    const auto iHeight = static_cast<int>(m_params->height);
+
+    const auto halfWidth = iWidth / 2;
+
+    m_referenceLevel.reset(new tcu::TextureLevel(tcuFormat, iWidth, iHeight));
+
+    const auto access = m_referenceLevel->getAccess();
+
+    for (int y = 0; y < iHeight; ++y)
+        for (int x = 0; x < iWidth; ++x)
+        {
+            const float red     = ((x < halfWidth) ? 1.0f : 0.0f);
+            const float green   = ((x < halfWidth) ? 0.0f : 1.0f);
+            const auto refColor = tcu::Vec4(red, green, 0.0f, 1.0f);
+            access.setPixel(refColor, x, y);
+        }
+}
+
+void SuccessiveDrawCase::checkSupport(Context &context) const
+{
+    MeshShaderMiscCase::checkSupport(context);
+    context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_MULTI_DRAW_INDIRECT);
+    context.requireDeviceFunctionality("VK_KHR_draw_indirect_count");
+
+    const auto params = dynamic_cast<const SuccessiveDrawParams *>(m_params.get());
+
+    if (params->useDeviceAddressCommands())
+        context.requireDeviceFunctionality("VK_KHR_device_address_commands");
+}
+
+void SuccessiveDrawCase::initPrograms(vk::SourceCollections &programCollection) const
+{
+    const auto buildOptions = getMinMeshEXTBuildOptions(programCollection.usedVulkanVersion);
+
+    std::ostringstream mesh;
+    {
+        mesh << glu::getGLSLVersionDeclaration(glu::GLSL_VERSION_460) << "\n"
+             << "#extension GL_EXT_mesh_shader : require\n"
+             << "\n"
+             << "layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;\n"
+             << "layout(triangles, max_vertices = 4, max_primitives = 2) out;\n"
+             << "\n"
+             << "layout(location = 0) perprimitiveEXT out vec4 primitiveColor[];\n"
+             << "\n"
+             << "void main()\n"
+             << "{\n"
+             << "    SetMeshOutputsEXT(4, 2);\n"
+             << "\n"
+             << "    float num = (gl_WorkGroupID.x == 0) ? 1.0 : -1.0;\n"
+             << "\n"
+             << "    // Quad vertices\n"
+             << "    gl_MeshVerticesEXT[0].gl_Position =\n"
+             << "        vec4( 0.0, 1.0, 0.0, 1.0);\n"
+             << "\n"
+             << "    gl_MeshVerticesEXT[1].gl_Position =\n"
+             << "        vec4( 0.0, -1.0, 0.0, 1.0);\n"
+             << "\n"
+             << "    gl_MeshVerticesEXT[2].gl_Position =\n"
+             << "        vec4(-1.0 * num, -1.0 * num, 0.0, 1.0);\n"
+             << "\n"
+             << "    gl_MeshVerticesEXT[3].gl_Position =\n"
+             << "        vec4(-1.0 * num, 1.0 * num, 0.0, 1.0);\n"
+             << "\n"
+             << "    // Two triangles forming the quad\n"
+             << "    gl_PrimitiveTriangleIndicesEXT[0] = uvec3(0, 1, 2);\n"
+             << "    gl_PrimitiveTriangleIndicesEXT[1] = (gl_WorkGroupID.x == 0) ? uvec3(2, 3, 0) : uvec3(2, 3, 1);\n"
+             << "\n"
+             << "    primitiveColor[0] = (gl_WorkGroupID.x == 0) ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(0.0, 1.0, 0.0, "
+                "1.0);\n"
+             << "    primitiveColor[1] = (gl_WorkGroupID.x == 0) ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(0.0, 1.0, 0.0, "
+                "1.0);\n"
+             << "}\n";
+    }
+    programCollection.glslSources.add("mesh") << glu::MeshSource(mesh.str()) << buildOptions;
+
+    // Add the generic fragment shader.
+    MeshShaderMiscCase::initPrograms(programCollection);
+}
+
+// Makes an indirect buffer with the specified contents.
+template <class T>
+std::unique_ptr<BufferWithMemory> makeIndirectBuffer(const DeviceInterface &vkd, const VkDevice device,
+                                                     Allocator &alloc, const T &data, bool deviceAddress)
+{
+    const auto bufferSize = static_cast<VkDeviceSize>(sizeof(data));
+    const auto bufferUsage =
+        (VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT |
+         (deviceAddress ? VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT : static_cast<VkBufferUsageFlagBits>(0u)));
+    const auto bufferCreateInfo = makeBufferCreateInfo(bufferSize, static_cast<VkBufferUsageFlags>(bufferUsage));
+    const auto memReq           = (deviceAddress ? (MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress) :
+                                                   MemoryRequirement::HostVisible);
+
+    std::unique_ptr<BufferWithMemory> buffer(new BufferWithMemory(vkd, device, alloc, bufferCreateInfo, memReq));
+
+    auto &allocation = buffer->getAllocation();
+    void *dataPtr    = allocation.getHostPtr();
+
+    deMemcpy(dataPtr, &data, sizeof(data));
+    flushAlloc(vkd, device, allocation);
+
+    return buffer;
+}
+
+tcu::TestStatus SuccessiveDrawInstance::iterate()
+{
+    const auto &vkd       = m_context.getDeviceInterface();
+    const auto device     = m_context.getDevice();
+    auto &alloc           = m_context.getDefaultAllocator();
+    const auto queueIndex = m_context.getUniversalQueueFamilyIndex();
+    const auto queue      = m_context.getUniversalQueue();
+
+    const auto imageFormat = getOutputFormat();
+    const auto tcuFormat   = mapVkFormat(imageFormat);
+    const auto imageExtent = makeExtent3D(m_params->width, m_params->height, 1u);
+    const auto imageUsage  = (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+
+    const auto &binaries = m_context.getBinaryCollection();
+    const auto params    = dynamic_cast<const SuccessiveDrawParams *>(m_params);
+
+    const VkImageCreateInfo colorBufferInfo = {
+        VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, // VkStructureType sType;
+        nullptr,                             // const void* pNext;
+        0u,                                  // VkImageCreateFlags flags;
+        VK_IMAGE_TYPE_2D,                    // VkImageType imageType;
+        imageFormat,                         // VkFormat format;
+        imageExtent,                         // VkExtent3D extent;
+        1u,                                  // uint32_t mipLevels;
+        1u,                                  // uint32_t arrayLayers;
+        VK_SAMPLE_COUNT_1_BIT,               // VkSampleCountFlagBits samples;
+        VK_IMAGE_TILING_OPTIMAL,             // VkImageTiling tiling;
+        imageUsage,                          // VkImageUsageFlags usage;
+        VK_SHARING_MODE_EXCLUSIVE,           // VkSharingMode sharingMode;
+        0u,                                  // uint32_t queueFamilyIndexCount;
+        nullptr,                             // const uint32_t* pQueueFamilyIndices;
+        VK_IMAGE_LAYOUT_UNDEFINED,           // VkImageLayout initialLayout;
+    };
+
+    // Create color image and view.
+    ImageWithMemory colorImage(vkd, device, alloc, colorBufferInfo, MemoryRequirement::Any);
+    const auto colorSRR  = makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u);
+    const auto colorSRL  = makeImageSubresourceLayers(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 0u, 1u);
+    const auto colorView = makeImageView(vkd, device, colorImage.get(), VK_IMAGE_VIEW_TYPE_2D, imageFormat, colorSRR);
+
+    // Create a memory buffer for verification.
+    const auto verificationBufferSize =
+        static_cast<VkDeviceSize>(imageExtent.width * imageExtent.height * tcu::getPixelSize(tcuFormat));
+    const auto verificationBufferUsage = (VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+    const auto verificationBufferInfo  = makeBufferCreateInfo(verificationBufferSize, verificationBufferUsage);
+
+    BufferWithMemory verificationBuffer(vkd, device, alloc, verificationBufferInfo, MemoryRequirement::HostVisible);
+    auto &verificationBufferAlloc = verificationBuffer.getAllocation();
+    void *verificationBufferData  = verificationBufferAlloc.getHostPtr();
+
+    // Pipeline layout.
+    const auto pipelineLayout = makePipelineLayout(vkd, device, 0u, nullptr);
+
+    // Shader modules.
+    const auto meshShader = createShaderModule(vkd, device, binaries.get("mesh"));
+    const auto fragShader = createShaderModule(vkd, device, binaries.get("frag"));
+
+    // Render pass.
+    const auto renderPass = makeRenderPass(vkd, device, imageFormat);
+
+    // Framebuffer.
+    const auto framebuffer =
+        makeFramebuffer(vkd, device, renderPass.get(), colorView.get(), imageExtent.width, imageExtent.height);
+
+    // Viewport and scissor.
+    const std::vector<VkViewport> viewports(1u, makeViewport(imageExtent));
+    const std::vector<VkRect2D> scissors(1u, makeRect2D(imageExtent));
+
+    const auto pipeline = makeGraphicsPipeline(vkd, device, pipelineLayout.get(), VK_NULL_HANDLE, meshShader.get(),
+                                               fragShader.get(), renderPass.get(), viewports, scissors);
+
+    // Command pool and buffer.
+    const auto cmdPool      = makeCommandPool(vkd, device, queueIndex);
+    const auto cmdBufferPtr = allocateCommandBuffer(vkd, device, cmdPool.get(), VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+    const auto cmdBuffer    = cmdBufferPtr.get();
+
+    const auto stride = static_cast<uint32_t>(sizeof(VkDrawMeshTasksIndirectCommandEXT));
+
+    // First draw (indirect count): one draw with a single work group
+    const VkDrawMeshTasksIndirectCommandEXT drawArgsA = {1u, 1u, 1u};
+    const auto argsBufferA = makeIndirectBuffer(vkd, device, alloc, drawArgsA, params->useIndirectCount2);
+
+    // Must be smaller than drawCountB.
+    const uint32_t drawCountA = 1u;
+    const auto countBuffer    = makeIndirectBuffer(vkd, device, alloc, drawCountA, params->useIndirectCount2);
+
+    const uint32_t maxDrawCount = 1u;
+
+    // Second draw (indirect): the last draw uses two work groups
+    const VkDrawMeshTasksIndirectCommandEXT drawArgsB[] = {{1u, 1u, 1u}, {2u, 1u, 1u}};
+    const auto argsBufferB    = makeIndirectBuffer(vkd, device, alloc, drawArgsB, params->useIndirect2);
+    const uint32_t drawCountB = 2u;
+
+    DE_ASSERT(drawCountA < drawCountB);
+
+    beginCommandBuffer(vkd, cmdBuffer);
+
+    // Run pipeline.
+    const tcu::Vec4 clearColor(0.0f, 0.0f, 0.0f, 0.0f);
+
+    beginRenderPass(vkd, cmdBuffer, renderPass.get(), framebuffer.get(), scissors.at(0u), clearColor);
+    vkd.cmdBindPipeline(cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.get());
+
+    if (params->useIndirectCount2)
+    {
+        VkDrawIndirectCount2InfoKHR drawInfo = initVulkanStructure();
+        drawInfo.addressRange      = {getBufferDeviceAddress(vkd, device, **argsBufferA), argsBufferA->getBufferSize(),
+                                      stride};
+        drawInfo.countAddressRange = {getBufferDeviceAddress(vkd, device, **countBuffer), countBuffer->getBufferSize()};
+        drawInfo.maxDrawCount      = maxDrawCount;
+        vkd.cmdDrawMeshTasksIndirectCount2EXT(cmdBuffer, &drawInfo);
+    }
+    else
+        vkd.cmdDrawMeshTasksIndirectCountEXT(cmdBuffer, **argsBufferA, 0u, **countBuffer, 0u, maxDrawCount, stride);
+
+    if (params->useIndirect2)
+    {
+        VkDrawIndirect2InfoKHR drawInfo = initVulkanStructure();
+        drawInfo.addressRange = {getBufferDeviceAddress(vkd, device, **argsBufferB), argsBufferB->getBufferSize(),
+                                 stride};
+        drawInfo.drawCount    = drawCountB;
+        vkd.cmdDrawMeshTasksIndirect2EXT(cmdBuffer, &drawInfo);
+    }
+    else
+        vkd.cmdDrawMeshTasksIndirectEXT(cmdBuffer, **argsBufferB, 0u, drawCountB, stride);
+
+    endRenderPass(vkd, cmdBuffer);
+
+    // Copy color buffer to verification buffer.
+    const auto colorAccess   = (VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT);
+    const auto transferRead  = VK_ACCESS_TRANSFER_READ_BIT;
+    const auto transferWrite = VK_ACCESS_TRANSFER_WRITE_BIT;
+    const auto hostRead      = VK_ACCESS_HOST_READ_BIT;
+
+    const auto preCopyBarrier =
+        makeImageMemoryBarrier(colorAccess, transferRead, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                               VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, colorImage.get(), colorSRR);
+    const auto postCopyBarrier = makeMemoryBarrier(transferWrite, hostRead);
+    const auto copyRegion      = makeBufferImageCopy(imageExtent, colorSRL);
+
+    vkd.cmdPipelineBarrier(cmdBuffer, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0u,
+                           0u, nullptr, 0u, nullptr, 1u, &preCopyBarrier);
+    vkd.cmdCopyImageToBuffer(cmdBuffer, colorImage.get(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                             verificationBuffer.get(), 1u, &copyRegion);
+    vkd.cmdPipelineBarrier(cmdBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0u, 1u,
+                           &postCopyBarrier, 0u, nullptr, 0u, nullptr);
+
+    endCommandBuffer(vkd, cmdBuffer);
+    submitCommandsAndWait(vkd, device, queue, cmdBuffer);
+
+    // Generate reference image and compare results.
+    const tcu::IVec3 iExtent(static_cast<int>(imageExtent.width), static_cast<int>(imageExtent.height), 1);
+    const tcu::ConstPixelBufferAccess verificationAccess(tcuFormat, iExtent, verificationBufferData);
+
+    generateReferenceLevel();
+    invalidateAlloc(vkd, device, verificationBufferAlloc);
+    if (!verifyResult(verificationAccess))
+        TCU_FAIL("Result does not match reference; check log for details");
+
+    return tcu::TestStatus::pass("Pass");
+}
+
 } // anonymous namespace
 
 tcu::TestCaseGroup *createMeshShaderMiscTestsEXT(tcu::TestContext &testContext)
@@ -8025,6 +8347,20 @@ tcu::TestCaseGroup *createMeshShaderMiscTestsEXT(tcu::TestContext &testContext)
 
                 miscTests->addChild(new LocalSizeIdCase(testCtx, testName, std::move(paramsPtr)));
             }
+
+            // Test draw indirect after draw indirect with count.
+            for (const bool useIndirectCount2 : {false, true})
+                for (const bool useIndirect2 : {false, true})
+                {
+                    const std::string name = std::string("successive_draw") +
+                                             (useIndirectCount2 ? "_indirect_count2" : "_indirect_count") +
+                                             (useIndirect2 ? "_indirect2" : "_indirect");
+
+                    ParamsPtr paramsPtr(
+                        new SuccessiveDrawParams(/*width*/ 8u, /*height*/ 8u, useIndirectCount2, useIndirect2));
+
+                    miscTests->addChild(new SuccessiveDrawCase(testCtx, name, std::move(paramsPtr)));
+                }
 
             if (false) // Disabled. This may be illegal.
             {
