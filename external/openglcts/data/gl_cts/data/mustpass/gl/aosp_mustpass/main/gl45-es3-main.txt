@@ -1149,6 +1149,7 @@ dEQP-GL45-ES3.functional.state_query.shader.precision_vertex_lowp_float
 dEQP-GL45-ES3.functional.state_query.shader.precision_vertex_lowp_int
 dEQP-GL45-ES3.functional.state_query.shader.precision_vertex_mediump_float
 dEQP-GL45-ES3.functional.state_query.shader.precision_vertex_mediump_int
+dEQP-GL45-ES3.functional.state_query.shader.program_active_uniform_block_data_size
 dEQP-GL45-ES3.functional.state_query.shader.program_active_uniform_blocks
 dEQP-GL45-ES3.functional.state_query.shader.program_active_uniform_name
 dEQP-GL45-ES3.functional.state_query.shader.program_active_uniform_types

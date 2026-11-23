@@ -1820,6 +1820,236 @@ public:
     }
 };
 
+// Verifies GL_UNIFORM_BLOCK_DATA_SIZE when member-level matrix layout qualifiers
+// override block defaults inside a std140 uniform block (row_major non-square
+// matrix, matrix array, and struct members, plus column_major override in a
+// row_major block). Existing dEQP-GLES3.functional.ubo.single_basic_type tests
+// only place matrix layout qualifiers on the interface block declaration, and
+// program_active_uniform_blocks does not query GL_UNIFORM_BLOCK_DATA_SIZE.
+class ProgramActiveUniformBlockDataSizeCase : public ApiCase
+{
+public:
+    ProgramActiveUniformBlockDataSizeCase(Context &context, const char *name, const char *description)
+        : ApiCase(context, name, description)
+    {
+    }
+
+    void test(void)
+    {
+        using tcu::TestLog;
+
+        // Under std140 layout (Rules 4, 5, 7, 8, and 9), a row-major CxR matrix (or
+        // array/struct thereof) is stored as R (or S*R) row vectors of C floats
+        // with a vec4-aligned matrix stride of 16 bytes, whereas a column-major
+        // CxR matrix is stored as C column vectors of R floats at stride 16:
+        // - row_major mat2x3 (3 rows of vec2): last row ends at 2*16 + 8 = 40 (48 with trailing padding)
+        // - row_major mat3x2 (2 rows of vec3): last row ends at 1*16 + 12 = 28 (32 with trailing padding)
+        // - row_major mat2x3[2] (6 rows of vec2): last row ends at 5*16 + 8 = 88 (96 with trailing padding)
+        // - row_major mat3x2[2] (4 rows of vec3): last row ends at 3*16 + 12 = 60 (64 with trailing padding)
+        // - row_major struct { mat2x3 } (3 rows of vec2): last row ends at 2*16 + 8 = 40 (48 with trailing padding)
+        // - row_major struct { mat3x2 } (2 rows of vec3): last row ends at 1*16 + 12 = 28 (32 with trailing padding)
+        // - column_major mat2x3 (2 columns of vec3): last column ends at 1*16 + 12 = 28 (32 with trailing padding)
+        static const struct
+        {
+            const char *name;
+            const char *desc;
+            const char *uniformName;
+            const char *vertSource;
+            GLint minSize;
+            GLint paddedSize;
+        } cases[] = {
+            {
+                "mat2x3",
+                "row_major mat2x3",
+                "var",
+                "#version 300 es\n"
+                "layout(std140) uniform Block {\n"
+                "    layout(row_major) mediump mat2x3 var;\n"
+                "};\n"
+                "void main (void)\n"
+                "{\n"
+                "    gl_Position = vec4(var[0][0]);\n"
+                "}\n",
+                40,
+                48,
+            },
+            {
+                "mat3x2",
+                "row_major mat3x2",
+                "var",
+                "#version 300 es\n"
+                "layout(std140) uniform Block {\n"
+                "    layout(row_major) mediump mat3x2 var;\n"
+                "};\n"
+                "void main (void)\n"
+                "{\n"
+                "    gl_Position = vec4(var[0][0]);\n"
+                "}\n",
+                28,
+                32,
+            },
+            {
+                "mat2x3_array",
+                "row_major mat2x3[2]",
+                "var[0]",
+                "#version 300 es\n"
+                "layout(std140) uniform Block {\n"
+                "    layout(row_major) mediump mat2x3 var[2];\n"
+                "};\n"
+                "void main (void)\n"
+                "{\n"
+                "    gl_Position = vec4(var[0][0][0] + var[1][0][0]);\n"
+                "}\n",
+                88,
+                96,
+            },
+            {
+                "mat3x2_array",
+                "row_major mat3x2[2]",
+                "var[0]",
+                "#version 300 es\n"
+                "layout(std140) uniform Block {\n"
+                "    layout(row_major) mediump mat3x2 var[2];\n"
+                "};\n"
+                "void main (void)\n"
+                "{\n"
+                "    gl_Position = vec4(var[0][0][0] + var[1][0][0]);\n"
+                "}\n",
+                60,
+                64,
+            },
+            {
+                "struct_mat2x3",
+                "row_major struct with mat2x3",
+                "var.m",
+                "#version 300 es\n"
+                "struct S {\n"
+                "    mediump mat2x3 m;\n"
+                "};\n"
+                "layout(std140) uniform Block {\n"
+                "    layout(row_major) S var;\n"
+                "};\n"
+                "void main (void)\n"
+                "{\n"
+                "    gl_Position = vec4(var.m[0][0]);\n"
+                "}\n",
+                40,
+                48,
+            },
+            {
+                "struct_mat3x2",
+                "row_major struct with mat3x2",
+                "var.m",
+                "#version 300 es\n"
+                "struct S {\n"
+                "    mediump mat3x2 m;\n"
+                "};\n"
+                "layout(std140) uniform Block {\n"
+                "    layout(row_major) S var;\n"
+                "};\n"
+                "void main (void)\n"
+                "{\n"
+                "    gl_Position = vec4(var.m[0][0]);\n"
+                "}\n",
+                28,
+                32,
+            },
+            {
+                "column_major_mat2x3",
+                "column_major mat2x3 in row_major block",
+                "var",
+                "#version 300 es\n"
+                "layout(std140, row_major) uniform Block {\n"
+                "    layout(column_major) mediump mat2x3 var;\n"
+                "};\n"
+                "void main (void)\n"
+                "{\n"
+                "    gl_Position = vec4(var[0][0]);\n"
+                "}\n",
+                28,
+                32,
+            },
+        };
+
+        GLuint shaderVert = glCreateShader(GL_VERTEX_SHADER);
+        GLuint shaderFrag = glCreateShader(GL_FRAGMENT_SHADER);
+        GLuint program    = glCreateProgram();
+
+        glAttachShader(program, shaderVert);
+        glAttachShader(program, shaderFrag);
+
+        glShaderSource(shaderFrag, 1, &commonTestFragSource, nullptr);
+        glCompileShader(shaderFrag);
+        expectError(GL_NO_ERROR);
+
+        for (int ndx = 0; ndx < DE_LENGTH_OF_ARRAY(cases); ++ndx)
+        {
+            const tcu::ScopedLogSection section(
+                m_log, cases[ndx].name, std::string("Verify GL_UNIFORM_BLOCK_DATA_SIZE for ") + cases[ndx].desc);
+
+            glShaderSource(shaderVert, 1, &cases[ndx].vertSource, nullptr);
+            glCompileShader(shaderVert);
+            glLinkProgram(program);
+            expectError(GL_NO_ERROR);
+
+            if (verifyProgramParam(m_testCtx, *this, program, GL_LINK_STATUS, GL_TRUE))
+            {
+                GLuint blockIndex = glGetUniformBlockIndex(program, "Block");
+                StateQueryMemoryWriteGuard<GLint> dataSize;
+                glGetActiveUniformBlockiv(program, blockIndex, GL_UNIFORM_BLOCK_DATA_SIZE, &dataSize);
+                expectError(GL_NO_ERROR);
+
+                StateQueryMemoryWriteGuard<GLuint> uniformIndex;
+                glGetUniformIndices(program, 1, &cases[ndx].uniformName, &uniformIndex);
+                expectError(GL_NO_ERROR);
+
+                StateQueryMemoryWriteGuard<GLint> isRowMajor;
+                StateQueryMemoryWriteGuard<GLint> matrixStride;
+                const bool hasUniformLayout =
+                    uniformIndex.verifyValidity(m_testCtx) && uniformIndex.get() != GL_INVALID_INDEX;
+                if (hasUniformLayout)
+                {
+                    const GLuint queryIndex = uniformIndex;
+                    glGetActiveUniformsiv(program, 1, &queryIndex, GL_UNIFORM_IS_ROW_MAJOR, &isRowMajor);
+                    glGetActiveUniformsiv(program, 1, &queryIndex, GL_UNIFORM_MATRIX_STRIDE, &matrixStride);
+                    expectError(GL_NO_ERROR);
+                }
+
+                if (dataSize.verifyValidity(m_testCtx))
+                {
+                    if (hasUniformLayout && isRowMajor.verifyValidity(m_testCtx) &&
+                        matrixStride.verifyValidity(m_testCtx))
+                    {
+                        m_testCtx.getLog() << TestLog::Message << "// " << cases[ndx].desc
+                                           << ": GL_UNIFORM_BLOCK_DATA_SIZE = " << dataSize
+                                           << ", GL_UNIFORM_IS_ROW_MAJOR = " << isRowMajor
+                                           << ", GL_UNIFORM_MATRIX_STRIDE = " << matrixStride << TestLog::EndMessage;
+                    }
+                    else
+                    {
+                        m_testCtx.getLog() << TestLog::Message << "// " << cases[ndx].desc
+                                           << ": GL_UNIFORM_BLOCK_DATA_SIZE = " << dataSize << TestLog::EndMessage;
+                    }
+
+                    if (dataSize != cases[ndx].minSize && dataSize != cases[ndx].paddedSize)
+                    {
+                        m_testCtx.getLog() << TestLog::Message << "// ERROR: For " << cases[ndx].desc
+                                           << ", expected GL_UNIFORM_BLOCK_DATA_SIZE " << cases[ndx].minSize << " or "
+                                           << cases[ndx].paddedSize << ", got " << dataSize << TestLog::EndMessage;
+                        if (m_testCtx.getTestResult() == QP_TEST_RESULT_PASS)
+                            m_testCtx.setTestResult(QP_TEST_RESULT_FAIL, "Incorrect GL_UNIFORM_BLOCK_DATA_SIZE");
+                    }
+                }
+            }
+        }
+
+        glDeleteShader(shaderVert);
+        glDeleteShader(shaderFrag);
+        glDeleteProgram(program);
+        expectError(GL_NO_ERROR);
+    }
+};
+
 class ProgramBinaryCase : public ApiCase
 {
 public:
@@ -3629,6 +3859,8 @@ void ShaderStateQueryTests::init(void)
     addChild(new ProgramUniformCase(m_context, "program_active_uniform_types",
                                     "UNIFORM_TYPE, UNIFORM_SIZE, and UNIFORM_IS_ROW_MAJOR"));
     addChild(new ProgramActiveUniformBlocksCase(m_context, "program_active_uniform_blocks", "ACTIVE_UNIFORM_BLOCK_x"));
+    addChild(new ProgramActiveUniformBlockDataSizeCase(m_context, "program_active_uniform_block_data_size",
+                                                       "UNIFORM_BLOCK_DATA_SIZE with matrix layout qualifiers"));
     addChild(new ProgramBinaryCase(m_context, "program_binary",
                                    "PROGRAM_BINARY_LENGTH and PROGRAM_BINARY_RETRIEVABLE_HINT"));
 
