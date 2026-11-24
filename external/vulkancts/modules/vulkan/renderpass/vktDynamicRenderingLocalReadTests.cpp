@@ -3919,10 +3919,33 @@ tcu::TestStatus NullAttachmentLocationsTestInstance::iterate(void)
     return tcu::TestStatus::pass("Pass");
 }
 
+// Clear of half of the attachments after the draw
+enum class RemapClearType
+{
+    NONE = 0,
+    CLEAR,
+    CONDITIONAL_CLEAR,          // Clear inside a conditional rendering block with a non-zero condition
+    CONDITIONAL_CLEAR_DISCARD,  // Same with a zero condition, so the clear must be discarded
+    CONDITIONAL_CLEAR_INVERTED, // Same with a zero condition and the inverted flag, so the clear must happen
+};
+
+bool isConditionalClear(const RemapClearType clearType)
+{
+    return (clearType == RemapClearType::CONDITIONAL_CLEAR || clearType == RemapClearType::CONDITIONAL_CLEAR_DISCARD ||
+            clearType == RemapClearType::CONDITIONAL_CLEAR_INVERTED);
+}
+
+// Whether the clear is expected to modify the attachments.
+bool isClearExpected(const RemapClearType clearType)
+{
+    return (clearType != RemapClearType::NONE && clearType != RemapClearType::CONDITIONAL_CLEAR_DISCARD);
+}
+
 class RemapToHighLocationTestInstance : public TestInstance
 {
 public:
     RemapToHighLocationTestInstance(Context &ctx, const uint32_t numAttachments, const uint32_t firstRemapLocation,
+                                    const RemapClearType clearType,
                                     const PipelineConstructionType pipelineConstructionType);
     virtual ~RemapToHighLocationTestInstance(void);
     tcu::TestStatus iterate(void);
@@ -3930,15 +3953,17 @@ public:
 private:
     const uint32_t m_numAttachments;
     const uint32_t m_firstRemapLocation;
+    const RemapClearType m_clearType;
     const PipelineConstructionType m_pipelineConstructionType;
 };
 
 RemapToHighLocationTestInstance::RemapToHighLocationTestInstance(
-    Context &ctx, const uint32_t numAttachments, const uint32_t firstRemapLocation,
+    Context &ctx, const uint32_t numAttachments, const uint32_t firstRemapLocation, const RemapClearType clearType,
     const PipelineConstructionType pipelineConstructionType)
     : TestInstance(ctx)
     , m_numAttachments(numAttachments)
     , m_firstRemapLocation(firstRemapLocation)
+    , m_clearType(clearType)
     , m_pipelineConstructionType(pipelineConstructionType)
 {
 }
@@ -3951,7 +3976,7 @@ class RemappingToHighLocationTestCase : public TestCase
 {
 public:
     RemappingToHighLocationTestCase(tcu::TestContext &ctx, const std::string &name, const uint32_t numAttachments,
-                                    const uint32_t firstRemapLocation,
+                                    const uint32_t firstRemapLocation, const RemapClearType clearType,
                                     const PipelineConstructionType pipelineConstructionType);
     virtual ~RemappingToHighLocationTestCase(void);
     virtual void checkSupport(Context &context) const;
@@ -3961,15 +3986,17 @@ public:
 private:
     const uint32_t m_numAttachments;
     const uint32_t m_firstRemapLocation;
+    const RemapClearType m_clearType;
     const PipelineConstructionType m_pipelineConstructionType;
 };
 
 RemappingToHighLocationTestCase::RemappingToHighLocationTestCase(
     tcu::TestContext &ctx, const std::string &name, const uint32_t numAttachments, const uint32_t firstRemapLocation,
-    const PipelineConstructionType pipelineConstructionType)
+    const RemapClearType clearType, const PipelineConstructionType pipelineConstructionType)
     : TestCase(ctx, name)
     , m_numAttachments(numAttachments)
     , m_firstRemapLocation(firstRemapLocation)
+    , m_clearType(clearType)
     , m_pipelineConstructionType(pipelineConstructionType)
 {
 }
@@ -3981,6 +4008,8 @@ RemappingToHighLocationTestCase::~RemappingToHighLocationTestCase(void)
 void RemappingToHighLocationTestCase::checkSupport(Context &context) const
 {
     context.requireDeviceFunctionality("VK_KHR_dynamic_rendering_local_read");
+    if (isConditionalClear(m_clearType))
+        context.requireDeviceFunctionality("VK_EXT_conditional_rendering");
     checkPipelineConstructionRequirements(context.getInstanceInterface(), context.getPhysicalDevice(),
                                           m_pipelineConstructionType);
 }
@@ -4026,7 +4055,7 @@ void RemappingToHighLocationTestCase::initPrograms(SourceCollections &programCol
 
 TestInstance *RemappingToHighLocationTestCase::createInstance(Context &context) const
 {
-    return new RemapToHighLocationTestInstance(context, m_numAttachments, m_firstRemapLocation,
+    return new RemapToHighLocationTestInstance(context, m_numAttachments, m_firstRemapLocation, m_clearType,
                                                m_pipelineConstructionType);
 }
 
@@ -4157,6 +4186,42 @@ tcu::TestStatus RemapToHighLocationTestInstance::iterate(void)
 
     vkd.cmdDraw(cmdBuffer, 4u, 1u, 0u, 0u);
 
+    const uint32_t clearOffset    = renderSize / 2u;
+    const tcu::Vec4 clearColors[] = {tcu::RGBA::blue().toVec(), tcu::Vec4(1.0f, 1.0f, 0.0f, 1.0f)};
+    const bool conditionalClear   = isConditionalClear(m_clearType);
+    std::unique_ptr<BufferWithMemory> conditionBuffer;
+    if (conditionalClear)
+    {
+        const uint32_t conditionValue = (m_clearType == RemapClearType::CONDITIONAL_CLEAR ? 1u : 0u);
+
+        conditionBuffer = std::make_unique<BufferWithMemory>(
+            vkd, device, alloc, makeBufferCreateInfo(sizeof(uint32_t), VK_BUFFER_USAGE_CONDITIONAL_RENDERING_BIT_EXT),
+            HostIntent::W);
+        conditionBuffer->writeData(&conditionValue, sizeof(conditionValue));
+
+        VkConditionalRenderingBeginInfoEXT conditionalRenderingBeginInfo = initVulkanStructure();
+        conditionalRenderingBeginInfo.buffer                             = **conditionBuffer;
+        conditionalRenderingBeginInfo.flags =
+            (m_clearType == RemapClearType::CONDITIONAL_CLEAR_INVERTED ?
+                 static_cast<VkConditionalRenderingFlagsEXT>(VK_CONDITIONAL_RENDERING_INVERTED_BIT_EXT) :
+                 0u);
+        vkd.cmdBeginConditionalRenderingEXT(cmdBuffer, &conditionalRenderingBeginInfo);
+    }
+
+    if (m_clearType != RemapClearType::NONE)
+    {
+        std::vector<VkClearAttachment> clearAttachments;
+        for (uint32_t i = 0; i < colorAttachmentCount; ++i)
+            clearAttachments.push_back({VK_IMAGE_ASPECT_COLOR_BIT, i, makeClearValueColor(clearColors[i % 2])});
+
+        const VkClearRect clearRect = {makeRect2D(clearOffset, 0, renderSize - clearOffset, renderSize), 0u, 1u};
+        vkd.cmdClearAttachments(cmdBuffer, de::sizeU32(clearAttachments), de::dataOrNull(clearAttachments), 1u,
+                                &clearRect);
+    }
+
+    if (conditionalClear)
+        vkd.cmdEndConditionalRenderingEXT(cmdBuffer);
+
     vkd.cmdEndRendering(cmdBuffer);
 
     for (uint32_t i = 0; i < colorAttachmentCount; ++i)
@@ -4191,6 +4256,11 @@ tcu::TestStatus RemapToHighLocationTestInstance::iterate(void)
         tcu::TextureLevel textureLevel(textureFormat, renderSize, renderSize, 1u);
         const tcu::PixelBufferAccess expectedImage = textureLevel.getAccess();
         tcu::clear(expectedImage, expectedColors[i % 2]);
+        if (isClearExpected(m_clearType))
+        {
+            tcu::clear(tcu::getSubregion(expectedImage, clearOffset, 0, renderSize - clearOffset, renderSize),
+                       clearColors[i % 2]);
+        }
 
         tcu::ConstPixelBufferAccess resultImage(textureFormat, renderSize, renderSize, 1u, allocation.getHostPtr());
 
@@ -5573,11 +5643,27 @@ tcu::TestCaseGroup *createDynamicRenderingLocalReadTests(tcu::TestContext &testC
                         if (lastLocation > kMaxLocation)
                             break;
 
-                        const std::string testName = "mapping_" + de::toString(numAttachments) +
-                                                     "_attachments_to_locs_from_" + de::toString(firstRemapLocation);
-                        mainGroup->addChild(new RemappingToHighLocationTestCase(testCtx, testName, numAttachments,
-                                                                                firstRemapLocation,
-                                                                                grpParams->pipelineConstructionType));
+                        const struct
+                        {
+                            RemapClearType clearType;
+                            const char *suffix;
+                        } clearTypes[] = {
+                            {RemapClearType::NONE, ""},
+                            {RemapClearType::CLEAR, "_clear"},
+                            {RemapClearType::CONDITIONAL_CLEAR, "_conditional_clear"},
+                            {RemapClearType::CONDITIONAL_CLEAR_DISCARD, "_conditional_clear_discard"},
+                            {RemapClearType::CONDITIONAL_CLEAR_INVERTED, "_conditional_clear_inverted"},
+                        };
+
+                        for (const auto &clearType : clearTypes)
+                        {
+                            const std::string testName = "mapping_" + de::toString(numAttachments) +
+                                                         "_attachments_to_locs_from_" +
+                                                         de::toString(firstRemapLocation) + clearType.suffix;
+                            mainGroup->addChild(new RemappingToHighLocationTestCase(
+                                testCtx, testName, numAttachments, firstRemapLocation, clearType.clearType,
+                                grpParams->pipelineConstructionType));
+                        }
                     }
                 }
             }
