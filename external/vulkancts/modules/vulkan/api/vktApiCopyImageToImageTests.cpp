@@ -4206,8 +4206,63 @@ tcu::TestStatus multiSampleThenSingleSampleTest(Context &context, MultiSampleThe
     const auto ssSrcColor = makeClearValueColor(ssSrcColorVec);
     const auto clearColor = makeClearValueColor(clearColorVec);
 
-    const auto univCmdPool = makeCommandPool(ctx.vkd, ctx.device, ctx.qfIndex);
-    const auto xferCmdPool = makeCommandPool(ctx.vkd, ctx.device, context.getTransferQueueFamilyIndex());
+    // The images are exclusive, so they need queue family ownership transfers between the universal and transfer queue.
+    const auto univQfIndex = ctx.qfIndex;
+    const auto xferQfIndex = static_cast<uint32_t>(context.getTransferQueueFamilyIndex());
+
+    const auto univCmdPool = makeCommandPool(ctx.vkd, ctx.device, univQfIndex);
+    const auto xferCmdPool = makeCommandPool(ctx.vkd, ctx.device, xferQfIndex);
+
+    // Ownership transfer barriers with both access masks. The release and acquire barriers are copies of these with the
+    // dst and src access masks zeroed out, respectively.
+    const auto xferReadWrite = (VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT);
+
+    const std::vector<VkImageMemoryBarrier> toXferBarriers{
+        makeImageMemoryBarrier(VK_ACCESS_TRANSFER_WRITE_BIT, xferReadWrite, xferDstLayout, xferSrcLayout,
+                               msSrcImg.get(), colorSRR, univQfIndex, xferQfIndex),
+        makeImageMemoryBarrier(VK_ACCESS_TRANSFER_WRITE_BIT, xferReadWrite, xferDstLayout, xferSrcLayout,
+                               ssSrcImg.get(), colorSRR, univQfIndex, xferQfIndex),
+        makeImageMemoryBarrier(VK_ACCESS_TRANSFER_WRITE_BIT, xferReadWrite, xferDstLayout, xferDstLayout,
+                               msDstImg.get(), colorSRR, univQfIndex, xferQfIndex),
+        makeImageMemoryBarrier(VK_ACCESS_TRANSFER_WRITE_BIT, xferReadWrite, xferDstLayout, xferDstLayout,
+                               ssDstImg.getImage(), colorSRR, univQfIndex, xferQfIndex),
+    };
+
+    // Dst images going back to the universal queue: dst MS image (0) and dst SS image (1).
+    const std::vector<VkImageMemoryBarrier> toUnivBarriers{
+        makeImageMemoryBarrier(VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT, xferDstLayout, xferSrcLayout,
+                               msDstImg.get(), colorSRR, xferQfIndex, univQfIndex),
+        makeImageMemoryBarrier(VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT, xferDstLayout, xferSrcLayout,
+                               ssDstImg.getImage(), colorSRR, xferQfIndex, univQfIndex),
+    };
+
+    const auto makeRelease = [](VkImageMemoryBarrier barrier)
+    {
+        barrier.dstAccessMask = 0u;
+        return barrier;
+    };
+
+    const auto makeAcquire = [](VkImageMemoryBarrier barrier)
+    {
+        barrier.srcAccessMask = 0u;
+        return barrier;
+    };
+
+    const auto makeReleases = [&makeRelease](const std::vector<VkImageMemoryBarrier> &barriers)
+    {
+        std::vector<VkImageMemoryBarrier> releases;
+        releases.reserve(barriers.size());
+        std::transform(begin(barriers), end(barriers), std::back_inserter(releases), makeRelease);
+        return releases;
+    };
+
+    const auto makeAcquires = [&makeAcquire](const std::vector<VkImageMemoryBarrier> &barriers)
+    {
+        std::vector<VkImageMemoryBarrier> acquires;
+        acquires.reserve(barriers.size());
+        std::transform(begin(barriers), end(barriers), std::back_inserter(acquires), makeAcquire);
+        return acquires;
+    };
 
     // Clear images.
     {
@@ -4222,8 +4277,9 @@ tcu::TestStatus multiSampleThenSingleSampleTest(Context &context, MultiSampleThe
             for (const auto &imgHandle : allHandles)
                 prepareBarriers.push_back(makeImageMemoryBarrier(
                     0u, VK_ACCESS_TRANSFER_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED, xferDstLayout, imgHandle, colorSRR));
-            cmdPipelineImageMemoryBarrier(ctx.vkd, cmdBuffer, 0u, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                          de::dataOrNull(prepareBarriers), prepareBarriers.size());
+            cmdPipelineImageMemoryBarrier(ctx.vkd, cmdBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                                          VK_PIPELINE_STAGE_TRANSFER_BIT, de::dataOrNull(prepareBarriers),
+                                          prepareBarriers.size());
         }
 
         ctx.vkd.cmdClearColorImage(cmdBuffer, msSrcImg.get(), xferDstLayout, &msSrcColor.color, 1u, &colorSRR);
@@ -4233,13 +4289,8 @@ tcu::TestStatus multiSampleThenSingleSampleTest(Context &context, MultiSampleThe
         ctx.vkd.cmdClearColorImage(cmdBuffer, ssExtraImg.getImage(), xferDstLayout, &clearColor.color, 1u, &colorSRR);
 
         {
-            // Move source images to the right layout.
-            std::vector<VkImageMemoryBarrier> postClearBarriers;
-            postClearBarriers.reserve(2u);
-            postClearBarriers.push_back(makeImageMemoryBarrier(VK_ACCESS_TRANSFER_WRITE_BIT, 0u, xferDstLayout,
-                                                               xferSrcLayout, msSrcImg.get(), colorSRR));
-            postClearBarriers.push_back(makeImageMemoryBarrier(VK_ACCESS_TRANSFER_WRITE_BIT, 0u, xferDstLayout,
-                                                               xferSrcLayout, ssSrcImg.get(), colorSRR));
+            // Move source images to the right layout and release the copy images to the transfer queue.
+            const auto postClearBarriers = makeReleases(toXferBarriers);
 
             cmdPipelineImageMemoryBarrier(ctx.vkd, cmdBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT,
                                           VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, de::dataOrNull(postClearBarriers),
@@ -4261,6 +4312,14 @@ tcu::TestStatus multiSampleThenSingleSampleTest(Context &context, MultiSampleThe
         };
 
         beginCommandBuffer(ctx.vkd, cmdBuffer);
+
+        // Acquire the copy images from the universal queue.
+        {
+            const auto acquireBarriers = makeAcquires(toXferBarriers);
+            cmdPipelineImageMemoryBarrier(ctx.vkd, cmdBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                                          VK_PIPELINE_STAGE_TRANSFER_BIT, de::dataOrNull(acquireBarriers),
+                                          acquireBarriers.size());
+        }
 
         // MS image.
         const VkCopyImageInfo2 msCopyImageInfo = {
@@ -4294,6 +4353,14 @@ tcu::TestStatus multiSampleThenSingleSampleTest(Context &context, MultiSampleThe
         ssCopyImageInfo.dstImage         = ssDstImg.getImage();
         ctx.vkd.cmdCopyImage2(cmdBuffer, &ssCopyImageInfo);
 
+        // Release the dst images back to the universal queue, moving them to the layout used there.
+        {
+            const auto releaseBarriers = makeReleases(toUnivBarriers);
+            cmdPipelineImageMemoryBarrier(ctx.vkd, cmdBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                          VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, de::dataOrNull(releaseBarriers),
+                                          releaseBarriers.size());
+        }
+
         endCommandBuffer(ctx.vkd, cmdBuffer);
         submitCommandsAndWait(ctx.vkd, ctx.device, context.getTransferQueue(), cmdBuffer);
     }
@@ -4306,10 +4373,9 @@ tcu::TestStatus multiSampleThenSingleSampleTest(Context &context, MultiSampleThe
 
         beginCommandBuffer(ctx.vkd, cmdBuffer);
 
-        // Move dst MS image to the proper layout.
+        // Acquire the dst MS image from the transfer queue, moving it to the proper layout.
         {
-            const auto preResolveBarrier = makeImageMemoryBarrier(0u, VK_ACCESS_TRANSFER_READ_BIT, xferDstLayout,
-                                                                  xferSrcLayout, msDstImg.get(), colorSRR);
+            const auto preResolveBarrier = makeAcquire(toUnivBarriers.at(0u));
             cmdPipelineImageMemoryBarrier(ctx.vkd, cmdBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                                           VK_PIPELINE_STAGE_TRANSFER_BIT, &preResolveBarrier);
         }
@@ -4341,8 +4407,7 @@ tcu::TestStatus multiSampleThenSingleSampleTest(Context &context, MultiSampleThe
             preVerifBarriers.push_back(makeImageMemoryBarrier(VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
                                                               xferDstLayout, xferSrcLayout, ssExtraImg.getImage(),
                                                               colorSRR));
-            preVerifBarriers.push_back(makeImageMemoryBarrier(0u, VK_ACCESS_TRANSFER_READ_BIT, xferDstLayout,
-                                                              xferSrcLayout, ssDstImg.getImage(), colorSRR));
+            preVerifBarriers.push_back(makeAcquire(toUnivBarriers.at(1u)));
             cmdPipelineImageMemoryBarrier(
                 ctx.vkd, cmdBuffer, (VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT),
                 VK_PIPELINE_STAGE_TRANSFER_BIT, de::dataOrNull(preVerifBarriers), preVerifBarriers.size());
