@@ -607,6 +607,10 @@ void SubprocessTestExecutor::waitForSubprocesses(const uint32_t start, const uin
                    [this](const int index) { return m_subprocesses[uint32_t(index)].hasProcess() ? 1 : 0; });
     do
     {
+        // The cases run in the subprocesses, each with its own watchdog, so keep this one from expiring while waiting.
+        if (m_testCtx.getWatchDog())
+            qpWatchDog_reset(m_testCtx.getWatchDog());
+
         for (uint32_t i = 0u; i < count; ++i)
         {
             const uint32_t subprocessIndex = i + start;
