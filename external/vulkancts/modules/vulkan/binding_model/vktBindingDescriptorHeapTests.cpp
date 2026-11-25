@@ -25,7 +25,9 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <iomanip>
 #include <numeric>
+#include <sstream>
 #include <random>
 #include <string>
 #include <vector>
@@ -36,6 +38,7 @@
 #include "deUniquePtr.hpp"
 #include "deSharedPtr.hpp"
 #include "tcuStringTemplate.hpp"
+#include "tcuTextureUtil.hpp"
 #include "vkCmdUtil.hpp"
 #include "vkDefs.hpp"
 #include "vkImageUtil.hpp"
@@ -869,6 +872,72 @@ public:
 
 private:
     TestParamsWithDescriptorType m_params{};
+};
+
+// Checks that the opaque capture data of an image created with
+// VK_IMAGE_CREATE_DESCRIPTOR_HEAP_CAPTURE_REPLAY_BIT_EXT is invariant across vkBindImageMemory, and that
+// replaying the image with the data queried right after vkCreateImage reproduces the descriptor written at
+// capture time, even when the replay-time allocation history differs from capture.
+struct TestParamsImageCaptureBind : TestParams
+{
+    VkFormat format = VK_FORMAT_UNDEFINED;
+    bool dedicated  = false;
+};
+
+class DescriptorHeapTestInstanceImageCaptureBind final : public DescriptorHeapTestInstanceBase
+{
+public:
+    explicit DescriptorHeapTestInstanceImageCaptureBind(Context &context, const TestParamsImageCaptureBind &params)
+        : DescriptorHeapTestInstanceBase(context, params)
+        , m_params{params}
+    {
+    }
+
+    tcu::TestStatus iterate() override;
+
+private:
+    VkImageCreateInfo makeImageCreateInfo(const void *pNext) const;
+    Move<VkDeviceMemory> allocateImageMemory(VkImage image, uint64_t opaqueCaptureAddress);
+    void getImageOpaqueCaptureData(VkImage image, std::vector<uint8_t> &data);
+    std::vector<uint8_t> writeImageDescriptor(VkImage image);
+
+    TestParamsImageCaptureBind m_params{};
+};
+
+class DescriptorHeapTestCaseImageCaptureBind final : public DescriptorHeapTestCaseBase
+{
+public:
+    explicit DescriptorHeapTestCaseImageCaptureBind(tcu::TestContext &testCtx, const std::string &name,
+                                                    const TestParamsImageCaptureBind &params)
+        : DescriptorHeapTestCaseBase(testCtx, name, params)
+        , m_params{params}
+    {
+    }
+
+    void checkSupport(Context &context) const override
+    {
+        DescriptorHeapTestCaseBase::checkSupport(context);
+
+        const VkFormatFeatureFlags requiredFeatures =
+            VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
+            (isDepthStencilFormat(m_params.format) ? VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT :
+                                                     VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT);
+        const VkFormatProperties formatProperties = getPhysicalDeviceFormatProperties(
+            context.getInstanceInterface(), context.getPhysicalDevice(), m_params.format);
+
+        if ((formatProperties.optimalTilingFeatures & requiredFeatures) != requiredFeatures)
+        {
+            TCU_THROW(NotSupportedError, "Format does not support sampling and attachment use with optimal tiling");
+        }
+    }
+
+    TestInstance *createInstance(Context &context) const override
+    {
+        return new DescriptorHeapTestInstanceImageCaptureBind(context, m_params);
+    }
+
+private:
+    TestParamsImageCaptureBind m_params{};
 };
 
 class DescriptorHeapTestCaseReservedHeap final : public TestCase
@@ -7436,6 +7505,212 @@ VkResult DescriptorHeapTestInstanceInvariance::writeInvarianceDescriptor(std::ve
         DE_ASSERT(0);
         return VK_ERROR_UNKNOWN;
     }
+}
+
+VkImageCreateInfo DescriptorHeapTestInstanceImageCaptureBind::makeImageCreateInfo(const void *pNext) const
+{
+    const bool isDepthStencil = isDepthStencilFormat(m_params.format);
+
+    VkImageCreateInfo imageCreateInfo = initVulkanStructure();
+    imageCreateInfo.pNext             = pNext;
+    imageCreateInfo.flags             = VK_IMAGE_CREATE_DESCRIPTOR_HEAP_CAPTURE_REPLAY_BIT_EXT;
+    imageCreateInfo.imageType         = VK_IMAGE_TYPE_2D;
+    imageCreateInfo.format            = m_params.format;
+    imageCreateInfo.extent            = {64, 64, 1};
+    imageCreateInfo.mipLevels         = 1;
+    imageCreateInfo.arrayLayers       = 1;
+    imageCreateInfo.samples           = VK_SAMPLE_COUNT_1_BIT;
+    imageCreateInfo.tiling            = VK_IMAGE_TILING_OPTIMAL;
+    imageCreateInfo.usage = VK_IMAGE_USAGE_SAMPLED_BIT | (isDepthStencil ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT :
+                                                                           VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+    imageCreateInfo.sharingMode   = VK_SHARING_MODE_EXCLUSIVE;
+    imageCreateInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+    return imageCreateInfo;
+}
+
+Move<VkDeviceMemory> DescriptorHeapTestInstanceImageCaptureBind::allocateImageMemory(VkImage image,
+                                                                                     uint64_t opaqueCaptureAddress)
+{
+    const auto &vkd = m_device.getDriver();
+
+    VkMemoryDedicatedRequirements dedicatedRequirements = initVulkanStructure();
+    VkMemoryRequirements2 memoryRequirements            = initVulkanStructure(&dedicatedRequirements);
+    VkImageMemoryRequirementsInfo2 requirementsInfo     = initVulkanStructure();
+    requirementsInfo.image                              = image;
+    vkd.getImageMemoryRequirements2(*m_device, &requirementsInfo, &memoryRequirements);
+
+    // The non-dedicated variants are the interesting ones, but honor implementations that require dedicated
+    // allocations.
+    const bool useDedicated = m_params.dedicated || dedicatedRequirements.requiresDedicatedAllocation;
+
+    VkMemoryDedicatedAllocateInfo dedicatedAllocateInfo = initVulkanStructure();
+    dedicatedAllocateInfo.image                         = image;
+
+    VkMemoryOpaqueCaptureAddressAllocateInfo opaqueCaptureAddressAllocateInfo =
+        initVulkanStructure(useDedicated ? &dedicatedAllocateInfo : nullptr);
+    opaqueCaptureAddressAllocateInfo.opaqueCaptureAddress = opaqueCaptureAddress;
+
+    VkMemoryAllocateFlagsInfo allocateFlagsInfo = initVulkanStructure(&opaqueCaptureAddressAllocateInfo);
+    allocateFlagsInfo.flags =
+        VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT | VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT;
+
+    VkMemoryAllocateInfo allocateInfo = initVulkanStructure(&allocateFlagsInfo);
+    allocateInfo.allocationSize       = memoryRequirements.memoryRequirements.size;
+    allocateInfo.memoryTypeIndex =
+        selectMatchingMemoryType(m_memoryProperties, memoryRequirements.memoryRequirements.memoryTypeBits,
+                                 MemoryRequirement::DeviceAddressCaptureReplay);
+
+    return allocateMemory(vkd, *m_device, &allocateInfo);
+}
+
+void DescriptorHeapTestInstanceImageCaptureBind::getImageOpaqueCaptureData(VkImage image, std::vector<uint8_t> &data)
+{
+    const auto &vkd = m_device.getDriver();
+
+    VkHostAddressRangeEXT range{};
+    range.address = data.data();
+    range.size    = data.size();
+
+    VK_CHECK(vkd.getImageOpaqueCaptureDataEXT(*m_device, 1, &image, &range));
+}
+
+std::vector<uint8_t> DescriptorHeapTestInstanceImageCaptureBind::writeImageDescriptor(VkImage image)
+{
+    const auto &vki = m_instance.getDriver();
+    const auto &vkd = m_device.getDriver();
+
+    const VkDescriptorType descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+    const VkDeviceSize descriptorSize     = vki.getPhysicalDeviceDescriptorSizeEXT(m_physDevice, descriptorType);
+    const tcu::TextureFormat tcuFormat    = mapVkFormat(m_params.format);
+
+    // Sample only the depth aspect of depth/stencil formats.
+    const VkImageAspectFlags aspect = tcu::hasDepthComponent(tcuFormat.order)   ? VK_IMAGE_ASPECT_DEPTH_BIT :
+                                      tcu::hasStencilComponent(tcuFormat.order) ? VK_IMAGE_ASPECT_STENCIL_BIT :
+                                                                                  VK_IMAGE_ASPECT_COLOR_BIT;
+
+    VkImageViewCreateInfo imageViewCreateInfo = initVulkanStructure();
+    imageViewCreateInfo.image                 = image;
+    imageViewCreateInfo.viewType              = VK_IMAGE_VIEW_TYPE_2D;
+    imageViewCreateInfo.format                = m_params.format;
+    imageViewCreateInfo.components            = makeComponentMappingRGBA();
+    imageViewCreateInfo.subresourceRange      = makeImageSubresourceRange(aspect, 0u, 1u, 0u, 1u);
+
+    VkImageDescriptorInfoEXT imageDescriptorInfo = initVulkanStructure();
+    imageDescriptorInfo.pView                    = &imageViewCreateInfo;
+    imageDescriptorInfo.layout                   = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+    VkResourceDescriptorInfoEXT resourceInfo = initVulkanStructure();
+    resourceInfo.type                        = descriptorType;
+    resourceInfo.data.pImage                 = &imageDescriptorInfo;
+
+    std::vector<uint8_t> descriptor(static_cast<size_t>(descriptorSize), 0u);
+
+    VkHostAddressRangeEXT hostAddressRange{};
+    hostAddressRange.address = descriptor.data();
+    hostAddressRange.size    = descriptor.size();
+
+    VK_CHECK(vkd.writeResourceDescriptorsEXT(*m_device, 1, &resourceInfo, &hostAddressRange));
+
+    return descriptor;
+}
+
+static std::string bytesToHexString(const std::vector<uint8_t> &bytes)
+{
+    std::ostringstream str;
+    str << "0x";
+    // Print most significant byte first so addresses read naturally on little-endian implementations.
+    for (auto it = bytes.rbegin(); it != bytes.rend(); ++it)
+    {
+        str << std::hex << std::setw(2) << std::setfill('0') << static_cast<uint32_t>(*it);
+    }
+    return str.str();
+}
+
+tcu::TestStatus DescriptorHeapTestInstanceImageCaptureBind::iterate()
+{
+    const auto &vkd = m_device.getDriver();
+    const auto dev  = *m_device;
+    auto &log       = m_context.getTestContext().getLog();
+    const size_t dataSize =
+        static_cast<size_t>(m_context.getDescriptorHeapPropertiesEXT().imageCaptureReplayOpaqueDataSize);
+
+    std::vector<uint8_t> preBindData(dataSize, 0xAAu);
+    std::vector<uint8_t> postBindData(dataSize, 0x55u);
+    std::vector<uint8_t> captureDescriptor;
+    uint64_t memoryOpaqueCaptureAddress = 0;
+
+    // Capture.
+    {
+        const VkImageCreateInfo imageCreateInfo = makeImageCreateInfo(nullptr);
+
+        // An extra image that is only created during capture, so the allocation history seen at replay differs
+        // from the one seen at capture. Without it, an implementation that ignores (or receives stale) image
+        // opaque capture data at replay may still land on the same addresses by chance.
+        const Move<VkImage> warmupImage         = createImage(vkd, dev, &imageCreateInfo);
+        const Move<VkDeviceMemory> warmupMemory = allocateImageMemory(*warmupImage, 0u);
+        VK_CHECK(vkd.bindImageMemory(dev, *warmupImage, *warmupMemory, 0u));
+
+        const Move<VkImage> image = createImage(vkd, dev, &imageCreateInfo);
+
+        // A capture tool may record the image opaque capture data as soon as the image is created.
+        getImageOpaqueCaptureData(*image, preBindData);
+
+        const Move<VkDeviceMemory> memory = allocateImageMemory(*image, 0u);
+
+        VkDeviceMemoryOpaqueCaptureAddressInfo memoryAddressInfo = initVulkanStructure();
+        memoryAddressInfo.memory                                 = *memory;
+        memoryOpaqueCaptureAddress = vkd.getDeviceMemoryOpaqueCaptureAddress(dev, &memoryAddressInfo);
+
+        VK_CHECK(vkd.bindImageMemory(dev, *image, *memory, 0u));
+
+        getImageOpaqueCaptureData(*image, postBindData);
+
+        captureDescriptor = writeImageDescriptor(*image);
+    }
+
+    log << tcu::TestLog::Message
+        << "Image opaque capture data before vkBindImageMemory: " << bytesToHexString(preBindData)
+        << tcu::TestLog::EndMessage;
+    log << tcu::TestLog::Message
+        << "Image opaque capture data after vkBindImageMemory:  " << bytesToHexString(postBindData)
+        << tcu::TestLog::EndMessage;
+
+    if (preBindData != postBindData)
+    {
+        return tcu::TestStatus::fail("Image opaque capture data changed across vkBindImageMemory");
+    }
+
+    // Replay, using the opaque data that was queried before the image was bound to memory.
+    std::vector<uint8_t> replayDescriptor;
+    {
+        VkHostAddressRangeConstEXT captureDataRange{};
+        captureDataRange.address = preBindData.data();
+        captureDataRange.size    = preBindData.size();
+
+        VkOpaqueCaptureDataCreateInfoEXT captureDataCreateInfo = initVulkanStructure();
+        captureDataCreateInfo.pData                            = &captureDataRange;
+
+        const VkImageCreateInfo imageCreateInfo = makeImageCreateInfo(&captureDataCreateInfo);
+
+        const Move<VkImage> image         = createImage(vkd, dev, &imageCreateInfo);
+        const Move<VkDeviceMemory> memory = allocateImageMemory(*image, memoryOpaqueCaptureAddress);
+        VK_CHECK(vkd.bindImageMemory(dev, *image, *memory, 0u));
+
+        replayDescriptor = writeImageDescriptor(*image);
+    }
+
+    log << tcu::TestLog::Message << "Descriptor at capture: " << bytesToHexString(captureDescriptor)
+        << tcu::TestLog::EndMessage;
+    log << tcu::TestLog::Message << "Descriptor at replay:  " << bytesToHexString(replayDescriptor)
+        << tcu::TestLog::EndMessage;
+
+    if (captureDescriptor != replayDescriptor)
+    {
+        return tcu::TestStatus::fail("Replayed image descriptor does not match the descriptor written at capture");
+    }
+
+    return tcu::TestStatus::pass("Pass");
 }
 
 void DescriptorHeapTestCaseReservedHeap::initPrograms(vk::SourceCollections &programCollection) const
@@ -24235,6 +24510,43 @@ void populateInvarianceTests(tcu::TestCaseGroup *topGroup, uint32_t baseSeed)
                 params.enableSamplerYcbcrConversion = false;
                 params.enableCustomBorderColor      = true;
                 group->addChild(new DescriptorHeapTestCaseInvariance(testCtx, testName, params));
+            }
+        }
+
+        if (captureReplay)
+        {
+            // Image opaque capture data must not change when memory is bound, and replaying with data queried
+            // right after vkCreateImage must reproduce the captured descriptor.
+            // See https://gitlab.khronos.org/vulkan/vulkan/-/work_items/4979
+            const struct
+            {
+                VkFormat format;
+                const char *name;
+            } imageFormats[] = {
+                {VK_FORMAT_R8G8B8A8_UNORM, "r8g8b8a8_unorm"},
+                {VK_FORMAT_D16_UNORM, "d16_unorm"},
+                {VK_FORMAT_X8_D24_UNORM_PACK32, "x8_d24_unorm_pack32"},
+                {VK_FORMAT_D32_SFLOAT, "d32_sfloat"},
+                {VK_FORMAT_D24_UNORM_S8_UINT, "d24_unorm_s8_uint"},
+                {VK_FORMAT_D32_SFLOAT_S8_UINT, "d32_sfloat_s8_uint"},
+            };
+
+            for (const bool dedicated : {false, true})
+            {
+                for (const auto &imageFormat : imageFormats)
+                {
+                    TestParamsImageCaptureBind params{};
+                    params.queue               = VK_QUEUE_GRAPHICS_BIT;
+                    params.enableCaptureReplay = true;
+                    params.seed                = baseSeed;
+                    params.format              = imageFormat.format;
+                    params.dedicated           = dedicated;
+
+                    const std::string testName = std::string("image_opaque_data_bind_") + imageFormat.name +
+                                                 (dedicated ? "_dedicated" : "_non_dedicated");
+
+                    group->addChild(new DescriptorHeapTestCaseImageCaptureBind(testCtx, testName, params));
+                }
             }
         }
 
