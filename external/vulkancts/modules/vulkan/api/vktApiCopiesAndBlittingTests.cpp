@@ -45,6 +45,8 @@
 #include "vktApiUseAfterCopyTests.hpp"
 #include "vktApiCopyTransferQueueCompressedSyncTests.hpp"
 #include "vktApiCopyLayoutChangeAfterQfotTests.hpp"
+#include "vktLargeBufferTransferUtil.hpp"
+#include "vktTestGroupUtil.hpp"
 
 namespace vkt::api
 {
@@ -225,6 +227,23 @@ void addCopiesAndBlittingTests(tcu::TestCaseGroup *group, AllocationKind allocat
     }
 }
 
+#ifndef CTS_USES_VULKANSC
+// Not in Vulkan SC: it has no vkFreeMemory, so each case would leak gigabytes of memory into the shared device.
+void addLargeBufferToBufferTests(tcu::TestCaseGroup *group, bool useAddressCommands)
+{
+    using namespace LargeBufferTransfer;
+
+    for (const auto queueType : {QueueType::UNIVERSAL, QueueType::TRANSFER})
+    {
+        const auto name =
+            std::string("large_buffer_to_buffer") + ((queueType == QueueType::TRANSFER) ? "_transfer_queue" : "");
+        addTestGroup2(group, name,
+                      [queueType, useAddressCommands](tcu::TestCaseGroup *largeGroup)
+                      { addLargeBufferTransferCases(largeGroup, Operation::COPY, queueType, useAddressCommands); });
+    }
+}
+#endif // CTS_USES_VULKANSC
+
 void addCoreCopiesAndBlittingTests(tcu::TestCaseGroup *group)
 {
     uint32_t extensionFlags = 0;
@@ -234,6 +253,9 @@ void addCoreCopiesAndBlittingTests(tcu::TestCaseGroup *group)
     group->addChild(createUseAfterXferGroup(group->getTestContext(), false));
     group->addChild(createBlittingImageDepthStencilAspectsTests(group->getTestContext()));
     group->addChild(createCopyLayoutChangeAfterQfotTests(group->getTestContext()));
+#ifndef CTS_USES_VULKANSC
+    addLargeBufferToBufferTests(group, false);
+#endif // CTS_USES_VULKANSC
 }
 
 void addDedicatedAllocationCopiesAndBlittingTests(tcu::TestCaseGroup *group)
@@ -253,6 +275,7 @@ void addDeviceAddressTests(tcu::TestCaseGroup *group)
     addTestGroup(group, "buffer_to_image", addCopyBufferToImageTests, groupParams);
     addTestGroup(group, "buffer_to_depthstencil", addCopyBufferToDepthStencilTests, groupParams);
     addTestGroup(group, "buffer_to_buffer", addCopyBufferToBufferTests, groupParams);
+    addLargeBufferToBufferTests(group, true);
 }
 #endif
 

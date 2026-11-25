@@ -25,6 +25,7 @@
 #include "vktApiFillBufferTests.hpp"
 #include "vktApiBufferAndImageAllocationUtil.hpp"
 #include "vktTestGroupUtil.hpp"
+#include "vktLargeBufferTransferUtil.hpp"
 
 #include "deStringUtil.hpp"
 #include "deUniquePtr.hpp"
@@ -815,6 +816,23 @@ void populateFillAndUpdateBufferTests(tcu::TestCaseGroup *fillAndUpdateBufferTes
 
     for (const auto &groupData : testGroupData)
         addTestGroup(fillAndUpdateBufferTests, groupData.name, populateTestSubgroup, groupData);
+
+#ifndef CTS_USES_VULKANSC
+    // Not in Vulkan SC: it has no vkFreeMemory, so each case would leak gigabytes of memory into the shared device.
+    using LargeQueueType = LargeBufferTransfer::QueueType;
+    for (const auto queueType : {LargeQueueType::UNIVERSAL, LargeQueueType::TRANSFER})
+    {
+        const auto name =
+            std::string("large_buffer") + ((queueType == LargeQueueType::TRANSFER) ? "_transfer_queue" : "");
+        addTestGroup2(fillAndUpdateBufferTests, name,
+                      [queueType](tcu::TestCaseGroup *group)
+                      {
+                          const auto fill = LargeBufferTransfer::Operation::FILL;
+                          LargeBufferTransfer::addLargeBufferTransferCases(group, fill, queueType, false);
+                          LargeBufferTransfer::addLargeBufferTransferCases(group, fill, queueType, true);
+                      });
+    }
+#endif // CTS_USES_VULKANSC
 }
 
 } // namespace

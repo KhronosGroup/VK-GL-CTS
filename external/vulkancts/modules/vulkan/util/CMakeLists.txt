@@ -16,6 +16,8 @@ set(DEQP_VK_UTIL_SRCS
 	vktIndependentSetsUtil.hpp
 	vktComputeRayTracingMixUtil.cpp
 	vktComputeRayTracingMixUtil.hpp
+	vktLargeBufferTransferUtil.cpp
+	vktLargeBufferTransferUtil.hpp
 )
 
 add_library(deqp-vk-util STATIC ${DEQP_VK_UTIL_SRCS})
