@@ -1632,7 +1632,8 @@ public:
     virtual tcu::TestStatus iterate(void);
 
 protected:
-    void prepareRenderPass(GraphicsPipelineWrapper &pipeline, RenderPassWrapper &renderpass, bool secondDraw);
+    void beginRenderPass(RenderPassWrapper &renderpass, bool clear);
+    void recordDraws(GraphicsPipelineWrapper &pipeline, bool secondDraw);
     virtual void prepareCommandBuffer(void);
     virtual void buildPipeline(void);
     virtual tcu::TestStatus verifyTestResult(void);
@@ -1796,28 +1797,32 @@ void BlendOperationAdvancedTestCoherentInstance::buildPipeline()
     // Create second pipeline
     m_pipelines.emplace_back(vki, vk, physicalDevice, vkDevice, m_context.getDeviceExtensions(),
                              m_param.pipelineConstructionType);
+    const vk::VkRenderPass secondPipelineRenderPass =
+        m_param.coherentOperations ? m_renderPasses[0].get() : m_renderPasses[1].get();
     m_pipelines.back()
         .setDynamicState(&dynamicStateParams)
         .setDefaultRasterizationState()
         .setupVertexInputState()
-        .setupPreRasterizationShaderState(viewport, scissor, m_pipelineLayout, m_renderPasses[1].get(), 0u,
+        .setupPreRasterizationShaderState(viewport, scissor, m_pipelineLayout, secondPipelineRenderPass, 0u,
                                           m_shaderModules[0])
-        .setupFragmentShaderState(m_pipelineLayout, m_renderPasses[1].get(), 0u, m_shaderModules[1],
+        .setupFragmentShaderState(m_pipelineLayout, secondPipelineRenderPass, 0u, m_shaderModules[1],
                                   &depthStencilStateParams, &multisampleStateParams)
-        .setupFragmentOutputState(m_renderPasses[1].get(), 0u, &colorBlendStateParams[1], &multisampleStateParams)
+        .setupFragmentOutputState(secondPipelineRenderPass, 0u, &colorBlendStateParams[1], &multisampleStateParams)
         .setMonolithicPipelineLayout(m_pipelineLayout)
         .buildPipeline();
 }
 
-void BlendOperationAdvancedTestCoherentInstance::prepareRenderPass(GraphicsPipelineWrapper &pipeline,
-                                                                   RenderPassWrapper &renderpass, bool secondDraw)
+void BlendOperationAdvancedTestCoherentInstance::beginRenderPass(RenderPassWrapper &renderpass, bool clear)
+{
+    const DeviceInterface &vk     = m_context.getDeviceInterface();
+    const VkClearValue clearValue = makeClearValueColor(clearColorVec4);
+
+    renderpass.begin(vk, *m_cmdBuffer, makeRect2D(m_renderSize), clear ? 1u : 0u, clear ? &clearValue : nullptr);
+}
+
+void BlendOperationAdvancedTestCoherentInstance::recordDraws(GraphicsPipelineWrapper &pipeline, bool secondDraw)
 {
     const DeviceInterface &vk = m_context.getDeviceInterface();
-
-    VkClearValue attachmentClearValue = makeClearValueColor(clearColorVec4);
-
-    renderpass.begin(vk, *m_cmdBuffer, makeRect2D(0, 0, m_renderSize.x(), m_renderSize.y()), (secondDraw ? 0u : 1u),
-                     (secondDraw ? nullptr : &attachmentClearValue));
 
     pipeline.bind(*m_cmdBuffer);
     VkDeviceSize offsets = 0u;
@@ -1897,7 +1902,6 @@ void BlendOperationAdvancedTestCoherentInstance::prepareRenderPass(GraphicsPipel
         log << tcu::TestLog::Message << "Skipped " << skippedColors << " out of " << (DE_LENGTH_OF_ARRAY(srcColors) / 2)
             << " color cases due to ill-formed colors" << tcu::TestLog::EndMessage;
     }
-    renderpass.end(vk, *m_cmdBuffer);
 }
 
 void BlendOperationAdvancedTestCoherentInstance::prepareCommandBuffer()
@@ -1911,16 +1915,27 @@ void BlendOperationAdvancedTestCoherentInstance::prepareCommandBuffer()
                           (VkDependencyFlags)0, 0u, nullptr, 0u, nullptr, (uint32_t)m_imageLayoutBarriers.size(),
                           m_imageLayoutBarriers.data());
 
-    prepareRenderPass(m_pipelines[0], m_renderPasses[0], false);
-
-    if (m_param.coherentOperations == false)
+    // Coherent operations can be done in a single pass since they behave as normal blend operations
+    if (m_param.coherentOperations)
     {
+        beginRenderPass(m_renderPasses[0], true);
+        recordDraws(m_pipelines[0], false);
+        recordDraws(m_pipelines[1], true);
+        m_renderPasses[0].end(vk, *m_cmdBuffer);
+    }
+    else
+    {
+        beginRenderPass(m_renderPasses[0], true);
+        recordDraws(m_pipelines[0], false);
+        m_renderPasses[0].end(vk, *m_cmdBuffer);
+
+        // The second render pass loads the attachment and then blends on top of it. That's why we need both
+        // VK_ACCESS_COLOR_ATTACHMENT_READ_BIT and VK_ACCESS_COLOR_ATTACHMENT_READ_NONCOHERENT_BIT_EXT
         const VkImageMemoryBarrier colorImageBarrier = {
             VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, // VkStructureType sType;
             nullptr,                                // const void* pNext;
-            (VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
-             VK_ACCESS_COLOR_ATTACHMENT_READ_NONCOHERENT_BIT_EXT), // VkAccessFlags srcAccessMask;
-            (VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+            VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,   // VkAccessFlags srcAccessMask;
+            (VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
              VK_ACCESS_COLOR_ATTACHMENT_READ_NONCOHERENT_BIT_EXT), // VkAccessFlags dstAccessMask;
             VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,              // VkImageLayout oldLayout;
             VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,              // VkImageLayout newLayout;
@@ -1933,9 +1948,11 @@ void BlendOperationAdvancedTestCoherentInstance::prepareCommandBuffer()
                               VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
                               VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
                               (VkDependencyFlags)0, 0u, nullptr, 0u, nullptr, 1u, &colorImageBarrier);
-    }
 
-    prepareRenderPass(m_pipelines[1], m_renderPasses[1], true);
+        beginRenderPass(m_renderPasses[1], false);
+        recordDraws(m_pipelines[1], true);
+        m_renderPasses[1].end(vk, *m_cmdBuffer);
+    }
 
     endCommandBuffer(vk, *m_cmdBuffer);
 }
@@ -1966,7 +1983,8 @@ BlendOperationAdvancedTestCoherentInstance::BlendOperationAdvancedTestCoherentIn
 
     // Create render passes
     m_renderPasses.emplace_back(makeTestRenderPass(param, vk, vkDevice, m_colorFormat, VK_ATTACHMENT_LOAD_OP_CLEAR));
-    m_renderPasses.emplace_back(makeTestRenderPass(param, vk, vkDevice, m_colorFormat, VK_ATTACHMENT_LOAD_OP_LOAD));
+    if (!m_param.coherentOperations)
+        m_renderPasses.emplace_back(makeTestRenderPass(param, vk, vkDevice, m_colorFormat, VK_ATTACHMENT_LOAD_OP_LOAD));
 
     const VkComponentMapping componentMappingRGBA = {VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_G,
                                                      VK_COMPONENT_SWIZZLE_B, VK_COMPONENT_SWIZZLE_A};
@@ -2025,8 +2043,12 @@ BlendOperationAdvancedTestCoherentInstance::BlendOperationAdvancedTestCoherentIn
         };
 
         m_renderPasses[0].createFramebuffer(vk, vkDevice, &framebufferParams, *m_colorImage);
-        framebufferParams.renderPass = m_renderPasses[1].get();
-        m_renderPasses[1].createFramebuffer(vk, vkDevice, &framebufferParams, *m_colorImage);
+
+        if (!m_param.coherentOperations)
+        {
+            framebufferParams.renderPass = m_renderPasses[1].get();
+            m_renderPasses[1].createFramebuffer(vk, vkDevice, &framebufferParams, *m_colorImage);
+        }
     }
 
     // Create pipeline layout
