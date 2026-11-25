@@ -292,9 +292,16 @@ std::string makeCommandLine(const tcu::CommandLine &srcLine, uint64_t stamp, con
     const std::regex re_caseListStdIn(R"(--deqp-stdin-caselist=([^\s]+))");
     const std::regex re_logFileName(R"(--deqp-log-filename=([^\s]+))");
     const std::regex re_subprocessCount(R"(--deqp-device-fault-subprocess-count=([^\s]+))");
-    const std::regex *res[]{
-        &re_n,           &re_case,           &re_caseList, &re_caseListFile, &re_caseListResource, &re_caseListStdIn,
-        &re_logFileName, &re_subprocessCount};
+    const std::regex re_shaderCache(R"(--deqp-shadercache[-a-z]*=([^\s]+))");
+    const std::regex *res[]{&re_n,
+                            &re_case,
+                            &re_caseList,
+                            &re_caseListFile,
+                            &re_caseListResource,
+                            &re_caseListStdIn,
+                            &re_logFileName,
+                            &re_subprocessCount,
+                            &re_shaderCache};
     for (const std::regex *re : res)
     {
         cmdLine = std::regex_replace(cmdLine, *re, "");
@@ -310,6 +317,8 @@ std::string makeCommandLine(const tcu::CommandLine &srcLine, uint64_t stamp, con
     }
     cmdLine += (" --deqp-log-filename=\"" + logFilePath.string() + '\"');
     cmdLine += (" --deqp-device-fault-subprocess-count=" + marker.str());
+    // Subprocesses may run at the same time, and must not share (or truncate) the main process's shader cache file.
+    cmdLine += " --deqp-shadercache=disable";
 
     return cmdLine;
 }
