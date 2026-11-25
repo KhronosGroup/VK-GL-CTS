@@ -7551,6 +7551,593 @@ tcu::TestStatus CoopMat64bTestInstance::queuePass(const vkt::QueueData &queueDat
     }
 }
 
+// Workgroup- and subgroup-scope matrix multiplies with unaligned and clamped A/B loads:
+// row strides from push constants or specialization constants, most of which aren't
+// multiples of 16 bytes, so rows start at every byte offset; and Constant/ClampToEdge
+// layouts whose tiles cross the matrix edges or start at a negative K offset. Each
+// workgroup (one subgroup, for subgroup scope) computes one TILE_M x TILE_N block of
+// D = A * B with a K loop whose loads feed coopMatMulAdd directly, and D is checked
+// against an exact CPU reference.
+enum UnalignedLoadStrides
+{
+    UNALIGNED_LOAD_STRIDES_SPEC = 0, // dimensions and strides are specialization constants
+    UNALIGNED_LOAD_STRIDES_PUSH,     // dimensions and strides are push constants
+    UNALIGNED_LOAD_STRIDES_KHR_PUSH, // KHR coopMatLoad with a push-constant stride
+};
+
+enum UnalignedLoadClamp
+{
+    UNALIGNED_LOAD_CLAMP_NONE = 0,
+    UNALIGNED_LOAD_CLAMP_CONSTANT_ZERO,    // A and B clamp to zero
+    UNALIGNED_LOAD_CLAMP_CONSTANT_NONZERO, // A clamps to one, B to zero (products outside K stay zero)
+    UNALIGNED_LOAD_CLAMP_EDGE,             // A and B clamp to the edge (K stays a whole number of tiles)
+};
+
+struct UnalignedLoadCaseDef
+{
+    VkScopeKHR scope;              // of every matrix
+    VkComponentTypeKHR inputType;  // A and B
+    VkComponentTypeKHR outputType; // accumulator and D
+    bool bColMajor;                // B is stored N x K and loaded through a transposing view
+    UnalignedLoadStrides strides;
+    uint32_t pad; // elements appended to every A and B row
+    UnalignedLoadClamp clamp;
+    bool partialTiles;   // M and N (and K, except for ClampToEdge) are not multiples of the tile
+    bool kShift;         // the K loop starts at -3 (Constant clamp only)
+    bool readOnlyInputs; // A and B are readonly buffers
+    vk::ComputePipelineConstructionType computePipelineConstructionType;
+};
+
+struct UnalignedLoadTile
+{
+    uint32_t invocations;
+    uint32_t tileM, tileN, tileK;
+};
+
+static uint32_t unalignedLoadElementBytes(VkComponentTypeKHR type)
+{
+    return type == VK_COMPONENT_TYPE_FLOAT16_KHR ? 2u : 1u;
+}
+
+// Pick the workgroup size and tile. Workgroup scope uses the flexible-dimension properties:
+// tiles of about 64 x 64 elements by 64 bytes of K, rounded up to the reported
+// granularities. Subgroup scope uses the first matching size from the cooperative matrix
+// properties, with one subgroup per workgroup. When the shader's subgroup size can vary,
+// the workgroup is sized for the largest subgroup, and every subgroup but the first exits.
+static bool getUnalignedLoadTile(Context &context, const UnalignedLoadCaseDef &c, UnalignedLoadTile &tile)
+{
+    if (c.scope == VK_SCOPE_SUBGROUP_KHR)
+    {
+        tile.invocations = context.getSubgroupSizeControlFeatures().subgroupSizeControl ?
+                               context.getSubgroupSizeControlProperties().maxSubgroupSize :
+                               context.getSubgroupProperties().subgroupSize;
+        for (const auto &p : getCooperativeMatrixPropertiesConverted(context, true))
+        {
+            if (p.scope != VK_SCOPE_SUBGROUP_KHR || p.saturatingAccumulation || p.AType != c.inputType ||
+                p.BType != c.inputType || p.CType != c.outputType || p.ResultType != c.outputType)
+                continue;
+            tile.tileM = p.MSize;
+            tile.tileN = p.NSize;
+            tile.tileK = p.KSize;
+            return true;
+        }
+        return false;
+    }
+
+    const InstanceInterface &vki = context.getInstanceInterface();
+    uint32_t count               = 0;
+    VK_CHECK(vki.getPhysicalDeviceCooperativeMatrixFlexibleDimensionsPropertiesNV(context.getPhysicalDevice(), &count,
+                                                                                  nullptr));
+    const VkCooperativeMatrixFlexibleDimensionsPropertiesNV sample = initVulkanStructureConst();
+    std::vector<VkCooperativeMatrixFlexibleDimensionsPropertiesNV> properties(count, sample);
+    if (count > 0)
+        VK_CHECK(vki.getPhysicalDeviceCooperativeMatrixFlexibleDimensionsPropertiesNV(context.getPhysicalDevice(),
+                                                                                      &count, properties.data()));
+
+    const auto &cm2Properties = context.getCooperativeMatrix2PropertiesNV();
+    const uint32_t maxDim     = cm2Properties.cooperativeMatrixFlexibleDimensionsMaxDimension;
+    const auto roundUp        = [](uint32_t x, uint32_t g) { return (x + g - 1) / g * g; };
+
+    for (const auto &p : properties)
+    {
+        if (p.scope != VK_SCOPE_WORKGROUP_KHR || p.saturatingAccumulation || p.AType != c.inputType ||
+            p.BType != c.inputType || p.CType != c.outputType || p.ResultType != c.outputType ||
+            p.workgroupInvocations > cm2Properties.cooperativeMatrixWorkgroupScopeMaxWorkgroupSize)
+            continue;
+
+        tile.invocations = p.workgroupInvocations;
+        tile.tileM       = roundUp(64, p.MGranularity);
+        tile.tileN       = roundUp(64, p.NGranularity);
+        tile.tileK       = roundUp(32 / unalignedLoadElementBytes(c.inputType) * 2, p.KGranularity);
+        if (tile.tileM <= maxDim && tile.tileN <= maxDim && tile.tileK <= maxDim)
+            return true;
+    }
+    return false;
+}
+
+struct UnalignedLoadShape
+{
+    uint32_t M, N, K;
+    uint32_t strideA, strideB; // in elements
+};
+
+static UnalignedLoadShape getUnalignedLoadShape(const UnalignedLoadCaseDef &c, const UnalignedLoadTile &t)
+{
+    UnalignedLoadShape s;
+    s.M = 2 * t.tileM;
+    s.N = 2 * t.tileN;
+    s.K = 4 * t.tileK;
+    if (c.partialTiles)
+    {
+        s.M -= 5;
+        s.N -= 3;
+        if (c.clamp != UNALIGNED_LOAD_CLAMP_EDGE)
+            s.K -= 7;
+    }
+    s.strideA = s.K + c.pad;
+    s.strideB = (c.bColMajor ? s.K : s.N) + c.pad;
+    return s;
+}
+
+class CoopMatUnalignedLoadTest : public vkt::TestCase
+{
+public:
+    CoopMatUnalignedLoadTest(tcu::TestContext &testCtx, const std::string &name, const UnalignedLoadCaseDef &caseDef)
+        : TestCase(testCtx, name)
+        , m_data(caseDef)
+    {
+    }
+
+    void checkSupport(Context &context) const override;
+    void initPrograms(SourceCollections &sourceCollections) const override;
+    TestInstance *createInstance(Context &context) const override;
+
+private:
+    UnalignedLoadCaseDef m_data;
+};
+
+class CoopMatUnalignedLoadTestInstance : public vkt::MultiQueueRunnerTestInstance
+{
+public:
+    CoopMatUnalignedLoadTestInstance(Context &context, const UnalignedLoadCaseDef &caseDef)
+        : vkt::MultiQueueRunnerTestInstance(context, COMPUTE_QUEUE)
+        , m_data(caseDef)
+    {
+    }
+
+    tcu::TestStatus queuePass(const vkt::QueueData &queueData) override;
+
+private:
+    UnalignedLoadCaseDef m_data;
+};
+
+void CoopMatUnalignedLoadTest::checkSupport(Context &context) const
+{
+    checkShaderObjectRequirements(context.getInstanceInterface(), context.getPhysicalDevice(),
+                                  m_data.computePipelineConstructionType);
+
+    context.requireDeviceFunctionality("VK_KHR_cooperative_matrix");
+    if (!context.getCooperativeMatrixFeatures().cooperativeMatrix)
+        TCU_THROW(NotSupportedError, "cooperativeMatrix not supported");
+    // D is always stored through a tensor layout.
+    context.requireDeviceFunctionality("VK_NV_cooperative_matrix2");
+    const auto &cm2Features = context.getCooperativeMatrix2FeaturesNV();
+    if (!cm2Features.cooperativeMatrixTensorAddressing)
+        TCU_THROW(NotSupportedError, "cooperativeMatrixTensorAddressing not supported");
+    if (m_data.scope == VK_SCOPE_WORKGROUP_KHR)
+    {
+        if (!cm2Features.cooperativeMatrixWorkgroupScope)
+            TCU_THROW(NotSupportedError, "cooperativeMatrixWorkgroupScope not supported");
+        if (!cm2Features.cooperativeMatrixFlexibleDimensions)
+            TCU_THROW(NotSupportedError, "cooperativeMatrixFlexibleDimensions not supported");
+    }
+    else if (!(context.getSubgroupProperties().supportedStages & VK_SHADER_STAGE_COMPUTE_BIT) ||
+             !(context.getSubgroupProperties().supportedOperations & VK_SUBGROUP_FEATURE_BASIC_BIT))
+        TCU_THROW(NotSupportedError, "basic subgroup operations not supported in compute shaders");
+
+    if (m_data.inputType == VK_COMPONENT_TYPE_FLOAT16_KHR)
+    {
+        if (!context.getShaderFloat16Int8Features().shaderFloat16)
+            TCU_THROW(NotSupportedError, "shaderFloat16 not supported");
+        if (!context.get16BitStorageFeatures().storageBuffer16BitAccess)
+            TCU_THROW(NotSupportedError, "storageBuffer16BitAccess not supported");
+    }
+    else
+    {
+        if (m_data.inputType == VK_COMPONENT_TYPE_SINT8_KHR)
+        {
+            if (!context.getShaderFloat16Int8Features().shaderInt8)
+                TCU_THROW(NotSupportedError, "shaderInt8 not supported");
+        }
+        else
+        {
+            const auto &features8 = context.getShaderFloat8FeaturesEXT();
+            if (!features8.shaderFloat8)
+                TCU_THROW(NotSupportedError, "shaderFloat8 not supported");
+            if (!features8.shaderFloat8CooperativeMatrix)
+                TCU_THROW(NotSupportedError, "shaderFloat8CooperativeMatrix not supported");
+        }
+        if (!context.get8BitStorageFeatures().storageBuffer8BitAccess)
+            TCU_THROW(NotSupportedError, "storageBuffer8BitAccess not supported");
+    }
+
+    UnalignedLoadTile tile;
+    if (!getUnalignedLoadTile(context, m_data, tile))
+        TCU_THROW(NotSupportedError, "no matrix sizes for these types and scope");
+}
+
+void CoopMatUnalignedLoadTest::initPrograms(SourceCollections &sourceCollections) const
+{
+    const bool f16            = m_data.inputType == VK_COMPONENT_TYPE_FLOAT16_KHR;
+    const bool e4m3           = m_data.inputType == VK_COMPONENT_TYPE_FLOAT_E4M3_NV;
+    const bool e5m2           = m_data.inputType == VK_COMPONENT_TYPE_FLOAT_E5M2_NV;
+    const std::string aType   = f16 ? "float16_t" : e4m3 ? "floate4m3_t" : e5m2 ? "floate5m2_t" : "int8_t";
+    const std::string cType   = m_data.inputType == VK_COMPONENT_TYPE_SINT8_KHR ? "int32_t" : "float";
+    const bool spec           = m_data.strides == UNALIGNED_LOAD_STRIDES_SPEC;
+    const bool khr            = m_data.strides == UNALIGNED_LOAD_STRIDES_KHR_PUSH;
+    const bool subgroup       = m_data.scope == VK_SCOPE_SUBGROUP_KHR;
+    const std::string scope   = subgroup ? "gl_ScopeSubgroup" : "gl_ScopeWorkgroup";
+    const std::string inQual  = m_data.readOnlyInputs ? "readonly " : "";
+    const std::string clampAB = m_data.clamp == UNALIGNED_LOAD_CLAMP_EDGE ?
+                                    "gl_CooperativeMatrixClampModeClampToEdgeNV" :
+                                m_data.clamp != UNALIGNED_LOAD_CLAMP_NONE ? "gl_CooperativeMatrixClampModeConstantNV" :
+                                                                            "";
+
+    std::ostringstream src;
+    src << "#version 450 core\n"
+        << "#pragma use_vulkan_memory_model\n"
+        << "#extension GL_KHR_memory_scope_semantics : enable\n"
+        << "#extension GL_KHR_cooperative_matrix : enable\n"
+        << "#extension GL_NV_cooperative_matrix2 : enable\n"
+        << "#extension GL_EXT_shader_explicit_arithmetic_types : enable\n"
+        << "#extension GL_EXT_control_flow_attributes : enable\n";
+    if (e4m3)
+        src << "#extension GL_EXT_float_e4m3 : enable\n";
+    if (e5m2)
+        src << "#extension GL_EXT_float_e5m2 : enable\n";
+    if (subgroup)
+        src << "#extension GL_KHR_shader_subgroup_basic : enable\n";
+    src << "layout(local_size_x_id = 0, local_size_y = 1, local_size_z = 1) in;\n"
+        << "layout(constant_id = 1) const uint TILE_M = 1;\n"
+        << "layout(constant_id = 2) const uint TILE_N = 1;\n"
+        << "layout(constant_id = 3) const uint TILE_K = 1;\n"
+        << "layout(constant_id = 4) const uint SPEC_M = 1;\n"
+        << "layout(constant_id = 5) const uint SPEC_N = 1;\n"
+        << "layout(constant_id = 6) const uint SPEC_K = 1;\n"
+        << "layout(constant_id = 7) const uint SPEC_STRIDE_A = 1;\n"
+        << "layout(constant_id = 8) const uint SPEC_STRIDE_B = 1;\n"
+        << "layout(push_constant, std430) uniform PushConstants { uint M, N, K, strideA, strideB; } pc;\n"
+        << "layout(set = 0, binding = 0) " << inQual << "buffer InputA { " << aType << " x[]; } inputA;\n"
+        << "layout(set = 0, binding = 1) " << inQual << "buffer InputB { " << aType << " x[]; } inputB;\n"
+        << "layout(set = 0, binding = 2) buffer Output { " << cType << " x[]; } outputD;\n"
+        << "void main()\n"
+        << "{\n";
+    if (subgroup)
+        src << "    if (gl_SubgroupID != 0)\n"
+            << "        return;\n";
+    src << "    const uint M = " << (spec ? "SPEC_M" : "pc.M") << ";\n"
+        << "    const uint N = " << (spec ? "SPEC_N" : "pc.N") << ";\n"
+        << "    const uint K = " << (spec ? "SPEC_K" : "pc.K") << ";\n"
+        << "    const uint strideA = " << (spec ? "SPEC_STRIDE_A" : "pc.strideA") << ";\n"
+        << "    const uint strideB = " << (spec ? "SPEC_STRIDE_B" : "pc.strideB") << ";\n"
+        << "    const uint tileRow = gl_WorkGroupID.y * TILE_M;\n"
+        << "    const uint tileCol = gl_WorkGroupID.x * TILE_N;\n";
+
+    if (!khr)
+    {
+        const std::string layoutType = clampAB.empty() ? "tensorLayoutNV<2>" : "tensorLayoutNV<2, " + clampAB + ">";
+        const std::string create =
+            clampAB.empty() ? "createTensorLayoutNV(2)" : "createTensorLayoutNV(2, " + clampAB + ")";
+        src << "    " << layoutType << " layoutA = " << create << ";\n"
+            << "    " << layoutType << " layoutB = " << create << ";\n"
+            << "    layoutA = setTensorLayoutDimensionNV(layoutA, M, K);\n"
+            << "    layoutA = setTensorLayoutStrideNV(layoutA, strideA, 1);\n"
+            << "    layoutB = setTensorLayoutDimensionNV(layoutB, " << (m_data.bColMajor ? "N, K" : "K, N") << ");\n"
+            << "    layoutB = setTensorLayoutStrideNV(layoutB, strideB, 1);\n";
+        if (m_data.clamp == UNALIGNED_LOAD_CLAMP_CONSTANT_NONZERO)
+        {
+            // The clamp value is the bit pattern of 1.
+            const uint32_t one = f16  ? tcu::Float16(1.0f).bits() :
+                                 e4m3 ? tcu::FloatE4M3(1.0f).bits() :
+                                 e5m2 ? tcu::FloatE5M2(1.0f).bits() :
+                                        1u;
+            src << "    layoutA = setTensorLayoutClampValueNV(layoutA, " << one << "u);\n";
+        }
+        src << "    tensorViewNV<2, false, 1, 0> viewB = createTensorViewNV(2, false, 1, 0);\n";
+    }
+
+    src << "    tensorLayoutNV<2, gl_CooperativeMatrixClampModeConstantNV> layoutD =\n"
+        << "        createTensorLayoutNV(2, gl_CooperativeMatrixClampModeConstantNV);\n"
+        << "    layoutD = setTensorLayoutDimensionNV(layoutD, M, N);\n"
+        << "    coopmat<" << cType << ", " << scope << ", TILE_M, TILE_N, gl_MatrixUseAccumulator> acc =\n"
+        << "        coopmat<" << cType << ", " << scope << ", TILE_M, TILE_N, gl_MatrixUseAccumulator>(0);\n"
+        << "    const uint kStart = " << (m_data.kShift ? "uint(-3)" : "0u") << ";\n"
+        << "    const uint kTiles = (K " << (m_data.kShift ? "+ 3u " : "") << "+ TILE_K - 1) / TILE_K;\n";
+    // Keep the K loop rolled: unrolling it only repeats the same loads, and makes the
+    // shaders much slower to compile.
+    src << "    [[dont_unroll]] for (uint kTile = 0; kTile < kTiles; ++kTile)\n"
+        << "    {\n"
+        << "        const uint k0 = kStart + kTile * TILE_K;\n"
+        << "        coopmat<" << aType << ", " << scope << ", TILE_M, TILE_K, gl_MatrixUseA> matA;\n"
+        << "        coopmat<" << aType << ", " << scope << ", TILE_K, TILE_N, gl_MatrixUseB> matB;\n";
+    if (khr)
+    {
+        src << "        coopMatLoad(matA, inputA.x, tileRow * strideA + k0, strideA, "
+               "gl_CooperativeMatrixLayoutRowMajor);\n";
+        if (m_data.bColMajor)
+            src << "        coopMatLoad(matB, inputB.x, tileCol * strideB + k0, strideB, "
+                   "gl_CooperativeMatrixLayoutColumnMajor);\n";
+        else
+            src << "        coopMatLoad(matB, inputB.x, k0 * strideB + tileCol, strideB, "
+                   "gl_CooperativeMatrixLayoutRowMajor);\n";
+    }
+    else
+    {
+        src << "        coopMatLoadTensorNV(matA, inputA.x, 0, sliceTensorLayoutNV(layoutA, tileRow, TILE_M, k0, "
+               "TILE_K));\n";
+        if (m_data.bColMajor)
+            src << "        coopMatLoadTensorNV(matB, inputB.x, 0, sliceTensorLayoutNV(layoutB, tileCol, TILE_N, k0, "
+                   "TILE_K), viewB);\n";
+        else
+            src << "        coopMatLoadTensorNV(matB, inputB.x, 0, sliceTensorLayoutNV(layoutB, k0, TILE_K, tileCol, "
+                   "TILE_N));\n";
+    }
+    src << "        acc = coopMatMulAdd(matA, matB, acc);\n"
+        << "    }\n"
+        << "    coopMatStoreTensorNV(acc, outputD.x, 0, sliceTensorLayoutNV(layoutD, tileRow, TILE_M, tileCol, "
+           "TILE_N));\n"
+        << "}\n";
+
+    const vk::ShaderBuildOptions buildOptions(sourceCollections.usedVulkanVersion, vk::SPIRV_VERSION_1_6, 0u);
+    sourceCollections.glslSources.add("comp") << glu::ComputeSource(src.str()) << buildOptions;
+}
+
+TestInstance *CoopMatUnalignedLoadTest::createInstance(Context &context) const
+{
+    return new CoopMatUnalignedLoadTestInstance(context, m_data);
+}
+
+tcu::TestStatus CoopMatUnalignedLoadTestInstance::queuePass(const vkt::QueueData &queueData)
+{
+    const DeviceInterface &vk = m_context.getDeviceInterface();
+    const VkDevice device     = m_context.getDevice();
+    Allocator &allocator      = m_context.getDefaultAllocator();
+    const bool f16            = m_data.inputType == VK_COMPONENT_TYPE_FLOAT16_KHR;
+    const bool isFloat        = m_data.inputType != VK_COMPONENT_TYPE_SINT8_KHR;
+    const uint32_t elemBytes  = unalignedLoadElementBytes(m_data.inputType);
+
+    UnalignedLoadTile tile;
+    if (!getUnalignedLoadTile(m_context, m_data, tile))
+        TCU_THROW(NotSupportedError, "no matrix sizes for these types and scope");
+    const UnalignedLoadShape s = getUnalignedLoadShape(m_data, tile);
+
+    // A is M rows of K; B is K rows of N, or N rows of K when column-major. Each buffer ends
+    // right after its last element, so reading past a row end near the buffer end is visible
+    // to robustness tools. Padding elements get values that would corrupt the result if read.
+    const uint32_t rowsB           = m_data.bColMajor ? s.N : s.K;
+    const uint32_t lenB            = m_data.bColMajor ? s.K : s.N;
+    const uint32_t elementsA       = (s.M - 1) * s.strideA + s.K;
+    const uint32_t elementsB       = (rowsB - 1) * s.strideB + lenB;
+    const uint32_t guardElements   = 64;
+    const VkDeviceSize bytesA      = elementsA * elemBytes;
+    const VkDeviceSize bytesB      = elementsB * elemBytes;
+    const VkDeviceSize bytesD      = (VkDeviceSize)(s.M * s.N + guardElements) * sizeof(uint32_t);
+    const VkBufferUsageFlags usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+    const BufferWithMemory bufferA(vk, device, allocator, makeBufferCreateInfo(bytesA, usage),
+                                   MemoryRequirement::HostVisible);
+    const BufferWithMemory bufferB(vk, device, allocator, makeBufferCreateInfo(bytesB, usage),
+                                   MemoryRequirement::HostVisible);
+    const BufferWithMemory bufferD(vk, device, allocator, makeBufferCreateInfo(bytesD, usage),
+                                   MemoryRequirement::HostVisible);
+
+    // Small integers (scaled by 1/4 for the float types), so every product and sum is exact.
+    // Padding is 99, or 1000.0 for float16 and 64.0 for the 8-bit float types.
+    de::Random rnd(0x5a9e1u);
+    std::vector<int32_t> valuesA(elementsA), valuesB(elementsB);
+    const auto fill = [&](std::vector<int32_t> &values, uint32_t rowLen, uint32_t stride, void *ptr)
+    {
+        for (uint32_t i = 0; i < values.size(); ++i)
+        {
+            const bool pad = (i % stride) >= rowLen;
+            values[i]      = pad ? 99 : rnd.getInt(-4, 4);
+            const float x  = pad ? (f16 ? 1000.0f : 64.0f) : (float)values[i] * 0.25f;
+            switch (m_data.inputType)
+            {
+            case VK_COMPONENT_TYPE_FLOAT16_KHR:
+                ((uint16_t *)ptr)[i] = tcu::Float16(x).bits();
+                break;
+            case VK_COMPONENT_TYPE_FLOAT_E4M3_NV:
+                ((uint8_t *)ptr)[i] = tcu::FloatE4M3(x).bits();
+                break;
+            case VK_COMPONENT_TYPE_FLOAT_E5M2_NV:
+                ((uint8_t *)ptr)[i] = tcu::FloatE5M2(x).bits();
+                break;
+            default:
+                ((int8_t *)ptr)[i] = (int8_t)values[i];
+                break;
+            }
+        }
+    };
+    fill(valuesA, s.K, s.strideA, bufferA.getAllocation().getHostPtr());
+    fill(valuesB, lenB, s.strideB, bufferB.getAllocation().getHostPtr());
+    const uint32_t sentinel = 0xDEADBEEFu;
+    {
+        uint32_t *ptrD = (uint32_t *)bufferD.getAllocation().getHostPtr();
+        for (uint32_t i = 0; i < s.M * s.N + guardElements; ++i)
+            ptrD[i] = sentinel;
+    }
+    flushAlloc(vk, device, bufferA.getAllocation());
+    flushAlloc(vk, device, bufferB.getAllocation());
+    flushAlloc(vk, device, bufferD.getAllocation());
+
+    const Unique<VkDescriptorSetLayout> descriptorSetLayout(
+        DescriptorSetLayoutBuilder()
+            .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_COMPUTE_BIT)
+            .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_COMPUTE_BIT)
+            .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_COMPUTE_BIT)
+            .build(vk, device));
+    const Unique<VkDescriptorPool> descriptorPool(
+        DescriptorPoolBuilder()
+            .addType(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 3u)
+            .build(vk, device, VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT, 1u));
+    const Unique<VkDescriptorSet> descriptorSet(makeDescriptorSet(vk, device, *descriptorPool, *descriptorSetLayout));
+    const VkDescriptorBufferInfo infoA = makeDescriptorBufferInfo(*bufferA, 0ull, bytesA);
+    const VkDescriptorBufferInfo infoB = makeDescriptorBufferInfo(*bufferB, 0ull, bytesB);
+    const VkDescriptorBufferInfo infoD = makeDescriptorBufferInfo(*bufferD, 0ull, bytesD);
+    DescriptorSetUpdateBuilder()
+        .writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(0u),
+                     VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, &infoA)
+        .writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(1u),
+                     VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, &infoB)
+        .writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(2u),
+                     VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, &infoD)
+        .update(vk, device);
+
+    const uint32_t specData[] = {tile.invocations, tile.tileM, tile.tileN, tile.tileK, s.M, s.N, s.K,
+                                 s.strideA,        s.strideB};
+    std::vector<VkSpecializationMapEntry> specMap;
+    for (uint32_t i = 0; i < DE_LENGTH_OF_ARRAY(specData); ++i)
+        specMap.push_back({i, (uint32_t)(i * sizeof(uint32_t)), sizeof(uint32_t)});
+    const VkSpecializationInfo specInfo = {(uint32_t)specMap.size(), specMap.data(), sizeof(specData), specData};
+
+    const uint32_t pushData[] = {s.M, s.N, s.K, s.strideA, s.strideB};
+    const auto pcRange        = makePushConstantRange(VK_SHADER_STAGE_COMPUTE_BIT, 0u, sizeof(pushData));
+
+    ComputePipelineWrapper pipeline(vk, device, m_data.computePipelineConstructionType,
+                                    m_context.getBinaryCollection().get("comp"));
+    pipeline.setDescriptorSetLayout(descriptorSetLayout.get());
+    pipeline.setSpecializationInfo(specInfo);
+    pipeline.addPushConstantRange(pcRange);
+    pipeline.buildPipeline();
+
+    const Unique<VkCommandPool> cmdPool(makeCommandPool(vk, device, queueData.familyIndex));
+    const Unique<VkCommandBuffer> cmdBuffer(
+        allocateCommandBuffer(vk, device, *cmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY));
+    const VkBufferMemoryBarrier resultBarrier =
+        makeBufferMemoryBarrier(VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT, *bufferD, 0ull, bytesD);
+
+    beginCommandBuffer(vk, *cmdBuffer);
+    pipeline.bind(*cmdBuffer);
+    vk.cmdPushConstants(*cmdBuffer, pipeline.getPipelineLayout(), VK_SHADER_STAGE_COMPUTE_BIT, 0u, sizeof(pushData),
+                        pushData);
+    vk.cmdBindDescriptorSets(*cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline.getPipelineLayout(), 0u, 1u,
+                             &descriptorSet.get(), 0u, nullptr);
+    vk.cmdDispatch(*cmdBuffer, (s.N + tile.tileN - 1) / tile.tileN, (s.M + tile.tileM - 1) / tile.tileM, 1);
+    vk.cmdPipelineBarrier(*cmdBuffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
+                          (VkDependencyFlags)0, 0, nullptr, 1, &resultBarrier, 0, nullptr);
+    endCommandBuffer(vk, *cmdBuffer);
+    submitCommandsAndWait(vk, device, queueData.handle, *cmdBuffer);
+
+    invalidateAlloc(vk, device, bufferD.getAllocation());
+    const uint32_t *ptrD = (const uint32_t *)bufferD.getAllocation().getHostPtr();
+
+    // Every product outside the K range has a zero factor from B (clamp value zero), so the
+    // reference is the ordinary product over k < K in all modes.
+    uint32_t errors = 0;
+    for (uint32_t i = 0; i < s.M; ++i)
+    {
+        for (uint32_t j = 0; j < s.N; ++j)
+        {
+            int32_t ref = 0;
+            for (uint32_t k = 0; k < s.K; ++k)
+            {
+                const int32_t a = valuesA[i * s.strideA + k];
+                const int32_t b = m_data.bColMajor ? valuesB[j * s.strideB + k] : valuesB[k * s.strideB + j];
+                ref += a * b;
+            }
+            const uint32_t got = ptrD[i * s.N + j];
+            bool ok;
+            if (isFloat)
+                ok = tcu::Float32(got).asFloat() == (float)ref / 16.0f;
+            else
+                ok = (int32_t)got == ref;
+            if (!ok && errors++ < 8)
+                m_context.getTestContext().getLog()
+                    << tcu::TestLog::Message << "D[" << i << "][" << j << "] = 0x" << std::hex << got << std::dec
+                    << ", expected " << (isFloat ? (float)ref / 16.0f : (float)ref) << tcu::TestLog::EndMessage;
+        }
+    }
+    for (uint32_t i = 0; i < guardElements; ++i)
+    {
+        if (ptrD[s.M * s.N + i] != sentinel && errors++ < 8)
+            m_context.getTestContext().getLog() << tcu::TestLog::Message << "store past the end of D at element "
+                                                << s.M * s.N + i << tcu::TestLog::EndMessage;
+    }
+    if (errors)
+        return tcu::TestStatus::fail(de::toString(errors) + " incorrect elements");
+    return tcu::TestStatus::pass("Pass");
+}
+
+static void addCoopMatUnalignedLoadTests(tcu::TestCaseGroup *group, VkScopeKHR scope,
+                                         vk::ComputePipelineConstructionType computePipelineConstructionType)
+{
+    struct TypeCase
+    {
+        VkComponentTypeKHR input, output;
+        const char *name;
+    };
+    const TypeCase types[] = {
+        {VK_COMPONENT_TYPE_FLOAT16_KHR, VK_COMPONENT_TYPE_FLOAT32_KHR, "f16_f32"},
+        {VK_COMPONENT_TYPE_SINT8_KHR, VK_COMPONENT_TYPE_SINT32_KHR, "s8_s32"},
+        {VK_COMPONENT_TYPE_FLOAT_E4M3_NV, VK_COMPONENT_TYPE_FLOAT32_KHR, "e4m3_f32"},
+        {VK_COMPONENT_TYPE_FLOAT_E5M2_NV, VK_COMPONENT_TYPE_FLOAT32_KHR, "e5m2_f32"},
+    };
+
+    for (const TypeCase &t : types)
+    {
+        de::MovePtr<tcu::TestCaseGroup> typeGroup(new tcu::TestCaseGroup(group->getTestContext(), t.name));
+        // Padding of 16 bytes keeps every row 16-byte aligned (required for the KHR loads).
+        const uint32_t pad16B = 16 / unalignedLoadElementBytes(t.input);
+
+        for (const bool bColMajor : {false, true})
+        {
+            const std::string layout = bColMajor ? "_bcolmajor" : "_browmajor";
+            const auto add           = [&](const std::string &name, UnalignedLoadStrides strides, uint32_t pad,
+                                 UnalignedLoadClamp clamp, bool partial, bool kShift, bool readOnly = true)
+            {
+                const UnalignedLoadCaseDef c = {scope,
+                                                t.input,
+                                                t.output,
+                                                bColMajor,
+                                                strides,
+                                                pad,
+                                                clamp,
+                                                partial,
+                                                kShift,
+                                                readOnly,
+                                                computePipelineConstructionType};
+                typeGroup->addChild(new CoopMatUnalignedLoadTest(group->getTestContext(), name + layout, c));
+            };
+
+            // Strides from specialization constants: a multiple of 16 bytes, and not.
+            add("spec_pad0", UNALIGNED_LOAD_STRIDES_SPEC, 0, UNALIGNED_LOAD_CLAMP_NONE, false, false);
+            add("spec_pad1", UNALIGNED_LOAD_STRIDES_SPEC, 1, UNALIGNED_LOAD_CLAMP_NONE, false, false);
+            // Strides from push constants, with rows starting at every byte offset.
+            for (const uint32_t pad : {0u, 1u, 2u, 3u, 4u, 8u})
+                add("push_pad" + de::toString(pad), UNALIGNED_LOAD_STRIDES_PUSH, pad, UNALIGNED_LOAD_CLAMP_NONE, false,
+                    false);
+            add("push_pad1_writable", UNALIGNED_LOAD_STRIDES_PUSH, 1, UNALIGNED_LOAD_CLAMP_NONE, false, false, false);
+            // KHR loads with only the alignment they require, from a stride known only at
+            // runtime: 16 bytes of padding make every row 16-byte aligned, and usually no more.
+            add("khr_push_pad16b", UNALIGNED_LOAD_STRIDES_KHR_PUSH, pad16B, UNALIGNED_LOAD_CLAMP_NONE, false, false);
+            // Clamped layouts: full tiles, partial tiles, and a K loop starting at -3.
+            for (const bool push : {false, true})
+            {
+                const UnalignedLoadStrides strides = push ? UNALIGNED_LOAD_STRIDES_PUSH : UNALIGNED_LOAD_STRIDES_SPEC;
+                const uint32_t pad                 = push ? 1u : 0u;
+                const std::string prefix           = push ? "push_pad1_" : "spec_pad0_";
+                add(prefix + "clampzero", strides, pad, UNALIGNED_LOAD_CLAMP_CONSTANT_ZERO, false, false);
+                add(prefix + "clampzero_partial", strides, pad, UNALIGNED_LOAD_CLAMP_CONSTANT_ZERO, true, false);
+                add(prefix + "clampzero_kshift", strides, pad, UNALIGNED_LOAD_CLAMP_CONSTANT_ZERO, true, true);
+                add(prefix + "clampone_partial", strides, pad, UNALIGNED_LOAD_CLAMP_CONSTANT_NONZERO, true, false);
+                add(prefix + "clampone_kshift", strides, pad, UNALIGNED_LOAD_CLAMP_CONSTANT_NONZERO, true, true);
+                add(prefix + "clampedge_partial", strides, pad, UNALIGNED_LOAD_CLAMP_EDGE, true, false);
+            }
+        }
+        group->addChild(typeGroup.release());
+    }
+}
+
 class CoopMatProperties2Test : public vkt::TestCase
 {
 public:
@@ -7752,6 +8339,14 @@ tcu::TestCaseGroup *createCooperativeMatrixTests(tcu::TestContext &testCtx,
     group64->addChild(new CoopMat64bTest(testCtx, "coopmat_64b_tensorlayout_largeoffset", 2u * 1024 * 1024 * 1024,
                                          5u * 1024 * 1024 * 1024, true, computePipelineConstructionType));
     group->addChild(group64.release());
+
+    for (const VkScopeKHR scope : {VK_SCOPE_WORKGROUP_KHR, VK_SCOPE_SUBGROUP_KHR})
+    {
+        de::MovePtr<tcu::TestCaseGroup> groupUnalignedLoad(new tcu::TestCaseGroup(
+            testCtx, scope == VK_SCOPE_WORKGROUP_KHR ? "workgroup_unaligned_clamped" : "subgroup_unaligned_clamped"));
+        addCoopMatUnalignedLoadTests(groupUnalignedLoad.get(), scope, computePipelineConstructionType);
+        group->addChild(groupUnalignedLoad.release());
+    }
 
     de::MovePtr<tcu::TestCaseGroup> groupMaint1(new tcu::TestCaseGroup(testCtx, "maintenance1"));
     groupMaint1->addChild(new CoopMatProperties2Test(testCtx, "required_type_combinations"));
