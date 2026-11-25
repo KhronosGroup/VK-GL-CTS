@@ -1872,6 +1872,101 @@ InvalidSizeTestInstance::~InvalidSizeTestInstance(void)
     delete[] m_zeroBlock;
 }
 
+class IncompleteCacheDataTest : public GraphicsTest
+{
+public:
+    IncompleteCacheDataTest(tcu::TestContext &testContext, const std::string &name, const TestParam *param);
+    virtual ~IncompleteCacheDataTest(void) = default;
+    virtual TestInstance *createInstance(Context &context) const;
+};
+
+IncompleteCacheDataTest::IncompleteCacheDataTest(tcu::TestContext &testContext, const std::string &name,
+                                                 const TestParam *param)
+    : GraphicsTest(testContext, name, param)
+{
+}
+
+class IncompleteCacheDataTestInstance : public GraphicsTestInstance
+{
+public:
+    IncompleteCacheDataTestInstance(Context &context, const TestParam *param);
+    virtual ~IncompleteCacheDataTestInstance(void) = default;
+
+protected:
+    void preparePipelines(void) override;
+    Move<VkPipelineCache> m_newCache;
+};
+
+TestInstance *IncompleteCacheDataTest::createInstance(Context &context) const
+{
+    return new IncompleteCacheDataTestInstance(context, &m_param);
+}
+
+IncompleteCacheDataTestInstance::IncompleteCacheDataTestInstance(Context &context, const TestParam *param)
+    : GraphicsTestInstance(context, param)
+{
+}
+
+void IncompleteCacheDataTestInstance::preparePipelines(void)
+{
+    const DeviceInterface &vk = m_context.getDeviceInterface();
+    const VkDevice vkDevice   = m_context.getDevice();
+
+    preparePipelineWrapper(*m_pipeline[PIPELINE_NDX_NO_BLOBS], *m_cache);
+
+    size_t fullDataSize = 0u;
+    VK_CHECK(vk.getPipelineCacheData(vkDevice, *m_cache, &fullDataSize, nullptr));
+
+    const size_t headerSize = 16u + VK_UUID_SIZE;
+    if (fullDataSize <= headerSize)
+        TCU_THROW(NotSupportedError, "Empty pipeline cache - unable to test");
+
+    const uint8_t kSentinel     = 0xCDu;
+    const size_t midSize        = headerSize + (fullDataSize - headerSize) / 2u;
+    const size_t requestSizes[] = {0u, headerSize, headerSize + 1u, midSize, fullDataSize - 1u};
+    std::vector<uint8_t> data(fullDataSize, kSentinel);
+    size_t dataSize = 0u;
+
+    for (const size_t requestSize : requestSizes)
+    {
+        if (requestSize >= fullDataSize)
+            continue;
+
+        deMemset(data.data(), kSentinel, data.size());
+        dataSize = requestSize;
+
+        if (vk.getPipelineCacheData(vkDevice, *m_cache, &dataSize, data.data()) != VK_INCOMPLETE)
+            TCU_THROW(TestError, "GetPipelineCacheData should return VK_INCOMPLETE state!");
+
+        if (dataSize > requestSize)
+            TCU_THROW(TestError, "GetPipelineCacheData wrote more bytes than requested!");
+
+        for (size_t i = requestSize; i < fullDataSize; ++i)
+        {
+            if (data[i] != kSentinel)
+                TCU_THROW(TestError, "GetPipelineCacheData modified buffer past requested size!");
+        }
+    }
+
+    const VkPipelineCacheCreateInfo pipelineCacheCreateInfo = {
+        VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO, // VkStructureType             sType;
+        nullptr,                                      // const void*                 pNext;
+        0u,                                           // VkPipelineCacheCreateFlags  flags;
+        dataSize,                                     // uintptr_t                   initialDataSize;
+        (dataSize > 0u) ? data.data() : nullptr,      // const void*                 pInitialData;
+    };
+    m_newCache = createPipelineCache(vk, vkDevice, &pipelineCacheCreateInfo);
+
+    dataSize = fullDataSize;
+    if (vk.getPipelineCacheData(vkDevice, *m_cache, &dataSize, data.data()) != VK_SUCCESS)
+        TCU_THROW(TestError, "GetPipelineCacheData should return VK_SUCCESS for full size!");
+
+    if (dataSize != fullDataSize)
+        TCU_THROW(TestError, "GetPipelineCacheData returned unexpected size for full-size query!");
+
+    preparePipelineWrapper(*m_pipeline[PIPELINE_NDX_USE_BLOBS], *m_newCache);
+}
+
 class ZeroSizeTest : public GraphicsTest
 {
 public:
@@ -2478,6 +2573,9 @@ de::MovePtr<tcu::TestCaseGroup> createPipelineBlobTestsInternal(tcu::TestContext
         miscTests->addChild(new CacheHeaderTest(testCtx, "cache_header_test", &testParam));
 
         miscTests->addChild(new InvalidSizeTest(testCtx, "invalid_size_test", &testParam));
+
+        if (!vk::isConstructionTypeShaderObject(pipelineConstructionType))
+            miscTests->addChild(new IncompleteCacheDataTest(testCtx, "incomplete_cache_data_test", &testParam));
 
         miscTests->addChild(new ZeroSizeTest(testCtx, "zero_size_test", &testParam));
 

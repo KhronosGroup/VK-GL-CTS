@@ -10520,6 +10520,7 @@ dEQP-VK.pipeline.monolithic.blend_operation_advanced.msaa.exclusion_r8g8b8a8_uno
 dEQP-VK.pipeline.monolithic.blend_operation_advanced.msaa.overlay
 dEQP-VK.pipeline.monolithic.blend_operation_advanced.msaa.overlay_a2b10g10r10_unorm_pack32
 dEQP-VK.pipeline.monolithic.blend_operation_advanced.msaa.overlay_r8g8b8a8_unorm
+dEQP-VK.pipeline.monolithic.cache.misc_tests.incomplete_cache_data_test
 dEQP-VK.pipeline.monolithic.cache.misc_tests.internally_synchronized_test
 dEQP-VK.pipeline.monolithic.compute_rt_mix.comppipe_disp_rtdesc_disp
 dEQP-VK.pipeline.monolithic.compute_rt_mix.comppipe_disp_rtdesc_disp_descriptor_buffer

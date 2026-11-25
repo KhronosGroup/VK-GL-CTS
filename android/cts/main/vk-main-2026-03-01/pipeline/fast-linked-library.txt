@@ -10514,6 +10514,7 @@ dEQP-VK.pipeline.fast_linked_library.blend_operation_advanced.msaa.overlay
 dEQP-VK.pipeline.fast_linked_library.blend_operation_advanced.msaa.overlay_a2b10g10r10_unorm_pack32
 dEQP-VK.pipeline.fast_linked_library.blend_operation_advanced.msaa.overlay_r8g8b8a8_unorm
 dEQP-VK.pipeline.fast_linked_library.cache.gpl_collision.identical_shaders_different_samplers
+dEQP-VK.pipeline.fast_linked_library.cache.misc_tests.incomplete_cache_data_test
 dEQP-VK.pipeline.fast_linked_library.depth.depth_clamp_zero_one.d32_sfloat_no_clamp_no_clip
 dEQP-VK.pipeline.fast_linked_library.depth.depth_clamp_zero_one.d32_sfloat_s8_uint_no_clamp_no_clip
 dEQP-VK.pipeline.fast_linked_library.depth.depth_only.dynamic_rendering_postpass
