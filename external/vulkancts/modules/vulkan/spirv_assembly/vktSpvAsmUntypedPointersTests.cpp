@@ -1417,6 +1417,8 @@ static void adjustSpecForMemoryModel(MEMORY_MODEL_TYPE memModel, ComputeShaderSp
         memModelOp = "OpMemoryModel Logical Vulkan";
 
         spec.extensions.push_back("VK_KHR_vulkan_memory_model");
+        spec.requestedVulkanFeatures.extVulkanMemoryModel.vulkanMemoryModel            = VK_TRUE;
+        spec.requestedVulkanFeatures.extVulkanMemoryModel.vulkanMemoryModelDeviceScope = VK_TRUE;
         spec.spirvVersion = SPIRV_VERSION_1_3; // SPIR-V 1.3 or higher is required for VulkanMemoryModel
 
         break;
