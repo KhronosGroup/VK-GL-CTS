@@ -548,9 +548,9 @@ public:
         return m_info->filename;
     }
 
-    std::string getClipFilePath() const
+    std::string getClipFilePath(const std::string &archiveDir) const
     {
-        std::vector<std::string> resourcePathComponents = {"vulkan", "video", m_info->filename};
+        std::vector<std::string> resourcePathComponents = {archiveDir, "vulkan", "video", m_info->filename};
         de::FilePath resourcePath                       = de::FilePath::join(resourcePathComponents);
         return resourcePath.getPath();
     }
@@ -1358,11 +1358,11 @@ VideoDecodeTestInstance::VideoDecodeTestInstance(Context &context, const TestDef
 }
 
 #ifdef DE_BUILD_VIDEO
-static std::unique_ptr<FrameProcessor> createProcessor(const TestDefinition *td, DeviceContext *dctx,
-                                                       bool forceDisableFilmGrain = false)
+static std::unique_ptr<FrameProcessor> createProcessor(const std::string &archiveDir, const TestDefinition *td,
+                                                       DeviceContext *dctx, bool forceDisableFilmGrain = false)
 {
     Demuxer::Params demuxParams = {};
-    demuxParams.data            = std::make_unique<BufferedReader>(td->getClipFilePath());
+    demuxParams.data            = std::make_unique<BufferedReader>(td->getClipFilePath(archiveDir));
     demuxParams.codecOperation  = td->getCodecOperation(0);
     demuxParams.framing         = td->getClipInfo()->framing;
 
@@ -1377,14 +1377,16 @@ static std::unique_ptr<FrameProcessor> createProcessor(const TestDefinition *td,
 tcu::TestStatus VideoDecodeTestInstance::iterate()
 {
 #ifdef DE_BUILD_VIDEO
+    const std::string archiveDir = m_context.getTestContext().getCommandLine().getArchiveDir();
+
     bool filmGrainPresent      = m_testDefinition->hasOption(DecoderOption::FilmGrainPresent);
     bool forceDisableFilmGrain = m_testDefinition->hasOption(DecoderOption::ForceDisableFilmGrain);
     std::unique_ptr<FrameProcessor> processor =
-        createProcessor(m_testDefinition, &m_deviceContext, forceDisableFilmGrain);
+        createProcessor(archiveDir, m_testDefinition, &m_deviceContext, forceDisableFilmGrain);
     std::unique_ptr<FrameProcessor> processorWithoutFilmGrain;
     if (filmGrainPresent)
     {
-        processorWithoutFilmGrain = createProcessor(m_testDefinition, &m_deviceContext, true);
+        processorWithoutFilmGrain = createProcessor(archiveDir, m_testDefinition, &m_deviceContext, true);
     }
 
     std::vector<int> incorrectFrames;
@@ -1571,10 +1573,11 @@ tcu::TestStatus VideoDecodeTestInstance::iterate()
 tcu::TestStatus InterleavingDecodeTestInstance::iterate(void)
 {
 #ifdef DE_BUILD_VIDEO
+    const std::string archiveDir = m_context.getTestContext().getCommandLine().getArchiveDir();
     std::vector<std::unique_ptr<FrameProcessor>> processors;
     for (int i = 0; i < m_testDefinitions.size(); i++)
     {
-        processors.push_back(createProcessor(&*m_testDefinitions[i], &m_deviceContext));
+        processors.push_back(createProcessor(archiveDir, &*m_testDefinitions[i], &m_deviceContext));
     }
 
     // First cache up all the decoded frames from the various decode sessions
