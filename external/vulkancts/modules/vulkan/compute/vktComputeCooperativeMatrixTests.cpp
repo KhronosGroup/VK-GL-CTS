@@ -794,8 +794,13 @@ std::vector<uint32_t> getWorkgroupScopeSizes(Context &context, SubgroupSizeMode 
     const uint32_t subgroupSize = hasVaryingEffectiveSubgroupSize(context, subgroupSizeMode, testType) ?
                                       context.getSubgroupSizeControlProperties().maxSubgroupSize :
                                       getSubgroupSizeFromMode(context, subgroupSizeMode);
-    const uint32_t maxSize =
+    const uint32_t maxScopeSize =
         context.getCooperativeMatrix2PropertiesNV().cooperativeMatrixWorkgroupScopeMaxWorkgroupSize;
+    // With a required subgroup size, the workgroup may have at most maxComputeWorkgroupSubgroups subgroups
+    // (VUID-VkPipelineShaderStageCreateInfo-pNext-02756).
+    const uint32_t maxSubgroups = context.getSubgroupSizeControlProperties().maxComputeWorkgroupSubgroups;
+    const uint32_t maxSize =
+        (subgroupSizeMode == SUBGROUP_SIZE_NONE) ? maxScopeSize : std::min(maxScopeSize, subgroupSize * maxSubgroups);
     std::vector<uint32_t> sizes;
 
     for (uint32_t size = subgroupSize; size <= maxSize; size *= 2)
@@ -916,6 +921,27 @@ void CooperativeMatrixTestCase::checkSupport(Context &context) const
         TCU_THROW(NotSupportedError, #FEATURE " not supported");     \
     }
 
+    if (m_data.subgroupSizeMode != SUBGROUP_SIZE_NONE)
+    {
+        const auto &subgroupSizeControlProperties = context.getSubgroupSizeControlProperties();
+
+        // The pipeline chains a VkPipelineShaderStageRequiredSubgroupSizeCreateInfo structure.
+        if (!context.getSubgroupSizeControlFeatures().subgroupSizeControl)
+            TCU_THROW(NotSupportedError, "subgroupSizeControl not supported");
+
+        if ((subgroupSizeControlProperties.requiredSubgroupSizeStages & VK_SHADER_STAGE_COMPUTE_BIT) == 0u)
+            TCU_THROW(NotSupportedError, "Required subgroup size not supported in compute shaders");
+
+        // With a single supported subgroup size, conversion and transpose variants would run the same shader on the
+        // same data with the same subgroup size as the default variants, so skip them to save time. Multiply-add
+        // variants still cover requiring a subgroup size with cooperative matrices on those implementations.
+        if ((isConvertOp(m_data.testType) || isTransposeTest(m_data.testType)) &&
+            subgroupSizeControlProperties.minSubgroupSize == subgroupSizeControlProperties.maxSubgroupSize)
+        {
+            TCU_THROW(NotSupportedError, "Single subgroup size supported, same as the default subgroup size variant");
+        }
+    }
+
     if (m_data.scope == VK_SCOPE_WORKGROUP_KHR)
     {
         REQUIRE_CM2(cooperativeMatrixWorkgroupScope)
@@ -930,9 +956,19 @@ void CooperativeMatrixTestCase::checkSupport(Context &context) const
             hasVaryingEffectiveSubgroupSize(context, m_data.subgroupSizeMode, m_data.testType) ?
                 context.getSubgroupSizeControlProperties().maxSubgroupSize :
                 getSubgroupSizeFromMode(context, m_data.subgroupSizeMode);
-        const uint32_t invocations = effectiveSize * m_data.subgroupsPerWorkgroupX * m_data.subgroupsPerWorkgroupY;
+        const uint32_t subgroups   = m_data.subgroupsPerWorkgroupX * m_data.subgroupsPerWorkgroupY;
+        const uint32_t invocations = effectiveSize * subgroups;
         if (invocations > context.getDeviceProperties().limits.maxComputeWorkGroupInvocations)
             TCU_THROW(NotSupportedError, "workgroup too large for this device");
+
+        if (effectiveSize * m_data.subgroupsPerWorkgroupX >
+            context.getDeviceProperties().limits.maxComputeWorkGroupSize[0])
+            TCU_THROW(NotSupportedError, "workgroup X size too large for this device");
+
+        // VUID-VkPipelineShaderStageCreateInfo-pNext-02756
+        if (m_data.subgroupSizeMode != SUBGROUP_SIZE_NONE &&
+            subgroups > context.getSubgroupSizeControlProperties().maxComputeWorkgroupSubgroups)
+            TCU_THROW(NotSupportedError, "Too many subgroups per workgroup with a required subgroup size");
     }
     if (isReduceOp(m_data.testType))
     {
@@ -7010,6 +7046,7 @@ tcu::TestCaseGroup *createCooperativeMatrixTestsInternal(
                     TestType testType;
                     CoopMatFeature coopmatFeature;
                     const char *name;
+                    SubGroubSizes subgroupSize = {SUBGROUP_SIZE_NONE, ""};
                 };
 
                 std::vector<ConvCase> convCases;
@@ -7055,11 +7092,52 @@ tcu::TestCaseGroup *createCooperativeMatrixTestsInternal(
                     convCases.push_back({TT_TRANSPOSE_ACC_TO_A, CMF_MAINT1, "transpose_maint1"});
                 }
 
+                // Conversions that change the matrix use may also change how elements are distributed among the
+                // invocations, which may depend on the subgroup size. Test those with the minimum and maximum
+                // subgroup sizes too, on a reduced set of types below. Saturated conversions are left out because
+                // saturation does not change how elements are distributed. Conversions followed by a multiply-add
+                // are left out to keep these variants to conversions and transposes. Workgroup scope is left out
+                // too, as no implementation supported it with more than one subgroup size when these variants were
+                // added.
+                if (useType != useTypeDst && scopeCases[scopeNdx].value == VK_SCOPE_SUBGROUP_KHR)
+                {
+                    const size_t defaultSizeCaseCount = convCases.size();
+
+                    for (const auto &sgsCase : sgsCases)
+                    {
+                        if (sgsCase.value == SUBGROUP_SIZE_NONE)
+                            continue;
+
+                        for (size_t i = 0; i < defaultSizeCaseCount; ++i)
+                        {
+                            if (isSaturatedConvertOp(convCases[i].testType) || isConvertMulAddOp(convCases[i].testType))
+                                continue;
+
+                            auto convCase         = convCases[i];
+                            convCase.subgroupSize = sgsCase;
+                            convCases.push_back(convCase);
+                        }
+                    }
+                }
+
+                // Types for non-default subgroup sizes, chosen per matrix use among the ones implementations commonly
+                // support for it, covering 8-bit, 16-bit and 32-bit elements and integer and float types.
+                const auto isSubgroupSizeVariantType = [](VkComponentTypeKHR type, UseType use)
+                {
+                    if (use == UT_KHR_Result)
+                        return (type == VK_COMPONENT_TYPE_FLOAT16_KHR || type == VK_COMPONENT_TYPE_FLOAT32_KHR ||
+                                type == VK_COMPONENT_TYPE_SINT32_KHR);
+
+                    return (type == VK_COMPONENT_TYPE_SINT8_KHR || type == VK_COMPONENT_TYPE_FLOAT16_KHR ||
+                            type == VK_COMPONENT_TYPE_FLOAT_E4M3_NV);
+                };
+
                 for (const auto &convCase : convCases)
                 {
                     const TestType testType = convCase.testType;
+                    const bool defaultSize  = (convCase.subgroupSize.value == SUBGROUP_SIZE_NONE);
                     string name             = convCase.name;
-                    name += string("_dst_") + getUseType(useTypeDst);
+                    name += string("_dst_") + getUseType(useTypeDst) + convCase.subgroupSize.name;
 
                     const string desc = string("OpFConvert/OpSConvert/OpUConvert/OpBitcast");
                     de::MovePtr<tcu::TestCaseGroup> ttGroup(new tcu::TestCaseGroup(testCtx, name.c_str()));
@@ -7085,6 +7163,12 @@ tcu::TestCaseGroup *createCooperativeMatrixTestsInternal(
                                 if (!(floatSource && (floatDestination || int8Destination)) &&
                                     !(intSource && int8Destination))
                                     continue;
+                            }
+
+                            if (!defaultSize && !(isSubgroupSizeVariantType(inputType, useType) &&
+                                                  isSubgroupSizeVariantType(outputType, useTypeDst)))
+                            {
+                                continue;
                             }
 
                             if (isSaturatedConvertOp(testType))
@@ -7144,7 +7228,7 @@ tcu::TestCaseGroup *createCooperativeMatrixTestsInternal(
                                         useType,                            //  UseType useType;
                                         useTypeDst,                         //  UseType useType2;
                                         convCase.coopmatFeature,            //  CoopMatFeature coopmatFeature;
-                                        SUBGROUP_SIZE_NONE,                 //  SubgroupSizeMode subgroupSizeMode;
+                                        convCase.subgroupSize.value,        //  SubgroupSizeMode subgroupSizeMode;
                                         computePipelineConstructionType, //  vk::ComputePipelineConstructionType computePipelineConstructionType;
                                         1,                               //  uint32_t inputComponentCount;
                                         1,                               //  uint32_t outputComponentCount;
