@@ -4278,8 +4278,8 @@ void SimpleHostImageCopyTestCase::checkSupport(vkt::Context &context) const
     if (m_params.format >= vk::VK_FORMAT_G8_B8R8_2PLANE_444_UNORM &&
         m_params.format <= vk::VK_FORMAT_G16_B16R16_2PLANE_444_UNORM)
         context.requireDeviceFunctionality("VK_EXT_ycbcr_2plane_444_formats");
-    if (m_params.format == vk::VK_FORMAT_G8_B8R8_2PLANE_444_UNORM ||
-        m_params.format == vk::VK_FORMAT_G16_B16R16_2PLANE_444_UNORM)
+    if (m_params.format == vk::VK_FORMAT_A4R4G4B4_UNORM_PACK16 ||
+        m_params.format == vk::VK_FORMAT_A4B4G4R4_UNORM_PACK16)
         context.requireDeviceFunctionality("VK_EXT_4444_formats");
     if (m_params.format >= vk::VK_FORMAT_ASTC_4x4_SFLOAT_BLOCK &&
         m_params.format <= vk::VK_FORMAT_ASTC_12x12_SFLOAT_BLOCK)
