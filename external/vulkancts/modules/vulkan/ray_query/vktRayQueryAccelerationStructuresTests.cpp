@@ -23,9 +23,12 @@
 
 #include "vktRayQueryAccelerationStructuresTests.hpp"
 
+#include <algorithm>
 #include <array>
 #include <set>
 #include <limits>
+#include <vector>
+#include <memory>
 
 #include "vkDefs.hpp"
 #include "deClock.h"
@@ -3516,6 +3519,543 @@ tcu::TestStatus RayQueryASDynamicIndexingTestInstance::iterate(void)
     return tcu::TestStatus::pass("Pass");
 }
 
+// TEST MECHANISM:
+//
+// These tests update a bottom-level acceleration structure using a source structure that is different from the
+// destination one, and check the destination does not depend on its previous contents or on the source structure after
+// the update. Implementations with a short traversal stack fall back on data stored in the structure, like parent
+// links, when the stack overflows, so the geometry and shaders try to make traversal go through the whole structure:
+// rays count every candidate intersection without accepting any of them, and the axis-aligned bounding box of every
+// triangle contains every ray. Node bounding boxes enclosing whole triangles contain every ray too, but implementations
+// may build tighter nodes, for example using spatial splits or oriented bounding boxes.
+//
+// - Build the source structure with ALLOW_UPDATE.
+// - Create the destination structure, filling its memory with garbage, and update it from the source structure using
+//   the same or moved vertices.
+// - Trace a grid of rays along -Z against both structures. For each candidate:
+//       count += 1; primitiveSum += primitiveIndex; closestT = min(closestT, t);
+// - Trash the source structure memory and trace against the destination structure again.
+// - Compare every result with values computed on the host from the geometry layout.
+//
+// The geometry is made of many layers at different depths, with two triangles per layer. Each ray handling a candidate
+// for every triangle would be too slow on some implementations, so most layers do not cover the whole grid:
+//
+// - One in every kFullLayerStride layers is a full quad, and every ray goes through one of its triangles.
+// - The rest hold two slivers: thin triangles crossing the whole ray grid diagonally, with axis-aligned bounding boxes
+//   containing every ray, but which contain the origin of a single target ray. Slivers take turns targeting rays, so
+//   each ray hits a similar number of them. For example, slivers 0, 1 and 2 target rays 0, 97 and 194, which are rays
+//   (0, 0), (1, 6) and (2, 12) in the grid.
+//
+// With 4096 layers and 128 full quads, each ray handles 128 full quad candidates and 31 sliver candidates.
+//
+// Moving vertices reverses the layer depth order, shifts the diagonal splitting each full quad and changes the target
+// ray of every sliver, so results only match the expected values when the update uses the new vertices.
+//
+// Variants:
+// - Host or device builds.
+// - No build preference, prefer fast trace or prefer fast build.
+// - Same or moved vertices.
+// - Non-indexed or indexed geometry.
+namespace UpdateCopy
+{
+
+struct Params
+{
+    VkAccelerationStructureBuildTypeKHR buildType;
+    VkBuildAccelerationStructureFlagsKHR buildFlags; // Added to VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR.
+    VkIndexType indexType;
+    bool moveVertices; // Move vertices when updating the structure, or keep them in place.
+};
+
+using ParamsPtr = std::shared_ptr<const Params>;
+
+// See the test mechanism comment above for the geometry layout.
+constexpr uint32_t kLayerCount      = 4096u;
+constexpr uint32_t kFullLayerStride = 32u; // One in every kFullLayerStride layers is a full quad.
+constexpr uint32_t kExtent          = 16u; // Rays are launched in a grid with this width and height.
+constexpr uint32_t kRayCount        = kExtent * kExtent;
+constexpr uint32_t kLocalSize       = 8u; // Workgroup width and height.
+constexpr float kQuadSize           = 2.0f;
+constexpr float kRayOriginZ         = 1.0f;
+constexpr uint8_t kTrashValue       = 0xAAu;
+
+// Sliver number s targets ray (s * kTargetStride + offset) % kRayCount, where the offset is zero for the source
+// geometry and kMovedTargetOffset for moved vertices. The stride is odd, so each run of kRayCount consecutive slivers
+// targets every ray once, and slivers in the same layer target rays that are far from each other.
+constexpr uint32_t kTargetStride      = 97u;
+constexpr uint32_t kMovedTargetOffset = kRayCount / 2u;
+
+// Slivers go through the origin of their target ray along a line with slope kSliverSlope or -kSliverSlope, which is
+// kExtent / (kExtent - 1). With this slope, the vertical distance from the line to the origin of any other ray is at
+// least 1 / (kExtent - 1) pixels: for a ray at an offset of (dx, dy) pixels from the target, it is
+// |(kExtent - 1) * dy -/+ kExtent * dx| / (kExtent - 1) pixels, which can only be zero if dy is a multiple of kExtent.
+// Slivers extend kSliverHalfHeight vertically on each side of the line, so the target ray origin is well inside them
+// and the other ray origins are well outside. Slivers extend kSliverHalfLength horizontally on each side of the target,
+// so their bounding boxes contain every ray origin.
+constexpr float kSliverSlope      = static_cast<float>(kExtent) / static_cast<float>(kExtent - 1u);
+constexpr float kSliverHalfHeight = 1.0f / 32.0f / static_cast<float>(kExtent); // 1/32 of a pixel.
+constexpr float kSliverHalfLength = 1.5f;
+static_assert(kSliverHalfHeight * static_cast<float>(kExtent) < 0.5f / static_cast<float>(kExtent - 1u),
+              "Slivers must stay far from the origins of rays other than their target");
+
+bool isFullLayer(uint32_t layer)
+{
+    return (layer % kFullLayerStride == 0u);
+}
+
+// Layer depths are in the (-1, 0) range.
+float getLayerDepth(uint32_t layer, bool moved)
+{
+    // Each layer is farther away than the previous one.
+    const float depth = -static_cast<float>(layer + 1u) / static_cast<float>(kLayerCount + 1u);
+
+    // Moving vertices reverses the layer order, so the closest layer becomes the farthest one and vice versa.
+    return (moved ? -1.0f - depth : depth);
+}
+
+// Full quads extend beyond the ray grid in every direction. The diagonal splitting each quad in two triangles is offset
+// by a fraction of a pixel so it never crosses the center of a pixel, where rays are launched. Moving vertices
+// displaces the diagonal to the right while keeping the ray grid covered, so rays close to the diagonal go through a
+// different triangle.
+tcu::Vec2 getQuadMin(bool moved)
+{
+    const float offset = 0.125f / static_cast<float>(kExtent);
+    return tcu::Vec2(-0.5f + offset + (moved ? 0.25f : 0.0f), -0.5f + offset);
+}
+
+tcu::Vec2 getRayOrigin(uint32_t x, uint32_t y)
+{
+    return tcu::Vec2((static_cast<float>(x) + 0.5f) / static_cast<float>(kExtent),
+                     (static_cast<float>(y) + 0.5f) / static_cast<float>(kExtent));
+}
+
+tcu::Vec2 getRayOrigin(uint32_t rayIndex)
+{
+    return getRayOrigin(rayIndex % kExtent, rayIndex / kExtent);
+}
+
+std::array<tcu::Vec3, 3> getSliverVertices(uint32_t targetRay, bool positiveSlope, float z)
+{
+    const auto target = getRayOrigin(targetRay);
+    const float slope = (positiveSlope ? kSliverSlope : -kSliverSlope);
+    const float dy    = slope * kSliverHalfLength;
+
+    // The first two vertices are below the line at both ends, and the third one is above the line at the target.
+    return {{
+        tcu::Vec3(target.x() - kSliverHalfLength, target.y() - dy - kSliverHalfHeight, z),
+        tcu::Vec3(target.x() + kSliverHalfLength, target.y() + dy - kSliverHalfHeight, z),
+        tcu::Vec3(target.x(), target.y() + kSliverHalfHeight, z),
+    }};
+}
+
+// Each layer has two triangles, with primitive indices 2 * layer and 2 * layer + 1. Layer types and indices do not
+// depend on the moved flag, as updates must not change them.
+struct Layer
+{
+    float depth;
+    bool full;
+    std::array<tcu::Vec3, 6> vertices; // 4 vertices in full quads and 6 in sliver layers.
+    uint32_t vertexCount;
+    std::array<uint32_t, 6> indices;    // Two triangles, indexing the vertices above.
+    std::array<uint32_t, 2> targetRays; // Ray hit by each triangle in sliver layers.
+};
+
+std::vector<Layer> makeLayers(bool moved)
+{
+    const auto quadMin          = getQuadMin(moved);
+    const auto quadMax          = quadMin + tcu::Vec2(kQuadSize);
+    const uint32_t targetOffset = (moved ? kMovedTargetOffset : 0u);
+    uint32_t sliverCount        = 0u;
+    std::vector<Layer> layers(kLayerCount);
+
+    for (uint32_t layerIndex = 0u; layerIndex < kLayerCount; ++layerIndex)
+    {
+        auto &layer   = layers.at(layerIndex);
+        const float z = getLayerDepth(layerIndex, moved);
+
+        layer.depth      = z;
+        layer.full       = isFullLayer(layerIndex);
+        layer.targetRays = {0u, 0u};
+
+        if (layer.full)
+        {
+            // The first triangle covers the area below the v1-v2 diagonal and the second one the area above it.
+            layer.vertices.at(0) = tcu::Vec3(quadMin.x(), quadMin.y(), z);
+            layer.vertices.at(1) = tcu::Vec3(quadMax.x(), quadMin.y(), z);
+            layer.vertices.at(2) = tcu::Vec3(quadMin.x(), quadMax.y(), z);
+            layer.vertices.at(3) = tcu::Vec3(quadMax.x(), quadMax.y(), z);
+            layer.vertexCount    = 4u;
+            layer.indices        = {0u, 1u, 2u, 1u, 3u, 2u};
+        }
+        else
+        {
+            // The two slivers have opposite slopes.
+            for (uint32_t triangle = 0u; triangle < 2u; ++triangle)
+            {
+                const uint32_t targetRay = (sliverCount * kTargetStride + targetOffset) % kRayCount;
+                const auto sliver        = getSliverVertices(targetRay, (triangle == 0u), z);
+
+                std::copy(sliver.begin(), sliver.end(), layer.vertices.begin() + 3u * triangle);
+                layer.targetRays.at(triangle) = targetRay;
+                ++sliverCount;
+            }
+            layer.vertexCount = 6u;
+            layer.indices     = {0u, 1u, 2u, 3u, 4u, 5u};
+        }
+    }
+
+    return layers;
+}
+
+de::SharedPtr<RaytracedGeometryBase> makeGeometry(VkIndexType indexType, bool moved)
+{
+    const auto geometry = makeRaytracedGeometry(VK_GEOMETRY_TYPE_TRIANGLES_KHR, VK_FORMAT_R32G32B32_SFLOAT, indexType);
+
+    for (const auto &layer : makeLayers(moved))
+    {
+        if (indexType == VK_INDEX_TYPE_NONE_KHR)
+        {
+            for (const auto index : layer.indices)
+                geometry->addVertex(layer.vertices.at(index));
+        }
+        else
+        {
+            const uint32_t firstVertex = static_cast<uint32_t>(geometry->getVertexCount());
+
+            for (uint32_t i = 0u; i < layer.vertexCount; ++i)
+                geometry->addVertex(layer.vertices.at(i));
+
+            for (const auto index : layer.indices)
+                geometry->addIndex(firstVertex + index);
+        }
+    }
+
+    // Not opaque, so the shader sees every candidate intersection, and only once.
+    geometry->setGeometryFlags(VK_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR);
+    return geometry;
+}
+
+struct ExpectedResult
+{
+    uint32_t count        = 0u;
+    uint32_t primitiveSum = 0u;
+    float closestDepth    = -std::numeric_limits<float>::infinity();
+};
+
+std::vector<ExpectedResult> getExpectedResults(bool moved)
+{
+    const auto quadMin = getQuadMin(moved);
+    const auto layers  = makeLayers(moved);
+    std::vector<ExpectedResult> expected(kRayCount);
+
+    const auto addCandidate = [&expected](uint32_t rayIndex, uint32_t primitiveIndex, float depth)
+    {
+        auto &result = expected.at(rayIndex);
+        ++result.count;
+        result.primitiveSum += primitiveIndex;
+        result.closestDepth = std::max(result.closestDepth, depth);
+    };
+
+    for (uint32_t layerIndex = 0u; layerIndex < kLayerCount; ++layerIndex)
+    {
+        const auto &layer = layers.at(layerIndex);
+
+        if (layer.full)
+        {
+            // Each ray goes through the first or second triangle depending on the side of the diagonal.
+            for (uint32_t rayIndex = 0u; rayIndex < kRayCount; ++rayIndex)
+            {
+                const auto rayOrigin     = getRayOrigin(rayIndex);
+                const bool aboveDiagonal = ((rayOrigin.x() - quadMin.x()) + (rayOrigin.y() - quadMin.y()) > kQuadSize);
+                const uint32_t triangle  = (aboveDiagonal ? 1u : 0u);
+
+                addCandidate(rayIndex, 2u * layerIndex + triangle, layer.depth);
+            }
+        }
+        else
+        {
+            for (uint32_t triangle = 0u; triangle < 2u; ++triangle)
+                addCandidate(layer.targetRays.at(triangle), 2u * layerIndex + triangle, layer.depth);
+        }
+    }
+
+    return expected;
+}
+
+// Each result is (candidate count, sum of candidate primitive indices, closest candidate T as uint bits, unused).
+// T is stored as uint bits to match the ray tracing pipeline variant of these tests, which updates it with atomicMin in
+// an any-hit shader because integer atomics do not need extra features. Positive float values have the same order as
+// their bit patterns interpreted as uints, so the minimum is preserved.
+void verifyResults(tcu::TestLog &log, const tcu::UVec4 *results, const std::vector<ExpectedResult> &expected,
+                   const std::string &resultsName)
+{
+    const float tThreshold   = 0.25f / static_cast<float>(kLayerCount); // Fraction of the layer separation.
+    const uint32_t maxLogged = 10u;
+    uint32_t errorCount      = 0u;
+
+    for (uint32_t y = 0u; y < kExtent; ++y)
+        for (uint32_t x = 0u; x < kExtent; ++x)
+        {
+            const uint32_t rayIndex = y * kExtent + x;
+            const auto &exp         = expected.at(rayIndex);
+            const float expectedT   = kRayOriginZ - exp.closestDepth;
+            const auto &result      = results[rayIndex];
+            const float resultT     = tcu::Float32(result.z()).asFloat();
+
+            if (result.x() != exp.count || result.y() != exp.primitiveSum ||
+                !(std::abs(resultT - expectedT) <= tThreshold))
+            {
+                if (errorCount < maxLogged)
+                {
+                    log << tcu::TestLog::Message << resultsName << ": unexpected result at (" << x << ", " << y
+                        << "): count=" << result.x() << " primitiveSum=" << result.y() << " closestT=" << resultT
+                        << "; expected count=" << exp.count << " primitiveSum=" << exp.primitiveSum
+                        << " closestT=" << expectedT << tcu::TestLog::EndMessage;
+                }
+                ++errorCount;
+            }
+        }
+
+    if (errorCount > 0u)
+        TCU_FAIL(resultsName + ": unexpected results for " + std::to_string(errorCount) + " rays");
+}
+
+class Instance : public TestInstance
+{
+public:
+    Instance(Context &context, ParamsPtr params) : TestInstance(context), m_params(params)
+    {
+    }
+    tcu::TestStatus iterate(void) override;
+
+protected:
+    const ParamsPtr m_params;
+};
+
+class Case : public TestCase
+{
+public:
+    Case(tcu::TestContext &testCtx, const std::string &name, ParamsPtr params)
+        : TestCase(testCtx, name)
+        , m_params(params)
+    {
+    }
+    void checkSupport(Context &context) const override;
+    void initPrograms(SourceCollections &programs) const override;
+    TestInstance *createInstance(Context &context) const override
+    {
+        return new Instance(context, m_params);
+    }
+
+protected:
+    const ParamsPtr m_params;
+};
+
+void Case::checkSupport(Context &context) const
+{
+    commonASTestsCheckSupport(context);
+
+    if (m_params->buildType == VK_ACCELERATION_STRUCTURE_BUILD_TYPE_HOST_KHR &&
+        !context.getAccelerationStructureFeatures().accelerationStructureHostCommands)
+        TCU_THROW(NotSupportedError,
+                  "Requires VkPhysicalDeviceAccelerationStructureFeaturesKHR::accelerationStructureHostCommands");
+}
+
+void Case::initPrograms(SourceCollections &programs) const
+{
+    const ShaderBuildOptions buildOptions(programs.usedVulkanVersion, SPIRV_VERSION_1_4, 0u, true);
+
+    // Candidates are never confirmed, so the query goes through all of them. Positive float values have the same order
+    // as their bit patterns interpreted as uints.
+    std::ostringstream comp;
+    comp << "#version 460 core\n"
+         << "#extension GL_EXT_ray_query : require\n"
+         << "layout(local_size_x = " << kLocalSize << ", local_size_y = " << kLocalSize << ", local_size_z = 1) in;\n"
+         << "layout(set = 0, binding = 0, std430) buffer OutputBlock { uvec4 results[]; } outputBuffer;\n"
+         << "layout(set = 0, binding = 1) uniform accelerationStructureEXT topLevelAS;\n"
+         << "void main()\n"
+         << "{\n"
+         << "    const uvec2 size      = gl_NumWorkGroups.xy * gl_WorkGroupSize.xy;\n"
+         << "    const float rx        = (float(gl_GlobalInvocationID.x) + 0.5) / float(size.x);\n"
+         << "    const float ry        = (float(gl_GlobalInvocationID.y) + 0.5) / float(size.y);\n"
+         << "    const vec3  origin    = vec3(rx, ry, " << kRayOriginZ << ");\n"
+         << "    const vec3  direction = vec3(0.0, 0.0, -1.0);\n"
+         << "    uvec4 result = uvec4(0u, 0u, 0x7F800000u, 0u); // 0x7F800000u is +inf.\n"
+         << "    rayQueryEXT rq;\n"
+         << "    rayQueryInitializeEXT(rq, topLevelAS, gl_RayFlagsNoneEXT, 0xFFu, origin, 0.0, direction, 3.0);\n"
+         << "    while (rayQueryProceedEXT(rq))\n"
+         << "    {\n"
+         << "        if (rayQueryGetIntersectionTypeEXT(rq, false) == gl_RayQueryCandidateIntersectionTriangleEXT)\n"
+         << "        {\n"
+         << "            result.x += 1u;\n"
+         << "            result.y += uint(rayQueryGetIntersectionPrimitiveIndexEXT(rq, false));\n"
+         << "            result.z = min(result.z, floatBitsToUint(rayQueryGetIntersectionTEXT(rq, false)));\n"
+         << "        }\n"
+         << "    }\n"
+         << "    outputBuffer.results[gl_GlobalInvocationID.y * size.x + gl_GlobalInvocationID.x] = result;\n"
+         << "}\n";
+    programs.glslSources.add("comp") << glu::ComputeSource(comp.str()) << buildOptions;
+}
+
+tcu::TestStatus Instance::iterate(void)
+{
+    const auto ctx         = m_context.getContextCommonData();
+    const auto &binaries   = m_context.getBinaryCollection();
+    const auto bindPoint   = VK_PIPELINE_BIND_POINT_COMPUTE;
+    const auto shaderStage = VK_SHADER_STAGE_COMPUTE_BIT;
+
+    // Rays are traced against the source structure, against the destination structure, and against the destination
+    // structure again after trashing the source structure memory.
+    constexpr uint32_t kSrcResults           = 0u;
+    constexpr uint32_t kDstResults           = 1u;
+    constexpr uint32_t kDstAfterTrashResults = 2u;
+    constexpr uint32_t kResultsCount         = 3u;
+
+    const auto resultBufferSize = static_cast<VkDeviceSize>(kExtent * kExtent * sizeof(tcu::UVec4));
+    const auto resultBufferInfo = makeBufferCreateInfo(resultBufferSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+    std::vector<std::unique_ptr<BufferWithMemory>> resultBuffers;
+    for (uint32_t i = 0u; i < kResultsCount; ++i)
+        resultBuffers.emplace_back(
+            new BufferWithMemory(ctx.vkd, ctx.device, ctx.allocator, resultBufferInfo, HostIntent::R));
+
+    const auto setLayout = DescriptorSetLayoutBuilder()
+                               .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, shaderStage)
+                               .addSingleBinding(VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, shaderStage)
+                               .build(ctx.vkd, ctx.device);
+    const auto descriptorPool =
+        DescriptorPoolBuilder()
+            .addType(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, kResultsCount)
+            .addType(VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, kResultsCount)
+            .build(ctx.vkd, ctx.device, VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT, kResultsCount);
+    std::vector<Move<VkDescriptorSet>> descriptorSets;
+    for (uint32_t i = 0u; i < kResultsCount; ++i)
+        descriptorSets.push_back(makeDescriptorSet(ctx.vkd, ctx.device, *descriptorPool, *setLayout));
+    const auto pipelineLayout = makePipelineLayout(ctx.vkd, ctx.device, *setLayout);
+
+    const auto compModule = createShaderModule(ctx.vkd, ctx.device, binaries.get("comp"));
+    const auto pipeline   = makeComputePipeline(ctx.vkd, ctx.device, *pipelineLayout, *compModule);
+
+    CommandPoolWithBuffer cmd(ctx.vkd, ctx.device, ctx.qfIndex);
+    const auto cmdBuffer = *cmd.cmdBuffer;
+
+    // Traditional residency, which makes the acceleration structure memory host-visible.
+    const AccelerationStructBufferProperties bufferProps;
+    const auto buildFlags = (VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR | m_params->buildFlags);
+
+    auto srcGeometry = makeGeometry(m_params->indexType, false);
+    auto dstGeometry = makeGeometry(m_params->indexType, m_params->moveVertices);
+
+    const de::SharedPtr<BottomLevelAccelerationStructure> srcBlas(makeBottomLevelAccelerationStructure().release());
+    srcBlas->setBuildType(m_params->buildType);
+    srcBlas->setBuildFlags(buildFlags);
+    srcBlas->addGeometry(srcGeometry);
+
+    const de::SharedPtr<BottomLevelAccelerationStructure> dstBlas(makeBottomLevelAccelerationStructure().release());
+    dstBlas->setBuildType(m_params->buildType);
+    dstBlas->setBuildFlags(buildFlags);
+    dstBlas->addGeometry(dstGeometry);
+
+    const auto makeTlas = [&](const de::SharedPtr<BottomLevelAccelerationStructure> &blas)
+    {
+        auto tlas = makeTopLevelAccelerationStructure();
+        tlas->setBuildType(m_params->buildType);
+        tlas->setInstanceCount(1u);
+        tlas->addInstance(blas);
+        tlas->createAndBuild(ctx.vkd, ctx.device, cmdBuffer, ctx.allocator, bufferProps);
+        return tlas;
+    };
+
+    const auto traceRays = [&](uint32_t resultsIndex)
+    {
+        ctx.vkd.cmdBindPipeline(cmdBuffer, bindPoint, *pipeline);
+        ctx.vkd.cmdBindDescriptorSets(cmdBuffer, bindPoint, *pipelineLayout, 0u, 1u,
+                                      &descriptorSets.at(resultsIndex).get(), 0u, nullptr);
+        ctx.vkd.cmdDispatch(cmdBuffer, kExtent / kLocalSize, kExtent / kLocalSize, 1u);
+
+        const auto barrier = makeMemoryBarrier(VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT);
+        cmdPipelineMemoryBarrier(ctx.vkd, cmdBuffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
+                                 &barrier);
+    };
+
+    beginCommandBuffer(ctx.vkd, cmdBuffer);
+
+    srcBlas->createAndBuild(ctx.vkd, ctx.device, cmdBuffer, ctx.allocator, bufferProps);
+
+    // The destination structure memory is filled with garbage on creation, so the update cannot accidentally work by
+    // relying on the destination contents.
+    dstBlas->create(ctx.vkd, ctx.device, ctx.allocator, bufferProps, 0u);
+    dstBlas->build(ctx.vkd, ctx.device, cmdBuffer, srcBlas.get());
+
+    const auto srcTlas = makeTlas(srcBlas);
+    const auto dstTlas = makeTlas(dstBlas);
+
+    const std::vector<const TopLevelAccelerationStructure *> tlasPerResults{srcTlas.get(), dstTlas.get(),
+                                                                            dstTlas.get()};
+    for (uint32_t i = 0u; i < kResultsCount; ++i)
+    {
+        const auto bufferInfo = makeDescriptorBufferInfo(resultBuffers.at(i)->get(), 0ull, VK_WHOLE_SIZE);
+        const VkWriteDescriptorSetAccelerationStructureKHR asInfo = {
+            VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR, // VkStructureType sType;
+            nullptr,                                                           // const void* pNext;
+            1u,                                                                // uint32_t accelerationStructureCount;
+            tlasPerResults.at(i)->getPtr(), // const VkAccelerationStructureKHR* pAccelerationStructures;
+        };
+
+        DescriptorSetUpdateBuilder()
+            .writeSingle(*descriptorSets.at(i), DescriptorSetUpdateBuilder::Location::binding(0u),
+                         VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, &bufferInfo)
+            .writeSingle(*descriptorSets.at(i), DescriptorSetUpdateBuilder::Location::binding(1u),
+                         VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, &asInfo)
+            .update(ctx.vkd, ctx.device);
+    }
+
+    traceRays(kSrcResults);
+    traceRays(kDstResults);
+
+    endCommandBuffer(ctx.vkd, cmdBuffer);
+    submitCommandsAndWait(ctx.vkd, ctx.device, ctx.queue, cmdBuffer);
+
+    // The destination structure must not depend on the source structure after the update.
+    {
+        auto &srcAlloc = srcBlas->getAllocation();
+        std::memset(srcAlloc.getHostPtr(), kTrashValue,
+                    static_cast<size_t>(srcBlas->getStructureBuildSizes().accelerationStructureSize));
+        flushAlloc(ctx.vkd, ctx.device, srcAlloc);
+    }
+
+    VK_CHECK(ctx.vkd.resetCommandPool(ctx.device, *cmd.cmdPool, 0u));
+    beginCommandBuffer(ctx.vkd, cmdBuffer);
+    traceRays(kDstAfterTrashResults);
+    endCommandBuffer(ctx.vkd, cmdBuffer);
+    submitCommandsAndWait(ctx.vkd, ctx.device, ctx.queue, cmdBuffer);
+
+    const auto srcExpected = getExpectedResults(false);
+    const auto dstExpected = (m_params->moveVertices ? getExpectedResults(true) : srcExpected);
+
+    const struct
+    {
+        uint32_t resultsIndex;
+        const std::vector<ExpectedResult> &expected;
+        const char *name;
+    } checks[] = {
+        {kSrcResults, srcExpected, "Source structure"},
+        {kDstResults, dstExpected, "Destination structure"},
+        {kDstAfterTrashResults, dstExpected, "Destination structure after trashing source"},
+    };
+
+    auto &log = m_context.getTestContext().getLog();
+    for (const auto &check : checks)
+    {
+        auto &alloc = resultBuffers.at(check.resultsIndex)->getAllocation();
+        invalidateAlloc(ctx.vkd, ctx.device, alloc);
+        verifyResults(log, reinterpret_cast<const tcu::UVec4 *>(alloc.getHostPtr()), check.expected, check.name);
+    }
+
+    return tcu::TestStatus::pass("Pass");
+}
+
+} // namespace UpdateCopy
+
 } // namespace
 
 /********************/
@@ -4758,6 +5298,72 @@ void addEmptyAccelerationStructureTests(tcu::TestCaseGroup *group)
     }
 }
 
+void addUpdateCopyCases(tcu::TestCaseGroup *group, VkAccelerationStructureBuildTypeKHR buildType,
+                        VkBuildAccelerationStructureFlagsKHR buildFlags)
+{
+    const struct
+    {
+        VkIndexType indexType;
+        const char *name;
+    } indexTypes[] = {
+        {VK_INDEX_TYPE_NONE_KHR, "non_indexed"},
+        {VK_INDEX_TYPE_UINT32, "indexed"},
+    };
+
+    auto &testCtx = group->getTestContext();
+
+    for (const bool moveVertices : {false, true})
+        for (const auto &indexType : indexTypes)
+        {
+            const std::string name =
+                std::string(moveVertices ? "moved_vertices" : "same_vertices") + "_" + indexType.name;
+            const auto params = std::make_shared<const UpdateCopy::Params>(
+                UpdateCopy::Params{buildType, buildFlags, indexType.indexType, moveVertices});
+            group->addChild(new UpdateCopy::Case(testCtx, name, params));
+        }
+}
+
+void addUpdateCopyBuildTypeTests(tcu::TestCaseGroup *group, VkAccelerationStructureBuildTypeKHR buildType)
+{
+    const struct
+    {
+        VkBuildAccelerationStructureFlagsKHR buildFlags;
+        const char *name;
+    } buildFlagCases[] = {
+        {0u, "no_preference"},
+        {VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR, "prefer_fast_trace"},
+        {VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR, "prefer_fast_build"},
+    };
+
+    for (const auto &flagsCase : buildFlagCases)
+    {
+        const auto buildFlags = flagsCase.buildFlags;
+        addTestGroup2(group, flagsCase.name,
+                      [buildType, buildFlags](tcu::TestCaseGroup *flagsGroup)
+                      { addUpdateCopyCases(flagsGroup, buildType, buildFlags); });
+    }
+}
+
+void addUpdateCopyTests(tcu::TestCaseGroup *group)
+{
+    const struct
+    {
+        VkAccelerationStructureBuildTypeKHR buildType;
+        const char *name;
+    } buildTypes[] = {
+        {VK_ACCELERATION_STRUCTURE_BUILD_TYPE_HOST_KHR, "cpu_built"},
+        {VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, "gpu_built"},
+    };
+
+    for (const auto &buildTypeCase : buildTypes)
+    {
+        const auto buildType = buildTypeCase.buildType;
+        addTestGroup2(group, buildTypeCase.name,
+                      [buildType](tcu::TestCaseGroup *buildTypeGroup)
+                      { addUpdateCopyBuildTypeTests(buildTypeGroup, buildType); });
+    }
+}
+
 tcu::TestCaseGroup *createAccelerationStructuresTests(tcu::TestContext &testCtx)
 {
     // Acceleration structure tests using rayQuery feature
@@ -4781,6 +5387,8 @@ tcu::TestCaseGroup *createAccelerationStructuresTests(tcu::TestContext &testCtx)
     addTestGroup(group.get(), "dynamic_indexing", addDynamicIndexingTests);
     // Test building empty acceleration structures using different methods
     addTestGroup(group.get(), "empty", addEmptyAccelerationStructureTests);
+    // Tests updating bottom-level AS using a source structure different from the destination
+    addTestGroup2(group.get(), "update_copy", addUpdateCopyTests);
 
     return group.release();
 }
