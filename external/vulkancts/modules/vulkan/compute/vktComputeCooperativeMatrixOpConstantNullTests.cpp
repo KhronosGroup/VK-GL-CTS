@@ -1129,6 +1129,9 @@ void CoopMtxOpConstantNullCase::checkSupport(Context &context) const
         TCU_THROW(NotSupportedError, "cooperativeMatrix is not supported");
     }
 
+    if (!context.getVulkanMemoryModelFeatures().vulkanMemoryModel)
+        TCU_THROW(NotSupportedError, "vulkanMemoryModel not supported");
+
     if (m_params.pipelineConstructionType == COMPUTE_PIPELINE_CONSTRUCTION_TYPE_SHADER_OBJECT_SPIRV ||
         m_params.pipelineConstructionType == COMPUTE_PIPELINE_CONSTRUCTION_TYPE_SHADER_OBJECT_BINARY)
     {

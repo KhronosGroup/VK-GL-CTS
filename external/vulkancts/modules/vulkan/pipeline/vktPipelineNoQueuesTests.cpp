@@ -285,9 +285,7 @@ void NoQueuesTestCase::initPrograms(SourceCollections &programCollection) const
 {
     std::stringstream css;
     css << "#version 460 core\n";
-    css << "#pragma use_vulkan_memory_model\n";
     css << "#extension GL_KHR_shader_subgroup_basic : enable\n"
-           "#extension GL_KHR_memory_scope_semantics : enable\n"
            "#extension GL_EXT_nonuniform_qualifier : enable\n"
 
            "#extension GL_EXT_shader_explicit_arithmetic_types : enable\n"

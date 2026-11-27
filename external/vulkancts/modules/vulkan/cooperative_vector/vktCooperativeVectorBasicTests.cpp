@@ -372,6 +372,9 @@ void CooperativeVectorTestCase::checkSupport(Context &context) const
         TCU_THROW(NotSupportedError, "Vulkan 1.1 not supported");
     }
 
+    if (!context.getVulkanMemoryModelFeatures().vulkanMemoryModel)
+        TCU_THROW(NotSupportedError, "vulkanMemoryModel not supported");
+
     if (!m_data.useLongVector)
     {
         if (!context.getCooperativeVectorFeaturesNV().cooperativeVector)
