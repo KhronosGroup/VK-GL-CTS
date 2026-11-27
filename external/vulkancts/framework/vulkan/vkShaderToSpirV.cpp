@@ -260,6 +260,15 @@ EShMessages getCompileFlags(const ShaderBuildOptions &buildOpts, const ShaderLan
 
 } // namespace
 
+void finalizeGlslang(void)
+{
+    if (s_glslangInitState == DE_SINGLETON_STATE_INITIALIZED)
+    {
+        glslang::FinalizeProcess();
+        s_glslangInitState = DE_SINGLETON_STATE_NOT_INITIALIZED;
+    }
+}
+
 bool compileShaderToSpirV(const std::vector<std::string> *sources, const ShaderBuildOptions &buildOptions,
                           const ShaderLanguage shaderLanguage, std::vector<uint32_t> *dst,
                           glu::ShaderProgramInfo *buildInfo)
