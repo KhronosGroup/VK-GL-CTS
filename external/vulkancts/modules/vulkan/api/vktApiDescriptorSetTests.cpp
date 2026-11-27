@@ -28,16 +28,15 @@
 #include "vkMemUtil.hpp"
 #include "vktApiBufferComputeInstance.hpp"
 #include "vktApiComputeInstanceResultBuffer.hpp"
-#include "vkBufferWithMemory.hpp"
+#include "vkBarrierUtil.hpp"
+#include "vkBuilderUtil.hpp"
+#include "vkImageUtil.hpp"
 #include "vkObjUtil.hpp"
 
-#include "vkQueryUtil.hpp"
 #include "vkRefUtil.hpp"
 #include "vkPrograms.hpp"
 
-namespace vkt
-{
-namespace api
+namespace vkt::api
 {
 
 namespace
@@ -554,7 +553,222 @@ tcu::TestStatus descriptorSetLayoutBindingOrderingTest(Context &context)
     else
         return tcu::TestStatus::fail("Fail");
 }
+
+enum class ZeroDescriptorsTestMode
+{
+    ONE_SET_ZERO_BINDINGS = 0,
+    TWO_SETS_FIRST_WITH_ZERO_BINDINGS,
+};
+
+class ZeroDescriptorsTestInstance : public TestInstance
+{
+public:
+    ZeroDescriptorsTestInstance(Context &context, ZeroDescriptorsTestMode mode) : TestInstance(context), m_mode(mode)
+    {
+    }
+    virtual ~ZeroDescriptorsTestInstance(void) = default;
+
+    tcu::TestStatus iterate(void);
+
+private:
+    const ZeroDescriptorsTestMode m_mode;
+};
+
+tcu::TestStatus ZeroDescriptorsTestInstance::iterate(void)
+{
+    const auto ctx                  = m_context.getContextCommonData();
+    const VkExtent3D extent         = {16, 16, 1};
+    const VkFormat format           = VK_FORMAT_R8G8B8A8_UNORM;
+    const VkImageUsageFlags fbUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    const bool useTwoSets           = (m_mode == ZeroDescriptorsTestMode::TWO_SETS_FIRST_WITH_ZERO_BINDINGS);
+
+    ImageWithBuffer colorBuffer(ctx.vkd, ctx.device, ctx.allocator, extent, format, fbUsage, VK_IMAGE_TYPE_2D);
+
+    Move<VkSampler> sampler;
+    Move<VkImageView> textureView;
+    de::SharedPtr<ImageWithMemory> textureImage;
+
+    if (useTwoSets)
+    {
+        // when we have two sets, the second set has a single combined image sampler descriptor
+        VkImageCreateInfo ici = initVulkanStructure();
+        ici.imageType         = VK_IMAGE_TYPE_2D;
+        ici.format            = format;
+        ici.extent            = extent;
+        ici.mipLevels         = 1;
+        ici.arrayLayers       = 1;
+        ici.samples           = VK_SAMPLE_COUNT_1_BIT;
+        ici.usage             = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+
+        using SPIWM    = de::SharedPtr<ImageWithMemory>;
+        textureImage   = SPIWM(new ImageWithMemory(ctx.vkd, ctx.device, ctx.allocator, ici, MemoryRequirement::Any));
+        const auto ssr = makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u);
+        textureView    = makeImageView(ctx.vkd, ctx.device, **textureImage, VK_IMAGE_VIEW_TYPE_2D, format, ssr);
+
+        VkSamplerCreateInfo sci = initVulkanStructure();
+        sci.maxAnisotropy       = 1.0f;
+        sampler                 = createSampler(ctx.vkd, ctx.device, &sci);
+    }
+
+    const auto colorView   = colorBuffer.getImageView();
+    const auto renderPass  = makeRenderPass(ctx.vkd, ctx.device, format);
+    const auto framebuffer = makeFramebuffer(ctx.vkd, ctx.device, *renderPass, colorView, extent.width, extent.height);
+
+    const auto vertexModule(createShaderModule(ctx.vkd, ctx.device, m_context.getBinaryCollection().get("vert")));
+    const auto fragmentModule(createShaderModule(ctx.vkd, ctx.device, m_context.getBinaryCollection().get("frag")));
+
+    Move<VkDescriptorSetLayout> descriptorSetLayouts[2];
+    Move<VkDescriptorPool> descriptorPool;
+    Move<VkDescriptorSet> descriptorSets[2];
+
+    // create a descriptor set layout with 0 descriptors
+    VkDescriptorSetLayoutCreateInfo dsLayoutCreateInfo = initVulkanStructure();
+    descriptorSetLayouts[0] = createDescriptorSetLayout(ctx.vkd, ctx.device, &dsLayoutCreateInfo);
+    std::vector<VkDescriptorSetLayout> descriptorSetLayoutHandles{*descriptorSetLayouts[0]};
+
+    // create a descriptor pool with 0 or 1 descriptor depending on test mode
+    const VkDescriptorPoolSize dsPoolSize       = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1};
+    VkDescriptorPoolCreateInfo dsPoolCreateInfo = initVulkanStructure();
+    dsPoolCreateInfo.flags                      = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
+    dsPoolCreateInfo.maxSets                    = 1u + useTwoSets;
+    dsPoolCreateInfo.poolSizeCount              = useTwoSets; // this is tested
+    dsPoolCreateInfo.pPoolSizes                 = useTwoSets ? &dsPoolSize : nullptr;
+    descriptorPool                              = createDescriptorPool(ctx.vkd, ctx.device, &dsPoolCreateInfo);
+
+    VkDescriptorSetAllocateInfo descriptorSetParams = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, nullptr,
+                                                       *descriptorPool, 1u, &*descriptorSetLayouts[0]};
+    descriptorSets[0]                               = allocateDescriptorSet(ctx.vkd, ctx.device, &descriptorSetParams);
+    std::vector<VkDescriptorSet> descriptorSetHandles{*descriptorSets[0]};
+
+    // create a second descriptor set layout with one binding
+    if (useTwoSets)
+    {
+        VkDescriptorSetLayoutBinding binding{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+                                             VK_SHADER_STAGE_FRAGMENT_BIT, &*sampler};
+
+        dsLayoutCreateInfo.bindingCount = 1u;
+        dsLayoutCreateInfo.pBindings    = &binding;
+
+        descriptorSetLayouts[1] = createDescriptorSetLayout(ctx.vkd, ctx.device, &dsLayoutCreateInfo);
+        descriptorSetLayoutHandles.push_back(*descriptorSetLayouts[1]);
+
+        descriptorSetParams.pSetLayouts = &*descriptorSetLayouts[1];
+        descriptorSets[1]               = allocateDescriptorSet(ctx.vkd, ctx.device, &descriptorSetParams);
+        descriptorSetHandles.push_back(*descriptorSets[1]);
+
+        VkDescriptorImageInfo imageInfo =
+            makeDescriptorImageInfo(*sampler, *textureView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        DescriptorSetUpdateBuilder()
+            .writeSingle(*descriptorSets[1], DescriptorSetUpdateBuilder::Location::binding(0u),
+                         VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &imageInfo)
+            .update(ctx.vkd, ctx.device);
+
+        clearColorImage(ctx.vkd, ctx.device, ctx.queue, ctx.qfIndex, **textureImage, tcu::Vec4(0.0f, 1.0f, 0.0f, 1.0f),
+                        VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+    }
+
+    const auto pipelineLayout(makePipelineLayout(ctx.vkd, ctx.device, descriptorSetLayoutHandles));
+
+    const VkPipelineVertexInputStateCreateInfo vertexInputState = initVulkanStructure();
+    const std::vector<VkViewport> viewports{makeViewport(extent.width, extent.height)};
+    const std::vector<VkRect2D> scissors{makeRect2D(extent.width, extent.height)};
+
+    const auto nh               = VK_NULL_HANDLE;
+    const auto graphicsPipeline = makeGraphicsPipeline(ctx.vkd, ctx.device, *pipelineLayout, *vertexModule, nh, nh, nh,
+                                                       *fragmentModule, *renderPass, viewports, scissors,
+                                                       VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, 0u, 0u, &vertexInputState);
+
+    CommandPoolWithBuffer cmd(ctx.vkd, ctx.device, ctx.qfIndex);
+    const auto cmdBuffer = *cmd.cmdBuffer;
+
+    beginCommandBuffer(ctx.vkd, cmdBuffer);
+
+    // draw full screen triangle
+    beginRenderPass(ctx.vkd, cmdBuffer, *renderPass, *framebuffer, scissors[0], tcu::Vec4(0.0f));
+    ctx.vkd.cmdBindPipeline(cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *graphicsPipeline);
+    ctx.vkd.cmdBindDescriptorSets(cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *pipelineLayout, 0u, 1u + useTwoSets,
+                                  descriptorSetHandles.data(), 0u, nullptr);
+    ctx.vkd.cmdDraw(cmdBuffer, 3u, 1u, 0u, 0u);
+    endRenderPass(ctx.vkd, cmdBuffer);
+
+    tcu::IVec2 size(extent.width, extent.height);
+    copyImageToBuffer(ctx.vkd, cmdBuffer, colorBuffer.getImage(), colorBuffer.getBuffer(), size);
+
+    endCommandBuffer(ctx.vkd, cmdBuffer);
+    submitCommandsAndWait(ctx.vkd, ctx.device, ctx.queue, cmdBuffer);
+
+    auto &resultAlloc = colorBuffer.getBufferAllocation();
+    invalidateAlloc(ctx.vkd, ctx.device, resultAlloc);
+    uint8_t *resultPtr = static_cast<uint8_t *>(resultAlloc.getHostPtr());
+
+    // verify single color in the center of the image
+    uint8_t *middlePtr = resultPtr + (extent.width / 2 + (extent.height / 2) * extent.width) * 4;
+    if ((middlePtr[0] == 0) && (middlePtr[1] == 255) && (middlePtr[2] == 0) && (middlePtr[3] == 255))
+        return tcu::TestStatus::pass("Pass");
+
+    // log image
+    tcu::PixelBufferAccess resultAccess(mapVkFormat(format), extent.width, extent.height, 1, resultPtr);
+    m_context.getTestContext().getLog() << tcu::TestLog::Image("Result", "", resultAccess);
+
+    return tcu::TestStatus::fail("Fail");
+}
+
 } // namespace
+
+class ZeroDescriptorsTestCase : public TestCase
+{
+public:
+    ZeroDescriptorsTestCase(tcu::TestContext &context, const char *name, ZeroDescriptorsTestMode mode)
+        : vkt::TestCase(context, name)
+        , m_mode(mode)
+    {
+    }
+    virtual ~ZeroDescriptorsTestCase(void) = default;
+
+    void initPrograms(vk::SourceCollections &sourceCollections) const;
+    TestInstance *createInstance(Context &context) const;
+
+private:
+    const ZeroDescriptorsTestMode m_mode;
+};
+
+void ZeroDescriptorsTestCase::initPrograms(vk::SourceCollections &sourceCollections) const
+{
+    // generate vertex for full screen triangle
+    sourceCollections.glslSources.add("vert") << glu::VertexSource(R"(#version 450
+        void main(void)
+        {
+            const float xCoord = float((gl_VertexIndex     ) & 1);
+            const float yCoord = float((gl_VertexIndex >> 1) & 1);
+            gl_Position = vec4(vec2(xCoord, yCoord) * 2.0, 0.0f, 1.0f);
+        })");
+
+    if (m_mode == ZeroDescriptorsTestMode::ONE_SET_ZERO_BINDINGS)
+    {
+        sourceCollections.glslSources.add("frag") << glu::FragmentSource(R"(#version 450
+            layout(location = 0) out vec4 fragColor;
+            void main(void)
+            {
+                fragColor = vec4(0.0, 1.0, 0.0, 1.0);
+            })");
+    }
+    else if (m_mode == ZeroDescriptorsTestMode::TWO_SETS_FIRST_WITH_ZERO_BINDINGS)
+    {
+        sourceCollections.glslSources.add("frag") << glu::FragmentSource(R"(#version 450
+            layout(set = 1, binding = 0) uniform sampler2D u_sampler;
+            layout(location = 0) out vec4 fragColor;
+            void main(void)
+            {
+                fragColor = texture(u_sampler, vec2(0.5));
+            })");
+    }
+}
+
+TestInstance *ZeroDescriptorsTestCase::createInstance(Context &context) const
+{
+    return new ZeroDescriptorsTestInstance(context, m_mode);
+}
 
 void createDescriptorSetLayoutLifetimeGraphicsSource(SourceCollections &dst)
 {
@@ -661,6 +875,21 @@ tcu::TestCaseGroup *createDescriptorSetLayoutTests(tcu::TestContext &testCtx)
     return descriptorSetLayoutTests.release();
 }
 
+tcu::TestCaseGroup *createDescriptorSetZeroDescriptorsTests(tcu::TestContext &testCtx)
+{
+    de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, "zero_descriptors"));
+
+    std::pair<const char *, ZeroDescriptorsTestMode> cases[]{
+        {"one_set_zero_bindings", ZeroDescriptorsTestMode::ONE_SET_ZERO_BINDINGS},
+        {"two_sets_first_with_zero_bindings", ZeroDescriptorsTestMode::TWO_SETS_FIRST_WITH_ZERO_BINDINGS},
+    };
+
+    for (const auto &[name, mode] : cases)
+        group->addChild(new ZeroDescriptorsTestCase(testCtx, name, mode));
+
+    return group.release();
+}
+
 tcu::TestCaseGroup *createDescriptorSetTests(tcu::TestContext &testCtx)
 {
     de::MovePtr<tcu::TestCaseGroup> descriptorSetTests(new tcu::TestCaseGroup(testCtx, "descriptor_set"));
@@ -668,9 +897,9 @@ tcu::TestCaseGroup *createDescriptorSetTests(tcu::TestContext &testCtx)
     descriptorSetTests->addChild(createDescriptorSetLayoutLifetimeTests(testCtx));
     descriptorSetTests->addChild(createDescriptorSetLayoutTests(testCtx));
     descriptorSetTests->addChild(createDescriptorSetLayoutBindingOrderingTests(testCtx));
+    descriptorSetTests->addChild(createDescriptorSetZeroDescriptorsTests(testCtx));
 
     return descriptorSetTests.release();
 }
 
-} // namespace api
-} // namespace vkt
+} // namespace vkt::api

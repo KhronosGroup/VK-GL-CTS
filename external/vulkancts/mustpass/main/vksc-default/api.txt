@@ -191814,6 +191814,8 @@ dEQP-VKSC.api.descriptor_set.descriptor_set_layout.empty_set.normal
 dEQP-VKSC.api.descriptor_set.descriptor_set_layout_binding.update_subsequent_binding
 dEQP-VKSC.api.descriptor_set.descriptor_set_layout_lifetime.compute
 dEQP-VKSC.api.descriptor_set.descriptor_set_layout_lifetime.graphics
+dEQP-VKSC.api.descriptor_set.zero_descriptors.one_set_zero_bindings
+dEQP-VKSC.api.descriptor_set.zero_descriptors.two_sets_first_with_zero_bindings
 dEQP-VKSC.api.device_init.create_device.basic
 dEQP-VKSC.api.device_init.create_device_features2.basic
 dEQP-VKSC.api.device_init.create_device_global_priority.basic
