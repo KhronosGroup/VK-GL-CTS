@@ -1988,6 +1988,8 @@ public:
             css << "#version 460 core\n"
                    "\n"
                    "#extension GL_EXT_ray_tracing : require\n"
+                   "\n"
+                   "layout(location = 128) rayPayloadInEXT uint unusedPayload;\n"
                    "\n" +
                        de::toString(callableDataDefinitions.at(0)) + de::toString(resultBufferDefinition) +
                        "\n"
