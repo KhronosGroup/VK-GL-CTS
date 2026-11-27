@@ -30,6 +30,7 @@
 #include "deUniquePtr.hpp"
 #include "vkPrograms.hpp"
 #include "vkBinaryRegistry.hpp"
+#include "vkShaderToSpirV.hpp"
 #include "vktTestCase.hpp"
 #include "vktTestPackage.hpp"
 #include "deUniquePtr.hpp"
@@ -40,6 +41,7 @@
 #include "dePoolArray.hpp"
 
 #include <iostream>
+#include <unordered_map>
 
 using de::MovePtr;
 using de::SharedPtr;
@@ -181,6 +183,7 @@ void TaskExecutor::waitForComplete(void)
         leaveBarrier.decrement();
 }
 
+// The build and validation of one distinct program, shared by all programs with the same sources and options
 struct Program
 {
     enum Status
@@ -192,8 +195,6 @@ struct Program
         STATUS_LAST
     };
 
-    vk::ProgramIdentifier id;
-
     Status buildStatus;
     std::string buildLog;
     ProgramBinarySp binary;
@@ -203,21 +204,47 @@ struct Program
 
     vk::SpirvValidatorOptions validatorOptions;
 
-    explicit Program(const vk::ProgramIdentifier &id_, const vk::SpirvValidatorOptions &valOptions_)
-        : id(id_)
-        , buildStatus(STATUS_NOT_COMPLETED)
+    explicit Program(const vk::SpirvValidatorOptions &valOptions_)
+        : buildStatus(STATUS_NOT_COMPLETED)
         , validationStatus(STATUS_NOT_COMPLETED)
         , validatorOptions(valOptions_)
     {
     }
-    Program(void)
-        : id("", "")
-        , buildStatus(STATUS_NOT_COMPLETED)
-        , validationStatus(STATUS_NOT_COMPLETED)
-        , validatorOptions()
-    {
-    }
 };
+
+struct ProgramEntry
+{
+    vk::ProgramIdentifier id{"", ""};
+    Program *program = nullptr;
+};
+
+// Everything the build and validation of a program depend on: the validator options derive from the build options
+template <typename Source>
+std::string getProgramKey(const Source &source)
+{
+    const vk::ShaderBuildOptions &options = source.buildOptions;
+    std::ostringstream key;
+
+    key << static_cast<int>(Source::shaderLanguage) << ' ' << options.vulkanVersion << ' ' << options.targetVersion
+        << ' ' << options.flags << ' ' << options.supports_VK_KHR_spirv_1_4;
+    for (int shaderType = 0; shaderType < glu::SHADERTYPE_LAST; ++shaderType)
+        for (const std::string &part : source.sources[shaderType])
+            key << '\n' << shaderType << ' ' << part.size() << '\n' << part;
+
+    return key.str();
+}
+
+std::string getProgramKey(const vk::SpirVAsmSource &source)
+{
+    const vk::SpirVAsmBuildOptions &options = source.buildOptions;
+    std::ostringstream key;
+
+    key << "asm " << options.vulkanVersion << ' ' << options.targetVersion << ' ' << options.supports_VK_KHR_spirv_1_4
+        << ' ' << options.supports_VK_KHR_maintenance4 << '\n'
+        << source.source;
+
+    return key.str();
+}
 
 void writeBuildLogs(const glu::ShaderProgramInfo &buildInfo, std::ostream &dst)
 {
@@ -283,6 +310,9 @@ public:
             m_program->buildStatus = Program::STATUS_FAILED;
             m_program->buildLog    = log.str();
         }
+
+        // The task stays allocated until the chunk ends: release its copy of the source now
+        m_source = Source();
     }
 
 private:
@@ -340,6 +370,9 @@ public:
             m_program->buildStatus = Program::STATUS_FAILED;
             m_program->buildLog    = log.str();
         }
+
+        // The task stays allocated until the chunk ends: release its copy of the source now
+        m_source = vk::SpirVAsmSource();
     }
 
 private:
@@ -415,12 +448,41 @@ BuildStats buildPrograms(tcu::TestContext &testCtx, const std::string &dstPath, 
 
         // de::PoolArray<> is faster to build than std::vector
         de::MemPool programPool;
-        de::PoolArray<Program> programs(&programPool);
-
+        de::PoolArray<ProgramEntry> programs(&programPool);
+        // Programs with the same sources and options share one result, built and validated once. The map is
+        // node-based: the results keep their addresses while it grows.
+        std::unordered_map<std::string, Program> results;
         de::MemPool tmpPool;
         de::PoolArray<BuildHighLevelShaderTask<vk::GlslSource>> buildGlslTasks(&tmpPool);
         de::PoolArray<BuildHighLevelShaderTask<vk::HlslSource>> buildHlslTasks(&tmpPool);
         de::PoolArray<BuildSpirVAsmTask> buildSpirvAsmTasks(&tmpPool);
+
+        // Adds one program to the list of programs, and submits a build task for it unless an earlier program has
+        // the same sources and options
+        const auto handleProgram =
+            [&](const std::string &casePath, const std::string &programName, const auto &source, auto &buildTasks)
+        {
+            // Source program requires higher SPIR-V version than available: skip it to avoid fail
+            // Unless this is SPIR-V 1.4 and is explicitly allowed.
+            const auto &buildOptions = source.buildOptions;
+            if (buildOptions.targetVersion > maxSpirvVersion &&
+                !(allowSpirV14 && buildOptions.supports_VK_KHR_spirv_1_4 &&
+                  buildOptions.targetVersion == vk::SPIRV_VERSION_1_4))
+                return;
+
+            const auto [iter, inserted] =
+                results.try_emplace(getProgramKey(source), buildOptions.getSpirvValidatorOptions());
+            Program *const program = &iter->second;
+            programs.pushBack(ProgramEntry{vk::ProgramIdentifier(casePath, programName), program});
+
+            // An earlier program with the same sources and options is already being built
+            if (!inserted)
+                return;
+
+            buildTasks.pushBack({source, program});
+            buildTasks.back().setCommandline(testCtx.getCommandLine());
+            executor.submit(&buildTasks.back());
+        };
 
         // Collect build tasks. We perform tests in chunks to reduce memory usage
         size_t numNodesAdded = 0;
@@ -452,56 +514,15 @@ BuildStats buildPrograms(tcu::TestContext &testCtx, const std::string &dstPath, 
 
                 for (vk::GlslSourceCollection::Iterator progIter = sourcePrograms.glslSources.begin();
                      progIter != sourcePrograms.glslSources.end(); ++progIter)
-                {
-                    // Source program requires higher SPIR-V version than available: skip it to avoid fail
-                    // Unless this is SPIR-V 1.4 and is explicitly allowed.
-                    if (progIter.getProgram().buildOptions.targetVersion > maxSpirvVersion &&
-                        !(allowSpirV14 && progIter.getProgram().buildOptions.supports_VK_KHR_spirv_1_4 &&
-                          progIter.getProgram().buildOptions.targetVersion == vk::SPIRV_VERSION_1_4))
-                        continue;
-
-                    programs.pushBack(Program(vk::ProgramIdentifier(casePath, progIter.getName()),
-                                              progIter.getProgram().buildOptions.getSpirvValidatorOptions()));
-                    buildGlslTasks.pushBack(
-                        BuildHighLevelShaderTask<vk::GlslSource>(progIter.getProgram(), &programs.back()));
-                    buildGlslTasks.back().setCommandline(testCtx.getCommandLine());
-                    executor.submit(&buildGlslTasks.back());
-                }
+                    handleProgram(casePath, progIter.getName(), progIter.getProgram(), buildGlslTasks);
 
                 for (vk::HlslSourceCollection::Iterator progIter = sourcePrograms.hlslSources.begin();
                      progIter != sourcePrograms.hlslSources.end(); ++progIter)
-                {
-                    // Source program requires higher SPIR-V version than available: skip it to avoid fail
-                    // Unless this is SPIR-V 1.4 and is explicitly allowed.
-                    if (progIter.getProgram().buildOptions.targetVersion > maxSpirvVersion &&
-                        !(allowSpirV14 && progIter.getProgram().buildOptions.supports_VK_KHR_spirv_1_4 &&
-                          progIter.getProgram().buildOptions.targetVersion == vk::SPIRV_VERSION_1_4))
-                        continue;
-
-                    programs.pushBack(Program(vk::ProgramIdentifier(casePath, progIter.getName()),
-                                              progIter.getProgram().buildOptions.getSpirvValidatorOptions()));
-                    buildHlslTasks.pushBack(
-                        BuildHighLevelShaderTask<vk::HlslSource>(progIter.getProgram(), &programs.back()));
-                    buildHlslTasks.back().setCommandline(testCtx.getCommandLine());
-                    executor.submit(&buildHlslTasks.back());
-                }
+                    handleProgram(casePath, progIter.getName(), progIter.getProgram(), buildHlslTasks);
 
                 for (vk::SpirVAsmCollection::Iterator progIter = sourcePrograms.spirvAsmSources.begin();
                      progIter != sourcePrograms.spirvAsmSources.end(); ++progIter)
-                {
-                    // Source program requires higher SPIR-V version than available: skip it to avoid fail
-                    // Unless this is SPIR-V 1.4 and is explicitly allowed.
-                    if (progIter.getProgram().buildOptions.targetVersion > maxSpirvVersion &&
-                        !(allowSpirV14 && progIter.getProgram().buildOptions.supports_VK_KHR_spirv_1_4 &&
-                          progIter.getProgram().buildOptions.targetVersion == vk::SPIRV_VERSION_1_4))
-                        continue;
-
-                    programs.pushBack(Program(vk::ProgramIdentifier(casePath, progIter.getName()),
-                                              progIter.getProgram().buildOptions.getSpirvValidatorOptions()));
-                    buildSpirvAsmTasks.pushBack(BuildSpirVAsmTask(progIter.getProgram(), &programs.back()));
-                    buildSpirvAsmTasks.back().setCommandline(testCtx.getCommandLine());
-                    executor.submit(&buildSpirvAsmTasks.back());
-                }
+                    handleProgram(casePath, progIter.getName(), progIter.getProgram(), buildSpirvAsmTasks);
             }
 
             iterator.next();
@@ -514,13 +535,13 @@ BuildStats buildPrograms(tcu::TestContext &testCtx, const std::string &dstPath, 
         {
             std::vector<ValidateBinaryTask> validationTasks;
 
-            validationTasks.reserve(programs.size());
+            validationTasks.reserve(results.size());
 
-            for (de::PoolArray<Program>::iterator progIter = programs.begin(); progIter != programs.end(); ++progIter)
+            for (auto &result : results)
             {
-                if (progIter->buildStatus == Program::STATUS_PASSED)
+                if (result.second.buildStatus == Program::STATUS_PASSED)
                 {
-                    validationTasks.push_back(ValidateBinaryTask(&*progIter));
+                    validationTasks.push_back(ValidateBinaryTask(&result.second));
                     executor.submit(&validationTasks.back());
                 }
             }
@@ -531,10 +552,10 @@ BuildStats buildPrograms(tcu::TestContext &testCtx, const std::string &dstPath, 
         {
             vk::BinaryRegistryWriter registryWriter(dstPath);
 
-            for (de::PoolArray<Program>::iterator progIter = programs.begin(); progIter != programs.end(); ++progIter)
+            for (const ProgramEntry &entry : programs)
             {
-                if (progIter->buildStatus == Program::STATUS_PASSED)
-                    registryWriter.addProgram(progIter->id, *progIter->binary);
+                if (entry.program->buildStatus == Program::STATUS_PASSED)
+                    registryWriter.addProgram(entry.id, *entry.program->binary);
             }
 
             registryWriter.write();
@@ -542,19 +563,20 @@ BuildStats buildPrograms(tcu::TestContext &testCtx, const std::string &dstPath, 
 
         {
             stats.notSupported = notSupported;
-            for (de::PoolArray<Program>::iterator progIter = programs.begin(); progIter != programs.end(); ++progIter)
+            for (const ProgramEntry &entry : programs)
             {
-                const bool buildOk      = progIter->buildStatus == Program::STATUS_PASSED;
-                const bool validationOk = progIter->validationStatus != Program::STATUS_FAILED;
+                const Program &program  = *entry.program;
+                const bool buildOk      = program.buildStatus == Program::STATUS_PASSED;
+                const bool validationOk = program.validationStatus != Program::STATUS_FAILED;
 
                 if (buildOk && validationOk)
                     stats.numSucceeded += 1;
                 else
                 {
                     stats.numFailed += 1;
-                    tcu::print("ERROR: %s / %s: %s failed\n", progIter->id.testCasePath.c_str(),
-                               progIter->id.programName.c_str(), (buildOk ? "validation" : "build"));
-                    tcu::print("%s\n", (buildOk ? progIter->validationLog.c_str() : progIter->buildLog.c_str()));
+                    tcu::print("ERROR: %s / %s: %s failed\n", entry.id.testCasePath.c_str(),
+                               entry.id.programName.c_str(), (buildOk ? "validation" : "build"));
+                    tcu::print("%s\n", (buildOk ? program.validationLog.c_str() : program.buildLog.c_str()));
                 }
             }
         }
@@ -699,6 +721,8 @@ int main(int argc, const char *argv[])
             vkt::buildPrograms(testCtx, cmdLine.getOption<opt::DstPath>(), cmdLine.getOption<opt::Validate>(),
                                cmdLine.getOption<opt::VulkanVersion>(), baselineSpirvVersion, maxSpirvVersion,
                                cmdLine.getOption<opt::SpirvAllow14>());
+        // Every build thread has finished
+        vk::finalizeGlslang();
 
         tcu::print("DONE: %d passed, %d failed, %d not supported\n", stats.numSucceeded, stats.numFailed,
                    stats.notSupported);
