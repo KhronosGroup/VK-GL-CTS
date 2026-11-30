@@ -29,7 +29,6 @@
 #include "deRandom.hpp"
 #include "deUniquePtr.hpp"
 #include "tcuStringTemplate.hpp"
-#include "vkDeviceUtil.hpp"
 #include "vkRefUtil.hpp"
 #include "vktConstexprVectorUtil.hpp"
 #include "vktTestCase.hpp"
@@ -328,18 +327,67 @@ void checkSupport(Context &context, const TestParams &params)
 }
 
 /*--------------------------------------------------------------------*//*!
- * \brief Generate a random floating point number as a string
+ * \brief Random values for the shader specialization constants
+ *
+ * The shaders are the same in every case and every run, but the specialization constant values are random in each
+ * test instance, so pipelines are not found in driver caches populated by other cases or by previous runs.
  *//*--------------------------------------------------------------------*/
-float randomFloat()
+class RandomSpecConstants
 {
-#if !defined(DE_DEBUG)
-    static de::Random state = {::std::random_device{}()};
-#else
-    static de::Random state = {0xDEADBEEF};
-#endif
+public:
+    explicit RandomSpecConstants(tcu::TestLog &log)
+    {
+        const auto seed = std::random_device{}();
+        de::Random rnd(seed);
 
-    return state.getFloat();
-}
+        for (uint32_t i = 0u; i < SPEC_CONSTANT_COUNT; ++i)
+        {
+            m_values[i]  = rnd.getFloat();
+            m_entries[i] = makeSpecializationMapEntry(i, i * DE_SIZEOF32(float), sizeof(float));
+        }
+
+        m_info = VkSpecializationInfo{
+            SPEC_CONSTANT_COUNT, // mapEntryCount
+            m_entries.data(),    // pMapEntries
+            sizeof(m_values),    // dataSize
+            m_values.data(),     // pData
+        };
+
+        std::ostringstream values;
+        for (uint32_t i = 0u; i < SPEC_CONSTANT_COUNT; ++i)
+            values << (i > 0u ? ", " : "") << m_values[i];
+        log << tcu::TestLog::Message << "Specialization constants (seed " << seed << "): " << values.str()
+            << tcu::TestLog::EndMessage;
+    }
+
+    // GLSL declarations of the specialization constants, plus a specValues vec3 containing them.
+    static std::string getDecls()
+    {
+        static_assert(SPEC_CONSTANT_COUNT == 3u, "specValues is a vec3");
+
+        std::ostringstream decls;
+        for (uint32_t i = 0u; i < SPEC_CONSTANT_COUNT; ++i)
+            decls << "layout(constant_id = " << i << ") const float specValue" << i << " = 0.0;\n";
+        decls << "const vec3 specValues = vec3(specValue0, specValue1, specValue2);\n";
+        return decls.str();
+    }
+
+    // m_info points to the other members.
+    RandomSpecConstants(const RandomSpecConstants &)            = delete;
+    RandomSpecConstants &operator=(const RandomSpecConstants &) = delete;
+
+    const VkSpecializationInfo *getInfo() const
+    {
+        return &m_info;
+    }
+
+protected:
+    static constexpr uint32_t SPEC_CONSTANT_COUNT = 3u;
+
+    std::array<float, SPEC_CONSTANT_COUNT> m_values;
+    std::array<VkSpecializationMapEntry, SPEC_CONSTANT_COUNT> m_entries;
+    VkSpecializationInfo m_info;
+};
 
 /*--------------------------------------------------------------------*//*!
  * \brief Get a string of VkResults from a vector
@@ -495,7 +543,8 @@ vector<UniqueShaderModule> createShaderModules(const DeviceInterface &vk, VkDevi
  * \brief Create array of shader binding stages
  *//*--------------------------------------------------------------------*/
 vector<VkPipelineShaderStageCreateInfo> createShaderStages(const vector<Move<VkShaderModule>> &modules,
-                                                           const vector<VkShaderStageFlagBits> &stages)
+                                                           const vector<VkShaderStageFlagBits> &stages,
+                                                           const VkSpecializationInfo *specInfo)
 {
     DE_ASSERT(modules.size() == stages.size());
 
@@ -513,7 +562,7 @@ vector<VkPipelineShaderStageCreateInfo> createShaderStages(const vector<Move<VkS
             stages[i++],                                         // stage
             *module,                                             // module
             "main",                                              // pName
-            nullptr                                              // pSpecializationInfo
+            specInfo                                             // pSpecializationInfo
         };
 
         output.push_back(stageInfo);
@@ -814,32 +863,17 @@ Move<VkRenderPass> createRenderPass(const DeviceInterface &vk, VkDevice device, 
  *//*--------------------------------------------------------------------*/
 void initPrograms(SourceCollections &dst, const TestParams &)
 {
-    using ::glu::FragmentSource;
     using ::glu::VertexSource;
 
-    // Vertex Shader
-    static const StringTemplate VS_TEXT = {"#version 310 es\n"
-                                           "layout(location = 0) in vec4 position;\n"
-                                           "layout(location = 0) out vec3 vertColor;\n"
-                                           "void main (void)\n"
-                                           "{\n"
-                                           "  gl_Position = position;\n"
-                                           "  vertColor = vec3(${0}, ${1}, ${2});\n"
-                                           "}\n"};
-
-    // Fragment Shader
-    static const StringTemplate FS_TEXT = {"#version 310 es\n"
-                                           "precision highp float;\n"
-                                           "layout(location = 0) in vec3 vertColor;\n"
-                                           "layout(location = 0) out vec4 outColor;\n"
-                                           "void main (void)\n"
-                                           "{\n"
-                                           "  const vec3 fragColor = vec3(${0}, ${1}, ${2});\n"
-                                           "  outColor = vec4((fragColor + vertColor) * 0.5, 1.0);\n"
-                                           "}\n"};
-
-    dst.glslSources.add("vertex") << VertexSource{VS_TEXT.format(randomFloat(), randomFloat(), randomFloat())};
-    dst.glslSources.add("fragment") << FragmentSource{FS_TEXT.format(randomFloat(), randomFloat(), randomFloat())};
+    // No fragment shader due to rasterizerDiscardEnable.
+    std::ostringstream vert;
+    vert << "#version 310 es\n"
+         << RandomSpecConstants::getDecls() << "layout(location = 0) in vec4 position;\n"
+         << "void main (void)\n"
+         << "{\n"
+         << "  gl_Position = position + vec4(specValues, 0.0);\n"
+         << "}\n";
+    dst.glslSources.add("vertex") << VertexSource{vert.str()};
 }
 
 /*--------------------------------------------------------------------*//*!
@@ -869,11 +903,12 @@ TestStatus testInstance(Context &context, const TestParams &testParameter)
     const auto pipelineCache = createPipelineCache(vk, device, testParameter);
     const auto layout        = createPipelineLayout(vk, device, testParameter);
     const auto renderPass    = createRenderPass(vk, device, testParameter);
+    const RandomSpecConstants specConstants(context.getTestContext().getLog());
     // No fragment due to rasterizationDiscardEnabled
     const auto modules =
         createShaderModules(vk, device, context.getBinaryCollection(), std::vector<const char *>{"vertex"});
-    const auto shaderStages =
-        createShaderStages(modules, std::vector<VkShaderStageFlagBits>{VK_SHADER_STAGE_VERTEX_BIT});
+    const auto shaderStages = createShaderStages(
+        modules, std::vector<VkShaderStageFlagBits>{VK_SHADER_STAGE_VERTEX_BIT}, specConstants.getInfo());
 
     // Placeholder for base pipeline if using cacheType == DERIVATIVE_HANDLE
     auto basePipeline = UniquePipeline{};
@@ -1029,16 +1064,16 @@ void initPrograms(SourceCollections &dst, const TestParams &)
 {
     using ::glu::ComputeSource;
 
-    static const StringTemplate CS_TEXT = {"#version 450\n"
-                                           "precision highp float;\n"
-                                           "layout (local_size_x = 64, local_size_y = 1, local_size_z = 1) in;\n"
-                                           "layout (std140, binding = 0) buffer buf { vec3 data[]; };\n"
-                                           "void main (void)\n"
-                                           "{\n"
-                                           "  data[gl_GlobalInvocationID.x] = vec3(${0}, ${1}, ${2});\n"
-                                           "}\n"};
-
-    dst.glslSources.add("compute") << ComputeSource{CS_TEXT.format(randomFloat(), randomFloat(), randomFloat())};
+    std::ostringstream comp;
+    comp << "#version 450\n"
+         << "precision highp float;\n"
+         << RandomSpecConstants::getDecls() << "layout (local_size_x = 64, local_size_y = 1, local_size_z = 1) in;\n"
+         << "layout (std140, binding = 0) buffer buf { vec3 data[]; };\n"
+         << "void main (void)\n"
+         << "{\n"
+         << "  data[gl_GlobalInvocationID.x] = specValues;\n"
+         << "}\n";
+    dst.glslSources.add("compute") << ComputeSource{comp.str()};
 }
 
 /*--------------------------------------------------------------------*//*!
@@ -1068,8 +1103,9 @@ TestStatus testInstance(Context &context, const TestParams &testParameter)
     const auto pipelineCache       = createPipelineCache(vk, device, testParameter);
     const auto descriptorSetLayout = createDescriptorSetLayout(vk, device, testParameter);
     const auto pipelineLayout      = createPipelineLayout(vk, device, {descriptorSetLayout.get()}, testParameter);
-    const auto modules             = createShaderModules(vk, device, context.getBinaryCollection(), {"compute"});
-    const auto shaderStages        = createShaderStages(modules, {VK_SHADER_STAGE_COMPUTE_BIT});
+    const RandomSpecConstants specConstants(context.getTestContext().getLog());
+    const auto modules      = createShaderModules(vk, device, context.getBinaryCollection(), {"compute"});
+    const auto shaderStages = createShaderStages(modules, {VK_SHADER_STAGE_COMPUTE_BIT}, specConstants.getInfo());
 
     // Placeholder for base pipeline if using cacheType == DERIVATIVE_HANDLE
     auto basePipeline = UniquePipeline{};
