@@ -1276,7 +1276,7 @@ static std::string getFramebufferBufferDeclarations(const VecType &vecType,
 
 void vkt::subgroups::initStdFrameBufferPrograms(SourceCollections &programCollection,
                                                 const vk::ShaderBuildOptions &buildOptions,
-                                                VkShaderStageFlags shaderStage, VecType vecType, bool gsPointSize,
+                                                VkShaderStageFlags shaderStage, VecType vecType,
                                                 const std::string &extHeader, const std::string &testSrc,
                                                 const std::string &helperStr,
                                                 const std::vector<std::string> &declarations)
@@ -1305,22 +1305,26 @@ void vkt::subgroups::initStdFrameBufferPrograms(SourceCollections &programCollec
     }
     else if (shaderStage == VK_SHADER_STAGE_GEOMETRY_BIT)
     {
-        std::ostringstream geometry;
+        for (const bool pointSize : {false, true})
+        {
+            std::ostringstream geometry;
 
-        geometry << glu::getGLSLVersionDeclaration(glu::GLSL_VERSION_450) << "\n"
-                 << extHeader << "layout(points) in;\n"
-                 << "layout(points, max_vertices = 1) out;\n"
-                 << getFramebufferBufferDeclarations(vecType, declarations, 1) << "\n"
-                 << helperStr << "void main (void)\n"
-                 << "{\n"
-                 << "  uint tempRes;\n"
-                 << testSrc << "  out_color = float(tempRes);\n"
-                 << "  gl_Position = gl_in[0].gl_Position;\n"
-                 << (gsPointSize ? "  gl_PointSize = gl_in[0].gl_PointSize;\n" : "") << "  EmitVertex();\n"
-                 << "  EndPrimitive();\n"
-                 << "}\n";
+            geometry << glu::getGLSLVersionDeclaration(glu::GLSL_VERSION_450) << "\n"
+                     << extHeader << "layout(points) in;\n"
+                     << "layout(points, max_vertices = 1) out;\n"
+                     << getFramebufferBufferDeclarations(vecType, declarations, 1) << "\n"
+                     << helperStr << "void main (void)\n"
+                     << "{\n"
+                     << "  uint tempRes;\n"
+                     << testSrc << "  out_color = float(tempRes);\n"
+                     << "  gl_Position = gl_in[0].gl_Position;\n"
+                     << (pointSize ? "  gl_PointSize = 1.0f;\n" : "") << "  EmitVertex();\n"
+                     << "  EndPrimitive();\n"
+                     << "}\n";
 
-        programCollection.glslSources.add("geometry") << glu::GeometrySource(geometry.str()) << buildOptions;
+            programCollection.glslSources.add(getGeometryProgramName("geometry", pointSize))
+                << glu::GeometrySource(geometry.str()) << buildOptions;
+        }
     }
     else if (shaderStage == VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT)
     {
@@ -1339,9 +1343,6 @@ void vkt::subgroups::initStdFrameBufferPrograms(SourceCollections &programCollec
                       << "  uint tempRes;\n"
                       << testSrc << "  out_color[gl_InvocationID] = float(tempRes);\n"
                       << "  gl_out[gl_InvocationID].gl_Position = gl_in[gl_InvocationID].gl_Position;\n"
-                      << (gsPointSize ?
-                              "  gl_out[gl_InvocationID].gl_PointSize = gl_in[gl_InvocationID].gl_PointSize;\n" :
-                              "")
                       << "}\n";
 
         programCollection.glslSources.add("tesc")
@@ -1360,7 +1361,7 @@ void vkt::subgroups::initStdFrameBufferPrograms(SourceCollections &programCollec
                          << "  uint tempRes;\n"
                          << testSrc << "  out_color = float(tempRes);\n"
                          << "  gl_Position = mix(gl_in[0].gl_Position, gl_in[1].gl_Position, gl_TessCoord.x);\n"
-                         << (gsPointSize ? "  gl_PointSize = gl_in[0].gl_PointSize;\n" : "") << "}\n";
+                         << "}\n";
 
         subgroups::setTesCtrlShaderFrameBuffer(programCollection);
         programCollection.glslSources.add("tese")
@@ -1407,10 +1408,9 @@ static std::string getBufferDeclarations(vk::VkShaderStageFlags shaderStage, con
 
 void vkt::subgroups::initStdPrograms(vk::SourceCollections &programCollection,
                                      const vk::ShaderBuildOptions &buildOptions, vk::VkShaderStageFlags shaderStage,
-                                     VecType vecType, bool gsPointSize, const std::string &extHeader,
-                                     const std::string &testSrc, const std::string &helperStr,
-                                     const std::vector<std::string> &declarations, const bool avoidHelperInvocations,
-                                     const std::string &tempRes)
+                                     VecType vecType, const std::string &extHeader, const std::string &testSrc,
+                                     const std::string &helperStr, const std::vector<std::string> &declarations,
+                                     const bool avoidHelperInvocations, const std::string &tempRes)
 {
     const std::string formatName = subgroups::getFormatNameForGLSL(vecType);
 
@@ -1522,21 +1522,19 @@ void vkt::subgroups::initStdPrograms(vk::SourceCollections &programCollection,
             "  gl_PointSize = 1.0f;\n"
             "}\n";
 
-        const string tesc =
-            "#version 450\n" + extHeader + "layout(vertices=1) out;\n" +
-            getBufferDeclarations(shaderStage, formatName, declarations, 1) + "\n" + helperStr +
-            "void main (void)\n"
-            "{\n" +
-            tempRes + testSrc +
-            "  result[gl_PrimitiveID] = tempRes;\n"
-            "  if (gl_InvocationID == 0)\n"
-            "  {\n"
-            "    gl_TessLevelOuter[0] = 1.0f;\n"
-            "    gl_TessLevelOuter[1] = 1.0f;\n"
-            "  }\n"
-            "  gl_out[gl_InvocationID].gl_Position = gl_in[gl_InvocationID].gl_Position;\n" +
-            (gsPointSize ? "  gl_out[gl_InvocationID].gl_PointSize = gl_in[gl_InvocationID].gl_PointSize;\n" : "") +
-            "}\n";
+        const string tesc = "#version 450\n" + extHeader + "layout(vertices=1) out;\n" +
+                            getBufferDeclarations(shaderStage, formatName, declarations, 1) + "\n" + helperStr +
+                            "void main (void)\n"
+                            "{\n" +
+                            tempRes + testSrc +
+                            "  result[gl_PrimitiveID] = tempRes;\n"
+                            "  if (gl_InvocationID == 0)\n"
+                            "  {\n"
+                            "    gl_TessLevelOuter[0] = 1.0f;\n"
+                            "    gl_TessLevelOuter[1] = 1.0f;\n"
+                            "  }\n"
+                            "  gl_out[gl_InvocationID].gl_Position = gl_in[gl_InvocationID].gl_Position;\n"
+                            "}\n";
 
         const string tese = "#version 450\n" + extHeader + "layout(isolines) in;\n" +
                             getBufferDeclarations(shaderStage, formatName, declarations, 2) + "\n" + helperStr +
@@ -1545,22 +1543,25 @@ void vkt::subgroups::initStdPrograms(vk::SourceCollections &programCollection,
                             tempRes + testSrc +
                             "  result[gl_PrimitiveID * 2 + uint(gl_TessCoord.x + 0.5)] = tempRes;\n"
                             "  float pixelSize = 2.0f/1024.0f;\n"
-                            "  gl_Position = gl_in[0].gl_Position + gl_TessCoord.x * pixelSize / 2.0f;\n" +
-                            (gsPointSize ? "  gl_PointSize = gl_in[0].gl_PointSize;\n" : "") + "}\n";
+                            "  gl_Position = gl_in[0].gl_Position + gl_TessCoord.x * pixelSize / 2.0f;\n"
+                            "}\n";
 
-        const string geometry = "#version 450\n" + extHeader +
-                                "layout(${TOPOLOGY}) in;\n"
-                                "layout(points, max_vertices = 1) out;\n" +
-                                getBufferDeclarations(shaderStage, formatName, declarations, 3) + "\n" + helperStr +
-                                "void main (void)\n"
-                                "{\n" +
-                                tempRes + testSrc +
-                                "  result[gl_PrimitiveIDIn] = tempRes;\n"
-                                "  gl_Position = gl_in[0].gl_Position;\n" +
-                                (gsPointSize ? "  gl_PointSize = gl_in[0].gl_PointSize;\n" : "") +
-                                "  EmitVertex();\n"
-                                "  EndPrimitive();\n"
-                                "}\n";
+        const auto getGeometry = [&](bool pointSize)
+        {
+            return "#version 450\n" + extHeader +
+                   "layout(${TOPOLOGY}) in;\n"
+                   "layout(points, max_vertices = 1) out;\n" +
+                   getBufferDeclarations(shaderStage, formatName, declarations, 3) + "\n" + helperStr +
+                   "void main (void)\n"
+                   "{\n" +
+                   tempRes + testSrc +
+                   "  result[gl_PrimitiveIDIn] = tempRes;\n"
+                   "  gl_Position = gl_in[0].gl_Position;\n" +
+                   (pointSize ? "  gl_PointSize = 1.0f;\n" : "") +
+                   "  EmitVertex();\n"
+                   "  EndPrimitive();\n"
+                   "}\n";
+        };
 
         const string fragment =
             "#version 450\n" + extHeader + getBufferDeclarations(shaderStage, formatName, declarations, 4) + helperStr +
@@ -1575,7 +1576,9 @@ void vkt::subgroups::initStdPrograms(vk::SourceCollections &programCollection,
         programCollection.glslSources.add("vert") << glu::VertexSource(vertex) << buildOptions;
         programCollection.glslSources.add("tesc") << glu::TessellationControlSource(tesc) << buildOptions;
         programCollection.glslSources.add("tese") << glu::TessellationEvaluationSource(tese) << buildOptions;
-        subgroups::addGeometryShadersFromTemplate(geometry, buildOptions, programCollection.glslSources);
+        for (const bool pointSize : {false, true})
+            subgroups::addGeometryShadersFromTemplate(getGeometry(pointSize), buildOptions,
+                                                      programCollection.glslSources, pointSize);
         programCollection.glslSources.add("fragment") << glu::FragmentSource(fragment) << buildOptions;
     }
 #ifndef CTS_USES_VULKANSC
@@ -2260,9 +2263,19 @@ void vkt::subgroups::setTesEvalShaderFrameBuffer(vk::SourceCollections &programC
            "OpFunctionEnd\n";
 }
 
+std::string vkt::subgroups::getGeometryProgramName(const std::string &baseName, bool pointSize)
+{
+    return baseName + (pointSize ? "_ps" : "");
+}
+
+std::string vkt::subgroups::getGeometryProgramName(Context &context, const std::string &baseName)
+{
+    return getGeometryProgramName(baseName, isTessellationAndGeometryPointSizeSupported(context));
+}
+
 void vkt::subgroups::addGeometryShadersFromTemplate(const std::string &glslTemplate,
                                                     const vk::ShaderBuildOptions &options,
-                                                    vk::GlslSourceCollection &collection)
+                                                    vk::GlslSourceCollection &collection, bool pointSize)
 {
     tcu::StringTemplate geometryTemplate(glslTemplate);
 
@@ -2272,13 +2285,15 @@ void vkt::subgroups::addGeometryShadersFromTemplate(const std::string &glslTempl
     map<string, string> pointsParams;
     pointsParams.insert(pair<string, string>("TOPOLOGY", "points"));
 
-    collection.add("geometry_lines") << glu::GeometrySource(geometryTemplate.specialize(linesParams)) << options;
-    collection.add("geometry_points") << glu::GeometrySource(geometryTemplate.specialize(pointsParams)) << options;
+    collection.add(getGeometryProgramName("geometry_lines", pointSize))
+        << glu::GeometrySource(geometryTemplate.specialize(linesParams)) << options;
+    collection.add(getGeometryProgramName("geometry_points", pointSize))
+        << glu::GeometrySource(geometryTemplate.specialize(pointsParams)) << options;
 }
 
 void vkt::subgroups::addGeometryShadersFromTemplate(const std::string &spirvTemplate,
                                                     const vk::SpirVAsmBuildOptions &options,
-                                                    vk::SpirVAsmCollection &collection)
+                                                    vk::SpirVAsmCollection &collection, bool pointSize)
 {
     tcu::StringTemplate geometryTemplate(spirvTemplate);
 
@@ -2288,8 +2303,10 @@ void vkt::subgroups::addGeometryShadersFromTemplate(const std::string &spirvTemp
     map<string, string> pointsParams;
     pointsParams.insert(pair<string, string>("TOPOLOGY", "InputPoints"));
 
-    collection.add("geometry_lines") << geometryTemplate.specialize(linesParams) << options;
-    collection.add("geometry_points") << geometryTemplate.specialize(pointsParams) << options;
+    collection.add(getGeometryProgramName("geometry_lines", pointSize))
+        << geometryTemplate.specialize(linesParams) << options;
+    collection.add(getGeometryProgramName("geometry_points", pointSize))
+        << geometryTemplate.specialize(pointsParams) << options;
 }
 
 void initializeMemory(Context &context, const Allocation &alloc, const subgroups::SSBOData &data)
@@ -2689,8 +2706,8 @@ tcu::TestStatus vkt::subgroups::makeGeometryFrameBufferTestRequiredSubgroupSize(
     Move<VkDescriptorSet> descriptorSet;
     const Unique<VkShaderModule> vertexShaderModule(
         createShaderModule(vk, device, context.getBinaryCollection().get("vert"), 0u));
-    const Unique<VkShaderModule> geometryShaderModule(
-        createShaderModule(vk, device, context.getBinaryCollection().get("geometry"), 0u));
+    const Unique<VkShaderModule> geometryShaderModule(createShaderModule(
+        vk, device, context.getBinaryCollection().get(getGeometryProgramName(context, "geometry")), 0u));
     const Unique<VkShaderModule> fragmentShaderModule(
         createShaderModule(vk, device, context.getBinaryCollection().get("fragment"), 0u));
     const Unique<VkRenderPass> renderPass(makeRenderPass(context, format));
@@ -2981,14 +2998,14 @@ tcu::TestStatus vkt::subgroups::allStagesRequiredSubgroupSize(
         if (shaderStageRequired & VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT)
         {
             // tessellation shaders output line primitives
-            geometryShaderModule =
-                createShaderModule(vk, device, context.getBinaryCollection().get("geometry_lines"), 0u);
+            geometryShaderModule = createShaderModule(
+                vk, device, context.getBinaryCollection().get(getGeometryProgramName(context, "geometry_lines")), 0u);
         }
         else
         {
             // otherwise points are processed by geometry shader
-            geometryShaderModule =
-                createShaderModule(vk, device, context.getBinaryCollection().get("geometry_points"), 0u);
+            geometryShaderModule = createShaderModule(
+                vk, device, context.getBinaryCollection().get(getGeometryProgramName(context, "geometry_points")), 0u);
         }
     }
     if (shaderStageRequired & VK_SHADER_STAGE_FRAGMENT_BIT)

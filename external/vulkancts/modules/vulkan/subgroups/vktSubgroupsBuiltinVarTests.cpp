@@ -309,7 +309,6 @@ struct CaseDefinition
 {
     TestType testType;
     VkShaderStageFlags shaderStage;
-    de::SharedPtr<bool> geometryPointSizeSupported;
     bool requiredSubgroupSize;
 };
 } // namespace
@@ -865,95 +864,100 @@ void initFrameBufferPrograms(SourceCollections &programCollection, CaseDefinitio
             "{\n"
             "  out_color = vec4(gl_SubgroupSize, gl_SubgroupInvocationID + 1024, 0, 0);\n"
             "  gl_Position = gl_in[0].gl_Position;\n"
+            #if POINT_SIZE // "_ps" variant
             "  gl_PointSize = gl_in[0].gl_PointSize;\n"
+            #endif
             "  EmitVertex();\n"
             "  EndPrimitive();\n"
             "}\n";
         */
-        ostringstream geometry;
-        geometry << "; SPIR-V\n"
-                 << "; Version: 1.3\n"
-                 << "; Generator: Khronos Glslang Reference Front End; 7\n"
-                 << "; Bound: 41\n"
-                 << "; Schema: 0\n"
-                 << "OpCapability Geometry\n"
-                 << (*caseDef.geometryPointSizeSupported ? "OpCapability GeometryPointSize\n" : "")
-                 << "OpCapability GroupNonUniform\n"
-                 << "%1 = OpExtInstImport \"GLSL.std.450\"\n"
-                 << "OpMemoryModel Logical GLSL450\n"
-                 << "OpEntryPoint Geometry %4 \"main\" %9 %12 %15 %24 %30\n"
-                 << "OpExecutionMode %4 InputPoints\n"
-                 << "OpExecutionMode %4 Invocations 1\n"
-                 << "OpExecutionMode %4 OutputPoints\n"
-                 << "OpExecutionMode %4 OutputVertices 1\n"
-                 << "OpDecorate %9 Location 0\n"
-                 << "OpDecorate %12 RelaxedPrecision\n"
-                 << "OpDecorate %12 BuiltIn SubgroupSize\n"
-                 << "OpDecorate %13 RelaxedPrecision\n"
-                 << "OpDecorate %15 RelaxedPrecision\n"
-                 << "OpDecorate %15 BuiltIn SubgroupLocalInvocationId\n"
-                 << "OpDecorate %16 RelaxedPrecision\n"
-                 << "OpMemberDecorate %22 0 BuiltIn Position\n"
-                 << "OpMemberDecorate %22 1 BuiltIn PointSize\n"
-                 << "OpMemberDecorate %22 2 BuiltIn ClipDistance\n"
-                 << "OpMemberDecorate %22 3 BuiltIn CullDistance\n"
-                 << "OpDecorate %22 Block\n"
-                 << "OpMemberDecorate %27 0 BuiltIn Position\n"
-                 << "OpMemberDecorate %27 1 BuiltIn PointSize\n"
-                 << "OpMemberDecorate %27 2 BuiltIn ClipDistance\n"
-                 << "OpMemberDecorate %27 3 BuiltIn CullDistance\n"
-                 << "OpDecorate %27 Block\n"
-                 << "%2 = OpTypeVoid\n"
-                 << "%3 = OpTypeFunction %2\n"
-                 << "%6 = OpTypeFloat 32\n"
-                 << "%7 = OpTypeVector %6 4\n"
-                 << "%8 = OpTypePointer Output %7\n"
-                 << "%9 = OpVariable %8 Output\n"
-                 << "%10 = OpTypeInt 32 0\n"
-                 << "%11 = OpTypePointer Input %10\n"
-                 << "%12 = OpVariable %11 Input\n"
-                 << "%15 = OpVariable %11 Input\n"
-                 << "%18 = OpConstant %6 0\n"
-                 << "%20 = OpConstant %10 1\n"
-                 << "%21 = OpTypeArray %6 %20\n"
-                 << "%22 = OpTypeStruct %7 %6 %21 %21\n"
-                 << "%23 = OpTypePointer Output %22\n"
-                 << "%24 = OpVariable %23 Output\n"
-                 << "%25 = OpTypeInt 32 1\n"
-                 << "%26 = OpConstant %25 0\n"
-                 << "%27 = OpTypeStruct %7 %6 %21 %21\n"
-                 << "%28 = OpTypeArray %27 %20\n"
-                 << "%29 = OpTypePointer Input %28\n"
-                 << "%30 = OpVariable %29 Input\n"
-                 << "%31 = OpTypePointer Input %7\n"
-                 << (*caseDef.geometryPointSizeSupported ? "%35 = OpConstant %25 1\n"
-                                                           "%36 = OpTypePointer Input %6\n"
-                                                           "%39 = OpTypePointer Output %6\n" :
-                                                           "")
-                 << "%99 = OpConstant %10 1024\n"
-                 << "%4 = OpFunction %2 None %3\n"
-                 << "%5 = OpLabel\n"
-                 << "%13 = OpLoad %10 %12\n"
-                 << "%14 = OpConvertUToF %6 %13\n"
-                 << "%98 = OpLoad %10 %15\n"
-                 << "%16 = OpIAdd %10 %98 %99\n"
-                 << "%17 = OpConvertUToF %6 %16\n"
-                 << "%19 = OpCompositeConstruct %7 %14 %17 %18 %18\n"
-                 << "OpStore %9 %19\n"
-                 << "%32 = OpAccessChain %31 %30 %26 %26\n"
-                 << "%33 = OpLoad %7 %32\n"
-                 << "%34 = OpAccessChain %8 %24 %26\n"
-                 << "OpStore %34 %33\n"
-                 << (*caseDef.geometryPointSizeSupported ? "%37 = OpAccessChain %36 %30 %26 %35\n"
-                                                           "%38 = OpLoad %6 %37\n"
-                                                           "%40 = OpAccessChain %39 %24 %35\n"
-                                                           "OpStore %40 %38\n" :
-                                                           "")
-                 << "OpEmitVertex\n"
-                 << "OpEndPrimitive\n"
-                 << "OpReturn\n"
-                 << "OpFunctionEnd\n";
-        programCollection.spirvAsmSources.add("geometry") << geometry.str() << buildOptionsSpr;
+        for (const bool pointSize : {false, true})
+        {
+            ostringstream geometry;
+            geometry << "; SPIR-V\n"
+                     << "; Version: 1.3\n"
+                     << "; Generator: Khronos Glslang Reference Front End; 7\n"
+                     << "; Bound: 41\n"
+                     << "; Schema: 0\n"
+                     << "OpCapability Geometry\n"
+                     << (pointSize ? "OpCapability GeometryPointSize\n" : "") << "OpCapability GroupNonUniform\n"
+                     << "%1 = OpExtInstImport \"GLSL.std.450\"\n"
+                     << "OpMemoryModel Logical GLSL450\n"
+                     << "OpEntryPoint Geometry %4 \"main\" %9 %12 %15 %24 %30\n"
+                     << "OpExecutionMode %4 InputPoints\n"
+                     << "OpExecutionMode %4 Invocations 1\n"
+                     << "OpExecutionMode %4 OutputPoints\n"
+                     << "OpExecutionMode %4 OutputVertices 1\n"
+                     << "OpDecorate %9 Location 0\n"
+                     << "OpDecorate %12 RelaxedPrecision\n"
+                     << "OpDecorate %12 BuiltIn SubgroupSize\n"
+                     << "OpDecorate %13 RelaxedPrecision\n"
+                     << "OpDecorate %15 RelaxedPrecision\n"
+                     << "OpDecorate %15 BuiltIn SubgroupLocalInvocationId\n"
+                     << "OpDecorate %16 RelaxedPrecision\n"
+                     << "OpMemberDecorate %22 0 BuiltIn Position\n"
+                     << "OpMemberDecorate %22 1 BuiltIn PointSize\n"
+                     << "OpMemberDecorate %22 2 BuiltIn ClipDistance\n"
+                     << "OpMemberDecorate %22 3 BuiltIn CullDistance\n"
+                     << "OpDecorate %22 Block\n"
+                     << "OpMemberDecorate %27 0 BuiltIn Position\n"
+                     << "OpMemberDecorate %27 1 BuiltIn PointSize\n"
+                     << "OpMemberDecorate %27 2 BuiltIn ClipDistance\n"
+                     << "OpMemberDecorate %27 3 BuiltIn CullDistance\n"
+                     << "OpDecorate %27 Block\n"
+                     << "%2 = OpTypeVoid\n"
+                     << "%3 = OpTypeFunction %2\n"
+                     << "%6 = OpTypeFloat 32\n"
+                     << "%7 = OpTypeVector %6 4\n"
+                     << "%8 = OpTypePointer Output %7\n"
+                     << "%9 = OpVariable %8 Output\n"
+                     << "%10 = OpTypeInt 32 0\n"
+                     << "%11 = OpTypePointer Input %10\n"
+                     << "%12 = OpVariable %11 Input\n"
+                     << "%15 = OpVariable %11 Input\n"
+                     << "%18 = OpConstant %6 0\n"
+                     << "%20 = OpConstant %10 1\n"
+                     << "%21 = OpTypeArray %6 %20\n"
+                     << "%22 = OpTypeStruct %7 %6 %21 %21\n"
+                     << "%23 = OpTypePointer Output %22\n"
+                     << "%24 = OpVariable %23 Output\n"
+                     << "%25 = OpTypeInt 32 1\n"
+                     << "%26 = OpConstant %25 0\n"
+                     << "%27 = OpTypeStruct %7 %6 %21 %21\n"
+                     << "%28 = OpTypeArray %27 %20\n"
+                     << "%29 = OpTypePointer Input %28\n"
+                     << "%30 = OpVariable %29 Input\n"
+                     << "%31 = OpTypePointer Input %7\n"
+                     << (pointSize ? "%35 = OpConstant %25 1\n"
+                                     "%36 = OpTypePointer Input %6\n"
+                                     "%39 = OpTypePointer Output %6\n" :
+                                     "")
+                     << "%99 = OpConstant %10 1024\n"
+                     << "%4 = OpFunction %2 None %3\n"
+                     << "%5 = OpLabel\n"
+                     << "%13 = OpLoad %10 %12\n"
+                     << "%14 = OpConvertUToF %6 %13\n"
+                     << "%98 = OpLoad %10 %15\n"
+                     << "%16 = OpIAdd %10 %98 %99\n"
+                     << "%17 = OpConvertUToF %6 %16\n"
+                     << "%19 = OpCompositeConstruct %7 %14 %17 %18 %18\n"
+                     << "OpStore %9 %19\n"
+                     << "%32 = OpAccessChain %31 %30 %26 %26\n"
+                     << "%33 = OpLoad %7 %32\n"
+                     << "%34 = OpAccessChain %8 %24 %26\n"
+                     << "OpStore %34 %33\n"
+                     << (pointSize ? "%37 = OpAccessChain %36 %30 %26 %35\n"
+                                     "%38 = OpLoad %6 %37\n"
+                                     "%40 = OpAccessChain %39 %24 %35\n"
+                                     "OpStore %40 %38\n" :
+                                     "")
+                     << "OpEmitVertex\n"
+                     << "OpEndPrimitive\n"
+                     << "OpReturn\n"
+                     << "OpFunctionEnd\n";
+            programCollection.spirvAsmSources.add(subgroups::getGeometryProgramName("geometry", pointSize))
+                << geometry.str() << buildOptionsSpr;
+        }
     }
     else
     {
@@ -1018,7 +1022,7 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
             "  tempRes = uvec4(gl_SubgroupSize, gl_SubgroupInvocationID, gl_NumSubgroups, gl_SubgroupID);\n";
         const vector<string> headDeclarations = getPerStageHeadDeclarations(caseDef);
 
-        subgroups::initStdPrograms(programCollection, buildOptions, caseDef.shaderStage, VecType(TYPE_UINT, 4), false,
+        subgroups::initStdPrograms(programCollection, buildOptions, caseDef.shaderStage, VecType(TYPE_UINT, 4),
                                    extHeader, testSrc, "", headDeclarations, false, tempRes);
     }
 #endif // CTS_USES_VULKANSC
@@ -1156,14 +1160,8 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
                 "    gl_TessLevelOuter[1] = 1.0f;\n"
                 "  }\n"
                 "  gl_out[gl_InvocationID].gl_Position = gl_in[gl_InvocationID].gl_Position;\n"
-                #if GEOMETRY_POINT_SIZE_SUPPORTED
-                "  gl_out[gl_InvocationID].gl_PointSize = gl_in[gl_InvocationID].gl_PointSize;\n"
-                #endif
                 "}\n";
             */
-
-            const string pointSizeCapability =
-                (*caseDef.geometryPointSizeSupported ? "OpCapability TessellationPointSize\n" : "");
 
             const string tesc = "; SPIR-V\n"
                                 "; Version: 1.3\n"
@@ -1171,8 +1169,7 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
                                 "; Bound: 61\n"
                                 "; Schema: 0\n"
                                 "OpCapability Tessellation\n"
-                                "OpCapability GroupNonUniform\n" +
-                                pointSizeCapability +
+                                "OpCapability GroupNonUniform\n"
                                 "%1 = OpExtInstImport \"GLSL.std.450\"\n"
                                 "OpMemoryModel Logical GLSL450\n"
                                 "OpEntryPoint TessellationControl %4 \"main\" %15 %18 %20 %26 %36 %48 %54\n"
@@ -1242,11 +1239,7 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
                                 "%53 = OpTypePointer Input %52\n"
                                 "%54 = OpVariable %53 Input\n"
                                 "%56 = OpTypePointer Input %42\n"
-                                "%59 = OpTypePointer Output %42\n" +
-                                (*caseDef.geometryPointSizeSupported ? "%61 = OpTypePointer Input %32\n"
-                                                                       "%62 = OpTypePointer Output %32\n"
-                                                                       "%63 = OpConstant %12 1\n" :
-                                                                       "") +
+                                "%59 = OpTypePointer Output %42\n"
                                 "%99 = OpConstant %6 1024\n"
                                 "%4 = OpFunction %2 None %3\n"
                                 "%5 = OpLabel\n"
@@ -1273,12 +1266,7 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
                                 "%57 = OpAccessChain %56 %54 %55 %13\n"
                                 "%58 = OpLoad %42 %57\n"
                                 "%60 = OpAccessChain %59 %48 %49 %13\n"
-                                "OpStore %60 %58\n" +
-                                (*caseDef.geometryPointSizeSupported ? "%64 = OpAccessChain %61 %54 %49 %63\n"
-                                                                       "%65 = OpLoad %32 %64\n"
-                                                                       "%66 = OpAccessChain %62 %48 %49 %63\n"
-                                                                       "OpStore %66 %65\n" :
-                                                                       "") +
+                                "OpStore %60 %58\n"
                                 "OpReturn\n"
                                 "OpFunctionEnd\n";
             programCollection.spirvAsmSources.add("tesc") << tesc << buildOptionsSpr;
@@ -1299,14 +1287,8 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
                 "  result[gl_PrimitiveID * 2 + uint(gl_TessCoord.x + 0.5)] = uvec4(gl_SubgroupSize, gl_SubgroupInvocationID + 1024, 0, 0);\n"
                 "  float pixelSize = 2.0f/1024.0f;\n"
                 "  gl_Position = gl_in[0].gl_Position + gl_TessCoord.x * pixelSize / 2.0f;\n"
-                #if GEOMETRY_POINT_SIZE_SUPPORTED
-                "  gl_PointSize = gl_in[0].gl_PointSize;\n"
-                #endif
                 "}\n";
             */
-
-            const string pointSizeCapability =
-                (*caseDef.geometryPointSizeSupported ? "OpCapability TessellationPointSize\n" : "");
 
             const string tese = "; SPIR - V\n"
                                 "; Version: 1.3\n"
@@ -1314,8 +1296,7 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
                                 "; Bound: 67\n"
                                 "; Schema: 0\n"
                                 "OpCapability Tessellation\n"
-                                "OpCapability GroupNonUniform\n" +
-                                pointSizeCapability +
+                                "OpCapability GroupNonUniform\n"
                                 "%1 = OpExtInstImport \"GLSL.std.450\"\n"
                                 "OpMemoryModel Logical GLSL450\n"
                                 "OpEntryPoint TessellationEvaluation %4 \"main\" %15 %23 %33 %35 %48 %53\n"
@@ -1384,11 +1365,7 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
                                 "%53 = OpVariable %52 Input\n"
                                 "%54 = OpTypePointer Input %43\n"
                                 "%61 = OpConstant %20 2\n"
-                                "%65 = OpTypePointer Output %43\n" +
-                                (*caseDef.geometryPointSizeSupported ? "%67 = OpTypePointer Input %20\n"
-                                                                       "%68 = OpTypePointer Output %20\n"
-                                                                       "%69 = OpConstant %12 1\n" :
-                                                                       "") +
+                                "%65 = OpTypePointer Output %43\n"
                                 "%99 = OpConstant %6 1024\n"
                                 "%4 = OpFunction %2 None %3\n"
                                 "%5 = OpLabel\n"
@@ -1418,12 +1395,7 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
                                 "%63 = OpCompositeConstruct %43 %62 %62 %62 %62\n"
                                 "%64 = OpFAdd %43 %56 %63\n"
                                 "%66 = OpAccessChain %65 %48 %13\n"
-                                "OpStore %66 %64\n" +
-                                (*caseDef.geometryPointSizeSupported ? "%70 = OpAccessChain %67 %53 %13 %69\n"
-                                                                       "%71 = OpLoad %20 %70\n"
-                                                                       "%72 = OpAccessChain %68 %48 %69\n"
-                                                                       "OpStore %72 %71\n" :
-                                                                       "") +
+                                "OpStore %66 %64\n"
                                 "OpReturn\n"
                                 "OpFunctionEnd\n";
             programCollection.spirvAsmSources.add("tese") << tese << buildOptionsSpr;
@@ -1445,113 +1417,111 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
                 "{\n"
                 "  result[gl_PrimitiveIDIn] = uvec4(gl_SubgroupSize, gl_SubgroupInvocationID + 1024, 0, 0);\n"
                 "  gl_Position = gl_in[0].gl_Position;\n"
-                #if GEOMETRY_POINT_SIZE_SUPPORTED
-                "  gl_PointSize = gl_in[0].gl_PointSize;\n"
+                #if POINT_SIZE // "_ps" variant
+                "  gl_PointSize = 1.0f;\n"
                 #endif
                 "  EmitVertex();\n"
                 "  EndPrimitive();\n"
                 "}\n";
             */
 
-            const string pointSizeCapability =
-                (*caseDef.geometryPointSizeSupported ? "OpCapability GeometryPointSize\n" : "");
+            for (const bool pointSize : {false, true})
+            {
+                const string geometry = "; SPIR-V\n"
+                                        "; Version: 1.3\n"
+                                        "; Generator: Khronos Glslang Reference Front End; 1\n"
+                                        "; Bound: 42\n"
+                                        "; Schema: 0\n"
+                                        "OpCapability Geometry\n"
+                                        "OpCapability GroupNonUniform\n" +
+                                        string(pointSize ? "OpCapability GeometryPointSize\n" : "") +
+                                        "%1 = OpExtInstImport \"GLSL.std.450\"\n"
+                                        "OpMemoryModel Logical GLSL450\n"
+                                        "OpEntryPoint Geometry %4 \"main\" %15 %18 %20 %32 %36\n"
+                                        "OpExecutionMode %4 ${TOPOLOGY}\n"
+                                        "OpExecutionMode %4 Invocations 1\n"
+                                        "OpExecutionMode %4 OutputPoints\n"
+                                        "OpExecutionMode %4 OutputVertices 1\n"
+                                        "OpDecorate %8 ArrayStride 16\n"
+                                        "OpMemberDecorate %9 0 Offset 0\n"
+                                        "OpDecorate %9 BufferBlock\n"
+                                        "OpDecorate %11 DescriptorSet 0\n"
+                                        "OpDecorate %11 Binding 3\n"
+                                        "OpDecorate %15 BuiltIn PrimitiveId\n"
+                                        "OpDecorate %18 RelaxedPrecision\n"
+                                        "OpDecorate %18 BuiltIn SubgroupSize\n"
+                                        "OpDecorate %19 RelaxedPrecision\n"
+                                        "OpDecorate %20 RelaxedPrecision\n"
+                                        "OpDecorate %20 BuiltIn SubgroupLocalInvocationId\n"
+                                        "OpDecorate %21 RelaxedPrecision\n"
+                                        "OpMemberDecorate %30 0 BuiltIn Position\n"
+                                        "OpMemberDecorate %30 1 BuiltIn PointSize\n"
+                                        "OpMemberDecorate %30 2 BuiltIn ClipDistance\n"
+                                        "OpMemberDecorate %30 3 BuiltIn CullDistance\n"
+                                        "OpDecorate %30 Block\n"
+                                        "OpMemberDecorate %33 0 BuiltIn Position\n"
+                                        "OpMemberDecorate %33 1 BuiltIn PointSize\n"
+                                        "OpMemberDecorate %33 2 BuiltIn ClipDistance\n"
+                                        "OpMemberDecorate %33 3 BuiltIn CullDistance\n"
+                                        "OpDecorate %33 Block\n"
+                                        "%2 = OpTypeVoid\n"
+                                        "%3 = OpTypeFunction %2\n"
+                                        "%6 = OpTypeInt 32 0\n"
+                                        "%7 = OpTypeVector %6 4\n"
+                                        "%8 = OpTypeRuntimeArray %7\n"
+                                        "%9 = OpTypeStruct %8\n"
+                                        "%10 = OpTypePointer Uniform %9\n"
+                                        "%11 = OpVariable %10 Uniform\n"
+                                        "%12 = OpTypeInt 32 1\n"
+                                        "%13 = OpConstant %12 0\n"
+                                        "%14 = OpTypePointer Input %12\n"
+                                        "%15 = OpVariable %14 Input\n"
+                                        "%17 = OpTypePointer Input %6\n"
+                                        "%18 = OpVariable %17 Input\n"
+                                        "%20 = OpVariable %17 Input\n"
+                                        "%22 = OpConstant %6 0\n"
+                                        "%24 = OpTypePointer Uniform %7\n"
+                                        "%26 = OpTypeFloat 32\n"
+                                        "%27 = OpTypeVector %26 4\n"
+                                        "%28 = OpConstant %6 1\n"
+                                        "%29 = OpTypeArray %26 %28\n"
+                                        "%30 = OpTypeStruct %27 %26 %29 %29\n"
+                                        "%31 = OpTypePointer Output %30\n"
+                                        "%32 = OpVariable %31 Output\n"
+                                        "%33 = OpTypeStruct %27 %26 %29 %29\n"
+                                        "%34 = OpTypeArray %33 %28\n"
+                                        "%35 = OpTypePointer Input %34\n"
+                                        "%36 = OpVariable %35 Input\n"
+                                        "%37 = OpTypePointer Input %27\n"
+                                        "%40 = OpTypePointer Output %27\n" +
+                                        (pointSize ? "%43 = OpTypePointer Output %26\n"
+                                                     "%44 = OpConstant %12 1\n"
+                                                     "%45 = OpConstant %26 1\n" :
+                                                     "") +
+                                        "%99 = OpConstant %6 1024\n"
+                                        "%4 = OpFunction %2 None %3\n"
+                                        "%5 = OpLabel\n"
+                                        "%16 = OpLoad %12 %15\n"
+                                        "%19 = OpLoad %6 %18\n"
+                                        "%98 = OpLoad %6 %20\n"
+                                        "%21 = OpIAdd %6 %98 %99\n"
+                                        "%23 = OpCompositeConstruct %7 %19 %21 %22 %22\n"
+                                        "%25 = OpAccessChain %24 %11 %13 %16\n"
+                                        "OpStore %25 %23\n"
+                                        "%38 = OpAccessChain %37 %36 %13 %13\n"
+                                        "%39 = OpLoad %27 %38\n"
+                                        "%41 = OpAccessChain %40 %32 %13\n"
+                                        "OpStore %41 %39\n" +
+                                        (pointSize ? "%47 = OpAccessChain %43 %32 %44\n"
+                                                     "OpStore %47 %45\n" :
+                                                     "") +
+                                        "OpEmitVertex\n"
+                                        "OpEndPrimitive\n"
+                                        "OpReturn\n"
+                                        "OpFunctionEnd\n";
 
-            const string geometry = "; SPIR-V\n"
-                                    "; Version: 1.3\n"
-                                    "; Generator: Khronos Glslang Reference Front End; 1\n"
-                                    "; Bound: 42\n"
-                                    "; Schema: 0\n"
-                                    "OpCapability Geometry\n"
-                                    "OpCapability GroupNonUniform\n" +
-                                    pointSizeCapability +
-                                    "%1 = OpExtInstImport \"GLSL.std.450\"\n"
-                                    "OpMemoryModel Logical GLSL450\n"
-                                    "OpEntryPoint Geometry %4 \"main\" %15 %18 %20 %32 %36\n"
-                                    "OpExecutionMode %4 ${TOPOLOGY}\n"
-                                    "OpExecutionMode %4 Invocations 1\n"
-                                    "OpExecutionMode %4 OutputPoints\n"
-                                    "OpExecutionMode %4 OutputVertices 1\n"
-                                    "OpDecorate %8 ArrayStride 16\n"
-                                    "OpMemberDecorate %9 0 Offset 0\n"
-                                    "OpDecorate %9 BufferBlock\n"
-                                    "OpDecorate %11 DescriptorSet 0\n"
-                                    "OpDecorate %11 Binding 3\n"
-                                    "OpDecorate %15 BuiltIn PrimitiveId\n"
-                                    "OpDecorate %18 RelaxedPrecision\n"
-                                    "OpDecorate %18 BuiltIn SubgroupSize\n"
-                                    "OpDecorate %19 RelaxedPrecision\n"
-                                    "OpDecorate %20 RelaxedPrecision\n"
-                                    "OpDecorate %20 BuiltIn SubgroupLocalInvocationId\n"
-                                    "OpDecorate %21 RelaxedPrecision\n"
-                                    "OpMemberDecorate %30 0 BuiltIn Position\n"
-                                    "OpMemberDecorate %30 1 BuiltIn PointSize\n"
-                                    "OpMemberDecorate %30 2 BuiltIn ClipDistance\n"
-                                    "OpMemberDecorate %30 3 BuiltIn CullDistance\n"
-                                    "OpDecorate %30 Block\n"
-                                    "OpMemberDecorate %33 0 BuiltIn Position\n"
-                                    "OpMemberDecorate %33 1 BuiltIn PointSize\n"
-                                    "OpMemberDecorate %33 2 BuiltIn ClipDistance\n"
-                                    "OpMemberDecorate %33 3 BuiltIn CullDistance\n"
-                                    "OpDecorate %33 Block\n"
-                                    "%2 = OpTypeVoid\n"
-                                    "%3 = OpTypeFunction %2\n"
-                                    "%6 = OpTypeInt 32 0\n"
-                                    "%7 = OpTypeVector %6 4\n"
-                                    "%8 = OpTypeRuntimeArray %7\n"
-                                    "%9 = OpTypeStruct %8\n"
-                                    "%10 = OpTypePointer Uniform %9\n"
-                                    "%11 = OpVariable %10 Uniform\n"
-                                    "%12 = OpTypeInt 32 1\n"
-                                    "%13 = OpConstant %12 0\n"
-                                    "%14 = OpTypePointer Input %12\n"
-                                    "%15 = OpVariable %14 Input\n"
-                                    "%17 = OpTypePointer Input %6\n"
-                                    "%18 = OpVariable %17 Input\n"
-                                    "%20 = OpVariable %17 Input\n"
-                                    "%22 = OpConstant %6 0\n"
-                                    "%24 = OpTypePointer Uniform %7\n"
-                                    "%26 = OpTypeFloat 32\n"
-                                    "%27 = OpTypeVector %26 4\n"
-                                    "%28 = OpConstant %6 1\n"
-                                    "%29 = OpTypeArray %26 %28\n"
-                                    "%30 = OpTypeStruct %27 %26 %29 %29\n"
-                                    "%31 = OpTypePointer Output %30\n"
-                                    "%32 = OpVariable %31 Output\n"
-                                    "%33 = OpTypeStruct %27 %26 %29 %29\n"
-                                    "%34 = OpTypeArray %33 %28\n"
-                                    "%35 = OpTypePointer Input %34\n"
-                                    "%36 = OpVariable %35 Input\n"
-                                    "%37 = OpTypePointer Input %27\n"
-                                    "%40 = OpTypePointer Output %27\n" +
-                                    (*caseDef.geometryPointSizeSupported ? "%42 = OpTypePointer Input %26\n"
-                                                                           "%43 = OpTypePointer Output %26\n"
-                                                                           "%44 = OpConstant %12 1\n" :
-                                                                           "") +
-                                    "%99 = OpConstant %6 1024\n"
-                                    "%4 = OpFunction %2 None %3\n"
-                                    "%5 = OpLabel\n"
-                                    "%16 = OpLoad %12 %15\n"
-                                    "%19 = OpLoad %6 %18\n"
-                                    "%98 = OpLoad %6 %20\n"
-                                    "%21 = OpIAdd %6 %98 %99\n"
-                                    "%23 = OpCompositeConstruct %7 %19 %21 %22 %22\n"
-                                    "%25 = OpAccessChain %24 %11 %13 %16\n"
-                                    "OpStore %25 %23\n"
-                                    "%38 = OpAccessChain %37 %36 %13 %13\n"
-                                    "%39 = OpLoad %27 %38\n"
-                                    "%41 = OpAccessChain %40 %32 %13\n"
-                                    "OpStore %41 %39\n" +
-                                    (*caseDef.geometryPointSizeSupported ? "%45 = OpAccessChain %42 %36 %13 %44\n"
-                                                                           "%46 = OpLoad %26 %45\n"
-                                                                           "%47 = OpAccessChain %43 %32 %44\n"
-                                                                           "OpStore %47 %46\n" :
-                                                                           "") +
-                                    "OpEmitVertex\n"
-                                    "OpEndPrimitive\n"
-                                    "OpReturn\n"
-                                    "OpFunctionEnd\n";
-
-            addGeometryShadersFromTemplate(geometry, buildOptionsSpr, programCollection.spirvAsmSources);
+                addGeometryShadersFromTemplate(geometry, buildOptionsSpr, programCollection.spirvAsmSources, pointSize);
+            }
         }
 
         {
@@ -1619,7 +1589,7 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
         const string testSrc   = "  tempRes = uvec4(gl_SubgroupSize, gl_SubgroupInvocationID + 1024, 0, 0);\n";
         const vector<string> headDeclarations = getPerStageHeadDeclarations(caseDef);
 
-        subgroups::initStdPrograms(programCollection, buildOptions, caseDef.shaderStage, VecType(TYPE_UINT, 4), false,
+        subgroups::initStdPrograms(programCollection, buildOptions, caseDef.shaderStage, VecType(TYPE_UINT, 4),
                                    extHeader, testSrc, "", headDeclarations, false, tempRes);
     }
 #endif // CTS_USES_VULKANSC
@@ -1648,8 +1618,6 @@ void supportedCheck(Context &context, CaseDefinition caseDef)
         if ((subgroupSizeControlProperties.requiredSubgroupSizeStages & caseDef.shaderStage) != caseDef.shaderStage)
             TCU_THROW(NotSupportedError, "Required subgroup size is not supported for shader stage");
     }
-
-    *caseDef.geometryPointSizeSupported = subgroups::isTessellationAndGeometryPointSizeSupported(context);
 
 #ifndef CTS_USES_VULKANSC
     if (isAllRayTracingStages(caseDef.shaderStage))
@@ -1981,10 +1949,9 @@ TestCaseGroup *createSubgroupsBuiltinVarTests(TestContext &testCtx)
 
         {
             const CaseDefinition caseDef = {
-                testType,                      //  TestType testType;
-                VK_SHADER_STAGE_ALL_GRAPHICS,  //  VkShaderStageFlags shaderStage;
-                de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                false                          //  bool requiredSubgroupSize;
+                testType,                     //  TestType testType;
+                VK_SHADER_STAGE_ALL_GRAPHICS, //  VkShaderStageFlags shaderStage;
+                false                         //  bool requiredSubgroupSize;
             };
 
             addFunctionCaseWithPrograms(graphicGroup.get(), varLower, supportedCheck, initPrograms, test, caseDef);
@@ -1993,10 +1960,9 @@ TestCaseGroup *createSubgroupsBuiltinVarTests(TestContext &testCtx)
 #ifndef CTS_USES_VULKANSC
         {
             const CaseDefinition caseDef = {
-                testType,                      //  TestType testType;
-                SHADER_STAGE_ALL_RAY_TRACING,  //  VkShaderStageFlags shaderStage;
-                de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                false                          //  bool requiredSubgroupSize;
+                testType,                     //  TestType testType;
+                SHADER_STAGE_ALL_RAY_TRACING, //  VkShaderStageFlags shaderStage;
+                false                         //  bool requiredSubgroupSize;
             };
 
             addFunctionCaseWithPrograms(raytracingGroup.get(), varLower, supportedCheck, initPrograms, test, caseDef);
@@ -2008,10 +1974,9 @@ TestCaseGroup *createSubgroupsBuiltinVarTests(TestContext &testCtx)
             const bool requiredSubgroupSize = boolValues[groupSizeNdx];
             const string testNameSuffix     = requiredSubgroupSize ? "_requiredsubgroupsize" : "";
             const CaseDefinition caseDef    = {
-                testType,                      //  TestType testType;
-                VK_SHADER_STAGE_COMPUTE_BIT,   //  VkShaderStageFlags shaderStage;
-                de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                requiredSubgroupSize           //  bool requiredSubgroupSize;
+                testType,                    //  TestType testType;
+                VK_SHADER_STAGE_COMPUTE_BIT, //  VkShaderStageFlags shaderStage;
+                requiredSubgroupSize         //  bool requiredSubgroupSize;
             };
             const string testName = varLower + "_" + getShaderStageName(caseDef.shaderStage) + testNameSuffix;
 
@@ -2026,10 +1991,9 @@ TestCaseGroup *createSubgroupsBuiltinVarTests(TestContext &testCtx)
                 const bool requiredSubgroupSize = boolValues[groupSizeNdx];
                 const string testNameSuffix     = requiredSubgroupSize ? "_requiredsubgroupsize" : "";
                 const CaseDefinition caseDef    = {
-                    testType,                      //  TestType testType;
-                    stage,                         //  VkShaderStageFlags shaderStage;
-                    de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                    requiredSubgroupSize           //  bool requiredSubgroupSize;
+                    testType,            //  TestType testType;
+                    stage,               //  VkShaderStageFlags shaderStage;
+                    requiredSubgroupSize //  bool requiredSubgroupSize;
                 };
                 const string testName = varLower + "_" + getShaderStageName(caseDef.shaderStage) + testNameSuffix;
 
@@ -2041,10 +2005,9 @@ TestCaseGroup *createSubgroupsBuiltinVarTests(TestContext &testCtx)
         for (int stageIndex = 0; stageIndex < DE_LENGTH_OF_ARRAY(fbStages); ++stageIndex)
         {
             const CaseDefinition caseDef = {
-                testType,                      //  TestType testType;
-                fbStages[stageIndex],          //  VkShaderStageFlags shaderStage;
-                de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                false                          //  bool requiredSubgroupSize;
+                testType,             //  TestType testType;
+                fbStages[stageIndex], //  VkShaderStageFlags shaderStage;
+                false                 //  bool requiredSubgroupSize;
             };
             const string testName = varLower + "_" + getShaderStageName(caseDef.shaderStage);
 
@@ -2063,10 +2026,9 @@ TestCaseGroup *createSubgroupsBuiltinVarTests(TestContext &testCtx)
             const bool requiredSubgroupSize = boolValues[groupSizeNdx];
             const string testNameSuffix     = requiredSubgroupSize ? "_requiredsubgroupsize" : "";
             const CaseDefinition caseDef    = {
-                testType,                      //  TestType testType;
-                VK_SHADER_STAGE_COMPUTE_BIT,   //  VkShaderStageFlags shaderStage;
-                de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                requiredSubgroupSize           //  bool requiredSubgroupSize;
+                testType,                    //  TestType testType;
+                VK_SHADER_STAGE_COMPUTE_BIT, //  VkShaderStageFlags shaderStage;
+                requiredSubgroupSize         //  bool requiredSubgroupSize;
             };
             const string testName = varLower + testNameSuffix;
 
@@ -2081,10 +2043,9 @@ TestCaseGroup *createSubgroupsBuiltinVarTests(TestContext &testCtx)
                 const bool requiredSubgroupSize = boolValues[groupSizeNdx];
                 const string testNameSuffix     = requiredSubgroupSize ? "_requiredsubgroupsize" : "";
                 const CaseDefinition caseDef    = {
-                    testType,                      //  TestType testType;
-                    stage,                         //  VkShaderStageFlags shaderStage;
-                    de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                    requiredSubgroupSize           //  bool requiredSubgroupSize;
+                    testType,            //  TestType testType;
+                    stage,               //  VkShaderStageFlags shaderStage;
+                    requiredSubgroupSize //  bool requiredSubgroupSize;
                 };
                 const string testName = varLower + testNameSuffix + "_" + getShaderStageName(stage);
 

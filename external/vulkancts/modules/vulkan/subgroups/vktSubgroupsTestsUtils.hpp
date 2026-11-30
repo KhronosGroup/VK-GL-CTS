@@ -166,13 +166,13 @@ std::string getSubgroupFeatureName(vk::VkSubgroupFeatureFlagBits bit);
 void addNoSubgroupShader(vk::SourceCollections &programCollection);
 
 void initStdFrameBufferPrograms(vk::SourceCollections &programCollection, const vk::ShaderBuildOptions &buildOptions,
-                                vk::VkShaderStageFlags shaderStage, VecType vecType, bool gsPointSize,
-                                const std::string &extHeader, const std::string &testSrc, const std::string &helperStr,
+                                vk::VkShaderStageFlags shaderStage, VecType vecType, const std::string &extHeader,
+                                const std::string &testSrc, const std::string &helperStr,
                                 const std::vector<std::string> &declarations = std::vector<std::string>());
 
 void initStdPrograms(vk::SourceCollections &programCollection, const vk::ShaderBuildOptions &buildOptions,
-                     vk::VkShaderStageFlags shaderStage, VecType vecType, bool gsPointSize,
-                     const std::string &extHeader, const std::string &testSrc, const std::string &helperStr,
+                     vk::VkShaderStageFlags shaderStage, VecType vecType, const std::string &extHeader,
+                     const std::string &testSrc, const std::string &helperStr,
                      const std::vector<std::string> &declarations = std::vector<std::string>(),
                      const bool avoidHelperInvocations = false, const std::string &tempRes = "  uint tempRes;\n");
 
@@ -216,10 +216,17 @@ bool isFormatBool(VecType vecType);
 bool isFormat8bitTy(VecType vecType);
 bool isFormat16BitTy(VecType vecType);
 
+// Geometry programs are built in two variants, without and with a PointSize write. The latter, named with a "_ps"
+// suffix, is used when shaderTessellationAndGeometryPointSize is enabled, because PointSize must then be written for
+// every emitted point unless maintenance5 is enabled. The variant is chosen at runtime so programs do not depend on
+// device features.
+std::string getGeometryProgramName(const std::string &baseName, bool pointSize);
+std::string getGeometryProgramName(Context &context, const std::string &baseName);
+
 void addGeometryShadersFromTemplate(const std::string &glslTemplate, const vk::ShaderBuildOptions &options,
-                                    vk::GlslSourceCollection &collection);
+                                    vk::GlslSourceCollection &collection, bool pointSize);
 void addGeometryShadersFromTemplate(const std::string &spirvTemplate, const vk::SpirVAsmBuildOptions &options,
-                                    vk::SpirVAsmCollection &collection);
+                                    vk::SpirVAsmCollection &collection, bool pointSize);
 
 void setVertexShaderFrameBuffer(vk::SourceCollections &programCollection);
 
