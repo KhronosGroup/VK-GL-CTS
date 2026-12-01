@@ -26,8 +26,6 @@
 
 #include "vktTestCase.hpp"
 #include "vkStrUtil.hpp"
-#include "vkPrograms.hpp"
-#include "vkRef.hpp"
 #include "vkQueryUtil.hpp"
 #include "vkWsiUtil.hpp"
 
@@ -39,6 +37,7 @@
 #include "deSTLUtil.hpp"
 #include "deStringUtil.hpp"
 
+#include <algorithm>
 #include <set>
 #include <map>
 #include <limits>
@@ -1263,42 +1262,73 @@ tcu::TestStatus DisplayCoverageTestInstance::testCreateDisplayModeKHR(void)
         // Assume first available builtin mode as a valid mode sample
         validModeProperties = modes[0];
 
-        // Do negative test by making one of parameters unacceptable
+        const auto isBuiltinMode = [&modes](const VkDisplayModeParametersKHR &params)
+        {
+            return std::any_of(modes.begin(), modes.end(),
+                               [&params](const VkDisplayModePropertiesKHR &modeProperties)
+                               {
+                                   const auto &builtin = modeProperties.parameters;
+                                   return (builtin.visibleRegion.width == params.visibleRegion.width &&
+                                           builtin.visibleRegion.height == params.visibleRegion.height &&
+                                           builtin.refreshRate == params.refreshRate);
+                               });
+        };
+
+        // Do negative tests by making one of the parameters unacceptable. Zero values would break valid usage rules, so
+        // use extreme values instead: the refresh rate counts up from 1 and the sizes count down from UINT32_MAX - 1,
+        // until the parameters do not match any builtin mode, in case the implementation reports such a mode. Sizes
+        // skip UINT32_MAX itself because the API uses it as a special value in other places, like currentExtent.
         for (uint32_t testIndex = 0; testIndex < 3; testIndex++)
         {
+            constexpr uint32_t kMaxAttempts = 16u;
+            const bool isRefreshRate        = (testIndex == 0u);
+            const uint32_t startValue       = (isRefreshRate ? 1u : std::numeric_limits<uint32_t>::max() - 1u);
+
             VkDisplayModeCreateInfoKHR createInfoFail(createInfo);
             VkDisplayModeKHR modeFail = VK_NULL_HANDLE;
 
             createInfoFail.parameters = validModeProperties.parameters;
 
-            switch (testIndex)
+            uint32_t &modifiedParam = (isRefreshRate   ? createInfoFail.parameters.refreshRate :
+                                       testIndex == 1u ? createInfoFail.parameters.visibleRegion.width :
+                                                         createInfoFail.parameters.visibleRegion.height);
+            const char *paramName   = (isRefreshRate ? "refresh rate" : testIndex == 1u ? "width" : "height");
+            bool found              = false;
+
+            for (uint32_t attempt = 0u; attempt < kMaxAttempts && !found; ++attempt)
             {
-            case 0:
-                createInfoFail.parameters.refreshRate = 0;
-                break;
-            case 1:
-                createInfoFail.parameters.visibleRegion.width = 0;
-                break;
-            case 2:
-                createInfoFail.parameters.visibleRegion.height = 0;
-                break;
-            default:
-                DE_FATAL("Impossible");
-                break;
+                modifiedParam = (isRefreshRate ? startValue + attempt : startValue - attempt);
+                found         = !isBuiltinMode(createInfoFail.parameters);
             }
 
-            result =
-                m_vki.createDisplayModeKHR(m_physicalDevice, // VkPhysicalDevice                        physicalDevice
-                                           display,          // VkDisplayKHR                            display
-                                           &createInfoFail,  // const VkDisplayModeCreateInfoKHR*    pCreateInfo
-                                           nullptr,          // const VkAllocationCallbacks*            pAllocator
-                                           &modeFail);       // VkDisplayModeKHR*                    pMode
+            if (found)
+            {
+                const auto &params = createInfoFail.parameters;
 
-            if (result != VK_ERROR_INITIALIZATION_FAILED)
-                TCU_FAIL_STR(string("Expected VK_ERROR_INITIALIZATION_FAILED. Have ") + getResultAsString(result));
+                // The handle is printed in hex and the stream keeps that base, so switch back to decimal.
+                m_log << tcu::TestLog::Message << "Expecting mode creation to fail for display " << display << std::dec
+                      << " with " << params.visibleRegion.width << "x" << params.visibleRegion.height << " @ "
+                      << params.refreshRate << " mHz" << tcu::TestLog::EndMessage;
 
-            if (modeFail != VK_NULL_HANDLE)
-                TCU_FAIL("Mode should be kept invalid on fail");
+                result = m_vki.createDisplayModeKHR(
+                    m_physicalDevice, // VkPhysicalDevice                        physicalDevice
+                    display,          // VkDisplayKHR                            display
+                    &createInfoFail,  // const VkDisplayModeCreateInfoKHR*    pCreateInfo
+                    nullptr,          // const VkAllocationCallbacks*            pAllocator
+                    &modeFail);       // VkDisplayModeKHR*                    pMode
+
+                if (result != VK_ERROR_INITIALIZATION_FAILED)
+                    TCU_FAIL_STR(string("Expected VK_ERROR_INITIALIZATION_FAILED. Have ") + getResultAsString(result));
+
+                if (modeFail != VK_NULL_HANDLE)
+                    TCU_FAIL("Mode should be kept invalid on fail");
+            }
+            else
+            {
+                m_log << tcu::TestLog::Message << "Skipping negative " << paramName << " test for display " << display
+                      << std::dec << ": all " << kMaxAttempts << " tried values match builtin modes"
+                      << tcu::TestLog::EndMessage;
+            }
         }
 
         // At last create valid display mode
