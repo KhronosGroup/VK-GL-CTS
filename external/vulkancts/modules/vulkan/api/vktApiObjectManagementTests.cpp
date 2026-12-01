@@ -558,12 +558,20 @@ struct Device
 
         VkPhysicalDevice physicalDevice;
         uint32_t queueFamilyIndex;
+#ifndef CTS_USES_VULKANSC
+        bool useVulkan13Features;
+        bool hasPipelineCreationCacheControl;
+#endif // CTS_USES_VULKANSC
 
         Resources(const Environment &env, const Parameters &params)
             : instance(env, Instance::Parameters(vector<string>{string{"VK_KHR_get_physical_device_properties2"}}))
             , vki(instance.object.getDriver())
             , physicalDevice(0)
             , queueFamilyIndex(~0u)
+#ifndef CTS_USES_VULKANSC
+            , useVulkan13Features(false)
+            , hasPipelineCreationCacheControl(false)
+#endif // CTS_USES_VULKANSC
         {
             {
                 const vector<VkPhysicalDevice> physicalDevices = enumeratePhysicalDevices(vki, *instance.object);
@@ -591,6 +599,22 @@ struct Device
                 if (!foundMatching)
                     TCU_THROW(NotSupportedError, "Matching queue not found");
             }
+
+#ifndef CTS_USES_VULKANSC
+            {
+                const uint32_t physDevApiVersion = getPhysicalDeviceProperties(vki, physicalDevice).apiVersion;
+                useVulkan13Features =
+                    (env.apiVersion >= VK_API_VERSION_1_3) && (physDevApiVersion >= VK_API_VERSION_1_3);
+
+                if (!useVulkan13Features)
+                {
+                    const vector<VkExtensionProperties> deviceExts =
+                        enumerateDeviceExtensionProperties(vki, physicalDevice, nullptr);
+                    hasPipelineCreationCacheControl = isExtensionStructSupported(
+                        deviceExts, RequiredExtension("VK_EXT_pipeline_creation_cache_control"));
+                }
+            }
+#endif // CTS_USES_VULKANSC
         }
     };
 
@@ -615,13 +639,16 @@ struct Device
         VkPhysicalDevicePipelineCreationCacheControlFeatures pipelineCreationCacheControlFeatures =
             vk::initVulkanStructure();
         VkPhysicalDeviceVulkan13Features vulkan13Features = vk::initVulkanStructure();
-        if (env.apiVersion < VK_API_VERSION_1_3)
+        if (!res.useVulkan13Features)
         {
-            VkPhysicalDeviceFeatures2 features2 = vk::initVulkanStructure(&pipelineCreationCacheControlFeatures);
-            res.vki.getPhysicalDeviceFeatures2(res.physicalDevice, &features2);
-            pipelineCreationCacheControlFeatures.pNext = pNext;
-            pNext                                      = &pipelineCreationCacheControlFeatures;
-            extensions.push_back("VK_EXT_pipeline_creation_cache_control");
+            if (res.hasPipelineCreationCacheControl)
+            {
+                VkPhysicalDeviceFeatures2 features2 = vk::initVulkanStructure(&pipelineCreationCacheControlFeatures);
+                res.vki.getPhysicalDeviceFeatures2(res.physicalDevice, &features2);
+                pipelineCreationCacheControlFeatures.pNext = pNext;
+                pNext                                      = &pipelineCreationCacheControlFeatures;
+                extensions.push_back("VK_EXT_pipeline_creation_cache_control");
+            }
         }
         else
         {
@@ -642,11 +669,11 @@ struct Device
             (VkDeviceCreateFlags)0,
             DE_LENGTH_OF_ARRAY(queues),
             queues,
-            0u,                                       // enabledLayerNameCount
-            nullptr,                                  // ppEnabledLayerNames
-            static_cast<uint32_t>(extensions.size()), // enabledExtensionNameCount
-            extensions.data(),                        // ppEnabledExtensionNames
-            nullptr,                                  // pEnabledFeatures
+            0u,                                               // enabledLayerNameCount
+            nullptr,                                          // ppEnabledLayerNames
+            static_cast<uint32_t>(extensions.size()),         // enabledExtensionNameCount
+            extensions.empty() ? nullptr : extensions.data(), // ppEnabledExtensionNames
+            nullptr,                                          // pEnabledFeatures
         };
 
         return res.instance.object.createCustomDevice(res.physicalDevice, &deviceInfo, env.allocationCallbacks);
