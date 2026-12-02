@@ -24309,6 +24309,8 @@ void populateBindingCountTests(tcu::TestCaseGroup *topGroup, uint32_t baseSeed)
     params.queue = VK_QUEUE_COMPUTE_BIT;
     params.seed  = baseSeed ^ deStringHash("binding_count");
     group->addChild(new DescriptorHeapTestCaseBindingCount(testCtx, "push_index", params));
+
+    topGroup->addChild(group.release());
 }
 
 void populateNonUniformWithDecorationTests(tcu::TestCaseGroup *topGroup, uint32_t baseSeed)
