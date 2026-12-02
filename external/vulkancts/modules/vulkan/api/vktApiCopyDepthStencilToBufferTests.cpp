@@ -172,20 +172,28 @@ CopyDepthStencilToBuffer::CopyDepthStencilToBuffer(Context &context, TestParams 
 
     // Create source buffer, this is where the depth & stencil data will go that's used by test's regions.
     {
+        VkBufferUsageFlags usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+        if (m_params.extensionFlags & DEVICE_ADDRESS_COMMANDS)
+            usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+
+        const MemoryRequirement memReq = (m_params.extensionFlags & DEVICE_ADDRESS_COMMANDS) ?
+                                             MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress :
+                                             MemoryRequirement::HostVisible;
+
         const VkBufferCreateInfo sourceBufferParams = {
-            VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,                                // VkStructureType sType;
-            nullptr,                                                             // const void* pNext;
-            0u,                                                                  // VkBufferCreateFlags flags;
-            m_bufferSize,                                                        // VkDeviceSize size;
-            VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, // VkBufferUsageFlags usage;
-            VK_SHARING_MODE_EXCLUSIVE,                                           // VkSharingMode sharingMode;
-            0u,                                                                  // uint32_t queueFamilyIndexCount;
-            nullptr,                                                             // const uint32_t* pQueueFamilyIndices;
+            VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, // VkStructureType sType;
+            nullptr,                              // const void* pNext;
+            0u,                                   // VkBufferCreateFlags flags;
+            m_bufferSize,                         // VkDeviceSize size;
+            usage,                                // VkBufferUsageFlags usage;
+            VK_SHARING_MODE_EXCLUSIVE,            // VkSharingMode sharingMode;
+            0u,                                   // uint32_t queueFamilyIndexCount;
+            nullptr,                              // const uint32_t* pQueueFamilyIndices;
         };
 
         m_destination            = createBuffer(vk, vkDevice, &sourceBufferParams);
-        m_destinationBufferAlloc = allocateBuffer(vki, vk, vkPhysDevice, vkDevice, m_destination.get(),
-                                                  MemoryRequirement::HostVisible, memAlloc, m_params.allocationKind);
+        m_destinationBufferAlloc = allocateBuffer(vki, vk, vkPhysDevice, vkDevice, m_destination.get(), memReq,
+                                                  memAlloc, m_params.allocationKind);
         VK_CHECK(vk.bindBufferMemory(vkDevice, m_destination.get(), m_destinationBufferAlloc->getMemory(),
                                      m_destinationBufferAlloc->getOffset()));
     }
@@ -225,6 +233,13 @@ tcu::TestStatus CopyDepthStencilToBuffer::iterate(void)
     bool stencilLoaded         = false;
     VkDeviceSize depthOffset   = 0;
     VkDeviceSize stencilOffset = 0;
+
+#ifndef CTS_USES_VULKANSC
+    std::vector<VkDeviceMemoryImageCopyKHR> memoryImageCopies;
+    VkDeviceAddress dstAddress = 0u;
+    if (m_params.extensionFlags & DEVICE_ADDRESS_COMMANDS)
+        dstAddress = getBufferDeviceAddress(vk, vkDevice, m_destination.get());
+#endif
 
     // To be able to test ordering depth & stencil differently
     // we take the given copy regions and use that as the desired order
@@ -279,7 +294,19 @@ tcu::TestStatus CopyDepthStencilToBuffer::iterate(void)
             copyData.bufferOffset += stencilOffset;
         }
 
-        if (!(m_params.extensionFlags & COPY_COMMANDS_2))
+        if (m_params.extensionFlags & DEVICE_ADDRESS_COMMANDS)
+        {
+#ifndef CTS_USES_VULKANSC
+            VkDeviceSize texelSize = 1u;
+            if (copyData.imageSubresource.aspectMask == VK_IMAGE_ASPECT_DEPTH_BIT)
+                texelSize = tcu::getPixelSize(mapCombinedToDepthTransferFormat(m_textureFormat));
+
+            const auto size = getMemoryRequiredForImageCopy(copyData, 1u, texelSize);
+            memoryImageCopies.push_back(convertvkBufferImageCopyTovkDeviceMemoryImageCopyKHR(
+                copyData, dstAddress, size, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL));
+#endif
+        }
+        else if (!(m_params.extensionFlags & COPY_COMMANDS_2))
         {
             bufferImageCopies.push_back(copyData);
         }
@@ -345,7 +372,35 @@ tcu::TestStatus CopyDepthStencilToBuffer::iterate(void)
     vk.cmdPipelineBarrier(commandBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                           (VkDependencyFlags)0, 0, nullptr, 0, nullptr, 1, &imageBarrier);
 
-    if (!(m_params.extensionFlags & COPY_COMMANDS_2))
+    if (m_params.extensionFlags & DEVICE_ADDRESS_COMMANDS)
+    {
+#ifndef CTS_USES_VULKANSC
+        if (m_params.singleCommand)
+        {
+            VkCopyDeviceMemoryImageInfoKHR copyInfo = initVulkanStructure();
+            copyInfo.image                          = m_source.get();
+            copyInfo.regionCount                    = static_cast<uint32_t>(memoryImageCopies.size());
+            copyInfo.pRegions                       = memoryImageCopies.data();
+            vk.cmdCopyImageToMemoryKHR(commandBuffer, &copyInfo);
+        }
+        else
+        {
+            for (uint32_t i = 0u; i < memoryImageCopies.size(); ++i)
+            {
+                if (i > 0u)
+                    vk.cmdPipelineBarrier(commandBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                          (VkDependencyFlags)0u, 0u, nullptr, 0u, nullptr, 1u, &tempImageBarrier);
+
+                VkCopyDeviceMemoryImageInfoKHR copyInfo = initVulkanStructure();
+                copyInfo.image                          = m_source.get();
+                copyInfo.regionCount                    = 1u;
+                copyInfo.pRegions                       = &memoryImageCopies[i];
+                vk.cmdCopyImageToMemoryKHR(commandBuffer, &copyInfo);
+            }
+        }
+#endif
+    }
+    else if (!(m_params.extensionFlags & COPY_COMMANDS_2))
     {
         if (m_params.singleCommand)
         {

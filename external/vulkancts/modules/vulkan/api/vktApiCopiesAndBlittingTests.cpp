@@ -274,6 +274,7 @@ void addDeviceAddressTests(tcu::TestCaseGroup *group)
     addTestGroup(group, "image_to_buffer", addCopyImageToBufferTests, groupParams);
     addTestGroup(group, "buffer_to_image", addCopyBufferToImageTests, groupParams);
     addTestGroup(group, "buffer_to_depthstencil", addCopyBufferToDepthStencilTests, groupParams);
+    addTestGroup(group, "depthstencil_to_buffer", addCopyDepthStencilToBufferTests, groupParams);
     addTestGroup(group, "buffer_to_buffer", addCopyBufferToBufferTests, groupParams);
     addLargeBufferToBufferTests(group, true);
 }
