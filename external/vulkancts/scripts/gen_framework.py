@@ -3473,6 +3473,19 @@ class ProfileTestsGenerator(CTSGenerator):
             return "LIM_MAX_FLOAT" if propComponent == 0 else "LIM_MIN_FLOAT"
         return "LIM_MIN_UINT32"
 
+    # helper function that adds structure name to list of names and constructs structure instance
+    def addStructNametoLists(self, structName, structInitNamesList, structInitList):
+        # remove prefix from structName
+        structName = structName[len("VkPhysicalDevice"):]
+        # skip structures that already are in the chain
+        if structName in structInitNamesList:
+            return
+        # add struct name to list of names
+        structInitNamesList.append(structName)
+        # construct structure instance and connect it to chain
+        parentStruct = "" if (len(structInitNamesList) == 3) else "&vk" + structInitNamesList[-2]
+        structInitList.append(f"\tVkPhysicalDevice{structName} vk{structName} = initVulkanStructure({parentStruct});")
+
     # helper function that fills lists for features/properties
     def fillStructLists(self, capabilityType, capabilityDefinition, capabilityDataList, structInitNamesList, structInitList):
         # return if this capabilityType is not present
@@ -3485,19 +3498,10 @@ class ProfileTestsGenerator(CTSGenerator):
             return
         capabilityDataList.append(structList)
         for struct in structList:
-            # remove prefix from structName
-            structName = struct[len("VkPhysicalDevice"):]
-            # skip structures that already are in the chain
-            if structName in structInitNamesList:
-                continue
-            # add struct name to list of names
-            structInitNamesList.append(structName)
-            # construct structure instance and connect it to chain
-            parentStruct = "" if (len(structInitNamesList) == 3) else "&vk" + structInitNamesList[-2]
-            structInitList.append(f"\tVkPhysicalDevice{structName} vk{structName} = initVulkanStructure({parentStruct});")
+            self.addStructNametoLists(struct, structInitNamesList, structInitList)
 
     # helper function handling strings representing property limit checks
-    def addPropertyEntries(self, structName, propName, propLimit, propertyTableItems):
+    def addPropertyEntries(self, condition, structName, propName, propLimit, propertyTableItems):
         if propName == "driverName":
             return
         propSubItems = [(propName, propLimit)]
@@ -3533,7 +3537,7 @@ class ProfileTestsGenerator(CTSGenerator):
                 if limitValue == False:
                      limitValue = "false"
                 limitValue = limitValue[i] if limitComponentCount > 1 else limitValue
-                propertyTableItems += [f"PN({combinedStructName}.{name}{componentAccess}), {limitMacro}({limitValue})"]
+                propertyTableItems += [f"PN({condition}), PN({combinedStructName}.{name}{componentAccess}), {limitMacro}({limitValue})"]
 
     def buildCapabilityCheckTables(self, capabilities, featureTableItems, propertyTableItems, extensionsList, formatsList):
         vkpdLen = len("VkPhysicalDevice")
@@ -3541,6 +3545,8 @@ class ProfileTestsGenerator(CTSGenerator):
         propertySeparator = ""
         for capability in capabilities:
             if len(capability["feature_items"]) > 0 and list(capability["feature_items"])[0]:
+                if len(capability["depends"]) > 0:
+                    continue
                 featureTableItems.append(f"{featureSeparator}\t\t// {capability['name']}");
                 for featureStructList in capability["feature_items"]:
                     for featureStruct, featureDict in featureStructList.items():
@@ -3551,11 +3557,14 @@ class ProfileTestsGenerator(CTSGenerator):
                 featureSeparator = "\n"
             if len(capability["property_items"]) > 0 and list(capability["property_items"])[0]:
                 propertyTableItems.append(f"{propertySeparator}\t\t// {capability['name']}");
+                condition = "checkAlways"
+                if len(capability["depends"]) > 0:
+                    condition = "vk" + capability["depends"][vkpdLen:].replace("::", ".")
                 for propertyStructList in capability["property_items"]:
                     for propertyStruct, propertyDict in propertyStructList.items():
                         structName = propertyStruct[vkpdLen:]
                         for propName, propLimit in propertyDict.items():
-                            self.addPropertyEntries("vk" + structName, propName, propLimit, propertyTableItems)
+                            self.addPropertyEntries(condition, "vk" + structName, propName, propLimit, propertyTableItems)
                 propertySeparator = "\n"
             if capability["extensions"]:
                 extensionsList.extend(capability["extensions"])
@@ -3591,7 +3600,7 @@ class ProfileTestsGenerator(CTSGenerator):
 
                     for capabilityName in capabilityList:
                         # identify highest required vulkan version
-                        match = re.match(r"vulkan(\d)(\d)requirements", capabilityName)
+                        match = re.match(r"vulkan(\d)(\d)(.+)", capabilityName)
                         if match is not None:
                             major, minor = int(match.group(1)), int (match.group(2))
                             if major*10 + minor > highestMajor * 10 + highestMinor:
@@ -3599,6 +3608,7 @@ class ProfileTestsGenerator(CTSGenerator):
                         capabilityDefinition = capabilitiesDefinitionsDict[capabilityName]
                         capabilityData = {
                             "name": capabilityName,
+                            "depends": capabilityDefinition.get("depends", ""),
                             "feature_items": [],
                             "property_items": [],
                             "extensions": capabilityDefinition.get("extensions", []),
@@ -3608,6 +3618,14 @@ class ProfileTestsGenerator(CTSGenerator):
                                              featureStructInitNamesList, featureStructInitList)
                         self.fillStructLists("properties", capabilityDefinition, capabilityData["property_items"],\
                                              propertyStructInitNamesList, propertyStructInitList)
+
+                        if len(capabilityData["depends"]) > 0:
+                            structName = capabilityData["depends"].split(":", 1)[0]
+                            if "Features" in capabilityData["depends"]:
+                                self.addStructNametoLists(structName, featureStructInitNamesList, featureStructInitList)
+                            if "Properties" in capabilityData["depends"]:
+                                self.addStructNametoLists(structName, propertyStructInitNamesList, propertyStructInitList)
+
                         parsedCapabilities.append(capabilityData)
 
                     if isinstance(capability, list):
@@ -3623,7 +3641,9 @@ class ProfileTestsGenerator(CTSGenerator):
                 formatsList = {}
                 self.buildCapabilityCheckTables(requiredCapabilities, featureTableItems, propertyTableItems, extensionList, formatsList)
 
-                # handle optional capabilities - they might require additional Feature or Property structures to be added to the chain
+                # TODO: this code will no longer be needed and should be removed ~01.03.2027 after all
+                # gerrit CL will be based on spec with new schema 0.8.3-328; handling of optionals will
+                # be done in capabilities loop
                 if "optionals" in profileData:
                     for capability in profileData["optionals"]:
                         capabilityList = capability if isinstance(capability, list) else [capability]
@@ -3653,13 +3673,19 @@ class ProfileTestsGenerator(CTSGenerator):
                 # the roadmap profile JSON structure changes.
                 expectedRoadmapExtensionCounts = {
                     "roadmap_2022": 1,
-                    "roadmap_2024": 15,
-                    "roadmap_2026": 35,
+                    "roadmap_2024": 14,
+                    "roadmap_2026": 30,
                 }
-                if profileName in expectedRoadmapExtensionCounts and len(extensionList) != expectedRoadmapExtensionCounts[profileName]:
+                # adjust values for older schema
+                if "profiles-0.8.2-328" in profilesDict["$schema"]:
+                    expectedRoadmapExtensionCounts["roadmap_2024"] = 15
+                    expectedRoadmapExtensionCounts["roadmap_2026"] = 35
+                expectedExtensions = expectedRoadmapExtensionCounts[profileName]
+                if profileName in expectedRoadmapExtensionCounts and len(extensionList) != expectedExtensions:
+                    extensions = ", ".join(extensionList)
                     raise AssertionError(
-                        f"{profileName}: expected {expectedRoadmapExtensionCounts[profileName]} required extensions, got "
-                        f"{len(extensionList)} ({extensionList})"
+                        f"{profileName}: expected {expectedExtensions} required extensions, got "
+                        f"{len(extensionList)}: {extensions}"
                     )
 
                 # template used to get both device features and device properties
@@ -3703,7 +3729,7 @@ class ProfileTestsGenerator(CTSGenerator):
                     "\t}\n")
                 if len(propertyTableItems):
                     stream.append("\tconst std::vector<FeatureLimitTableItem> propertyTable {")
-                    stream.extend(["\t\t{ PN(checkAlways), " + p + " }," if ("," in p) else p for p in propertyTableItems])
+                    stream.extend(["\t\t{ " + p + " }," if ("," in p) else p for p in propertyTableItems])
                     stream.append("\t};\n"
                     "\tfor (const auto& testedProperty : propertyTable)\n"
                     "\t    oneOrMoreChecksFailed |= !validateLimit(testedProperty, log);\n")
@@ -3773,7 +3799,7 @@ class ProfileTestsGenerator(CTSGenerator):
                             "\t}\n\n")
                         if len(propertyTableItemsAlt):
                             stream.append(f"\tconst std::vector<FeatureLimitTableItem> propertyTableAlt{groupIdx}_{capIdx} {{")
-                            stream.extend(["\t\t{ PN(checkAlways), " + p + " }," if ("," in p) else p for p in propertyTableItemsAlt])
+                            stream.extend(["\t\t{ " + p + " }," if ("," in p) else p for p in propertyTableItemsAlt])
                             stream.append("\t};\n"
                             f"\tfor (const auto& testedProperty : propertyTableAlt{groupIdx}_{capIdx})\n"
                             f"\t    capability{capIdx}Supported &= validateLimit(testedProperty, log);\n\n")
@@ -3797,11 +3823,29 @@ class ProfileTestsGenerator(CTSGenerator):
                     "\t    oneOrMoreChecksFailed = true;\n"
                     "\t}\n")
 
+                # handle dependant features
+                for capabilityData in requiredCapabilities:
+                    if len(capabilityData["depends"]) == 0:
+                        continue
+                    condition = capabilityData["depends"][vkpdLen:].replace("::", ".")
+                    for featureStructList in capabilityData["feature_items"]:
+                        stream.append(f"\t// {capabilityData['name']}")
+                        stream.append(f'\tif (vk{condition})\n\t{{')
+                        for featureStruct, featureDict in featureStructList.items():
+                            structName = featureStruct[vkpdLen:]
+                            for feature, value in featureDict.items():
+                                stream.append(f'\t    oneOrMoreChecksFailed |= !vk{structName}.{feature};')
+                        stream.append("\t}")
+
+                # TODO: this code will no longer be needed and should be removed ~01.03.2027 after all
+                # gerrit CL will be based on spec with new schema 0.8.3-328; handling of optionals will
+                # be done in capabilities loop
                 optionalPropertyTableItems = []
                 optionalCapabilityConditions = []
                 for capabilityData in optionalCapabilities:
                     # there is no generic way to handle optional capabilities, so we will just handle them individualy;
-                    # if more optional capabilities are added this code will triger assertion untill they are handled
+                    # if more optional capabilities are added this code will triger assertion untill they are handled;
+                    # note: with the 0.8.3-328 profile schema we could simplify below code but it is needed till old schema is supported
                     stream.append(f"\t// {capabilityData['name']}")
                     for featureStructList in capabilityData["feature_items"]:
                         for featureStruct, featureDict in featureStructList.items():
@@ -3827,10 +3871,18 @@ class ProfileTestsGenerator(CTSGenerator):
                                         requiredFeature = "largePoints"
                                     elif limitName == "lineWidthGranularity":
                                         requiredFeature = "wideLines"
+                                    elif limitName in ["maxTessellationControlPerVertexInputComponents",
+                                                       "maxTessellationControlPerVertexOutputComponents",
+                                                       "maxTessellationControlTotalOutputComponents",
+                                                       "maxTessellationEvaluationInputComponents",
+                                                       "maxTessellationEvaluationOutputComponents"]:
+                                        requiredFeature = "tessellationShader"
+                                    elif limitName == "maxGeometryOutputComponents":
+                                        requiredFeature = "geometryShader"
                                     else:
                                         raise AssertionError(f"Unhandled optional limit: {limitName}")
                                     structName = "vk" + propertyStruct[vkpdLen:] + ".limits"
-                                    self.addPropertyEntries(structName, limitName, limitValue, optionalPropertyTableItems)
+                                    self.addPropertyEntries("checkAlways", structName, limitName, limitValue, optionalPropertyTableItems)
                                     index = len(optionalPropertyTableItems) - 1
                                     condition = f"vkFeatures.{requiredFeature} && !validateLimit(optionalPropertyTable.at({index}), log)"
                                     optionalCapabilityConditions.append(condition)
@@ -3839,7 +3891,7 @@ class ProfileTestsGenerator(CTSGenerator):
                     # if needed define vector of properties to check
                     if len(optionalPropertyTableItems):
                         stream.append("\tconst std::vector<FeatureLimitTableItem> optionalPropertyTable {")
-                        stream.extend(["\t\t{ PN(checkAlways), " + p + " }," if ("," in p) else p for p in optionalPropertyTableItems])
+                        stream.extend(["\t\t{ " + p + " }," if ("," in p) else p for p in optionalPropertyTableItems])
                         stream.append("\t};\n")
                     # check all optional capabilities
                     stream.append("\n".join([f"\toneOrMoreChecksFailed |= {c};" for c in optionalCapabilityConditions]) + "\n")
