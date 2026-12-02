@@ -66,6 +66,19 @@ TestSessionExecutor::TestSessionExecutor(TestPackageRoot &root, TestContext &tes
 
 TestSessionExecutor::~TestSessionExecutor(void)
 {
+    // If the session ends in the middle of a test case (e.g. the platform stops processing events), let the case
+    // executor deinit the running case. This destroys its test instance, so the iterator can then safely deinitialize
+    // the open groups, which deletes the test case and may destroy objects the instance was still using.
+    if (m_isInTestCase && m_caseExecutor)
+    {
+        try
+        {
+            m_caseExecutor->deinit(static_cast<TestCase *>(m_iterator.getNode()));
+        }
+        catch (...)
+        {
+        }
+    }
 }
 
 bool TestSessionExecutor::iterate(void)
@@ -162,7 +175,7 @@ void TestSessionExecutor::enterTestPackage(TestPackage *testPackage)
 {
     // Create test case wrapper
     DE_ASSERT(!m_caseExecutor);
-    m_caseExecutor = de::MovePtr<TestCaseExecutor>(testPackage->createExecutor());
+    m_caseExecutor.reset(testPackage->createExecutor());
     testPackage->setCaseListFilter(m_caseListFilter.get());
     m_packageStartTime = deGetMicroseconds();
 }
@@ -181,7 +194,7 @@ void TestSessionExecutor::leaveTestPackage(TestPackage *testPackage)
     if (!std::string(m_testCtx.getCommandLine().getServerAddress()).empty())
         m_caseExecutor->reportDurations(m_testCtx, std::string(testPackage->getName()), duration, m_groupsDurationTime);
 
-    m_caseExecutor.clear();
+    m_caseExecutor.reset();
 
     if (!std::string(m_testCtx.getCommandLine().getServerAddress()).empty())
     {
