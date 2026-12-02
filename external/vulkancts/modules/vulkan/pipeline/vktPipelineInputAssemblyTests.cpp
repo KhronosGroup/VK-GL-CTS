@@ -41,6 +41,7 @@
 #include "vkCmdUtil.hpp"
 #include "vkObjUtil.hpp"
 #include "vkBuilderUtil.hpp"
+#include "vkBarrierUtil.hpp"
 #include "tcuImageCompare.hpp"
 #include "deMath.h"
 #include "deMemory.h"
@@ -2311,13 +2312,13 @@ tcu::TestStatus NullStateTestInstance::iterate(void)
     const uint32_t numVertices = de::sizeU32(vertices);
 
     // Vertex buffer.
-    const auto vtxBufferSize = static_cast<VkDeviceSize>(numVertices);
+    const auto vtxBufferSize = static_cast<VkDeviceSize>(de::dataSize(vertices));
     const auto vtxBufferInfo = makeBufferCreateInfo(vtxBufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
     BufferWithMemory vtxBuffer(ctx.vkd, ctx.device, ctx.allocator, vtxBufferInfo, MemoryRequirement::HostVisible);
     {
         auto &alloc = vtxBuffer.getAllocation();
         void *data  = alloc.getHostPtr();
-        memcpy(data, de::dataOrNull(vertices), numVertices);
+        memcpy(data, de::dataOrNull(vertices), de::dataSize(vertices));
         flushAlloc(ctx.vkd, ctx.device, alloc);
     }
     const VkDeviceSize vtxBufferOffset = 0ull;
@@ -2333,6 +2334,7 @@ tcu::TestStatus NullStateTestInstance::iterate(void)
     {
         auto &alloc = indexBuffer.getAllocation();
         memcpy(alloc.getHostPtr(), de::dataOrNull(indices), static_cast<size_t>(indexBufferSize));
+        flushAlloc(ctx.vkd, ctx.device, alloc);
     }
     const int32_t restartIndex = 3;
 
@@ -2464,6 +2466,11 @@ tcu::TestStatus NullStateTestInstance::iterate(void)
     ctx.vkd.cmdDrawIndexed(cmdBuffer, de::sizeU32(indices), 1u, 0u, 0, 0u);
 
     renderPass.end(ctx.vkd, cmdBuffer);
+
+    const auto hostBarrier = makeMemoryBarrier(VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT);
+    cmdPipelineMemoryBarrier(ctx.vkd, cmdBuffer, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
+                             &hostBarrier);
+
     copyImageToBuffer(ctx.vkd, cmdBuffer, colorBuffer.getImage(), colorBuffer.getBuffer(), fbExtent.swizzle(0, 1));
     endCommandBuffer(ctx.vkd, cmdBuffer);
     submitCommandsAndWait(ctx.vkd, ctx.device, ctx.queue, cmdBuffer);
