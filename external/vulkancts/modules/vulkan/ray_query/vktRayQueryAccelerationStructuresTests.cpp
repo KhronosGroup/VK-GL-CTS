@@ -118,6 +118,7 @@ enum OperationType
 {
     OP_NONE,
     OP_COPY,
+    OP_CHAINED_COPY,
     OP_COMPACT,
     OP_SERIALIZE,
     OP_UPDATE,
@@ -1614,6 +1615,12 @@ void RayQueryASBasicTestCase::checkSupport(Context &context) const
     if (m_data.useDeviceAddressCommands)
         context.requireDeviceFunctionality("VK_KHR_device_address_commands");
 
+    if (m_data.operationType == OP_CHAINED_COPY)
+    {
+        context.requireDeviceFunctionality("VK_KHR_synchronization2");
+        context.requireDeviceFunctionality("VK_KHR_ray_tracing_maintenance1");
+    }
+
     const VkPhysicalDeviceFeatures2 &features2 = context.getDeviceFeatures2();
 
     if ((m_data.shaderSourceType == SST_TESSELATION_CONTROL_SHADER ||
@@ -2543,6 +2550,7 @@ de::MovePtr<BufferWithMemory> RayQueryASBasicTestInstance::runTest(TestConfigura
     std::vector<de::SharedPtr<BottomLevelAccelerationStructure>> bottomLevelAccelerationStructures;
     de::MovePtr<TopLevelAccelerationStructure> topLevelAccelerationStructure;
     std::vector<de::SharedPtr<BottomLevelAccelerationStructure>> bottomLevelAccelerationStructureCopies;
+    std::vector<de::SharedPtr<BottomLevelAccelerationStructure>> bottomLevelAccelerationStructureIntermediateCopies;
     de::MovePtr<TopLevelAccelerationStructure> topLevelAccelerationStructureCopy;
     std::vector<de::SharedPtr<SerialStorage>> bottomSerialized;
     std::vector<de::SharedPtr<SerialStorage>> topSerialized;
@@ -2678,6 +2686,55 @@ de::MovePtr<BufferWithMemory> RayQueryASBasicTestInstance::runTest(TestConfigura
                     bottomLevelAccelerationStructureCopies.push_back(
                         de::SharedPtr<BottomLevelAccelerationStructure>(asCopy.release()));
                 }
+                break;
+            }
+            case OP_CHAINED_COPY:
+            {
+                // Copy each structure twice in a row, where the second copy reads the result of the first one.
+                const auto copyBarrier = [&](VkPipelineStageFlags2 dstStage)
+                {
+                    const VkMemoryBarrier2 memBarrier =
+                        makeMemoryBarrier2(VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_COPY_BIT_KHR,
+                                           VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR, dstStage,
+                                           VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR);
+                    VkDependencyInfo depInfo   = initVulkanStructure();
+                    depInfo.memoryBarrierCount = 1u;
+                    depInfo.pMemoryBarriers    = &memBarrier;
+                    vkd.cmdPipelineBarrier2(*cmdBuffer, &depInfo);
+                };
+
+                for (size_t i = 0; i < bottomLevelAccelerationStructures.size(); ++i)
+                {
+                    BottomLevelAccelerationStructure *src = bottomLevelAccelerationStructures[i].get();
+                    const VkDeviceSize size               = src->getStructureBuildSizes().accelerationStructureSize;
+
+                    de::SharedPtr<BottomLevelAccelerationStructure> asCopies[2];
+                    for (auto &asCopy : asCopies)
+                    {
+                        asCopy = de::SharedPtr<BottomLevelAccelerationStructure>(
+                            makeBottomLevelAccelerationStructure().release());
+                        asCopy->setBuildType(m_data.buildType);
+                        asCopy->setBuildFlags(m_data.buildFlags);
+                        asCopy->create(vkd, device, allocator, bufferProps, size);
+                    }
+
+                    VkCopyAccelerationStructureInfoKHR copyInfo = initVulkanStructure();
+                    copyInfo.src                                = *src->getPtr();
+                    copyInfo.dst                                = *asCopies[0]->getPtr();
+                    copyInfo.mode                               = VK_COPY_ACCELERATION_STRUCTURE_MODE_CLONE_KHR;
+                    vkd.cmdCopyAccelerationStructureKHR(*cmdBuffer, &copyInfo);
+
+                    copyBarrier(VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_COPY_BIT_KHR);
+
+                    copyInfo.src = *asCopies[0]->getPtr();
+                    copyInfo.dst = *asCopies[1]->getPtr();
+                    vkd.cmdCopyAccelerationStructureKHR(*cmdBuffer, &copyInfo);
+
+                    bottomLevelAccelerationStructureIntermediateCopies.push_back(asCopies[0]);
+                    bottomLevelAccelerationStructureCopies.push_back(asCopies[1]);
+                }
+
+                copyBarrier(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT);
                 break;
             }
             case OP_COMPACT:
@@ -4592,6 +4649,7 @@ void addOperationTestsImpl(tcu::TestCaseGroup *group, const uint32_t workerThrea
         const char *name;
     } operationTypes[] = {
         {OP_COPY, "copy"},
+        {OP_CHAINED_COPY, "chained_copy"},
         {OP_COMPACT, "compaction"},
         {OP_SERIALIZE, "serialization"},
     };
@@ -4641,6 +4699,11 @@ void addOperationTestsImpl(tcu::TestCaseGroup *group, const uint32_t workerThrea
                         operationTypes[operationTypeNdx].operationType != OP_SERIALIZE)
                         continue;
 
+                const bool chainedCopy = operationTypes[operationTypeNdx].operationType == OP_CHAINED_COPY;
+                if (chainedCopy && shaderSourceTypes[shaderSourceNdx].shaderSourceType != SST_COMPUTE_SHADER &&
+                    shaderSourceTypes[shaderSourceNdx].shaderSourceType != SST_FRAGMENT_SHADER)
+                    continue;
+
                 de::MovePtr<tcu::TestCaseGroup> operationTypeGroup(
                     new tcu::TestCaseGroup(group->getTestContext(), operationTypes[operationTypeNdx].name));
 
@@ -4650,12 +4713,20 @@ void addOperationTestsImpl(tcu::TestCaseGroup *group, const uint32_t workerThrea
                         buildTypes[buildTypeNdx].buildType != VK_ACCELERATION_STRUCTURE_BUILD_TYPE_HOST_KHR)
                         continue;
 
+                    if (chainedCopy &&
+                        buildTypes[buildTypeNdx].buildType != VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR)
+                        continue;
+
                     de::MovePtr<tcu::TestCaseGroup> buildGroup(
                         new tcu::TestCaseGroup(group->getTestContext(), buildTypes[buildTypeNdx].name));
 
                     for (size_t operationTargetNdx = 0; operationTargetNdx < DE_LENGTH_OF_ARRAY(operationTargets);
                          ++operationTargetNdx)
                     {
+                        if (chainedCopy &&
+                            operationTargets[operationTargetNdx].operationTarget != OT_BOTTOM_ACCELERATION)
+                            continue;
+
                         de::MovePtr<tcu::TestCaseGroup> operationTargetGroup(
                             new tcu::TestCaseGroup(group->getTestContext(), operationTargets[operationTargetNdx].name));
 
@@ -4663,6 +4734,9 @@ void addOperationTestsImpl(tcu::TestCaseGroup *group, const uint32_t workerThrea
                         {
                             for (const bool useDAC : {false, true})
                             {
+                                if (useDAC && chainedCopy)
+                                    continue;
+
                                 if (useDAC &&
                                     shaderSourceTypes[shaderSourceNdx].shaderSourceType != SST_COMPUTE_SHADER &&
                                     shaderSourceTypes[shaderSourceNdx].shaderSourceType != SST_FRAGMENT_SHADER)
