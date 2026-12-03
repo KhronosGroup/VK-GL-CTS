@@ -237,6 +237,22 @@ VkShaderStageFlagBits getShaderStageFlag(const Stage stage)
 {
     switch (stage)
     {
+    case STAGE_COMPUTE:
+        return VK_SHADER_STAGE_COMPUTE_BIT;
+    case STAGE_VERTEX:
+        return VK_SHADER_STAGE_VERTEX_BIT;
+    case STAGE_FRAGMENT:
+        return VK_SHADER_STAGE_FRAGMENT_BIT;
+    case STAGE_GEOMETRY:
+        return VK_SHADER_STAGE_GEOMETRY_BIT;
+    case STAGE_TESS_CTRL:
+        return VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT;
+    case STAGE_TESS_EVAL:
+        return VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT;
+    case STAGE_TASK:
+        return VK_SHADER_STAGE_TASK_BIT_EXT;
+    case STAGE_MESH:
+        return VK_SHADER_STAGE_MESH_BIT_EXT;
     case STAGE_RAYGEN:
         return VK_SHADER_STAGE_RAYGEN_BIT_KHR;
     case STAGE_ANY_HIT:
@@ -318,6 +334,12 @@ void CooperativeVectorTestCase::checkSupport(Context &context) const
     if (!context.getCooperativeVectorFeaturesNV().cooperativeVector)
     {
         TCU_THROW(NotSupportedError, "cooperativeVector not supported");
+    }
+
+    if (!(context.getCooperativeVectorPropertiesNV().cooperativeVectorSupportedStages &
+          getShaderStageFlag(m_data.stage)))
+    {
+        TCU_THROW(NotSupportedError, "cooperative vectors not supported in this shader stage");
     }
 
     if (isVertexPipelineStoresAndAtomicsStage(m_data.stage) &&
