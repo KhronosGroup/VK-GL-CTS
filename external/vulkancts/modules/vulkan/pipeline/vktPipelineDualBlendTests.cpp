@@ -1365,12 +1365,14 @@ tcu::TestStatus DualSourceBlendMAInstance::iteratePerArgs(const VkFormat format,
                     **buffers[i], 1u, &m_imageRegion);
             }
 
+            // The images are used next as color attachments with LOAD_OP_LOAD and blending.
             m_vkd.cmdPipelineBarrier(cmd,
-                VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_HOST_BIT,
+                VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_HOST_BIT,
                 VK_DEPENDENCY_BY_REGION_BIT, 0u, nullptr,
                 ATTACHMENT_COUNT, transformBuffers(buffers, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT),
                 ATTACHMENT_COUNT, transformImages(0, ATTACHMENT_COUNT,
-                    VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_NONE,
+                    VK_ACCESS_TRANSFER_READ_BIT,
+                    (VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT),
                     VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL));
         };
 
@@ -1434,13 +1436,16 @@ tcu::TestStatus DualSourceBlendMAInstance::iteratePerArgs(const VkFormat format,
                                        **m_genericAttachments[i], 1u, &m_imageRegion);
         }
 
+        // When not standalone, the dual source pass uses the images next as color attachments with LOAD_OP_LOAD.
         m_vkd.cmdPipelineBarrier(cmd,
             VK_PIPELINE_STAGE_TRANSFER_BIT,
-            (standalone ? VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT : VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT) | VK_PIPELINE_STAGE_HOST_BIT,
+            (standalone ? VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT : VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT) | VK_PIPELINE_STAGE_HOST_BIT,
             VK_DEPENDENCY_BY_REGION_BIT, 0u, nullptr,
             ATTACHMENT_COUNT, transformBuffers(m_genericAttachments, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT),
             ATTACHMENT_COUNT, transformImages(0, ATTACHMENT_COUNT,
-                                VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_NONE,
+                                VK_ACCESS_TRANSFER_READ_BIT,
+                                (standalone ? static_cast<VkAccessFlags>(VK_ACCESS_NONE)
+                                            : static_cast<VkAccessFlags>(VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT)),
                                 VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL));
         // clang-format on
     };
