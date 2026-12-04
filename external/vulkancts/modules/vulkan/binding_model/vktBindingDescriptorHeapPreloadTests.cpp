@@ -41,6 +41,7 @@
 #include "deUniquePtr.hpp"
 
 #include <cstddef>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -226,7 +227,7 @@ tcu::TestStatus PreloadTestInstance::iterate()
                                   makeBufferCreateInfo(2u * resultSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
                                                                             VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
                                   MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
-    deMemset(resultBuffer.getAllocation().getHostPtr(), 0, static_cast<size_t>(2u * resultSize));
+    std::memset(resultBuffer.getAllocation().getHostPtr(), 0, static_cast<size_t>(2u * resultSize));
     flushAlloc(vkd, device, resultBuffer.getAllocation());
 
     BufferWithMemory unifBuffer(vkd, device, allocator,
@@ -235,7 +236,7 @@ tcu::TestStatus PreloadTestInstance::iterate()
                                                                    VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
                                 MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
     uint32_t *unifData = static_cast<uint32_t *>(unifBuffer.getAllocation().getHostPtr());
-    deMemset(unifData, 0, static_cast<size_t>(unifSize));
+    std::memset(unifData, 0, static_cast<size_t>(unifSize));
     unifData[0] = goodValue;
     flushAlloc(vkd, device, unifBuffer.getAllocation());
 
@@ -243,11 +244,11 @@ tcu::TestStatus PreloadTestInstance::iterate()
     const VkDeviceAddress unifAddress   = getBufferDeviceAddress(vkd, device, *unifBuffer);
 
     PushData garbagePushData;
-    deMemset(&garbagePushData, 0xff, sizeof(garbagePushData));
+    std::memset(&garbagePushData, 0xff, sizeof(garbagePushData));
     garbagePushData.resultAddress = resultAddress;
 
     PushData validPushData;
-    deMemset(&validPushData, 0, sizeof(validPushData));
+    std::memset(&validPushData, 0, sizeof(validPushData));
     validPushData.resultAddress = resultAddress + resultSize;
     validPushData.unifAddress   = unifAddress;
 
@@ -386,7 +387,7 @@ tcu::TestStatus UboBranchTestInstance::iterate()
                                   makeBufferCreateInfo(2u * resultSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
                                                                             VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
                                   MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
-    deMemset(resultBuffer.getAllocation().getHostPtr(), 0, static_cast<size_t>(2u * resultSize));
+    std::memset(resultBuffer.getAllocation().getHostPtr(), 0, static_cast<size_t>(2u * resultSize));
     flushAlloc(vkd, device, resultBuffer.getAllocation());
 
     BufferWithMemory unifBuffer(vkd, device, allocator,
@@ -395,7 +396,7 @@ tcu::TestStatus UboBranchTestInstance::iterate()
                                                                    VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
                                 MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
     uint32_t *unifData = static_cast<uint32_t *>(unifBuffer.getAllocation().getHostPtr());
-    deMemset(unifData, 0, static_cast<size_t>(unifSize));
+    std::memset(unifData, 0, static_cast<size_t>(unifSize));
     unifData[0] = goodValue;
     flushAlloc(vkd, device, unifBuffer.getAllocation());
 
@@ -403,11 +404,11 @@ tcu::TestStatus UboBranchTestInstance::iterate()
     const VkDeviceAddress unifAddress   = getBufferDeviceAddress(vkd, device, *unifBuffer);
 
     PushData garbagePushData;
-    deMemset(&garbagePushData, 0xff, sizeof(garbagePushData));
+    std::memset(&garbagePushData, 0xff, sizeof(garbagePushData));
     garbagePushData.resultAddress = resultAddress;
 
     PushData validPushData;
-    deMemset(&validPushData, 0, sizeof(validPushData));
+    std::memset(&validPushData, 0, sizeof(validPushData));
     validPushData.resultAddress = resultAddress + resultSize;
     validPushData.unifAddress   = unifAddress;
 
@@ -585,7 +586,7 @@ tcu::TestStatus EmptyDispatchTestInstance::iterate()
                                   makeBufferCreateInfo(2u * resultSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
                                                                             VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
                                   MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
-    deMemset(resultBuffer.getAllocation().getHostPtr(), 0, static_cast<size_t>(2u * resultSize));
+    std::memset(resultBuffer.getAllocation().getHostPtr(), 0, static_cast<size_t>(2u * resultSize));
     flushAlloc(vkd, device, resultBuffer.getAllocation());
 
     BufferWithMemory unifBuffer(
@@ -593,7 +594,7 @@ tcu::TestStatus EmptyDispatchTestInstance::iterate()
         makeBufferCreateInfo(unifSize, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
         MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
     uint32_t *unifData = static_cast<uint32_t *>(unifBuffer.getAllocation().getHostPtr());
-    deMemset(unifData, 0, static_cast<size_t>(unifSize));
+    std::memset(unifData, 0, static_cast<size_t>(unifSize));
     unifData[0] = goodValue;
     flushAlloc(vkd, device, unifBuffer.getAllocation());
 
@@ -601,18 +602,18 @@ tcu::TestStatus EmptyDispatchTestInstance::iterate()
     BufferWithMemory indirectBuffer(vkd, device, allocator,
                                     makeBufferCreateInfo(sizeof(indirectCommand), VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT),
                                     MemoryRequirement::HostVisible);
-    deMemcpy(indirectBuffer.getAllocation().getHostPtr(), &indirectCommand, sizeof(indirectCommand));
+    std::memcpy(indirectBuffer.getAllocation().getHostPtr(), &indirectCommand, sizeof(indirectCommand));
     flushAlloc(vkd, device, indirectBuffer.getAllocation());
 
     const VkDeviceAddress resultAddress = getBufferDeviceAddress(vkd, device, *resultBuffer);
     const VkDeviceAddress unifAddress   = getBufferDeviceAddress(vkd, device, *unifBuffer);
 
     PushData garbagePushData;
-    deMemset(&garbagePushData, 0xff, sizeof(garbagePushData));
+    std::memset(&garbagePushData, 0xff, sizeof(garbagePushData));
     garbagePushData.resultAddress = resultAddress;
 
     PushData validPushData;
-    deMemset(&validPushData, 0, sizeof(validPushData));
+    std::memset(&validPushData, 0, sizeof(validPushData));
     validPushData.resultAddress = resultAddress + resultSize;
     validPushData.unifAddress   = unifAddress;
 
@@ -743,7 +744,7 @@ tcu::TestStatus OutOfBoundsTestInstance::iterate()
                                   makeBufferCreateInfo(2u * resultSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
                                                                             VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
                                   MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
-    deMemset(resultBuffer.getAllocation().getHostPtr(), 0, static_cast<size_t>(2u * resultSize));
+    std::memset(resultBuffer.getAllocation().getHostPtr(), 0, static_cast<size_t>(2u * resultSize));
     flushAlloc(vkd, device, resultBuffer.getAllocation());
 
     BufferWithMemory unifBuffer(
@@ -751,7 +752,7 @@ tcu::TestStatus OutOfBoundsTestInstance::iterate()
         makeBufferCreateInfo(unifSize, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
         MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
     uint32_t *unifData = static_cast<uint32_t *>(unifBuffer.getAllocation().getHostPtr());
-    deMemset(unifData, 0, static_cast<size_t>(unifSize));
+    std::memset(unifData, 0, static_cast<size_t>(unifSize));
     unifData[0] = goodValue;
     flushAlloc(vkd, device, unifBuffer.getAllocation());
 
@@ -774,21 +775,21 @@ tcu::TestStatus OutOfBoundsTestInstance::iterate()
 
     void *smallData = nullptr;
     VK_CHECK(vkd.mapMemory(device, *smallMemory, 0u, VK_WHOLE_SIZE, 0u, &smallData));
-    deMemset(smallData, 0, static_cast<size_t>(memorySize));
-    deMemcpy(static_cast<uint8_t *>(smallData) + smallOffset, &goodValue, sizeof(goodValue));
+    std::memset(smallData, 0, static_cast<size_t>(memorySize));
+    std::memcpy(static_cast<uint8_t *>(smallData) + smallOffset, &goodValue, sizeof(goodValue));
     flushMappedMemoryRange(vkd, device, *smallMemory, 0u, VK_WHOLE_SIZE);
     vkd.unmapMemory(device, *smallMemory);
 
     const VkDeviceAddress resultAddress = getBufferDeviceAddress(vkd, device, *resultBuffer);
 
     PushData garbagePushData;
-    deMemset(&garbagePushData, 0xff, sizeof(garbagePushData));
+    std::memset(&garbagePushData, 0xff, sizeof(garbagePushData));
     garbagePushData.resultAddress = resultAddress;
     garbagePushData.unifAddress   = getBufferDeviceAddress(vkd, device, *smallBuffer);
     garbagePushData.cond          = 0u;
 
     PushData validPushData;
-    deMemset(&validPushData, 0, sizeof(validPushData));
+    std::memset(&validPushData, 0, sizeof(validPushData));
     validPushData.resultAddress = resultAddress + resultSize;
     validPushData.unifAddress   = getBufferDeviceAddress(vkd, device, *unifBuffer);
     validPushData.cond          = 1u;
@@ -1162,7 +1163,7 @@ tcu::TestStatus GraphicsTestInstance::iterate()
         makeBufferCreateInfo(unifSize, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
         MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
     uint32_t *unifData = static_cast<uint32_t *>(unifBuffer.getAllocation().getHostPtr());
-    deMemset(unifData, 0, static_cast<size_t>(unifSize));
+    std::memset(unifData, 0, static_cast<size_t>(unifSize));
     unifData[0] = goodValue;
     flushAlloc(vkd, device, unifBuffer.getAllocation());
 
@@ -1170,7 +1171,7 @@ tcu::TestStatus GraphicsTestInstance::iterate()
     BufferWithMemory indexBuffer(vkd, device, allocator,
                                  makeBufferCreateInfo(sizeof(indices), VK_BUFFER_USAGE_INDEX_BUFFER_BIT),
                                  MemoryRequirement::HostVisible);
-    deMemcpy(indexBuffer.getAllocation().getHostPtr(), indices, sizeof(indices));
+    std::memcpy(indexBuffer.getAllocation().getHostPtr(), indices, sizeof(indices));
     flushAlloc(vkd, device, indexBuffer.getAllocation());
 
     const VkDeviceSize countOffset = sizeof(VkDrawIndexedIndirectCommand);
@@ -1179,16 +1180,16 @@ tcu::TestStatus GraphicsTestInstance::iterate()
         makeBufferCreateInfo(countOffset + sizeof(uint32_t), VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT),
         MemoryRequirement::HostVisible);
     uint8_t *indirectData = static_cast<uint8_t *>(indirectBuffer.getAllocation().getHostPtr());
-    deMemset(indirectData, 0, static_cast<size_t>(countOffset + sizeof(uint32_t)));
+    std::memset(indirectData, 0, static_cast<size_t>(countOffset + sizeof(uint32_t)));
     if (testType == GraphicsTestType::DRAW_INDIRECT_COUNT_ZERO)
     {
         const VkDrawIndirectCommand drawCommand = {3u, 1u, 0u, 0u};
-        deMemcpy(indirectData, &drawCommand, sizeof(drawCommand));
+        std::memcpy(indirectData, &drawCommand, sizeof(drawCommand));
     }
     else if (testType == GraphicsTestType::DRAW_INDEXED_INDIRECT_ZERO)
     {
         const VkDrawIndexedIndirectCommand drawCommand = {0u, 1u, 0u, 0, 0u};
-        deMemcpy(indirectData, &drawCommand, sizeof(drawCommand));
+        std::memcpy(indirectData, &drawCommand, sizeof(drawCommand));
     }
     flushAlloc(vkd, device, indirectBuffer.getAllocation());
 
@@ -1220,10 +1221,10 @@ tcu::TestStatus GraphicsTestInstance::iterate()
                                           heapProperties.minSamplerHeapReservedRange, samplerHeapInfos[i]);
         }
 
-        deMemset(resourceHeaps[0]->getAllocation().getHostPtr(), 0xff,
-                 static_cast<size_t>(heapProperties.imageDescriptorSize));
-        deMemset(samplerHeaps[0]->getAllocation().getHostPtr(), 0xff,
-                 static_cast<size_t>(heapProperties.samplerDescriptorSize));
+        std::memset(resourceHeaps[0]->getAllocation().getHostPtr(), 0xff,
+                    static_cast<size_t>(heapProperties.imageDescriptorSize));
+        std::memset(samplerHeaps[0]->getAllocation().getHostPtr(), 0xff,
+                    static_cast<size_t>(heapProperties.samplerDescriptorSize));
 
         VkImageViewCreateInfo textureViewCreateInfo = initVulkanStructure();
         textureViewCreateInfo.image                 = **textureImage;
@@ -1269,14 +1270,14 @@ tcu::TestStatus GraphicsTestInstance::iterate()
     }
 
     PushData garbagePushData;
-    deMemset(&garbagePushData, 0xff, sizeof(garbagePushData));
+    std::memset(&garbagePushData, 0xff, sizeof(garbagePushData));
     garbagePushData.cond  = 0u;
     garbagePushData.count = 0u;
     garbagePushData.z     = (testType == GraphicsTestType::DEPTH_TEST_FAIL) ? 1.0f : 0.0f;
     garbagePushData.w     = (testType == GraphicsTestType::OUTSIDE_CLIP_VOLUME) ? -1.0f : 1.0f;
 
     PushData validPushData;
-    deMemset(&validPushData, 0, sizeof(validPushData));
+    std::memset(&validPushData, 0, sizeof(validPushData));
     validPushData.unifAddress = getBufferDeviceAddress(vkd, device, *unifBuffer);
     validPushData.cond        = 1u;
     validPushData.count       = geometryShader ? 3u : 1u;
@@ -1910,7 +1911,7 @@ void MappingTestInstance::createResources()
             makeBufferCreateInfo(dataSize, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
                                                VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
             MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress));
-        deMemcpy(m_dataBuffer->getAllocation().getHostPtr(), data.data(), static_cast<size_t>(dataSize));
+        std::memcpy(m_dataBuffer->getAllocation().getHostPtr(), data.data(), static_cast<size_t>(dataSize));
         flushAlloc(vkd, device, m_dataBuffer->getAllocation());
 
         dataRange.address = getBufferDeviceAddress(vkd, device, m_dataBuffer->get());
@@ -1930,7 +1931,7 @@ void MappingTestInstance::createResources()
                                      makeBufferCreateInfo(indirectSize, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT |
                                                                             VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
                                      MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress));
-            deMemset(m_indirectBuffers[i]->getAllocation().getHostPtr(), 0, static_cast<size_t>(indirectSize));
+            std::memset(m_indirectBuffers[i]->getAllocation().getHostPtr(), 0, static_cast<size_t>(indirectSize));
         }
 
         uint8_t *garbageData =
@@ -1938,23 +1939,23 @@ void MappingTestInstance::createResources()
         uint8_t *validData = static_cast<uint8_t *>(m_indirectBuffers[1]->getAllocation().getHostPtr()) + addressOffset;
         if (mappingType == MappingType::INDIRECT_ADDRESS)
         {
-            deMemset(garbageData, 0xff, sizeof(VkDeviceAddress));
-            deMemcpy(validData, &dataRange.address, sizeof(VkDeviceAddress));
+            std::memset(garbageData, 0xff, sizeof(VkDeviceAddress));
+            std::memcpy(validData, &dataRange.address, sizeof(VkDeviceAddress));
         }
         else if (mappingType == MappingType::HEAP_WITH_INDIRECT_INDEX)
         {
             const uint32_t garbageIndex = 0u;
             const uint32_t validIndex   = 1u;
-            deMemcpy(garbageData, &garbageIndex, sizeof(garbageIndex));
-            deMemcpy(validData, &validIndex, sizeof(validIndex));
+            std::memcpy(garbageData, &garbageIndex, sizeof(garbageIndex));
+            std::memcpy(validData, &validIndex, sizeof(validIndex));
         }
         else
         {
             std::vector<uint32_t> garbageIndices(8u, 0xFFFFFFFFu);
             std::vector<uint32_t> validIndices(8u, 1u);
             garbageIndices[0] = 1u;
-            deMemcpy(garbageData, garbageIndices.data(), 8u * sizeof(uint32_t));
-            deMemcpy(validData, validIndices.data(), 8u * sizeof(uint32_t));
+            std::memcpy(garbageData, garbageIndices.data(), 8u * sizeof(uint32_t));
+            std::memcpy(validData, validIndices.data(), 8u * sizeof(uint32_t));
         }
 
         for (uint32_t i = 0; i < 2u; ++i)
@@ -1974,12 +1975,12 @@ void MappingTestInstance::createResources()
 
         uint8_t *heapData = static_cast<uint8_t *>(m_resourceHeap->getAllocation().getHostPtr());
         if (mappingType == MappingType::RESOURCE_HEAP_DATA)
-            deMemcpy(heapData, data.data(), static_cast<size_t>(dataSize));
+            std::memcpy(heapData, data.data(), static_cast<size_t>(dataSize));
         else
         {
             const uint32_t validSlot = (mappingType == MappingType::HEAP_SAMPLER) ? 0u : 1u;
             if (mappingType != MappingType::HEAP_SAMPLER)
-                deMemset(heapData, 0xff, static_cast<size_t>(descriptorSize));
+                std::memset(heapData, 0xff, static_cast<size_t>(descriptorSize));
 
             VkHostAddressRangeEXT descriptor{};
             descriptor.address = heapData + validSlot * descriptorStride;
@@ -2009,7 +2010,7 @@ void MappingTestInstance::createResources()
         uint8_t *heapData        = static_cast<uint8_t *>(m_samplerHeap->getAllocation().getHostPtr());
         const uint32_t validSlot = (mappingType == MappingType::HEAP_SAMPLER) ? 1u : 0u;
         if (mappingType == MappingType::HEAP_SAMPLER)
-            deMemset(heapData, 0xff, static_cast<size_t>(heapProperties.samplerDescriptorSize));
+            std::memset(heapData, 0xff, static_cast<size_t>(heapProperties.samplerDescriptorSize));
 
         VkHostAddressRangeEXT descriptor{};
         descriptor.address = heapData + validSlot * samplerStride;
@@ -2073,7 +2074,7 @@ void MappingTestInstance::executeCompute(PushData garbagePushData, PushData vali
                                   makeBufferCreateInfo(2u * resultSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
                                                                             VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
                                   MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
-    deMemset(resultBuffer.getAllocation().getHostPtr(), 0, static_cast<size_t>(2u * resultSize));
+    std::memset(resultBuffer.getAllocation().getHostPtr(), 0, static_cast<size_t>(2u * resultSize));
     flushAlloc(vkd, device, resultBuffer.getAllocation());
 
     const VkDeviceAddress resultAddress = getBufferDeviceAddress(vkd, device, *resultBuffer);
@@ -2140,8 +2141,8 @@ void MappingTestInstance::executeCompute(PushData garbagePushData, PushData vali
     const uint32_t *results = static_cast<const uint32_t *>(resultBuffer.getAllocation().getHostPtr());
     garbageResults.resize(invocationCount);
     validResults.resize(invocationCount);
-    deMemcpy(garbageResults.data(), results, static_cast<size_t>(resultSize));
-    deMemcpy(validResults.data(), results + invocationCount, static_cast<size_t>(resultSize));
+    std::memcpy(garbageResults.data(), results, static_cast<size_t>(resultSize));
+    std::memcpy(validResults.data(), results + invocationCount, static_cast<size_t>(resultSize));
 }
 
 void MappingTestInstance::executeGraphics(const PushData &garbagePushData, const PushData &validPushData,
@@ -2325,8 +2326,8 @@ void MappingTestInstance::executeGraphics(const PushData &garbagePushData, const
     validResults.resize(size * halfWidth);
     for (uint32_t y = 0; y < size; ++y)
     {
-        deMemcpy(&garbageResults[y * halfWidth], pixels + y * size, halfWidth * sizeof(uint32_t));
-        deMemcpy(&validResults[y * halfWidth], pixels + y * size + halfWidth, halfWidth * sizeof(uint32_t));
+        std::memcpy(&garbageResults[y * halfWidth], pixels + y * size, halfWidth * sizeof(uint32_t));
+        std::memcpy(&validResults[y * halfWidth], pixels + y * size + halfWidth, halfWidth * sizeof(uint32_t));
     }
 }
 
@@ -2346,12 +2347,12 @@ tcu::TestStatus MappingTestInstance::iterate()
     createResources();
 
     PushData garbagePushData;
-    deMemset(&garbagePushData, 0xff, sizeof(garbagePushData));
+    std::memset(&garbagePushData, 0xff, sizeof(garbagePushData));
     garbagePushData.cond = 0u;
     garbagePushData.z    = 1.0f;
 
     PushData validPushData;
-    deMemset(&validPushData, 0, sizeof(validPushData));
+    std::memset(&validPushData, 0, sizeof(validPushData));
     validPushData.cond = 1u;
     validPushData.z    = 0.0f;
 
