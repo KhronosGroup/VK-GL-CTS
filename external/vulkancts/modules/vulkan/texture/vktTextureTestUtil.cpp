@@ -765,7 +765,7 @@ uint32_t getQueueNdx(Context &ctx, bool useCompute)
     if (useCompute && (queueNdx == VK_QUEUE_FAMILY_IGNORED))
         TCU_THROW(NotSupportedError, "Exclusive compute queue not supported.");
 
-    return 0;
+    return queueNdx;
 }
 
 TextureBinding::TextureBinding(Context &context, bool useCompute)
