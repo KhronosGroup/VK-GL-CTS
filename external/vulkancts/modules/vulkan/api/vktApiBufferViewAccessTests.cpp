@@ -1540,7 +1540,7 @@ tcu::TestCaseGroup *createBufferViewAccessTests(tcu::TestContext &testCtx)
                 // A 64-bit component view needs a 64-bit Sampled Type (VUID-vkCmdDispatch-SampledType-04472):
                 // GLSL has no 64-bit texture buffer type, and no 64-bit float Sampled Type exists
                 if (createUsage[usageNdx] == VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT &&
-                    getFormatComponentWidth(testFormat, 0) == 64)
+                    tcu::getTextureFormatBitDepth(mapVkFormat(testFormat)).x() == 64)
                     continue;
 
                 const BufferViewCaseParams info = {
@@ -1595,7 +1595,7 @@ tcu::TestCaseGroup *createBufferViewAccessTests(tcu::TestContext &testCtx)
 
                 // See uniform_texel_buffer above
                 if (bindUsage[usageNdx] == VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT &&
-                    getFormatComponentWidth(testFormat, 0) == 64)
+                    tcu::getTextureFormatBitDepth(mapVkFormat(testFormat)).x() == 64)
                     continue;
 
                 const BufferViewCaseParams info = {
