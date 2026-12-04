@@ -743,7 +743,6 @@ void addComplexTypesPhysicalOrVariablePointersComputeGroup(tcu::TestCaseGroup *g
                          "OpDecorate %arr2_v4float        ArrayStride 16        \n"
                          "OpDecorate %arr2_inner_struct   ArrayStride 64        \n"
                          "OpDecorate %mat2x2_inner_struct ArrayStride 128    \n"
-                         "OpDecorate %outer_struct_ptr    ArrayStride 256    \n"
                          "OpDecorate %v4f32_ptr           ArrayStride 16        \n";
 
     string inputABDecorations = physPtrs ? "" :
@@ -753,7 +752,8 @@ void addComplexTypesPhysicalOrVariablePointersComputeGroup(tcu::TestCaseGroup *g
                                            "OpDecorate %inputB Binding 1                    \n";
 
     // inputA and inputB have type outer_struct so it needs Block
-    inputABDecorations += "OpDecorate %outer_struct    Block                \n";
+    inputABDecorations += "OpDecorate %outer_struct    Block                \n"
+                          "OpDecorate %mat2x2_ptr     ArrayStride 256      \n";
 
     string inputCDecorations = physPtrs ? "" :
                                           "OpDecorate %inputC DescriptorSet 0                \n"
@@ -762,6 +762,7 @@ void addComplexTypesPhysicalOrVariablePointersComputeGroup(tcu::TestCaseGroup *g
     inputCDecorations += physPtrs ? "" :
                                     // inputC has type input_buffer so it needs Block
                                     "OpDecorate %input_buffer    Block                \n";
+    inputCDecorations += "OpDecorate %outer_struct_ptr ArrayStride 256      \n";
 
     string types =
         ///////////////
@@ -991,41 +992,43 @@ void addComplexTypesPhysicalOrVariablePointersComputeGroup(tcu::TestCaseGroup *g
                 "%b_loc = OpAccessChain %sb_f32ptr        " + baseB +
                     " %c_i32_0 %c_i32_1 %c_i32_1 %c_i32_1 %c_i32_1 %c_i32_3"};
 
+            // For single-buffer struct bases, include Element 0 here;
+            // the first zero below then selects the struct member.
+            const string ptrBaseA               = isSingleInputBuffer ? baseA + " %c_i32_0" : "%in_a_matptr";
+            const string ptrBaseB               = isSingleInputBuffer ? baseB + " %c_i32_0" : "%in_b_matptr";
             const string inputAPtrAccessChain[] = {
-                "", "%a_loc = OpPtrAccessChain %mat2x2_ptr       " + baseA + " %c_i32_0 %c_i32_0",
-                "%a_loc = OpPtrAccessChain %arr2_ptr         " + baseA + " %c_i32_0 %c_i32_0 %c_i32_0",
-                "%a_loc = OpPtrAccessChain %inner_struct_ptr " + baseA + " %c_i32_0 %c_i32_0 %c_i32_1 %c_i32_1",
-                "%a_loc = OpPtrAccessChain %arr_v4f32_ptr    " + baseA +
-                    " %c_i32_0 %c_i32_0 %c_i32_0 %c_i32_0 %c_i32_1",
-                "%a_loc = OpPtrAccessChain %v4f32_ptr        " + baseA +
-                    " %c_i32_0 %c_i32_0 %c_i32_1 %c_i32_0 %c_i32_0 %c_i32_0",
+                "", "%a_loc = OpPtrAccessChain %mat2x2_ptr       " + ptrBaseA + " %c_i32_0",
+                "%a_loc = OpPtrAccessChain %arr2_ptr         " + ptrBaseA + " %c_i32_0 %c_i32_0",
+                "%a_loc = OpPtrAccessChain %inner_struct_ptr " + ptrBaseA + " %c_i32_0 %c_i32_1 %c_i32_1",
+                "%a_loc = OpPtrAccessChain %arr_v4f32_ptr    " + ptrBaseA + " %c_i32_0 %c_i32_0 %c_i32_0 %c_i32_1",
+                "%a_loc = OpPtrAccessChain %v4f32_ptr        " + ptrBaseA +
+                    " %c_i32_0 %c_i32_1 %c_i32_0 %c_i32_0 %c_i32_0",
                 // Next case emulates:
-                // %a_loc = OpPtrAccessChain %sb_f32ptr          baseA     %c_i32_0 %c_i32_0 %c_i32_1 %c_i32_1 %c_i32_1 %c_i32_1 %c_i32_3
+                // %a_loc = OpPtrAccessChain %sb_f32ptr ptrBaseA %c_i32_0 %c_i32_1 %c_i32_1 %c_i32_1 %c_i32_1 %c_i32_3
                 // But rewrite it to exercise OpPtrAccessChain with a non-zero first index:
                 //    %a_loc_arr is a pointer to an array that we want to index with 1.
                 // But instead of just using OpAccessChain with first index 1, use OpAccessChain with index 0 to
                 // get a pointer to the first element, then send that into OpPtrAccessChain with index 1.
-                "%a_loc_arr = OpPtrAccessChain %arr_v4f32_ptr " + baseA +
-                    " %c_i32_0 %c_i32_0 %c_i32_1 %c_i32_1 %c_i32_1 "
+                "%a_loc_arr = OpPtrAccessChain %arr_v4f32_ptr " + ptrBaseA +
+                    " %c_i32_0 %c_i32_1 %c_i32_1 %c_i32_1 "
                     "%a_loc_first_elem = OpAccessChain %v4f32_ptr %a_loc_arr %c_i32_0 "
                     "%a_loc = OpPtrAccessChain %sb_f32ptr %a_loc_first_elem %c_i32_1 %c_i32_3"};
 
             const string inputBPtrAccessChain[] = {
-                "", "%b_loc = OpPtrAccessChain %mat2x2_ptr       " + baseB + " %c_i32_0 %c_i32_0",
-                "%b_loc = OpPtrAccessChain %arr2_ptr         " + baseB + " %c_i32_0 %c_i32_0 %c_i32_0",
-                "%b_loc = OpPtrAccessChain %inner_struct_ptr " + baseB + " %c_i32_0 %c_i32_0 %c_i32_1 %c_i32_1",
-                "%b_loc = OpPtrAccessChain %arr_v4f32_ptr    " + baseB +
-                    " %c_i32_0 %c_i32_0 %c_i32_0 %c_i32_0 %c_i32_1",
-                "%b_loc = OpPtrAccessChain %v4f32_ptr        " + baseB +
-                    " %c_i32_0 %c_i32_0 %c_i32_1 %c_i32_0 %c_i32_0 %c_i32_0",
+                "", "%b_loc = OpPtrAccessChain %mat2x2_ptr       " + ptrBaseB + " %c_i32_0",
+                "%b_loc = OpPtrAccessChain %arr2_ptr         " + ptrBaseB + " %c_i32_0 %c_i32_0",
+                "%b_loc = OpPtrAccessChain %inner_struct_ptr " + ptrBaseB + " %c_i32_0 %c_i32_1 %c_i32_1",
+                "%b_loc = OpPtrAccessChain %arr_v4f32_ptr    " + ptrBaseB + " %c_i32_0 %c_i32_0 %c_i32_0 %c_i32_1",
+                "%b_loc = OpPtrAccessChain %v4f32_ptr        " + ptrBaseB +
+                    " %c_i32_0 %c_i32_1 %c_i32_0 %c_i32_0 %c_i32_0",
                 // Next case emulates:
-                // %b_loc = OpPtrAccessChain %sb_f32ptr          basseB     %c_i32_0 %c_i32_0 %c_i32_1 %c_i32_1 %c_i32_1 %c_i32_1 %c_i32_3
+                // %b_loc = OpPtrAccessChain %sb_f32ptr ptrBaseB %c_i32_0 %c_i32_1 %c_i32_1 %c_i32_1 %c_i32_1 %c_i32_3
                 // But rewrite it to exercise OpPtrAccessChain with a non-zero first index:
                 //    %b_loc_arr is a pointer to an array that we want to index with 1.
                 // But instead of just using OpAccessChain with first index 1, use OpAccessChain with index 0 to
                 // get a pointer to the first element, then send that into OpPtrAccessChain with index 1.
-                "%b_loc_arr = OpPtrAccessChain %arr_v4f32_ptr " + baseB +
-                    " %c_i32_0 %c_i32_0 %c_i32_1 %c_i32_1 %c_i32_1 "
+                "%b_loc_arr = OpPtrAccessChain %arr_v4f32_ptr " + ptrBaseB +
+                    " %c_i32_0 %c_i32_1 %c_i32_1 %c_i32_1 "
                     "%b_loc_first_elem = OpAccessChain %v4f32_ptr %b_loc_arr %c_i32_0 "
                     "%b_loc = OpPtrAccessChain %sb_f32ptr %b_loc_first_elem %c_i32_1 %c_i32_3"};
 
@@ -1214,6 +1217,11 @@ void addComplexTypesPhysicalOrVariablePointersComputeGroup(tcu::TestCaseGroup *g
 
                 // Use OpPtrAccessChain to get variable pointers
                 {
+                    // Two-buffer bases point to Blocks, whose pointers cannot have ArrayStride.
+                    const string ptrIntermediates =
+                        isSingleInputBuffer ? inputIntermediates :
+                                              "%in_a_matptr = OpAccessChain %mat2x2_ptr " + baseA + " %c_i32_0\n" +
+                                                  "%in_b_matptr = OpAccessChain %mat2x2_ptr " + baseB + " %c_i32_0\n";
                     ComputeShaderSpec spec;
                     map<string, string> specs;
                     string opCodeForTests = "opptraccesschain";
@@ -1222,7 +1230,7 @@ void addComplexTypesPhysicalOrVariablePointersComputeGroup(tcu::TestCaseGroup *g
                     specs["extra_capability"]    = extraCap;
                     specs["input_decorations"]   = inputDecorations;
                     specs["input_variables"]     = inputVariables;
-                    specs["input_intermediates"] = inputIntermediates;
+                    specs["input_intermediates"] = ptrIntermediates;
                     specs["selected_type"]       = pointerTypeAtLevel[indexLevel];
                     specs["select_inputA"]       = spirvSelectInputA;
                     specs["a_loc"]               = inputAPtrAccessChain[indexLevel];
@@ -1873,7 +1881,6 @@ void addTwoInputBufferReadOnlyVariablePointersGraphicsGroup(tcu::TestCaseGroup *
         "OpDecorate %arr2_inner_struct   ArrayStride 64            \n"
         "OpDecorate %mat2x2_inner_struct ArrayStride 128        \n"
         "OpDecorate %mat2x2_ptr             ArrayStride 128        \n"
-        "OpDecorate %sb_buf              ArrayStride 256        \n"
         "OpDecorate %v4f32_ptr           ArrayStride 16            \n"
 
         "OpDecorate                    %outer_struct Block            \n"

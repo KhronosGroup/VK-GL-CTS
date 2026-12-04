@@ -2970,9 +2970,9 @@ tcu::TestStatus RobustnessExtsTestInstance::iterate(void)
                                  (MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress)));
 
         uint32_t *ptr = (uint32_t *)sbtBuffer->getAllocation().getHostPtr();
-        invalidateAlloc(vk, device, sbtBuffer->getAllocation());
 
         vk.getRayTracingShaderGroupHandlesKHR(device, *pipeline, 0, 1, sgHandleSize, ptr);
+        flushAlloc(vk, device, sbtBuffer->getAllocation());
 
         const VkBufferDeviceAddressInfo deviceAddressInfo{
             VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, // VkStructureType    sType
