@@ -1,0 +1,80 @@
+#!amber
+
+# Copyright (c) 2026 The Khronos Group Inc.
+# Copyright (c) 2026 Valve Corporation.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Every invocation writes its own element of a shared array in uniform control flow. After a barrier, some
+# invocations write other invocations' elements and their own element in divergent control flow. Each element is
+# written by a single invocation in each phase. After a second barrier, every invocation reads an element back and
+# stores it in the result buffer. Values: initial = index, written to another invocation's element = 1000 + index,
+# written to the own element = 2000 + index.
+
+# Odd invocations write the next element (wrapping around), then their own element.
+
+SHADER compute compute_shader GLSL
+#version 450
+
+#define WG_SIZE 128u
+
+layout(local_size_x = WG_SIZE, local_size_y = 1, local_size_z = 1) in;
+
+layout(set = 0, binding = 0, std430) buffer Result
+{
+    uint res[];
+};
+
+shared uint lds[WG_SIZE];
+
+void main()
+{
+    const uint lid = gl_LocalInvocationIndex;
+
+    lds[lid] = lid;
+    barrier();
+
+    if ((lid & 1u) == 1u)
+    {
+        const uint next = (lid + 1u) % WG_SIZE;
+        lds[next]       = 1000u + next;
+        lds[lid]        = 2000u + lid;
+    }
+    barrier();
+
+    res[lid] = lds[lid];
+}
+END
+
+BUFFER result_buffer DATA_TYPE uint32 SIZE 128 FILL 99999
+
+BUFFER reference_buffer DATA_TYPE uint32 DATA
+1000 2001 1002 2003 1004 2005 1006 2007 1008 2009 1010 2011 1012 2013 1014 2015
+1016 2017 1018 2019 1020 2021 1022 2023 1024 2025 1026 2027 1028 2029 1030 2031
+1032 2033 1034 2035 1036 2037 1038 2039 1040 2041 1042 2043 1044 2045 1046 2047
+1048 2049 1050 2051 1052 2053 1054 2055 1056 2057 1058 2059 1060 2061 1062 2063
+1064 2065 1066 2067 1068 2069 1070 2071 1072 2073 1074 2075 1076 2077 1078 2079
+1080 2081 1082 2083 1084 2085 1086 2087 1088 2089 1090 2091 1092 2093 1094 2095
+1096 2097 1098 2099 1100 2101 1102 2103 1104 2105 1106 2107 1108 2109 1110 2111
+1112 2113 1114 2115 1116 2117 1118 2119 1120 2121 1122 2123 1124 2125 1126 2127
+END
+
+PIPELINE compute pipeline
+    ATTACH compute_shader
+
+    BIND BUFFER result_buffer AS storage DESCRIPTOR_SET 0 BINDING 0
+END
+
+RUN pipeline 1 1 1
+
+EXPECT result_buffer EQ_BUFFER reference_buffer
