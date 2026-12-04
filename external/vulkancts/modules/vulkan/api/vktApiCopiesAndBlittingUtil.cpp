@@ -1100,7 +1100,8 @@ CopiesAndBlittingTestInstance::CopiesAndBlittingTestInstance(Context &context, T
         m_otherQueue   = context.getComputeQueue();
         queueFamilyIdx = context.getComputeQueueFamilyIndex();
         TCU_CHECK_INTERNAL(queueFamilyIdx != -1);
-        m_queueFamilyIndices.push_back(queueFamilyIdx);
+        if ((uint32_t)queueFamilyIdx != context.getUniversalQueueFamilyIndex())
+            m_queueFamilyIndices.push_back(queueFamilyIdx);
         m_otherCmdPool =
             createCommandPool(vk, m_device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, queueFamilyIdx);
         m_otherCmdBuffer = allocateCommandBuffer(vk, m_device, *m_otherCmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY);

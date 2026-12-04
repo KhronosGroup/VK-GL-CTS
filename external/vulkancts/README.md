@@ -323,6 +323,17 @@ For Vulkan SC use the corresponding list instead:
 
 	--deqp-fraction-mandatory-caselist-file=<vulkancts>external/vulkancts/mustpass/main/vksc-fraction-mandatory-tests.txt
 
+The device fault and shader abort tests (`dEQP-VK.postmortem.device_fault.*` and
+`dEQP-VK.shader_abort.*`) lose the device on purpose. They can be run in subprocesses,
+N cases each, with:
+
+	--deqp-device-fault-subprocess-count=N[,B]
+
+where B selects whether the subprocesses run all at once (B=0, the default) or one
+after another (B!=0). The subprocess logs are written next to the main log and their
+results are copied into it. They are not test logs of their own and must not be added
+to a Conformance Submission Package.
+
 To specify file containing waived tests that are omitted only by specified vendor and renderer/device
 the following command line option may be used:
 
@@ -1189,6 +1200,11 @@ OpenGL and OpenCL parameters not affecting Vulkan API were suppressed.
   --deqp-vk-vendor-specific=[enable|disable]
     Allows you to use vendor-specific configuration
     default: 'disable'
+
+  --deqp-device-fault-subprocess-count=<value>
+    Device fault test case(s) count to launch in subprocess.
+    N: number of case(s), B: mode (0: all at once, !0: batch by batch), P: pretty printing.
+    default: [N=0[,B=0[,P=0]]]
 
 Full list of parameters for the `vksc-server` application:
 

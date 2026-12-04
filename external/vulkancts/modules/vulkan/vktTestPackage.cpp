@@ -900,6 +900,9 @@ void TestCaseExecutor::deinitTestPackage(tcu::TestContext &testCtx)
 #else
     DE_UNREF(testCtx);
 #endif // CTS_USES_VULKANSC
+
+    // The last case of the package has run: free the compiler's process-wide data
+    vk::finalizeGlslang();
 }
 
 de::SharedPtr<Context> TestCaseExecutor::getDefaultContext() const

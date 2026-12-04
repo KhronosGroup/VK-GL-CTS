@@ -1285,6 +1285,7 @@ tcu::TestStatus MaxPushConstantRangeInstance::iterate(void)
     const auto outputBufferInfo  = makeBufferCreateInfo(outputBufferSize, outputBufferUsage);
     BufferWithMemory outputBuffer(ctx.vkd, ctx.device, ctx.allocator, outputBufferInfo, MemoryRequirement::HostVisible);
     std::memset(outputBuffer.getAllocation().getHostPtr(), 0, de::dataSize(expectedValues));
+    flushAlloc(ctx.vkd, ctx.device, outputBuffer.getAllocation());
 
     // Descriptor set layout and pipeline layout.
     DescriptorSetLayoutBuilder setLayoutBuilder;
@@ -1372,6 +1373,7 @@ tcu::TestStatus MaxPushConstantRangeInstance::iterate(void)
     const auto dgcBufferSize = static_cast<VkDeviceSize>(de::dataSize(dgcData));
     DGCBuffer dgcBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcBufferSize);
     std::memcpy(dgcBuffer.getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
+    flushAlloc(ctx.vkd, ctx.device, dgcBuffer.getAllocation());
 
     // Preprocess buffer.
     PreprocessBufferExt preprocessBuffer(ctx.vkd, ctx.device, ctx.allocator, ies, *cmdsLayout, 1u, 0u, *normalPipeline);
@@ -1583,6 +1585,8 @@ tcu::TestStatus MultipleSetsInstance::iterate(void)
 
     std::memcpy(inputBuffer.getAllocation().getHostPtr(), de::dataOrNull(inputValues), de::dataSize(inputValues));
     std::memset(outputBuffer.getAllocation().getHostPtr(), 0, de::dataSize(inputValues));
+    flushAlloc(ctx.vkd, ctx.device, inputBuffer.getAllocation());
+    flushAlloc(ctx.vkd, ctx.device, outputBuffer.getAllocation());
 
     // Descriptor set layouts and pipeline layout.
     DescriptorSetLayoutBuilder setLayoutBuilder;
@@ -1645,6 +1649,7 @@ tcu::TestStatus MultipleSetsInstance::iterate(void)
     const auto dgcBufferSize = static_cast<VkDeviceSize>(de::dataSize(dgcData));
     DGCBuffer dgcBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcBufferSize);
     std::memcpy(dgcBuffer.getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
+    flushAlloc(ctx.vkd, ctx.device, dgcBuffer.getAllocation());
 
     // Preprocess buffer.
     PreprocessBufferExt preprocessBuffer(ctx.vkd, ctx.device, ctx.allocator, iesManager->get(), *cmdsLayout, 1u, 0u,
@@ -1855,6 +1860,7 @@ tcu::TestStatus IUBUsageInstance::iterate(void)
             new BufferWithMemory(ctx.vkd, ctx.device, ctx.allocator, bufferCreateInfo, MemoryRequirement::HostVisible));
         void *dataPtr = outputBuffers.back()->getAllocation().getHostPtr();
         std::memset(dataPtr, 0, static_cast<size_t>(bufferSize));
+        flushAlloc(ctx.vkd, ctx.device, outputBuffers.back()->getAllocation());
     }
 
     // Descriptor set layouts and pipeline layout. This must match the shaders.
@@ -2036,6 +2042,7 @@ tcu::TestStatus IUBUsageInstance::iterate(void)
         const auto dgcBufferSize = static_cast<VkDeviceSize>(de::dataSize(dgcData));
         dgcBuffers.emplace_back(new DGCBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcBufferSize));
         std::memcpy(dgcBuffers.back()->getAllocation().getHostPtr(), de::dataOrNull(dgcData), de::dataSize(dgcData));
+        flushAlloc(ctx.vkd, ctx.device, dgcBuffers.back()->getAllocation());
 
         // And a single preprocess buffer.
         preprocessBuffers.emplace_back(new PreprocessBufferExt(ctx.vkd, ctx.device, ctx.allocator, iesManager->get(),
@@ -2056,6 +2063,7 @@ tcu::TestStatus IUBUsageInstance::iterate(void)
             dgcBuffers.emplace_back(new DGCBuffer(ctx.vkd, ctx.device, ctx.allocator, dgcBufferSize));
             std::memcpy(dgcBuffers.back()->getAllocation().getHostPtr(), de::dataOrNull(dgcData),
                         de::dataSize(dgcData));
+            flushAlloc(ctx.vkd, ctx.device, dgcBuffers.back()->getAllocation());
 
             preprocessBuffers.emplace_back(new PreprocessBufferExt(ctx.vkd, ctx.device, ctx.allocator, VK_NULL_HANDLE,
                                                                    *cmdsLayout, 1u, 0u, *normalPipelines.at(i)));
@@ -2252,6 +2260,7 @@ tcu::TestStatus DBPDInstance::iterate(void)
         auto &alloc   = inputBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
         std::memcpy(dataPtr, de::dataOrNull(initialValues), de::dataSize(initialValues));
+        flushAlloc(ctx.vkd, ctx.device, alloc);
     }
 
     BufferWithMemory outputBuffer(ctx.vkd, ctx.device, ctx.allocator, bufferCreateInfo, MemoryRequirement::HostVisible);
@@ -2259,6 +2268,7 @@ tcu::TestStatus DBPDInstance::iterate(void)
         auto &alloc   = outputBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
         std::memset(dataPtr, 0, bufferSize);
+        flushAlloc(ctx.vkd, ctx.device, alloc);
     }
 
     std::vector<uint32_t> valueOffsets;
@@ -2455,6 +2465,7 @@ tcu::TestStatus DBPDInstance::iterate(void)
         auto &alloc   = dgcBuffer.getAllocation();
         void *dataPtr = alloc.getHostPtr();
         std::memcpy(dataPtr, de::dataOrNull(dgcData), de::dataSize(dgcData));
+        flushAlloc(ctx.vkd, ctx.device, alloc);
     }
 
     const auto preprocessPipeline = (m_params.useExecutionSet ? VK_NULL_HANDLE : *normalPipeline);

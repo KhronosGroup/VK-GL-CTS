@@ -231,7 +231,35 @@ void checkSupportImageSamplingInstance(Context &context, ImageSamplingInstancePa
 {
     if (params.useCompute && isDepthStencilFormat(params.imageFormat))
     {
+#ifndef CTS_USES_VULKANSC
+        if (!context.getMaintenance10Features().maintenance10)
+            TCU_THROW(NotSupportedError, "maintenance10 not supported");
+
+        context.requireDeviceFunctionality("VK_KHR_format_feature_flags2");
+
+        VkFormatProperties3 formatProperties3 = initVulkanStructure();
+        VkFormatProperties2 formatProperties2 = initVulkanStructure(&formatProperties3);
+        context.getInstanceInterface().getPhysicalDeviceFormatProperties2(context.getPhysicalDevice(),
+                                                                          params.imageFormat, &formatProperties2);
+
+        const auto tcuFormat = mapVkFormat(params.imageFormat);
+        if (tcu::hasDepthComponent(tcuFormat.order))
+        {
+            if ((formatProperties3.optimalTilingFeatures & VK_FORMAT_FEATURE_2_DEPTH_COPY_ON_COMPUTE_QUEUE_BIT_KHR) ==
+                0)
+                TCU_THROW(NotSupportedError,
+                          "Format does not support VK_FORMAT_FEATURE_2_DEPTH_COPY_ON_COMPUTE_QUEUE_BIT_KHR");
+        }
+        if (tcu::hasStencilComponent(tcuFormat.order))
+        {
+            if ((formatProperties3.optimalTilingFeatures & VK_FORMAT_FEATURE_2_STENCIL_COPY_ON_COMPUTE_QUEUE_BIT_KHR) ==
+                0)
+                TCU_THROW(NotSupportedError,
+                          "Format does not support VK_FORMAT_FEATURE_2_STENCIL_COPY_ON_COMPUTE_QUEUE_BIT_KHR");
+        }
+#else
         TCU_THROW(NotSupportedError, "Depth/stencil formats are not supported on compute queue");
+#endif // CTS_USES_VULKANSC
     }
 
     const VkSamplerReductionModeCreateInfo *reductionModeInfo      = NULL;
@@ -1775,8 +1803,19 @@ tcu::TestStatus ImageSamplingInstance::verifyImage(const bool useGeneralLayout)
 
     if (compareOkAll)
         return tcu::TestStatus::pass("Result image matches reference");
-    else
-        return tcu::TestStatus::fail("Image mismatch");
+
+    const bool usesBorderColor       = (m_samplerParams.addressModeU == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER ||
+                                  m_samplerParams.addressModeV == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER ||
+                                  m_samplerParams.addressModeW == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER);
+    const bool usesCustomBorderColor = (m_samplerParams.borderColor == VK_BORDER_COLOR_FLOAT_CUSTOM_EXT ||
+                                        m_samplerParams.borderColor == VK_BORDER_COLOR_INT_CUSTOM_EXT);
+
+    if (m_useCompute && usesBorderColor && usesCustomBorderColor)
+        return tcu::TestStatus(QP_TEST_RESULT_QUALITY_WARNING,
+                               "Image mismatch, implementation may return undefined values for the custom border "
+                               "color on a compute only queue");
+
+    return tcu::TestStatus::fail("Image mismatch");
 }
 
 } // namespace pipeline

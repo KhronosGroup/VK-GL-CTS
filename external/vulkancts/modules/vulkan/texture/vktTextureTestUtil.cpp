@@ -766,7 +766,7 @@ uint32_t getQueueNdx(Context &ctx, bool useCompute)
     if (useCompute && (queueNdx == VK_QUEUE_FAMILY_IGNORED))
         TCU_THROW(NotSupportedError, "Exclusive compute queue not supported.");
 
-    return 0;
+    return queueNdx;
 }
 
 TextureBinding::TextureBinding(Context &context, bool useCompute)
@@ -984,7 +984,8 @@ static CustomDevice createRobustBufferAccessDevice(Context &context, const Insta
         1u,                                         // uint32_t queueCount;
         &queuePriority                              // const float* pQueuePriorities;
     };
-    if (context.getComputeQueueFamilyIndex() != -1)
+    if (context.getComputeQueueFamilyIndex() != -1 &&
+        (uint32_t)context.getComputeQueueFamilyIndex() != context.getUniversalQueueFamilyIndex())
     {
         queueParams[1] = {
             VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,     // VkStructureType sType;
