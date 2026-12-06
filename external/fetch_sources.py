@@ -368,7 +368,7 @@ PACKAGES = [
     GitRepo(
         "https://github.com/KhronosGroup/SPIRV-Tools.git",
         "git@github.com:KhronosGroup/SPIRV-Tools.git",
-        "b570f00a782a7bf4006964e8284dd8c10c4c549b",
+        "4032a7e10e840871c64604f0cf81f499ea248ce1",
         "spirv-tools"),
     GitRepo(
         "https://github.com/KhronosGroup/glslang.git",
@@ -379,7 +379,7 @@ PACKAGES = [
     GitRepo(
         "https://github.com/KhronosGroup/SPIRV-Headers.git",
         "git@github.com:KhronosGroup/SPIRV-Headers.git",
-        "6efe5ae6b7c6ad29da3f2cc3f164b9c3d72b78b1",
+        "fb7d5ab23313c09950e95d55d88366a2ce6f40c6",
         "spirv-headers"),
     GitRepo(
         "https://github.com/KhronosGroup/Vulkan-Docs.git",
