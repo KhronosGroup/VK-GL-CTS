@@ -1638,19 +1638,29 @@ void BaseTestCase::checkSupport(Context &context) const
 
     checkPipelineConstructionRequirements(vki, physicalDevice, m_groupParams->pipelineConstructionType);
 
-    bool usesBlit      = false;
-    bool usesClear     = false;
-    bool usesSecondary = false;
+    bool usesBlit          = false;
+    bool usesClear         = false;
+    bool usesSecondary     = false;
+    bool usesFragmentWrite = false;
 
     for (const auto &testStep : m_testParams.stepVect)
     {
         usesBlit |= (testStep.type == TestStepType::BLIT);
         usesClear |= (testStep.type == TestStepType::CLEAR_IMAGE);
         usesSecondary |= (testStep.type == TestStepType::BEGIN_SECONDARY);
+        if (testStep.type == TestStepType::BIND_PIPELINE)
+        {
+            const auto frag = std::get<BindPipelineData>(testStep.data).frag;
+            usesFragmentWrite |= (frag == FS::ATOMIC) || (frag == FS::IMAGE_STORE);
+        }
     }
 
     if (usesSecondary)
         context.requireDeviceFunctionality("VK_KHR_maintenance7");
+
+    // The atomic and image store fragment shaders write a storage buffer or image.
+    if (usesFragmentWrite)
+        context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_FRAGMENT_STORES_AND_ATOMICS);
 
     if (usesBlit || usesClear)
     {
