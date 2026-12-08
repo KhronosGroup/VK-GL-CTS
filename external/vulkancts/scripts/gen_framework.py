@@ -150,6 +150,7 @@ VK_EXT_sample_locations
 VK_EXT_shader_64bit_indexing
 VK_EXT_shader_atomic_float
 VK_EXT_shader_atomic_float2
+VK_EXT_shader_early_and_late_fragment_tests
 VK_EXT_shader_float8
 VK_EXT_shader_image_atomic_int64
 VK_EXT_shader_long_vector

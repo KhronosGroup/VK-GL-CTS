@@ -167,6 +167,7 @@ const vk::VkPhysicalDeviceShaderConstantDataFeaturesKHR&					getShaderConstantDa
 const vk::VkPhysicalDeviceShaderDemoteToHelperInvocationFeatures&			getShaderDemoteToHelperInvocationFeatures			(void) const;
 const vk::VkPhysicalDeviceShaderDrawParametersFeatures&						getShaderDrawParametersFeatures						(void) const;
 const vk::VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD&		getShaderEarlyAndLateFragmentTestsFeaturesAMD		(void) const;
+const vk::VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT&		getShaderEarlyAndLateFragmentTestsFeaturesEXT		(void) const;
 const vk::VkPhysicalDeviceShaderExpectAssumeFeatures&						getShaderExpectAssumeFeatures						(void) const;
 const vk::VkPhysicalDeviceShaderFloat16Int8Features&						getShaderFloat16Int8Features						(void) const;
 const vk::VkPhysicalDeviceShaderFloat8FeaturesEXT&							getShaderFloat8FeaturesEXT							(void) const;

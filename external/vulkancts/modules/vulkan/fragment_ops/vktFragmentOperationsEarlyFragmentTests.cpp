@@ -43,12 +43,14 @@
 
 #include "tcuTestLog.hpp"
 #include "tcuImageCompare.hpp"
+#include "tcuStringTemplate.hpp"
 #include "tcuTextureUtil.hpp"
 
 #include "deUniquePtr.hpp"
 #include "deStringUtil.hpp"
 #include "deMath.h"
 
+#include <map>
 #include <string>
 
 namespace vkt
@@ -59,6 +61,21 @@ namespace
 {
 using namespace vk;
 using de::UniquePtr;
+
+//! Substitutions for the SPIR-V declarations that differ between the AMD and
+//! EXT early-and-late fragment tests extensions. The shader body is shared; only
+//! the capability, SPIR-V extension and execution mode change.
+std::map<std::string, std::string> getEarlyAndLateFragmentTestsSpirVParams(const bool useExt)
+{
+    std::map<std::string, std::string> params;
+
+    params["EXTRA_CAPABILITY"] = useExt ? "OpCapability ShaderEarlyAndLateFragmentTestsEXT\n" : "";
+    params["SPV_EXTENSION"] =
+        useExt ? "SPV_EXT_shader_early_and_late_fragment_tests" : "SPV_AMD_shader_early_and_late_fragment_tests";
+    params["EXECUTION_MODE"] = useExt ? "EarlyAndLateFragmentTestsEXT" : "EarlyAndLateFragmentTestsAMD";
+
+    return params;
+}
 
 //! Basic 2D image.
 inline VkImageCreateInfo makeImageCreateInfo(const tcu::IVec2 &size, const VkFormat format,
@@ -203,6 +220,7 @@ enum Flags
     FLAG_DONT_USE_TEST_ATTACHMENT      = 1u << 2,
     FLAG_DONT_USE_EARLY_FRAGMENT_TESTS = 1u << 3,
     FLAG_EARLY_AND_LATE_FRAGMENT_TESTS = 1u << 4,
+    FLAG_USE_EXT_EARLY_AND_LATE        = 1u << 5,
 };
 
 class EarlyFragmentTest : public TestCase
@@ -270,17 +288,19 @@ void EarlyFragmentTest::initPrograms(SourceCollections &programCollection) const
     else
     {
         const SpirVAsmBuildOptions buildOptionsSpr(programCollection.usedVulkanVersion, SPIRV_VERSION_1_3);
-        const std::string src = "; SPIR-V\n"
+        const std::string src =
+            tcu::StringTemplate("; SPIR-V\n"
                                 "; Version: 1.0\n"
                                 "; Bound: 24\n"
                                 "; Schema: 0\n"
                                 "OpCapability Shader\n"
-                                "OpExtension \"SPV_AMD_shader_early_and_late_fragment_tests\"\n"
+                                "${EXTRA_CAPABILITY}"
+                                "OpExtension \"${SPV_EXTENSION}\"\n"
                                 "%1 = OpExtInstImport \"GLSL.std.450\"\n"
                                 "OpMemoryModel Logical GLSL450\n"
                                 "OpEntryPoint Fragment %4 \"main\" %20\n"
                                 "OpExecutionMode %4 OriginUpperLeft\n"
-                                "OpExecutionMode %4 EarlyAndLateFragmentTestsAMD\n"
+                                "OpExecutionMode %4 ${EXECUTION_MODE}\n"
                                 "OpMemberDecorate %7 0 Coherent\n"
                                 "OpMemberDecorate %7 0 Offset 0\n"
                                 "OpDecorate %7 BufferBlock\n"
@@ -311,7 +331,9 @@ void EarlyFragmentTest::initPrograms(SourceCollections &programCollection) const
                                 "%16 = OpAtomicIAdd %6 %13 %14 %15 %14\n"
                                 "OpStore %20 %23\n"
                                 "OpReturn\n"
-                                "OpFunctionEnd\n";
+                                "OpFunctionEnd\n")
+                .specialize(getEarlyAndLateFragmentTestsSpirVParams((m_flags & FLAG_USE_EXT_EARLY_AND_LATE) != 0));
+
         programCollection.spirvAsmSources.add("frag") << src << buildOptionsSpr;
     }
 }
@@ -632,9 +654,18 @@ void EarlyFragmentTest::checkSupport(Context &context) const
 #ifndef CTS_USES_VULKANSC
     if ((m_flags & FLAG_EARLY_AND_LATE_FRAGMENT_TESTS) == FLAG_EARLY_AND_LATE_FRAGMENT_TESTS)
     {
-        context.requireDeviceFunctionality("VK_AMD_shader_early_and_late_fragment_tests");
-        if (context.getShaderEarlyAndLateFragmentTestsFeaturesAMD().shaderEarlyAndLateFragmentTests == VK_FALSE)
-            TCU_THROW(NotSupportedError, "shaderEarlyAndLateFragmentTests is not supported");
+        if ((m_flags & FLAG_USE_EXT_EARLY_AND_LATE) != 0)
+        {
+            context.requireDeviceFunctionality("VK_EXT_shader_early_and_late_fragment_tests");
+            if (context.getShaderEarlyAndLateFragmentTestsFeaturesEXT().shaderEarlyAndLateFragmentTests == VK_FALSE)
+                TCU_THROW(NotSupportedError, "shaderEarlyAndLateFragmentTests (EXT) is not supported");
+        }
+        else
+        {
+            context.requireDeviceFunctionality("VK_AMD_shader_early_and_late_fragment_tests");
+            if (context.getShaderEarlyAndLateFragmentTestsFeaturesAMD().shaderEarlyAndLateFragmentTests == VK_FALSE)
+                TCU_THROW(NotSupportedError, "shaderEarlyAndLateFragmentTests is not supported");
+        }
     }
 #endif
 }
@@ -1070,18 +1101,20 @@ void EarlyFragmentDiscardTest::initPrograms(SourceCollections &programCollection
         else
         {
             const SpirVAsmBuildOptions buildOptionsSpr(programCollection.usedVulkanVersion, SPIRV_VERSION_1_3);
-            const std::string src = "; SPIR - V\n"
+            const std::string src =
+                tcu::StringTemplate("; SPIR - V\n"
                                     "; Version: 1.0\n"
                                     "; Generator: Khronos Glslang Reference Front End; 10\n"
                                     "; Bound: 28\n"
                                     "; Schema: 0\n"
                                     "OpCapability Shader\n"
-                                    "OpExtension \"SPV_AMD_shader_early_and_late_fragment_tests\"\n"
+                                    "${EXTRA_CAPABILITY}"
+                                    "OpExtension \"${SPV_EXTENSION}\"\n"
                                     "%1 = OpExtInstImport \"GLSL.std.450\"\n"
                                     "OpMemoryModel Logical GLSL450\n"
                                     "OpEntryPoint Fragment %4 \"main\" %19 %23\n"
                                     "OpExecutionMode %4 OriginUpperLeft\n"
-                                    "OpExecutionMode %4 EarlyAndLateFragmentTestsAMD\n"
+                                    "OpExecutionMode %4 ${EXECUTION_MODE}\n"
                                     "OpExecutionMode %4 DepthReplacing\n"
                                     "OpExecutionMode %4 DepthGreater\n"
                                     "OpMemberDecorate %7 0 Coherent\n"
@@ -1119,7 +1152,9 @@ void EarlyFragmentDiscardTest::initPrograms(SourceCollections &programCollection
                                     "OpStore %19 %20\n"
                                     "OpStore %23 %26\n"
                                     "OpKill\n"
-                                    "OpFunctionEnd\n";
+                                    "OpFunctionEnd\n")
+                    .specialize(getEarlyAndLateFragmentTestsSpirVParams((m_flags & FLAG_USE_EXT_EARLY_AND_LATE) != 0));
+
             programCollection.spirvAsmSources.add("frag") << src << buildOptionsSpr;
         }
     }
@@ -1152,6 +1187,7 @@ private:
     const TestMode m_testMode;
     const bool m_useTestAttachment;
     const bool m_useEarlyTests;
+    const bool m_allowEarlyDepthReject;
     const uint32_t m_sampleCount;
 };
 
@@ -1163,6 +1199,8 @@ EarlyFragmentSampleMaskTestInstance::EarlyFragmentSampleMaskTestInstance(Context
                                              MODE_INVALID)
     , m_useTestAttachment((flags & FLAG_DONT_USE_TEST_ATTACHMENT) == 0)
     , m_useEarlyTests((flags & FLAG_DONT_USE_EARLY_FRAGMENT_TESTS) == 0)
+    , m_allowEarlyDepthReject((flags & FLAG_EARLY_AND_LATE_FRAGMENT_TESTS) != 0 &&
+                              (flags & FLAG_DONT_USE_EARLY_FRAGMENT_TESTS) != 0)
     , m_sampleCount(sampleCount)
 {
     DE_ASSERT(m_testMode != MODE_INVALID);
@@ -1755,7 +1793,7 @@ tcu::TestStatus EarlyFragmentSampleMaskTestInstance::iterate(void)
         invalidateAlloc(vk, device, *resultBufferAlloc);
 
         const int actualCounter        = *static_cast<int32_t *>(resultBufferAlloc->getHostPtr());
-        const bool expectPartialResult = m_useEarlyTests;
+        const bool expectPartialResult = m_useEarlyTests || m_allowEarlyDepthReject;
         const int expectedCounter =
             expectPartialResult ? renderSize.x() * renderSize.y() / 2 : renderSize.x() * renderSize.y();
         const int tolerance   = expectPartialResult ? de::max(renderSize.x(), renderSize.y()) * 3 : 0;
@@ -1850,60 +1888,67 @@ void EarlyFragmentSampleMaskTest::initPrograms(SourceCollections &programCollect
         else
         {
             const SpirVAsmBuildOptions buildOptionsSpr(programCollection.usedVulkanVersion, SPIRV_VERSION_1_3);
-            const std::string option = (((m_flags & FLAG_DONT_USE_EARLY_FRAGMENT_TESTS) != 0) ?
-                                            "OpExecutionMode %4 DepthReplacing\nOpExecutionMode %4 DepthGreater\n" :
-                                            "");
-            const std::string src    = "; SPIR - V\n"
-                                       "; Version: 1.0\n"
-                                       "; Generator: Khronos Glslang Reference Front End; 10\n"
-                                       "; Bound: 30\n"
-                                       "; Schema: 0\n"
-                                       "OpCapability Shader\n"
-                                       "OpExtension \"SPV_AMD_shader_early_and_late_fragment_tests\"\n"
-                                       "%1 = OpExtInstImport \"GLSL.std.450\"\n"
-                                       "OpMemoryModel Logical GLSL450\n"
-                                       "OpEntryPoint Fragment %4 \"main\" %19 %25\n"
-                                       "OpExecutionMode %4 OriginUpperLeft\n"
-                                       "OpExecutionMode %4 EarlyAndLateFragmentTestsAMD\n" +
-                                    option +
-                                    "OpMemberDecorate %7 0 Coherent\n"
-                                    "OpMemberDecorate %7 0 Offset 0\n"
-                                    "OpDecorate %7 BufferBlock\n"
-                                    "OpDecorate %9 DescriptorSet 0\n"
-                                    "OpDecorate %9 Binding 0\n"
-                                    "OpDecorate %19 BuiltIn SampleMask\n"
-                                    "OpDecorate %25 Location 0\n"
-                                    "%2 = OpTypeVoid\n"
-                                    "%3 = OpTypeFunction %2\n"
-                                    "%6 = OpTypeInt 32 0\n"
-                                    "%7 = OpTypeStruct %6\n"
-                                    "%8 = OpTypePointer Uniform %7\n"
-                                    "%9 = OpVariable %8 Uniform\n"
-                                    "%10 = OpTypeInt 32 1\n"
-                                    "%11 = OpConstant %10 0\n"
-                                    "%12 = OpTypePointer Uniform %6\n"
-                                    "%14 = OpConstant %6 1\n"
-                                    "%15 = OpConstant %6 0\n"
-                                    "%17 = OpTypeArray %10 %14\n"
-                                    "%18 = OpTypePointer Output %17\n"
-                                    "%19 = OpVariable %18 Output\n"
-                                    "%20 = OpTypePointer Output %10\n"
-                                    "%22 = OpTypeFloat 32\n"
-                                    "%23 = OpTypeVector %22 4\n"
-                                    "%24 = OpTypePointer Output %23\n"
-                                    "%25 = OpVariable %24 Output\n"
-                                    "%26 = OpConstant %22 1\n"
-                                    "%27 = OpConstant %22 0\n"
-                                    "%28 = OpConstantComposite %23 %26 %26 %27 %26\n"
-                                    "%4 = OpFunction %2 None %3\n"
-                                    "%5 = OpLabel\n"
-                                    "%13 = OpAccessChain %12 %9 %11\n"
-                                    "%16 = OpAtomicIAdd %6 %13 %14 %15 %14\n"
-                                    "%21 = OpAccessChain %20 %19 %11\n"
-                                    "OpStore %21 %11\n"
-                                    "OpStore %25 %28\n"
-                                    "OpKill\n"
-                                    "OpFunctionEnd\n";
+            const bool useExt       = ((m_flags & FLAG_USE_EXT_EARLY_AND_LATE) != 0);
+            const bool replaceDepth = ((m_flags & FLAG_DONT_USE_EARLY_FRAGMENT_TESTS) != 0);
+
+            std::map<std::string, std::string> params = getEarlyAndLateFragmentTestsSpirVParams(useExt);
+            params["DEPTH_MODES"]                     = replaceDepth ? "OpExecutionMode %4 DepthReplacing\n"
+                                                                       "OpExecutionMode %4 DepthGreater\n" :
+                                                                       "";
+
+            const std::string src = tcu::StringTemplate("; SPIR - V\n"
+                                                        "; Version: 1.0\n"
+                                                        "; Generator: Khronos Glslang Reference Front End; 10\n"
+                                                        "; Schema: 0\n"
+                                                        "OpCapability Shader\n"
+                                                        "${EXTRA_CAPABILITY}"
+                                                        "OpExtension \"${SPV_EXTENSION}\"\n"
+                                                        "%1 = OpExtInstImport \"GLSL.std.450\"\n"
+                                                        "OpMemoryModel Logical GLSL450\n"
+                                                        "OpEntryPoint Fragment %4 \"main\" %19 %25\n"
+                                                        "OpExecutionMode %4 OriginUpperLeft\n"
+                                                        "OpExecutionMode %4 ${EXECUTION_MODE}\n"
+                                                        "${DEPTH_MODES}"
+                                                        "OpMemberDecorate %7 0 Coherent\n"
+                                                        "OpMemberDecorate %7 0 Offset 0\n"
+                                                        "OpDecorate %7 BufferBlock\n"
+                                                        "OpDecorate %9 DescriptorSet 0\n"
+                                                        "OpDecorate %9 Binding 0\n"
+                                                        "OpDecorate %19 BuiltIn SampleMask\n"
+                                                        "OpDecorate %25 Location 0\n"
+                                                        "%2 = OpTypeVoid\n"
+                                                        "%3 = OpTypeFunction %2\n"
+                                                        "%6 = OpTypeInt 32 0\n"
+                                                        "%7 = OpTypeStruct %6\n"
+                                                        "%8 = OpTypePointer Uniform %7\n"
+                                                        "%9 = OpVariable %8 Uniform\n"
+                                                        "%10 = OpTypeInt 32 1\n"
+                                                        "%11 = OpConstant %10 0\n"
+                                                        "%12 = OpTypePointer Uniform %6\n"
+                                                        "%14 = OpConstant %6 1\n"
+                                                        "%15 = OpConstant %6 0\n"
+                                                        "%17 = OpTypeArray %10 %14\n"
+                                                        "%18 = OpTypePointer Output %17\n"
+                                                        "%19 = OpVariable %18 Output\n"
+                                                        "%20 = OpTypePointer Output %10\n"
+                                                        "%22 = OpTypeFloat 32\n"
+                                                        "%23 = OpTypeVector %22 4\n"
+                                                        "%24 = OpTypePointer Output %23\n"
+                                                        "%25 = OpVariable %24 Output\n"
+                                                        "%26 = OpConstant %22 1\n"
+                                                        "%27 = OpConstant %22 0\n"
+                                                        "%28 = OpConstantComposite %23 %26 %26 %27 %26\n"
+                                                        "%4 = OpFunction %2 None %3\n"
+                                                        "%5 = OpLabel\n"
+                                                        "%13 = OpAccessChain %12 %9 %11\n"
+                                                        "%16 = OpAtomicIAdd %6 %13 %14 %15 %14\n"
+                                                        "%21 = OpAccessChain %20 %19 %11\n"
+                                                        "OpStore %21 %11\n"
+                                                        "OpStore %25 %28\n"
+                                                        "OpKill\n"
+                                                        "OpFunctionEnd\n")
+                                        .specialize(params);
+
             programCollection.spirvAsmSources.add("frag") << src << buildOptionsSpr;
         }
     }
@@ -1945,6 +1990,7 @@ struct SampleCountTestParams
     bool earlyAndLate;
     bool alphaToCoverage;
     bool useMaintenance5;
+    bool useExt;
 };
 
 class EarlyFragmentSampleCountTestInstance : public EarlyFragmentTestInstance
@@ -2598,47 +2644,49 @@ void EarlyFragmentSampleCountTest::initPrograms(SourceCollections &programCollec
     else
     {
         const SpirVAsmBuildOptions buildOptionsSpr(programCollection.usedVulkanVersion, SPIRV_VERSION_1_3);
-        const std::string src = "; SPIR - V\n"
-                                "; Version: 1.0\n"
-                                "; Generator: Khronos Glslang Reference Front End; 10\n"
-                                "; Bound: 23\n"
-                                "; Schema: 0\n"
-                                "OpCapability Shader\n"
-                                "OpExtension \"SPV_AMD_shader_early_and_late_fragment_tests\"\n"
-                                "%1 = OpExtInstImport \"GLSL.std.450\"\n"
-                                "OpMemoryModel Logical GLSL450\n"
-                                "OpEntryPoint Fragment %4 \"main\" %11 %19\n"
-                                "OpExecutionMode %4 OriginUpperLeft\n"
-                                "OpExecutionMode %4 EarlyAndLateFragmentTestsAMD\n"
-                                "OpExecutionMode %4 DepthReplacing\n"
-                                "OpExecutionMode %4 DepthLess\n"
-                                "OpDecorate %11 BuiltIn SampleMask\n"
-                                "OpDecorate %19 Location 0\n"
-                                "%2 = OpTypeVoid\n"
-                                "%3 = OpTypeFunction %2\n"
-                                "%6 = OpTypeInt 32 1\n"
-                                "%7 = OpTypeInt 32 0\n"
-                                "%8 = OpConstant %7 1\n"
-                                "%9 = OpTypeArray %6 %8\n"
-                                "%10 = OpTypePointer Output %9\n"
-                                "%11 = OpVariable %10 Output\n"
-                                "%12 = OpConstant %6 0\n"
-                                "%13 = OpConstant %6 -1431655766\n"
-                                "%14 = OpTypePointer Output %6\n"
-                                "%16 = OpTypeFloat 32\n"
-                                "%17 = OpTypeVector %16 4\n"
-                                "%18 = OpTypePointer Output %17\n"
-                                "%19 = OpVariable %18 Output\n"
-                                "%20 = OpConstant %16 1\n"
-                                "%21 = OpConstant %16 0\n"
-                                "%22 = OpConstantComposite %17 %20 %20 %21 %20\n"
-                                "%4 = OpFunction %2 None %3\n"
-                                "%5 = OpLabel\n"
-                                "%15 = OpAccessChain %14 %11 %12\n"
-                                "OpStore %15 %13\n"
-                                "OpStore %19 %22\n"
-                                "OpReturn\n"
-                                "OpFunctionEnd\n";
+        const std::string src = tcu::StringTemplate("; SPIR - V\n"
+                                                    "; Version: 1.0\n"
+                                                    "; Generator: Khronos Glslang Reference Front End; 10\n"
+                                                    "; Schema: 0\n"
+                                                    "OpCapability Shader\n"
+                                                    "${EXTRA_CAPABILITY}"
+                                                    "OpExtension \"${SPV_EXTENSION}\"\n"
+                                                    "%1 = OpExtInstImport \"GLSL.std.450\"\n"
+                                                    "OpMemoryModel Logical GLSL450\n"
+                                                    "OpEntryPoint Fragment %4 \"main\" %11 %19\n"
+                                                    "OpExecutionMode %4 OriginUpperLeft\n"
+                                                    "OpExecutionMode %4 ${EXECUTION_MODE}\n"
+                                                    "OpExecutionMode %4 DepthReplacing\n"
+                                                    "OpExecutionMode %4 DepthLess\n"
+                                                    "OpDecorate %11 BuiltIn SampleMask\n"
+                                                    "OpDecorate %19 Location 0\n"
+                                                    "%2 = OpTypeVoid\n"
+                                                    "%3 = OpTypeFunction %2\n"
+                                                    "%6 = OpTypeInt 32 1\n"
+                                                    "%7 = OpTypeInt 32 0\n"
+                                                    "%8 = OpConstant %7 1\n"
+                                                    "%9 = OpTypeArray %6 %8\n"
+                                                    "%10 = OpTypePointer Output %9\n"
+                                                    "%11 = OpVariable %10 Output\n"
+                                                    "%12 = OpConstant %6 0\n"
+                                                    "%13 = OpConstant %6 -1431655766\n"
+                                                    "%14 = OpTypePointer Output %6\n"
+                                                    "%16 = OpTypeFloat 32\n"
+                                                    "%17 = OpTypeVector %16 4\n"
+                                                    "%18 = OpTypePointer Output %17\n"
+                                                    "%19 = OpVariable %18 Output\n"
+                                                    "%20 = OpConstant %16 1\n"
+                                                    "%21 = OpConstant %16 0\n"
+                                                    "%22 = OpConstantComposite %17 %20 %20 %21 %20\n"
+                                                    "%4 = OpFunction %2 None %3\n"
+                                                    "%5 = OpLabel\n"
+                                                    "%15 = OpAccessChain %14 %11 %12\n"
+                                                    "OpStore %15 %13\n"
+                                                    "OpStore %19 %22\n"
+                                                    "OpReturn\n"
+                                                    "OpFunctionEnd\n")
+                                    .specialize(getEarlyAndLateFragmentTestsSpirVParams(m_testParams.useExt));
+
         programCollection.spirvAsmSources.add("frag") << src << buildOptionsSpr;
     }
 
@@ -2676,44 +2724,47 @@ void EarlyFragmentSampleCountTest::initPrograms(SourceCollections &programCollec
     else
     {
         const SpirVAsmBuildOptions buildOptionsSpr(programCollection.usedVulkanVersion, SPIRV_VERSION_1_3);
-        const std::string src = "; SPIR - V\n"
-                                "; Version: 1.0\n"
-                                "; Generator: Khronos Glslang Reference Front End; 10\n"
-                                "; Bound: 22\n"
-                                "; Schema: 0\n"
-                                "OpCapability Shader\n"
-                                "OpExtension \"SPV_AMD_shader_early_and_late_fragment_tests\"\n"
-                                "%1 = OpExtInstImport \"GLSL.std.450\"\n"
-                                "OpMemoryModel Logical GLSL450\n"
-                                "OpEntryPoint Fragment %4 \"main\" %11 %18\n"
-                                "OpExecutionMode %4 OriginUpperLeft\n"
-                                "OpExecutionMode %4 EarlyAndLateFragmentTestsAMD\n"
-                                "OpDecorate %11 BuiltIn SampleMask\n"
-                                "OpDecorate %18 Location 0\n"
-                                "%2 = OpTypeVoid\n"
-                                "%3 = OpTypeFunction %2\n"
-                                "%6 = OpTypeInt 32 1\n"
-                                "%7 = OpTypeInt 32 0\n"
-                                "%8 = OpConstant %7 1\n"
-                                "%9 = OpTypeArray %6 %8\n"
-                                "%10 = OpTypePointer Output %9\n"
-                                "%11 = OpVariable %10 Output\n"
-                                "%12 = OpConstant %6 0\n"
-                                "%13 = OpTypePointer Output %6\n"
-                                "%15 = OpTypeFloat 32\n"
-                                "%16 = OpTypeVector %15 4\n"
-                                "%17 = OpTypePointer Output %16\n"
-                                "%18 = OpVariable %17 Output\n"
-                                "%19 = OpConstant %15 1\n"
-                                "%20 = OpConstant %15 0\n"
-                                "%21 = OpConstantComposite %16 %19 %19 %20 %19\n"
-                                "%4 = OpFunction %2 None %3\n"
-                                "%5 = OpLabel\n"
-                                "%14 = OpAccessChain %13 %11 %12\n"
-                                "OpStore %14 %12\n"
-                                "OpStore %18 %21\n"
-                                "OpReturn\n"
-                                "OpFunctionEnd\n";
+        const std::string src = tcu::StringTemplate("; SPIR - V\n"
+                                                    "; Version: 1.0\n"
+                                                    "; Generator: Khronos Glslang Reference Front End; 10\n"
+                                                    "; Bound: 22\n"
+                                                    "; Schema: 0\n"
+                                                    "OpCapability Shader\n"
+                                                    "${EXTRA_CAPABILITY}"
+                                                    "OpExtension \"${SPV_EXTENSION}\"\n"
+                                                    "%1 = OpExtInstImport \"GLSL.std.450\"\n"
+                                                    "OpMemoryModel Logical GLSL450\n"
+                                                    "OpEntryPoint Fragment %4 \"main\" %11 %18\n"
+                                                    "OpExecutionMode %4 OriginUpperLeft\n"
+                                                    "OpExecutionMode %4 ${EXECUTION_MODE}\n"
+                                                    "OpDecorate %11 BuiltIn SampleMask\n"
+                                                    "OpDecorate %18 Location 0\n"
+                                                    "%2 = OpTypeVoid\n"
+                                                    "%3 = OpTypeFunction %2\n"
+                                                    "%6 = OpTypeInt 32 1\n"
+                                                    "%7 = OpTypeInt 32 0\n"
+                                                    "%8 = OpConstant %7 1\n"
+                                                    "%9 = OpTypeArray %6 %8\n"
+                                                    "%10 = OpTypePointer Output %9\n"
+                                                    "%11 = OpVariable %10 Output\n"
+                                                    "%12 = OpConstant %6 0\n"
+                                                    "%13 = OpTypePointer Output %6\n"
+                                                    "%15 = OpTypeFloat 32\n"
+                                                    "%16 = OpTypeVector %15 4\n"
+                                                    "%17 = OpTypePointer Output %16\n"
+                                                    "%18 = OpVariable %17 Output\n"
+                                                    "%19 = OpConstant %15 1\n"
+                                                    "%20 = OpConstant %15 0\n"
+                                                    "%21 = OpConstantComposite %16 %19 %19 %20 %19\n"
+                                                    "%4 = OpFunction %2 None %3\n"
+                                                    "%5 = OpLabel\n"
+                                                    "%14 = OpAccessChain %13 %11 %12\n"
+                                                    "OpStore %14 %12\n"
+                                                    "OpStore %18 %21\n"
+                                                    "OpReturn\n"
+                                                    "OpFunctionEnd\n")
+                                    .specialize(getEarlyAndLateFragmentTestsSpirVParams(m_testParams.useExt));
+
         programCollection.spirvAsmSources.add("frag_early") << src << buildOptionsSpr;
     }
 }
@@ -2748,15 +2799,455 @@ void EarlyFragmentSampleCountTest::checkSupport(Context &context) const
 #ifndef CTS_USES_VULKANSC
     if (m_testParams.earlyAndLate)
     {
-        context.requireDeviceFunctionality("VK_AMD_shader_early_and_late_fragment_tests");
-        if (context.getShaderEarlyAndLateFragmentTestsFeaturesAMD().shaderEarlyAndLateFragmentTests == VK_FALSE)
-            TCU_THROW(NotSupportedError, "shaderEarlyAndLateFragmentTests is not supported");
+        if (m_testParams.useExt)
+        {
+            context.requireDeviceFunctionality("VK_EXT_shader_early_and_late_fragment_tests");
+            if (context.getShaderEarlyAndLateFragmentTestsFeaturesEXT().shaderEarlyAndLateFragmentTests == VK_FALSE)
+                TCU_THROW(NotSupportedError, "shaderEarlyAndLateFragmentTests (EXT) is not supported");
+        }
+        else
+        {
+            context.requireDeviceFunctionality("VK_AMD_shader_early_and_late_fragment_tests");
+            if (context.getShaderEarlyAndLateFragmentTestsFeaturesAMD().shaderEarlyAndLateFragmentTests == VK_FALSE)
+                TCU_THROW(NotSupportedError, "shaderEarlyAndLateFragmentTests is not supported");
+        }
     }
 
     if (m_testParams.useMaintenance5)
         context.requireDeviceFunctionality("VK_KHR_maintenance5");
 #endif
 }
+
+#ifndef CTS_USES_VULKANSC
+
+constexpr uint32_t STENCIL_REF_FROM_SHADER   = 0x77u;
+constexpr uint32_t STENCIL_REF_FROM_PIPELINE = 0x11u;
+constexpr uint32_t STENCIL_REF_CLEAR         = 0x00u;
+
+struct StencilRefReplacingTestParams
+{
+    bool useExt;
+    VkStencilOp depthFailOp;
+    uint32_t stencilWriteMask;
+    bool expectShaderStencilRef;
+};
+
+//! Testing depth before shading would apply pname:depthFailOp before the shader replaced the stencil
+//! reference, so it is forbidden unless the op cannot change the attachment. The reference value that
+//! reaches the attachment makes that observable.
+class EarlyFragmentStencilRefReplacingTestInstance : public TestInstance
+{
+public:
+    EarlyFragmentStencilRefReplacingTestInstance(Context &context, const StencilRefReplacingTestParams &params);
+
+    tcu::TestStatus iterate(void) override;
+
+private:
+    const StencilRefReplacingTestParams m_params;
+};
+
+EarlyFragmentStencilRefReplacingTestInstance::EarlyFragmentStencilRefReplacingTestInstance(
+    Context &context, const StencilRefReplacingTestParams &params)
+    : TestInstance(context)
+    , m_params(params)
+{
+}
+
+tcu::TestStatus EarlyFragmentStencilRefReplacingTestInstance::iterate(void)
+{
+    const DeviceInterface &vk         = m_context.getDeviceInterface();
+    const InstanceInterface &vki      = m_context.getInstanceInterface();
+    const VkDevice device             = m_context.getDevice();
+    const VkPhysicalDevice physDevice = m_context.getPhysicalDevice();
+    const VkQueue queue               = m_context.getUniversalQueue();
+    const uint32_t queueFamilyIndex   = m_context.getUniversalQueueFamilyIndex();
+    Allocator &allocator              = m_context.getDefaultAllocator();
+
+    const tcu::IVec2 renderSize = tcu::IVec2(32, 32);
+
+    // Color attachment
+
+    const VkFormat colorFormat = VK_FORMAT_R8G8B8A8_UNORM;
+    const VkImageSubresourceRange colorSubresourceRange =
+        makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u);
+    const Unique<VkImage> colorImage(
+        makeImage(vk, device, makeImageCreateInfo(renderSize, colorFormat, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)));
+    const UniquePtr<Allocation> colorImageAlloc(bindImage(vk, device, allocator, *colorImage, MemoryRequirement::Any));
+    const Unique<VkImageView> colorImageView(
+        makeImageView(vk, device, *colorImage, VK_IMAGE_VIEW_TYPE_2D, colorFormat, colorSubresourceRange));
+
+    // Depth/stencil attachment
+
+    static const VkFormat depthStencilFormats[] = {
+        VK_FORMAT_D24_UNORM_S8_UINT,
+        VK_FORMAT_D32_SFLOAT_S8_UINT,
+        VK_FORMAT_D16_UNORM_S8_UINT,
+    };
+
+    const VkFormat testFormat =
+        pickSupportedDepthStencilFormat(vki, physDevice, DE_LENGTH_OF_ARRAY(depthStencilFormats), depthStencilFormats);
+    if (testFormat == VK_FORMAT_UNDEFINED)
+        TCU_THROW(NotSupportedError, "No combined depth/stencil format is supported");
+
+    m_context.getTestContext().getLog() << tcu::TestLog::Message << "Using depth/stencil format "
+                                        << getFormatName(testFormat) << tcu::TestLog::EndMessage;
+
+    const VkImageSubresourceRange testSubresourceRange =
+        makeImageSubresourceRange(getImageAspectFlags(testFormat), 0u, 1u, 0u, 1u);
+    const Unique<VkImage> testImage(
+        makeImage(vk, device,
+                  makeImageCreateInfo(renderSize, testFormat,
+                                      VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT)));
+    const UniquePtr<Allocation> testImageAlloc(bindImage(vk, device, allocator, *testImage, MemoryRequirement::Any));
+    const Unique<VkImageView> testImageView(
+        makeImageView(vk, device, *testImage, VK_IMAGE_VIEW_TYPE_2D, testFormat, testSubresourceRange));
+    const VkImageView attachmentImages[] = {*colorImageView, *testImageView};
+
+    // Vertex buffer
+
+    const uint32_t numVertices               = 6;
+    const VkDeviceSize vertexBufferSizeBytes = sizeof(tcu::Vec4) * numVertices;
+    const Unique<VkBuffer> vertexBuffer(
+        makeBuffer(vk, device, vertexBufferSizeBytes, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT));
+    const UniquePtr<Allocation> vertexBufferAlloc(
+        bindBuffer(vk, device, allocator, *vertexBuffer, MemoryRequirement::HostVisible));
+
+    {
+        tcu::Vec4 *const pVertices = reinterpret_cast<tcu::Vec4 *>(vertexBufferAlloc->getHostPtr());
+
+        pVertices[0] = tcu::Vec4(1.0f, -1.0f, 0.5f, 1.0f);
+        pVertices[1] = tcu::Vec4(-1.0f, -1.0f, 0.5f, 1.0f);
+        pVertices[2] = tcu::Vec4(-1.0f, 1.0f, 0.5f, 1.0f);
+
+        pVertices[3] = tcu::Vec4(-1.0f, 1.0f, 0.5f, 1.0f);
+        pVertices[4] = tcu::Vec4(1.0f, 1.0f, 0.5f, 1.0f);
+        pVertices[5] = tcu::Vec4(1.0f, -1.0f, 0.5f, 1.0f);
+
+        flushAlloc(vk, device, *vertexBufferAlloc);
+    }
+
+    // Result buffer
+
+    const VkDeviceSize resultBufferSizeBytes = sizeof(uint32_t);
+    const Unique<VkBuffer> resultBuffer(
+        makeBuffer(vk, device, resultBufferSizeBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT));
+    const UniquePtr<Allocation> resultBufferAlloc(
+        bindBuffer(vk, device, allocator, *resultBuffer, MemoryRequirement::HostVisible));
+
+    {
+        uint32_t *const pData = static_cast<uint32_t *>(resultBufferAlloc->getHostPtr());
+
+        *pData = 0u;
+        flushAlloc(vk, device, *resultBufferAlloc);
+    }
+
+    // Stencil readback buffer
+
+    const VkDeviceSize stencilBufferSizeBytes = static_cast<VkDeviceSize>(renderSize.x() * renderSize.y());
+    const Unique<VkBuffer> stencilBuffer(
+        makeBuffer(vk, device, stencilBufferSizeBytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT));
+    const UniquePtr<Allocation> stencilBufferAlloc(
+        bindBuffer(vk, device, allocator, *stencilBuffer, MemoryRequirement::HostVisible));
+
+    // Descriptors
+
+    const Unique<VkDescriptorSetLayout> descriptorSetLayout(
+        DescriptorSetLayoutBuilder()
+            .addSingleBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_FRAGMENT_BIT)
+            .build(vk, device));
+
+    const Unique<VkDescriptorPool> descriptorPool(
+        DescriptorPoolBuilder()
+            .addType(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER)
+            .build(vk, device, VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT, 1u));
+
+    const Unique<VkDescriptorSet> descriptorSet(makeDescriptorSet(vk, device, *descriptorPool, *descriptorSetLayout));
+    const VkDescriptorBufferInfo resultBufferDescriptorInfo =
+        makeDescriptorBufferInfo(resultBuffer.get(), 0ull, resultBufferSizeBytes);
+
+    DescriptorSetUpdateBuilder()
+        .writeSingle(*descriptorSet, DescriptorSetUpdateBuilder::Location::binding(0u),
+                     VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, &resultBufferDescriptorInfo)
+        .update(vk, device);
+
+    // Pipeline
+
+    const Unique<VkShaderModule> vertexModule(
+        createShaderModule(vk, device, m_context.getBinaryCollection().get("vert"), 0u));
+    const Unique<VkShaderModule> fragmentModule(
+        createShaderModule(vk, device, m_context.getBinaryCollection().get("frag"), 0u));
+    const Unique<VkRenderPass> renderPass(makeRenderPass(vk, device, colorFormat, testFormat));
+    const Unique<VkFramebuffer> framebuffer(makeFramebuffer(vk, device, *renderPass,
+                                                            DE_LENGTH_OF_ARRAY(attachmentImages), attachmentImages,
+                                                            renderSize.x(), renderSize.y()));
+    const Unique<VkPipelineLayout> pipelineLayout(makePipelineLayout(vk, device, *descriptorSetLayout));
+
+    const std::vector<VkViewport> viewports(1, makeViewport(renderSize));
+    const std::vector<VkRect2D> scissors(1, makeRect2D(renderSize));
+
+    const VkStencilOpState stencilOpState = makeStencilOpState(VK_STENCIL_OP_KEEP,        // stencil fail
+                                                               VK_STENCIL_OP_KEEP,        // depth & stencil pass
+                                                               m_params.depthFailOp,      // depth only fail
+                                                               VK_COMPARE_OP_ALWAYS,      // compare op
+                                                               0xffu,                     // compare mask
+                                                               m_params.stencilWriteMask, // write mask
+                                                               STENCIL_REF_FROM_PIPELINE);
+
+    const VkPipelineDepthStencilStateCreateInfo depthStencilStateCreateInfo = {
+        VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO, // VkStructureType sType
+        nullptr,                                                    // const void* pNext
+        0u,                                                         // VkPipelineDepthStencilStateCreateFlags flags
+        VK_TRUE,                                                    // VkBool32 depthTestEnable
+        VK_FALSE,                                                   // VkBool32 depthWriteEnable
+        VK_COMPARE_OP_LESS,                                         // VkCompareOp depthCompareOp
+        VK_FALSE,                                                   // VkBool32 depthBoundsTestEnable
+        VK_TRUE,                                                    // VkBool32 stencilTestEnable
+        stencilOpState,                                             // VkStencilOpState front
+        stencilOpState,                                             // VkStencilOpState back
+        0.0f,                                                       // float minDepthBounds
+        1.0f                                                        // float maxDepthBounds
+    };
+
+    const Unique<VkPipeline> pipeline(vk::makeGraphicsPipeline(
+        vk, device, *pipelineLayout, *vertexModule, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, *fragmentModule,
+        *renderPass, viewports, scissors, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, 0u, 0u, nullptr, nullptr, nullptr,
+        &depthStencilStateCreateInfo));
+
+    const Unique<VkCommandPool> cmdPool(
+        createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, queueFamilyIndex));
+    const Unique<VkCommandBuffer> cmdBuffer(
+        allocateCommandBuffer(vk, device, *cmdPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY));
+
+    // Draw commands
+
+    {
+        const VkRect2D renderArea = {
+            makeOffset2D(0, 0),
+            makeExtent2D(renderSize.x(), renderSize.y()),
+        };
+        const tcu::Vec4 clearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        const VkDeviceSize vertexBufferOffset = 0ull;
+
+        beginCommandBuffer(vk, *cmdBuffer);
+
+        {
+            const VkImageMemoryBarrier barriers[] = {
+                makeImageMemoryBarrier(0u, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
+                                       VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, *colorImage, colorSubresourceRange),
+                makeImageMemoryBarrier(0u, VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
+                                       VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, *testImage,
+                                       testSubresourceRange),
+            };
+
+            vk.cmdPipelineBarrier(*cmdBuffer, VK_PIPELINE_STAGE_HOST_BIT,
+                                  VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+                                      VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                  0u, 0u, nullptr, 0u, nullptr, DE_LENGTH_OF_ARRAY(barriers), barriers);
+        }
+
+        // Clearing depth to zero fails the depth test everywhere, so every fragment runs depthFailOp.
+        beginRenderPass(vk, *cmdBuffer, *renderPass, *framebuffer, renderArea, clearColor, 0.0f, STENCIL_REF_CLEAR);
+
+        vk.cmdBindPipeline(*cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *pipeline);
+        vk.cmdBindDescriptorSets(*cmdBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *pipelineLayout, 0u, 1u,
+                                 &descriptorSet.get(), 0u, nullptr);
+        vk.cmdBindVertexBuffers(*cmdBuffer, 0u, 1u, &vertexBuffer.get(), &vertexBufferOffset);
+
+        vk.cmdDraw(*cmdBuffer, numVertices, 1u, 0u, 0u);
+        endRenderPass(vk, *cmdBuffer);
+
+        copyImageToBuffer(vk, *cmdBuffer, *testImage, *stencilBuffer, renderSize,
+                          VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+                          VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, 1u,
+                          VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT, VK_IMAGE_ASPECT_STENCIL_BIT);
+
+        endCommandBuffer(vk, *cmdBuffer);
+        submitCommandsAndWait(vk, device, queue, *cmdBuffer);
+    }
+
+    // Verify results
+
+    tcu::TestLog &log = m_context.getTestContext().getLog();
+
+    {
+        invalidateAlloc(vk, device, *resultBufferAlloc);
+
+        const uint32_t invocations = *static_cast<uint32_t *>(resultBufferAlloc->getHostPtr());
+
+        log << tcu::TestLog::Message << "Fragment shader invocations: " << invocations << tcu::TestLog::EndMessage;
+    }
+
+    {
+        invalidateAlloc(vk, device, *stencilBufferAlloc);
+
+        const uint8_t *const stencilData = static_cast<const uint8_t *>(stencilBufferAlloc->getHostPtr());
+        const uint32_t expectedStencilRef =
+            m_params.expectShaderStencilRef ? STENCIL_REF_FROM_SHADER : STENCIL_REF_CLEAR;
+
+        log << tcu::TestLog::Message << "Expected stencil value: " << expectedStencilRef << tcu::TestLog::EndMessage;
+
+        for (int y = 0; y < renderSize.y(); ++y)
+            for (int x = 0; x < renderSize.x(); ++x)
+            {
+                const uint32_t actualStencilRef = stencilData[y * renderSize.x() + x];
+
+                if (actualStencilRef != expectedStencilRef)
+                {
+                    log << tcu::TestLog::Message << "Stencil value at (" << x << ", " << y << ") is "
+                        << actualStencilRef << tcu::TestLog::EndMessage;
+
+                    return tcu::TestStatus::fail("Unexpected stencil value");
+                }
+            }
+    }
+
+    return tcu::TestStatus::pass("Success");
+}
+
+class EarlyFragmentStencilRefReplacingTest : public TestCase
+{
+public:
+    EarlyFragmentStencilRefReplacingTest(tcu::TestContext &testCtx, const std::string name,
+                                         const StencilRefReplacingTestParams &params);
+
+    void initPrograms(SourceCollections &programCollection) const override;
+    TestInstance *createInstance(Context &context) const override;
+    void checkSupport(Context &context) const override;
+
+private:
+    const StencilRefReplacingTestParams m_params;
+};
+
+EarlyFragmentStencilRefReplacingTest::EarlyFragmentStencilRefReplacingTest(tcu::TestContext &testCtx,
+                                                                           const std::string name,
+                                                                           const StencilRefReplacingTestParams &params)
+    : TestCase(testCtx, name)
+    , m_params(params)
+{
+}
+
+void EarlyFragmentStencilRefReplacingTest::initPrograms(SourceCollections &programCollection) const
+{
+    // Vertex
+    {
+        std::ostringstream src;
+        src << glu::getGLSLVersionDeclaration(glu::GLSL_VERSION_450) << "\n"
+            << "\n"
+            << "layout(location = 0) in highp vec4 position;\n"
+            << "\n"
+            << "out gl_PerVertex {\n"
+            << "   vec4 gl_Position;\n"
+            << "};\n"
+            << "\n"
+            << "void main (void)\n"
+            << "{\n"
+            << "    gl_Position = position;\n"
+            << "}\n";
+
+        programCollection.glslSources.add("vert") << glu::VertexSource(src.str());
+    }
+
+    // Fragment. Assembly, because only the EXT execution mode has a GLSL spelling.
+    {
+        const SpirVAsmBuildOptions buildOptionsSpr(programCollection.usedVulkanVersion, SPIRV_VERSION_1_3);
+        std::map<std::string, std::string> params = getEarlyAndLateFragmentTestsSpirVParams(m_params.useExt);
+
+        params["STENCIL_REF"] = de::toString(STENCIL_REF_FROM_SHADER);
+
+        const std::string src =
+            tcu::StringTemplate(
+                "OpCapability Shader\n"
+                "OpCapability StencilExportEXT\n"
+                "${EXTRA_CAPABILITY}"
+                "OpExtension \"${SPV_EXTENSION}\"\n"
+                "OpExtension \"SPV_EXT_shader_stencil_export\"\n"
+                "%1 = OpExtInstImport \"GLSL.std.450\"\n"
+                "OpMemoryModel Logical GLSL450\n"
+                "OpEntryPoint Fragment %main \"main\" %gl_FragDepth %gl_FragCoord %gl_FragStencilRefARB %fragColor\n"
+                "OpExecutionMode %main OriginUpperLeft\n"
+                "OpExecutionMode %main ${EXECUTION_MODE}\n"
+                "OpExecutionMode %main DepthReplacing\n"
+                "OpExecutionMode %main StencilRefReplacingEXT\n"
+                "OpExecutionMode %main DepthUnchanged\n"
+                "OpDecorate %Output Block\n"
+                "OpMemberDecorate %Output 0 Coherent\n"
+                "OpMemberDecorate %Output 0 Offset 0\n"
+                "OpDecorate %_ Coherent\n"
+                "OpDecorate %_ Binding 0\n"
+                "OpDecorate %_ DescriptorSet 0\n"
+                "OpDecorate %gl_FragDepth BuiltIn FragDepth\n"
+                "OpDecorate %gl_FragCoord BuiltIn FragCoord\n"
+                "OpDecorate %gl_FragStencilRefARB BuiltIn FragStencilRefEXT\n"
+                "OpDecorate %fragColor Location 0\n"
+                "%void = OpTypeVoid\n"
+                "%3 = OpTypeFunction %void\n"
+                "%uint = OpTypeInt 32 0\n"
+                "%Output = OpTypeStruct %uint\n"
+                "%_ptr_StorageBuffer_Output = OpTypePointer StorageBuffer %Output\n"
+                "%_ = OpVariable %_ptr_StorageBuffer_Output StorageBuffer\n"
+                "%int = OpTypeInt 32 1\n"
+                "%int_0 = OpConstant %int 0\n"
+                "%_ptr_StorageBuffer_uint = OpTypePointer StorageBuffer %uint\n"
+                "%uint_1 = OpConstant %uint 1\n"
+                "%uint_0 = OpConstant %uint 0\n"
+                "%float = OpTypeFloat 32\n"
+                "%_ptr_Output_float = OpTypePointer Output %float\n"
+                "%gl_FragDepth = OpVariable %_ptr_Output_float Output\n"
+                "%v4float = OpTypeVector %float 4\n"
+                "%_ptr_Input_v4float = OpTypePointer Input %v4float\n"
+                "%gl_FragCoord = OpVariable %_ptr_Input_v4float Input\n"
+                "%uint_2 = OpConstant %uint 2\n"
+                "%_ptr_Input_float = OpTypePointer Input %float\n"
+                "%_ptr_Output_int = OpTypePointer Output %int\n"
+                "%gl_FragStencilRefARB = OpVariable %_ptr_Output_int Output\n"
+                "%stencil_ref = OpConstant %int ${STENCIL_REF}\n"
+                "%_ptr_Output_v4float = OpTypePointer Output %v4float\n"
+                "%fragColor = OpVariable %_ptr_Output_v4float Output\n"
+                "%float_1 = OpConstant %float 1\n"
+                "%float_0 = OpConstant %float 0\n"
+                "%34 = OpConstantComposite %v4float %float_1 %float_1 %float_0 %float_1\n"
+                "%main = OpFunction %void None %3\n"
+                "%5 = OpLabel\n"
+                "%13 = OpAccessChain %_ptr_StorageBuffer_uint %_ %int_0\n"
+                "%16 = OpAtomicIAdd %uint %13 %uint_1 %uint_0 %uint_1\n"
+                "%25 = OpAccessChain %_ptr_Input_float %gl_FragCoord %uint_2\n"
+                "%26 = OpLoad %float %25\n"
+                "OpStore %gl_FragDepth %26\n"
+                "OpStore %gl_FragStencilRefARB %stencil_ref\n"
+                "OpStore %fragColor %34\n"
+                "OpReturn\n"
+                "OpFunctionEnd\n")
+                .specialize(params);
+
+        programCollection.spirvAsmSources.add("frag") << src << buildOptionsSpr;
+    }
+}
+
+TestInstance *EarlyFragmentStencilRefReplacingTest::createInstance(Context &context) const
+{
+    return new EarlyFragmentStencilRefReplacingTestInstance(context, m_params);
+}
+
+void EarlyFragmentStencilRefReplacingTest::checkSupport(Context &context) const
+{
+    context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_FRAGMENT_STORES_AND_ATOMICS);
+    context.requireDeviceFunctionality("VK_EXT_shader_stencil_export");
+
+    if (m_params.useExt)
+    {
+        context.requireDeviceFunctionality("VK_EXT_shader_early_and_late_fragment_tests");
+        if (context.getShaderEarlyAndLateFragmentTestsFeaturesEXT().shaderEarlyAndLateFragmentTests == VK_FALSE)
+            TCU_THROW(NotSupportedError, "shaderEarlyAndLateFragmentTests (EXT) is not supported");
+    }
+    else
+    {
+        context.requireDeviceFunctionality("VK_AMD_shader_early_and_late_fragment_tests");
+        if (context.getShaderEarlyAndLateFragmentTestsFeaturesAMD().shaderEarlyAndLateFragmentTests == VK_FALSE)
+            TCU_THROW(NotSupportedError, "shaderEarlyAndLateFragmentTests is not supported");
+    }
+}
+
+#endif // CTS_USES_VULKANSC
 
 } // namespace
 
@@ -2793,6 +3284,16 @@ tcu::TestCaseGroup *createEarlyFragmentTests(tcu::TestContext &testCtx)
              FLAG_TEST_DEPTH | FLAG_DONT_USE_TEST_ATTACHMENT | FLAG_EARLY_AND_LATE_FRAGMENT_TESTS},
             {"early_and_late_fragment_tests_stencil_no_attachment",
              FLAG_TEST_STENCIL | FLAG_DONT_USE_TEST_ATTACHMENT | FLAG_EARLY_AND_LATE_FRAGMENT_TESTS},
+            {"early_and_late_fragment_tests_ext_depth",
+             FLAG_TEST_DEPTH | FLAG_EARLY_AND_LATE_FRAGMENT_TESTS | FLAG_USE_EXT_EARLY_AND_LATE},
+            {"early_and_late_fragment_tests_ext_stencil",
+             FLAG_TEST_STENCIL | FLAG_EARLY_AND_LATE_FRAGMENT_TESTS | FLAG_USE_EXT_EARLY_AND_LATE},
+            {"early_and_late_fragment_tests_ext_depth_no_attachment", FLAG_TEST_DEPTH | FLAG_DONT_USE_TEST_ATTACHMENT |
+                                                                          FLAG_EARLY_AND_LATE_FRAGMENT_TESTS |
+                                                                          FLAG_USE_EXT_EARLY_AND_LATE},
+            {"early_and_late_fragment_tests_ext_stencil_no_attachment",
+             FLAG_TEST_STENCIL | FLAG_DONT_USE_TEST_ATTACHMENT | FLAG_EARLY_AND_LATE_FRAGMENT_TESTS |
+                 FLAG_USE_EXT_EARLY_AND_LATE},
         };
 #endif
 
@@ -2821,6 +3322,12 @@ tcu::TestCaseGroup *createEarlyFragmentTests(tcu::TestContext &testCtx)
              FLAG_TEST_DEPTH | FLAG_DONT_USE_EARLY_FRAGMENT_TESTS | FLAG_EARLY_AND_LATE_FRAGMENT_TESTS},
             {"discard_early_and_late_fragment_tests_stencil",
              FLAG_TEST_STENCIL | FLAG_DONT_USE_EARLY_FRAGMENT_TESTS | FLAG_EARLY_AND_LATE_FRAGMENT_TESTS},
+            {"discard_early_and_late_fragment_tests_ext_depth", FLAG_TEST_DEPTH | FLAG_DONT_USE_EARLY_FRAGMENT_TESTS |
+                                                                    FLAG_EARLY_AND_LATE_FRAGMENT_TESTS |
+                                                                    FLAG_USE_EXT_EARLY_AND_LATE},
+            {"discard_early_and_late_fragment_tests_ext_stencil",
+             FLAG_TEST_STENCIL | FLAG_DONT_USE_EARLY_FRAGMENT_TESTS | FLAG_EARLY_AND_LATE_FRAGMENT_TESTS |
+                 FLAG_USE_EXT_EARLY_AND_LATE},
 #endif
         };
 
@@ -2841,6 +3348,11 @@ tcu::TestCaseGroup *createEarlyFragmentTests(tcu::TestContext &testCtx)
             {"samplemask_early_and_late_fragment_tests_depth_replacing_mode",
              FLAG_TEST_DEPTH | FLAG_EARLY_AND_LATE_FRAGMENT_TESTS | FLAG_DONT_USE_EARLY_FRAGMENT_TESTS},
             {"samplemask_early_and_late_fragment_tests_depth", FLAG_TEST_DEPTH | FLAG_EARLY_AND_LATE_FRAGMENT_TESTS},
+            {"samplemask_early_and_late_fragment_tests_ext_depth_replacing_mode",
+             FLAG_TEST_DEPTH | FLAG_EARLY_AND_LATE_FRAGMENT_TESTS | FLAG_DONT_USE_EARLY_FRAGMENT_TESTS |
+                 FLAG_USE_EXT_EARLY_AND_LATE},
+            {"samplemask_early_and_late_fragment_tests_ext_depth",
+             FLAG_TEST_DEPTH | FLAG_EARLY_AND_LATE_FRAGMENT_TESTS | FLAG_USE_EXT_EARLY_AND_LATE},
 #endif
         };
 
@@ -2870,6 +3382,7 @@ tcu::TestCaseGroup *createEarlyFragmentTests(tcu::TestContext &testCtx)
                 false,                         // bool earlyAndLate;
                 false,                         // bool alphaToCoverage;
                 false,                         // bool useMaintenance5;
+                false,                         // bool useExt;
             };
 
             testGroup->addChild(new EarlyFragmentSampleCountTest(
@@ -2879,6 +3392,12 @@ tcu::TestCaseGroup *createEarlyFragmentTests(tcu::TestContext &testCtx)
             testGroup->addChild(new EarlyFragmentSampleCountTest(
                 testCtx, "sample_count_early_and_late_fragment_tests_depth_" + sampleCountsStr[sampleCountsNdx],
                 params));
+
+            params.useExt = true;
+            testGroup->addChild(new EarlyFragmentSampleCountTest(
+                testCtx, "sample_count_early_and_late_fragment_tests_ext_depth_" + sampleCountsStr[sampleCountsNdx],
+                params));
+            params.useExt = false;
 
             params.useMaintenance5 = true;
             testGroup->addChild(new EarlyFragmentSampleCountTest(testCtx,
@@ -2899,6 +3418,34 @@ tcu::TestCaseGroup *createEarlyFragmentTests(tcu::TestContext &testCtx)
 #endif
         }
     }
+
+#ifndef CTS_USES_VULKANSC
+    // Check that the depth test is not performed before fragment shading when the shader replaces the
+    // stencil reference and the depth-fail op can write to the attachment.
+    {
+        static const struct
+        {
+            std::string caseName;
+            StencilRefReplacingTestParams params;
+        } cases[] = {
+            {"early_and_late_fragment_tests_stencil_ref_replacing_depth_fail_replace",
+             {false, VK_STENCIL_OP_REPLACE, 0xffu, true}},
+            {"early_and_late_fragment_tests_stencil_ref_replacing_depth_fail_keep",
+             {false, VK_STENCIL_OP_KEEP, 0xffu, false}},
+            {"early_and_late_fragment_tests_stencil_ref_replacing_write_mask_zero",
+             {false, VK_STENCIL_OP_REPLACE, 0x0u, false}},
+            {"early_and_late_fragment_tests_ext_stencil_ref_replacing_depth_fail_replace",
+             {true, VK_STENCIL_OP_REPLACE, 0xffu, true}},
+            {"early_and_late_fragment_tests_ext_stencil_ref_replacing_depth_fail_keep",
+             {true, VK_STENCIL_OP_KEEP, 0xffu, false}},
+            {"early_and_late_fragment_tests_ext_stencil_ref_replacing_write_mask_zero",
+             {true, VK_STENCIL_OP_REPLACE, 0x0u, false}},
+        };
+
+        for (int i = 0; i < DE_LENGTH_OF_ARRAY(cases); ++i)
+            testGroup->addChild(new EarlyFragmentStencilRefReplacingTest(testCtx, cases[i].caseName, cases[i].params));
+    }
+#endif
 
     return testGroup.release();
 }

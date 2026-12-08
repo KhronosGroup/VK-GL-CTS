@@ -5268,6 +5268,45 @@ tcu::TestStatus testPhysicalDeviceFeatureShaderDrawParametersFeatures (Context& 
     return tcu::TestStatus::pass("Querying succeeded");
 }
 
+tcu::TestStatus testPhysicalDeviceFeatureShaderEarlyAndLateFragmentTestsFeaturesEXT (Context& context)
+{
+    const VkPhysicalDevice        physicalDevice = context.getPhysicalDevice();
+    const CustomInstance          instance(createCustomInstanceWithExtension(context, "VK_KHR_get_physical_device_properties2"));
+    const InstanceDriver&         vki(instance.getDriver());
+    const int                     count = 2u;
+    TestLog&                      log = context.getTestContext().getLog();
+    VkPhysicalDeviceFeatures2     extFeatures;
+    vector<VkExtensionProperties> properties = enumerateDeviceExtensionProperties(vki, physicalDevice, nullptr);
+
+    VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT deviceShaderEarlyAndLateFragmentTestsFeaturesEXT[count];
+    const bool                                                 isShaderEarlyAndLateFragmentTestsFeaturesEXT = checkExtension(properties, "VK_EXT_shader_early_and_late_fragment_tests");
+
+    if (!isShaderEarlyAndLateFragmentTestsFeaturesEXT)
+        return tcu::TestStatus::pass("Querying not supported");
+
+    for (int ndx = 0; ndx < count; ++ndx)
+    {
+        std::memset(&deviceShaderEarlyAndLateFragmentTestsFeaturesEXT[ndx], 0xFF * ndx, sizeof(VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT));
+        deviceShaderEarlyAndLateFragmentTestsFeaturesEXT[ndx].sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_EARLY_AND_LATE_FRAGMENT_TESTS_FEATURES_EXT;
+        deviceShaderEarlyAndLateFragmentTestsFeaturesEXT[ndx].pNext = nullptr;
+
+        std::memset(&extFeatures.features, 0xcd, sizeof(extFeatures.features));
+        extFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+        extFeatures.pNext = &deviceShaderEarlyAndLateFragmentTestsFeaturesEXT[ndx];
+
+        vki.getPhysicalDeviceFeatures2(physicalDevice, &extFeatures);
+    }
+
+    log << TestLog::Message << deviceShaderEarlyAndLateFragmentTestsFeaturesEXT[0] << TestLog::EndMessage;
+
+    if (
+        deviceShaderEarlyAndLateFragmentTestsFeaturesEXT[0].shaderEarlyAndLateFragmentTests != deviceShaderEarlyAndLateFragmentTestsFeaturesEXT[1].shaderEarlyAndLateFragmentTests)
+    {
+        TCU_FAIL("Mismatch between VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT");
+    }
+    return tcu::TestStatus::pass("Querying succeeded");
+}
+
 tcu::TestStatus testPhysicalDeviceFeatureShaderExpectAssumeFeatures (Context& context)
 {
     const VkPhysicalDevice        physicalDevice = context.getPhysicalDevice();
@@ -7989,6 +8028,7 @@ void addSeparateFeatureTests (tcu::TestCaseGroup* testGroup)
 	addFunctionCase(testGroup, "shader_constant_data_features_khr", testPhysicalDeviceFeatureShaderConstantDataFeaturesKHR);
 	addFunctionCase(testGroup, "shader_demote_to_helper_invocation_features", testPhysicalDeviceFeatureShaderDemoteToHelperInvocationFeatures);
 	addFunctionCase(testGroup, "shader_draw_parameters_features", testPhysicalDeviceFeatureShaderDrawParametersFeatures);
+	addFunctionCase(testGroup, "shader_early_and_late_fragment_tests_features_ext", testPhysicalDeviceFeatureShaderEarlyAndLateFragmentTestsFeaturesEXT);
 	addFunctionCase(testGroup, "shader_expect_assume_features", testPhysicalDeviceFeatureShaderExpectAssumeFeatures);
 	addFunctionCase(testGroup, "shader_float16_int8_features", testPhysicalDeviceFeatureShaderFloat16Int8Features);
 	addFunctionCase(testGroup, "shader_float8_features_ext", testPhysicalDeviceFeatureShaderFloat8FeaturesEXT);

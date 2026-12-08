@@ -16333,6 +16333,16 @@ std::ostream& operator<< (std::ostream& s, const VkPhysicalDeviceShaderEarlyAndL
 	return s;
 }
 
+std::ostream& operator<< (std::ostream& s, const VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT& value)
+{
+	s << "VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT = {\n";
+	s << "\tsType = " << value.sType << '\n';
+	s << "\tpNext = " << value.pNext << '\n';
+	s << "\tshaderEarlyAndLateFragmentTests = " << value.shaderEarlyAndLateFragmentTests << '\n';
+	s << '}';
+	return s;
+}
+
 std::ostream& operator<< (std::ostream& s, const VkPhysicalDeviceShaderExpectAssumeFeatures& value)
 {
 	s << "VkPhysicalDeviceShaderExpectAssumeFeatures = {\n";

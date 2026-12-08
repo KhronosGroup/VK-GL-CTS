@@ -1,0 +1,18 @@
+{
+    "register_extension": {
+        "type": "device",
+        "core": ""
+    },
+    "mandatory_features": {
+        "VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT": [
+            {
+                "features": [
+                    "shaderEarlyAndLateFragmentTests"
+                ],
+                "requirements": [
+                    "VK_EXT_shader_early_and_late_fragment_tests"
+                ]
+            }
+        ]
+    }
+}

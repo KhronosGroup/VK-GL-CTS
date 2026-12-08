@@ -21753,6 +21753,17 @@ tcu::TestCaseGroup *createEarlyAndLateFragmentTests(tcu::TestContext &testCtx)
 
         earlyLateFragTests->addChild(testCase);
     }
+
+    static const char dataDirExt[] = "spirv_assembly/instruction/graphics/early_and_late_fragment_ext";
+
+    for (const auto &tCase : cases)
+    {
+        cts_amber::AmberTestCase *testCase =
+            cts_amber::createAmberTestCase(testCtx, (tCase.name + "_ext").c_str(), tCase.desc.c_str(), dataDirExt,
+                                           tCase.name + ".amber", {"VK_EXT_shader_early_and_late_fragment_tests"});
+
+        earlyLateFragTests->addChild(testCase);
+    }
 #endif
 
     return earlyLateFragTests.release();
