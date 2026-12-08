@@ -652,13 +652,6 @@ void MultisampleLinearInterpolationTestCase::checkSupport(Context &context) cons
 #ifndef CTS_USES_VULKANSC
     if (m_groupParams->useDynamicRendering)
         context.requireDeviceFunctionality("VK_KHR_dynamic_rendering");
-
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().shaderSampleRateInterpolationFunctions)
-    {
-        TCU_THROW(NotSupportedError, "VK_KHR_portability_subset: Shader sample rate interpolation functions are not "
-                                     "supported by this implementation");
-    }
 #endif // CTS_USES_VULKANSC
 }
 

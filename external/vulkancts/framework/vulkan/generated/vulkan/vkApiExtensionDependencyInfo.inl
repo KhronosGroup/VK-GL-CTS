@@ -460,6 +460,18 @@ bool check_VK_AMDX_dense_geometry_format(const tcu::UVec2& v, const ExtPropVect&
 	return (isSupported(vDEP, "VK_KHR_acceleration_structure") && (isCompatible(1, 4, v) || isSupported(vDEP, "VK_KHR_extended_flags") || isSupported(vDEP, "VK_KHR_maintenance5")));
 }
 
+bool check_VK_AMDX_multi_level_acceleration_structure(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
+{
+	DE_UNREF(v);
+	DE_UNREF(vIEP);
+
+	if (!isSupported(vDEP, "VK_AMDX_multi_level_acceleration_structure"))
+		return true;
+
+	// depends attribute in xml: VK_KHR_acceleration_structure+(VK_KHR_maintenance5,VK_VERSION_1_4)
+	return (isSupported(vDEP, "VK_KHR_acceleration_structure") && (isSupported(vDEP, "VK_KHR_maintenance5") || isCompatible(1, 4, v)));
+}
+
 bool check_VK_AMDX_shader_enqueue(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
 {
 	DE_UNREF(v);
@@ -664,6 +676,18 @@ bool check_VK_EXT_cooperative_matrix_maintenance1(const tcu::UVec2& v, const Ext
 	return isSupported(vDEP, "VK_KHR_cooperative_matrix");
 }
 
+bool check_VK_EXT_cooperative_vector(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
+{
+	DE_UNREF(v);
+	DE_UNREF(vIEP);
+
+	if (!isSupported(vDEP, "VK_EXT_cooperative_vector"))
+		return true;
+
+	// depends attribute in xml: ((VK_VERSION_1_1+VK_KHR_vulkan_memory_model),VK_VERSION_1_2)
+	return ((isCompatible(1, 1, v) && isSupported(vDEP, "VK_KHR_vulkan_memory_model")) || isCompatible(1, 2, v));
+}
+
 bool check_VK_EXT_descriptor_buffer(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
 {
 	DE_UNREF(v);
@@ -684,7 +708,7 @@ bool check_VK_EXT_descriptor_heap(const tcu::UVec2& v, const ExtPropVect& vIEP, 
 	if (!isSupported(vDEP, "VK_EXT_descriptor_heap"))
 		return true;
 
-	// depends attribute in xml: ((VK_KHR_extended_flags,VK_KHR_maintenance5)+(VK_KHR_buffer_device_address,VK_VERSION_1_2),VK_VERSION_1_4)
+	// depends attribute in xml: ((VK_KHR_extended_flags,VK_KHR_maintenance5)+(VK_KHR_buffer_device_address,VK_VERSION_1_2)),VK_VERSION_1_4
 	return (((isSupported(vDEP, "VK_KHR_extended_flags") || isSupported(vDEP, "VK_KHR_maintenance5")) && (isSupported(vDEP, "VK_KHR_buffer_device_address") || isCompatible(1, 2, v))) || isCompatible(1, 4, v));
 }
 
@@ -784,6 +808,18 @@ bool check_VK_EXT_external_memory_metal(const tcu::UVec2& v, const ExtPropVect& 
 
 	// depends attribute in xml: VK_KHR_external_memory,VK_VERSION_1_1
 	return (isSupported(vDEP, "VK_KHR_external_memory") || isCompatible(1, 1, v));
+}
+
+bool check_VK_EXT_external_semaphore_drm_syncobj(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
+{
+	DE_UNREF(v);
+	DE_UNREF(vIEP);
+
+	if (!isSupported(vDEP, "VK_EXT_external_semaphore_drm_syncobj"))
+		return true;
+
+	// depends attribute in xml: (VK_VERSION_1_2,VK_KHR_timeline_semaphore)
+	return (isCompatible(1, 2, v) || isSupported(vDEP, "VK_KHR_timeline_semaphore"));
 }
 
 bool check_VK_EXT_fragment_density_map2(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
@@ -2558,6 +2594,18 @@ bool check_VK_NV_win32_keyed_mutex(const tcu::UVec2& v, const ExtPropVect& vIEP,
 	return isSupported(vDEP, "VK_NV_external_memory_win32");
 }
 
+bool check_VK_NV_ycbcr_image_mipmaps(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
+{
+	DE_UNREF(v);
+	DE_UNREF(vIEP);
+
+	if (!isSupported(vDEP, "VK_NV_ycbcr_image_mipmaps"))
+		return true;
+
+	// depends attribute in xml: VK_KHR_sampler_ycbcr_conversion,VK_VERSION_1_1
+	return (isSupported(vDEP, "VK_KHR_sampler_ycbcr_conversion") || isCompatible(1, 1, v));
+}
+
 bool check_VK_OHOS_external_memory(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
 {
 	DE_UNREF(v);
@@ -2765,6 +2813,7 @@ bool check_VK_VALVE_video_encode_rgb_conversion(const tcu::UVec2& v, const ExtPr
 static const DependencyCheckVect deviceExtensionDependencies
 {
 	{"VK_AMDX_dense_geometry_format",							&check_VK_AMDX_dense_geometry_format},
+	{"VK_AMDX_multi_level_acceleration_structure",				&check_VK_AMDX_multi_level_acceleration_structure},
 	{"VK_AMDX_shader_enqueue",									&check_VK_AMDX_shader_enqueue},
 	{"VK_AMD_display_native_hdr",								&check_VK_AMD_display_native_hdr},
 	{"VK_AMD_shader_core_properties2",							&check_VK_AMD_shader_core_properties2},
@@ -2782,6 +2831,7 @@ static const DependencyCheckVect deviceExtensionDependencies
 	{"VK_EXT_attachment_feedback_loop_dynamic_state",			&check_VK_EXT_attachment_feedback_loop_dynamic_state},
 	{"VK_EXT_border_color_swizzle",							&check_VK_EXT_border_color_swizzle},
 	{"VK_EXT_cooperative_matrix_maintenance1",					&check_VK_EXT_cooperative_matrix_maintenance1},
+	{"VK_EXT_cooperative_vector",								&check_VK_EXT_cooperative_vector},
 	{"VK_EXT_descriptor_buffer",								&check_VK_EXT_descriptor_buffer},
 	{"VK_EXT_descriptor_heap",									&check_VK_EXT_descriptor_heap},
 	{"VK_EXT_descriptor_indexing",								&check_VK_EXT_descriptor_indexing},
@@ -2792,6 +2842,7 @@ static const DependencyCheckVect deviceExtensionDependencies
 	{"VK_EXT_external_memory_dma_buf",							&check_VK_EXT_external_memory_dma_buf},
 	{"VK_EXT_external_memory_host",							&check_VK_EXT_external_memory_host},
 	{"VK_EXT_external_memory_metal",							&check_VK_EXT_external_memory_metal},
+	{"VK_EXT_external_semaphore_drm_syncobj",					&check_VK_EXT_external_semaphore_drm_syncobj},
 	{"VK_EXT_fragment_density_map2",							&check_VK_EXT_fragment_density_map2},
 	{"VK_EXT_fragment_density_map_offset",						&check_VK_EXT_fragment_density_map_offset},
 	{"VK_EXT_full_screen_exclusive",							&check_VK_EXT_full_screen_exclusive},
@@ -2936,6 +2987,7 @@ static const DependencyCheckVect deviceExtensionDependencies
 	{"VK_NV_shader_sm_builtins",								&check_VK_NV_shader_sm_builtins},
 	{"VK_NV_shader_subgroup_partitioned",						&check_VK_NV_shader_subgroup_partitioned},
 	{"VK_NV_win32_keyed_mutex",								&check_VK_NV_win32_keyed_mutex},
+	{"VK_NV_ycbcr_image_mipmaps",								&check_VK_NV_ycbcr_image_mipmaps},
 	{"VK_OHOS_external_memory",								&check_VK_OHOS_external_memory},
 	{"VK_QCOM_cooperative_matrix_conversion",					&check_VK_QCOM_cooperative_matrix_conversion},
 	{"VK_QCOM_data_graph_model",								&check_VK_QCOM_data_graph_model},
@@ -2966,6 +3018,7 @@ static const std::tuple<uint32_t, uint32_t, uint32_t, uint32_t>	releasedApiVersi
 static const std::tuple<uint32_t, uint32_t, const char*>	extensionRequiredCoreVersion[]	 =
 {
 	{1, 0, "VK_AMDX_dense_geometry_format"},
+	{1, 0, "VK_AMDX_multi_level_acceleration_structure"},
 	{1, 1, "VK_AMDX_shader_enqueue"},
 	{1, 0, "VK_AMD_anti_lag"},
 	{1, 0, "VK_AMD_buffer_marker"},
@@ -3023,6 +3076,7 @@ static const std::tuple<uint32_t, uint32_t, const char*>	extensionRequiredCoreVe
 	{1, 0, "VK_EXT_conditional_rendering"},
 	{1, 0, "VK_EXT_conservative_rasterization"},
 	{1, 0, "VK_EXT_cooperative_matrix_maintenance1"},
+	{1, 0, "VK_EXT_cooperative_vector"},
 	{1, 0, "VK_EXT_custom_border_color"},
 	{1, 0, "VK_EXT_custom_resolve"},
 	{1, 0, "VK_EXT_debug_marker"},
@@ -3054,6 +3108,7 @@ static const std::tuple<uint32_t, uint32_t, const char*>	extensionRequiredCoreVe
 	{1, 0, "VK_EXT_external_memory_dma_buf"},
 	{1, 0, "VK_EXT_external_memory_host"},
 	{1, 0, "VK_EXT_external_memory_metal"},
+	{1, 0, "VK_EXT_external_semaphore_drm_syncobj"},
 	{1, 0, "VK_EXT_filter_cubic"},
 	{1, 0, "VK_EXT_fragment_density_map"},
 	{1, 0, "VK_EXT_fragment_density_map2"},
@@ -3127,6 +3182,7 @@ static const std::tuple<uint32_t, uint32_t, const char*>	extensionRequiredCoreVe
 	{1, 0, "VK_EXT_shader_atomic_float"},
 	{1, 0, "VK_EXT_shader_atomic_float2"},
 	{1, 0, "VK_EXT_shader_demote_to_helper_invocation"},
+	{1, 0, "VK_EXT_shader_early_and_late_fragment_tests"},
 	{1, 0, "VK_EXT_shader_float8"},
 	{1, 0, "VK_EXT_shader_image_atomic_int64"},
 	{1, 2, "VK_EXT_shader_long_vector"},
@@ -3261,7 +3317,6 @@ static const std::tuple<uint32_t, uint32_t, const char*>	extensionRequiredCoreVe
 	{1, 0, "VK_KHR_pipeline_library"},
 	{1, 0, "VK_KHR_pipeline_library_group_handles"},
 	{1, 0, "VK_KHR_portability_enumeration"},
-	{1, 0, "VK_KHR_portability_subset"},
 	{1, 0, "VK_KHR_present_id"},
 	{1, 0, "VK_KHR_present_id2"},
 	{1, 0, "VK_KHR_present_mode_fifo_latest_ready"},
@@ -3412,6 +3467,7 @@ static const std::tuple<uint32_t, uint32_t, const char*>	extensionRequiredCoreVe
 	{1, 0, "VK_NV_viewport_array2"},
 	{1, 0, "VK_NV_viewport_swizzle"},
 	{1, 0, "VK_NV_win32_keyed_mutex"},
+	{1, 0, "VK_NV_ycbcr_image_mipmaps"},
 	{1, 0, "VK_OHOS_external_memory"},
 	{1, 0, "VK_OHOS_surface"},
 	{1, 0, "VK_QCOM_cooperative_matrix_conversion"},

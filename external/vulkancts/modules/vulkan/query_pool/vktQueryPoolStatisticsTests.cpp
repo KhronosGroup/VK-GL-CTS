@@ -4092,15 +4092,10 @@ public:
         caps.resetQueuesForMultiQueueRunner(vkt::COMPUTE_QUEUE);
 
         caps.addExtension("VK_EXT_host_query_reset");
-        caps.addExtension("VK_KHR_portability_subset");
 
         caps.addFeature<VkPhysicalDeviceHostQueryResetFeatures>();
         caps.addFeature(&VkPhysicalDeviceFeatures::inheritedQueries);
         caps.addFeature(&VkPhysicalDeviceFeatures::pipelineStatisticsQuery);
-
-#ifndef CTS_USES_VULKANSC
-        caps.addFeature<VkPhysicalDevicePortabilitySubsetFeaturesKHR>();
-#endif
     }
 
 private:
@@ -5876,16 +5871,6 @@ public:
 
         if (m_parametersGraphic.useDeviceAddressCommands)
             context.requireDeviceFunctionality("VK_KHR_device_address_commands");
-
-#ifndef CTS_USES_VULKANSC
-        if (m_parametersGraphic.primitiveTopology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN &&
-            context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-            !context.getPortabilitySubsetFeatures().triangleFans)
-        {
-            TCU_THROW(NotSupportedError,
-                      "VK_KHR_portability_subset: Triangle fans are not supported by this implementation");
-        }
-#endif // CTS_USES_VULKANSC
     }
 
     vkt::TestInstance *createInstance(vkt::Context &context) const

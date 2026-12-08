@@ -25,7 +25,7 @@ const char*	getCompareOpName										(VkCompareOp value);
 const char*	getComponentSwizzleName									(VkComponentSwizzle value);
 const char*	getComponentTypeKHRName									(VkComponentTypeKHR value);
 const char*	getConservativeRasterizationModeEXTName					(VkConservativeRasterizationModeEXT value);
-const char*	getCooperativeVectorMatrixLayoutNVName					(VkCooperativeVectorMatrixLayoutNV value);
+const char*	getCooperativeVectorMatrixLayoutEXTName					(VkCooperativeVectorMatrixLayoutEXT value);
 const char*	getCopyAccelerationStructureModeKHRName					(VkCopyAccelerationStructureModeKHR value);
 const char*	getCopyMicromapModeEXTName								(VkCopyMicromapModeEXT value);
 const char*	getCoverageModulationModeNVName							(VkCoverageModulationModeNV value);
@@ -203,7 +203,7 @@ inline tcu::Format::Enum<VkCompareOp>										getCompareOpStr											(VkComp
 inline tcu::Format::Enum<VkComponentSwizzle>								getComponentSwizzleStr									(VkComponentSwizzle value)									{ return tcu::Format::Enum<VkComponentSwizzle>(getComponentSwizzleName, value);																}
 inline tcu::Format::Enum<VkComponentTypeKHR>								getComponentTypeKHRStr									(VkComponentTypeKHR value)									{ return tcu::Format::Enum<VkComponentTypeKHR>(getComponentTypeKHRName, value);																}
 inline tcu::Format::Enum<VkConservativeRasterizationModeEXT>				getConservativeRasterizationModeEXTStr					(VkConservativeRasterizationModeEXT value)					{ return tcu::Format::Enum<VkConservativeRasterizationModeEXT>(getConservativeRasterizationModeEXTName, value);								}
-inline tcu::Format::Enum<VkCooperativeVectorMatrixLayoutNV>					getCooperativeVectorMatrixLayoutNVStr					(VkCooperativeVectorMatrixLayoutNV value)					{ return tcu::Format::Enum<VkCooperativeVectorMatrixLayoutNV>(getCooperativeVectorMatrixLayoutNVName, value);								}
+inline tcu::Format::Enum<VkCooperativeVectorMatrixLayoutEXT>				getCooperativeVectorMatrixLayoutEXTStr					(VkCooperativeVectorMatrixLayoutEXT value)					{ return tcu::Format::Enum<VkCooperativeVectorMatrixLayoutEXT>(getCooperativeVectorMatrixLayoutEXTName, value);								}
 inline tcu::Format::Enum<VkCopyAccelerationStructureModeKHR>				getCopyAccelerationStructureModeKHRStr					(VkCopyAccelerationStructureModeKHR value)					{ return tcu::Format::Enum<VkCopyAccelerationStructureModeKHR>(getCopyAccelerationStructureModeKHRName, value);								}
 inline tcu::Format::Enum<VkCopyMicromapModeEXT>								getCopyMicromapModeEXTStr								(VkCopyMicromapModeEXT value)								{ return tcu::Format::Enum<VkCopyMicromapModeEXT>(getCopyMicromapModeEXTName, value);														}
 inline tcu::Format::Enum<VkCoverageModulationModeNV>						getCoverageModulationModeNVStr							(VkCoverageModulationModeNV value)							{ return tcu::Format::Enum<VkCoverageModulationModeNV>(getCoverageModulationModeNVName, value);												}
@@ -344,7 +344,7 @@ inline std::ostream&	operator<<	(std::ostream& s, VkCompareOp value)										{ 
 inline std::ostream&	operator<<	(std::ostream& s, VkComponentSwizzle value)									{ return s << getComponentSwizzleStr(value);								}
 inline std::ostream&	operator<<	(std::ostream& s, VkComponentTypeKHR value)									{ return s << getComponentTypeKHRStr(value);								}
 inline std::ostream&	operator<<	(std::ostream& s, VkConservativeRasterizationModeEXT value)					{ return s << getConservativeRasterizationModeEXTStr(value);				}
-inline std::ostream&	operator<<	(std::ostream& s, VkCooperativeVectorMatrixLayoutNV value)					{ return s << getCooperativeVectorMatrixLayoutNVStr(value);					}
+inline std::ostream&	operator<<	(std::ostream& s, VkCooperativeVectorMatrixLayoutEXT value)					{ return s << getCooperativeVectorMatrixLayoutEXTStr(value);				}
 inline std::ostream&	operator<<	(std::ostream& s, VkCopyAccelerationStructureModeKHR value)					{ return s << getCopyAccelerationStructureModeKHRStr(value);				}
 inline std::ostream&	operator<<	(std::ostream& s, VkCopyMicromapModeEXT value)								{ return s << getCopyMicromapModeEXTStr(value);								}
 inline std::ostream&	operator<<	(std::ostream& s, VkCoverageModulationModeNV value)							{ return s << getCoverageModulationModeNVStr(value);						}
@@ -736,12 +736,12 @@ std::ostream&	operator<<	(std::ostream& s, const VkComputePipelineIndirectBuffer
 std::ostream&	operator<<	(std::ostream& s, const VkConditionalRenderingBeginInfo2EXT& value);
 std::ostream&	operator<<	(std::ostream& s, const VkConditionalRenderingBeginInfoEXT& value);
 std::ostream&	operator<<	(std::ostream& s, const VkConformanceVersion& value);
-std::ostream&	operator<<	(std::ostream& s, const VkConvertCooperativeVectorMatrixInfoNV& value);
+std::ostream&	operator<<	(std::ostream& s, const VkConvertCooperativeVectorMatrixInfoEXT& value);
 std::ostream&	operator<<	(std::ostream& s, const VkCooperativeMatrixFlexibleDimensionsPropertiesNV& value);
 std::ostream&	operator<<	(std::ostream& s, const VkCooperativeMatrixProperties2EXT& value);
 std::ostream&	operator<<	(std::ostream& s, const VkCooperativeMatrixPropertiesKHR& value);
 std::ostream&	operator<<	(std::ostream& s, const VkCooperativeMatrixPropertiesNV& value);
-std::ostream&	operator<<	(std::ostream& s, const VkCooperativeVectorPropertiesNV& value);
+std::ostream&	operator<<	(std::ostream& s, const VkCooperativeVectorPropertiesEXT& value);
 std::ostream&	operator<<	(std::ostream& s, const VkCopyAccelerationStructureInfoKHR& value);
 std::ostream&	operator<<	(std::ostream& s, const VkCopyAccelerationStructureToMemoryInfoKHR& value);
 std::ostream&	operator<<	(std::ostream& s, const VkCopyBufferInfo2& value);
@@ -1142,8 +1142,9 @@ std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceCooperativeMatr
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceCooperativeMatrixPropertiesKHR& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceCooperativeMatrixPropertiesNV& value);
+std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceCooperativeVectorFeaturesEXT& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceCooperativeVectorFeaturesNV& value);
-std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceCooperativeVectorPropertiesNV& value);
+std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceCooperativeVectorPropertiesEXT& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceCopyMemoryIndirectFeaturesKHR& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceCopyMemoryIndirectPropertiesKHR& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceCornerSampledImageFeaturesNV& value);
@@ -1326,8 +1327,6 @@ std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDevicePipelineProtect
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDevicePipelineRobustnessFeatures& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDevicePipelineRobustnessProperties& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDevicePointClippingProperties& value);
-std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDevicePortabilitySubsetFeaturesKHR& value);
-std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDevicePortabilitySubsetPropertiesKHR& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDevicePresentId2FeaturesKHR& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDevicePresentIdFeaturesKHR& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDevicePresentModeFifoLatestReadyFeaturesKHR& value);

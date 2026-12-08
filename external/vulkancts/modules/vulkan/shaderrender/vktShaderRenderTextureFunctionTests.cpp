@@ -1446,25 +1446,6 @@ static void checkDeviceFeatures(Context &context, TextureType textureType)
     }
 }
 
-static void checkMutableComparisonSamplersSupport(Context &context, const TextureSpec &textureSpec)
-{
-    // when compare mode is not none then ShaderRenderCaseInstance::createSamplerUniform
-    // uses mapSampler utill from vkImageUtil that sets compareEnable to true
-    // for portability this needs to be under feature flag
-#ifndef CTS_USES_VULKANSC
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().mutableComparisonSamplers &&
-        (textureSpec.sampler.compare != tcu::Sampler::COMPAREMODE_NONE))
-    {
-        TCU_THROW(NotSupportedError,
-                  "VK_KHR_portability_subset: mutableComparisonSamplers are not supported by this implementation");
-    }
-#else
-    DE_UNREF(context);
-    DE_UNREF(textureSpec);
-#endif // CTS_USES_VULKANSC
-}
-
 class ShaderTextureFunctionInstance : public ShaderRenderCaseInstance
 {
 public:
@@ -2053,8 +2034,6 @@ TestInstance *ShaderTextureFunctionCase::createInstance(Context &context) const
 
 void ShaderTextureFunctionCase::checkSupport(Context &context) const
 {
-    checkMutableComparisonSamplersSupport(context, m_textureSpec);
-
     if (m_lookupSpec.pcOffset)
         context.requireDeviceFunctionality("VK_KHR_maintenance8");
 
@@ -3969,7 +3948,6 @@ public:
     virtual ~TextureQueryCase(void);
 
     virtual TestInstance *createInstance(Context &context) const;
-    virtual void checkSupport(Context &context) const;
 
 protected:
     void initShaderSources(void);
@@ -4020,11 +3998,6 @@ TestInstance *TextureQueryCase::createInstance(Context &context) const
         DE_ASSERT(false);
         return nullptr;
     }
-}
-
-void TextureQueryCase::checkSupport(Context &context) const
-{
-    checkMutableComparisonSamplersSupport(context, m_textureSpec);
 }
 
 void TextureQueryCase::initShaderSources(void)
@@ -5193,8 +5166,6 @@ TestInstance *SparseShaderTextureFunctionCase::createInstance(Context &context) 
 
 void SparseShaderTextureFunctionCase::checkSupport(Context &context) const
 {
-    checkMutableComparisonSamplersSupport(context, m_textureSpec);
-
     if (m_lookupSpec.pcOffset)
         context.requireDeviceFunctionality("VK_KHR_maintenance8");
 

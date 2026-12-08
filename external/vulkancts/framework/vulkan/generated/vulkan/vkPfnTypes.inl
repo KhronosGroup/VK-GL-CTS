@@ -76,7 +76,8 @@ typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkCmdClearAttachments)	(VkCommandBuffer
 typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkCmdClearColorImage)	(VkCommandBuffer commandBuffer, VkImage image, VkImageLayout imageLayout, const VkClearColorValue* pColor, uint32_t rangeCount, const VkImageSubresourceRange* pRanges);
 typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkCmdClearDepthStencilImage)	(VkCommandBuffer commandBuffer, VkImage image, VkImageLayout imageLayout, const VkClearDepthStencilValue* pDepthStencil, uint32_t rangeCount, const VkImageSubresourceRange* pRanges);
 typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkCmdControlVideoCodingKHR)	(VkCommandBuffer commandBuffer, const VkVideoCodingControlInfoKHR* pCodingControlInfo);
-typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkCmdConvertCooperativeVectorMatrixNV)	(VkCommandBuffer commandBuffer, uint32_t infoCount, const VkConvertCooperativeVectorMatrixInfoNV* pInfos);
+typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkCmdConvertCooperativeVectorMatrixEXT)	(VkCommandBuffer commandBuffer, uint32_t infoCount, const VkConvertCooperativeVectorMatrixInfoEXT* pInfos);
+typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkCmdConvertCooperativeVectorMatrixNV)	(VkCommandBuffer commandBuffer, uint32_t infoCount, const VkConvertCooperativeVectorMatrixInfoEXT* pInfos);
 typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkCmdCopyAccelerationStructureKHR)	(VkCommandBuffer commandBuffer, const VkCopyAccelerationStructureInfoKHR* pInfo);
 typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkCmdCopyAccelerationStructureNV)	(VkCommandBuffer commandBuffer, VkAccelerationStructureNV dst, VkAccelerationStructureNV src, VkCopyAccelerationStructureModeKHR mode);
 typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkCmdCopyAccelerationStructureToMemoryKHR)	(VkCommandBuffer commandBuffer, const VkCopyAccelerationStructureToMemoryInfoKHR* pInfo);
@@ -318,7 +319,8 @@ typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkCmdWriteTimestamp)	(VkCommandBuffer c
 typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkCmdWriteTimestamp2)	(VkCommandBuffer commandBuffer, VkPipelineStageFlags2 stage, VkQueryPool queryPool, uint32_t query);
 typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkCmdWriteTimestamp2KHR)	(VkCommandBuffer commandBuffer, VkPipelineStageFlags2 stage, VkQueryPool queryPool, uint32_t query);
 typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkCompileDeferredNV)	(VkDevice device, VkPipeline pipeline, uint32_t shader);
-typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkConvertCooperativeVectorMatrixNV)	(VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo);
+typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkConvertCooperativeVectorMatrixEXT)	(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo);
+typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkConvertCooperativeVectorMatrixNV)	(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo);
 typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkCopyAccelerationStructureKHR)	(VkDevice device, VkDeferredOperationKHR deferredOperation, const VkCopyAccelerationStructureInfoKHR* pInfo);
 typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkCopyAccelerationStructureToMemoryKHR)	(VkDevice device, VkDeferredOperationKHR deferredOperation, const VkCopyAccelerationStructureToMemoryInfoKHR* pInfo);
 typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkCopyImageToImage)	(VkDevice device, const VkCopyImageToImageInfo* pCopyImageToImageInfo);
@@ -572,7 +574,8 @@ typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkGetPhysicalDeviceCooperativeMatri
 typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkGetPhysicalDeviceCooperativeMatrixProperties2EXT)	(VkPhysicalDevice physicalDevice, const VkPhysicalDeviceCooperativeMatrixInfo2EXT* pCooperativeMatrixInfo, uint32_t* pPropertyCount, VkCooperativeMatrixProperties2EXT* pProperties);
 typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR)	(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeMatrixPropertiesKHR* pProperties);
 typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkGetPhysicalDeviceCooperativeMatrixPropertiesNV)	(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeMatrixPropertiesNV* pProperties);
-typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkGetPhysicalDeviceCooperativeVectorPropertiesNV)	(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesNV* pProperties);
+typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkGetPhysicalDeviceCooperativeVectorPropertiesEXT)	(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesEXT* pProperties);
+typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkGetPhysicalDeviceCooperativeVectorPropertiesNV)	(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesEXT* pProperties);
 typedef VKAPI_ATTR VkDeviceSize	(VKAPI_CALL *PFN_vkGetPhysicalDeviceDescriptorSizeEXT)	(VkPhysicalDevice physicalDevice, VkDescriptorType descriptorType);
 typedef VKAPI_ATTR VkBool32	(VKAPI_CALL *PFN_vkGetPhysicalDeviceDirectFBPresentationSupportEXT)	(VkPhysicalDevice physicalDevice, uint32_t queueFamilyIndex, pt::IDirectFB* dfb);
 typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkGetPhysicalDeviceDisplayPlaneProperties2KHR)	(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkDisplayPlaneProperties2KHR* pProperties);

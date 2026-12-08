@@ -6447,40 +6447,6 @@ tcu::TestStatus deviceProperties2(Context &context)
         }
     }
 
-#ifndef CTS_USES_VULKANSC
-    if (isExtensionStructSupported(properties, RequiredExtension("VK_KHR_portability_subset")))
-    {
-        VkPhysicalDevicePortabilitySubsetPropertiesKHR portabilitySubsetProperties[count];
-
-        for (int ndx = 0; ndx < count; ++ndx)
-        {
-            std::memset(&portabilitySubsetProperties[ndx], 0xFF * ndx,
-                        sizeof(VkPhysicalDevicePortabilitySubsetPropertiesKHR));
-            portabilitySubsetProperties[ndx].sType =
-                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_PROPERTIES_KHR;
-            portabilitySubsetProperties[ndx].pNext = nullptr;
-
-            extProperties.pNext = &portabilitySubsetProperties[ndx];
-
-            vki.getPhysicalDeviceProperties2(physicalDevice, &extProperties);
-        }
-
-        log << TestLog::Message << portabilitySubsetProperties[0] << TestLog::EndMessage;
-
-        if (portabilitySubsetProperties[0].minVertexInputBindingStrideAlignment !=
-            portabilitySubsetProperties[1].minVertexInputBindingStrideAlignment)
-        {
-            TCU_FAIL("Mismatch between VkPhysicalDevicePortabilitySubsetPropertiesKHR");
-        }
-
-        if (portabilitySubsetProperties[0].minVertexInputBindingStrideAlignment == 0 ||
-            !deIntIsPow2(portabilitySubsetProperties[0].minVertexInputBindingStrideAlignment))
-        {
-            TCU_FAIL("limit Validation failed minVertexInputBindingStrideAlignment is not a power of two.");
-        }
-    }
-#endif // CTS_USES_VULKANSC
-
     return tcu::TestStatus::pass("Querying device properties succeeded");
 }
 

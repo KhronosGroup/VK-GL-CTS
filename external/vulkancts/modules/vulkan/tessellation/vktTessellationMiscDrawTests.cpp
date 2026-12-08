@@ -135,12 +135,9 @@ std::vector<tcu::Vec2> genVertexPositions(const TessPrimitiveType primitiveType)
     return positions;
 }
 
-void checkTestSupport(Context &context, const CaseDefinition caseDef)
+void checkTestSupport(Context &context, const CaseDefinition)
 {
     requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(), FEATURE_TESSELLATION_SHADER);
-
-    if (caseDef.primitiveType == TESSPRIMITIVETYPE_ISOLINES)
-        checkSupportCase(context, caseDef);
 }
 
 //! Common test function used by all test cases.

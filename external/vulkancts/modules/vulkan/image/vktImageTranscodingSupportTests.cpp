@@ -1139,19 +1139,6 @@ TestInstance *ImageTranscodingCase::createInstance(Context &context) const
 
     if (foundFormat)
     {
-#ifndef CTS_USES_VULKANSC
-        if ((context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-             !context.getPortabilitySubsetFeatures().imageViewFormatReinterpretation))
-        {
-            tcu::TextureFormat textureImageFormat = vk::mapVkFormat(m_parameters.featuredFormat);
-            tcu::TextureFormat textureViewFormat  = vk::mapVkFormat(foundFormat);
-
-            if (tcu::getTextureFormatBitDepth(textureImageFormat) != tcu::getTextureFormatBitDepth(textureViewFormat))
-                TCU_THROW(NotSupportedError, "VK_KHR_portability_subset: Format must not contain a different number of "
-                                             "bits in each component, than the format of the VkImage");
-        }
-#endif // CTS_USES_VULKANSC
-
         TestParameters calculatedParameters{
             m_parameters.operation,               // Operation                operation
             m_parameters.size,                    // UVec3                    size

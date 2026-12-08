@@ -274,14 +274,6 @@ void StencilTest::checkSupport(Context &context) const
 
     checkPipelineConstructionRequirements(context.getInstanceInterface(), context.getPhysicalDevice(),
                                           m_pipelineConstructionType);
-
-#ifndef CTS_USES_VULKANSC
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().separateStencilMaskRef)
-        TCU_THROW(
-            NotSupportedError,
-            "VK_KHR_portability_subset: Separate stencil mask references are not supported by this implementation");
-#endif // CTS_USES_VULKANSC
 }
 
 TestInstance *StencilTest::createInstance(Context &context) const

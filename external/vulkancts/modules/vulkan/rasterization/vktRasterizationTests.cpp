@@ -3362,18 +3362,6 @@ template <typename ConcreteTestInstance>
 void BaseTestCase<ConcreteTestInstance>::checkSupport(Context &context) const
 {
     baseCheckSupport(context, VK_FORMAT_R8G8B8A8_UNORM, m_sampleCount);
-
-#ifndef CTS_USES_VULKANSC
-    if constexpr (std::is_same_v<ConcreteTestInstance, TriangleFanTestInstance>)
-    {
-        if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-            !context.getPortabilitySubsetFeatures().triangleFans)
-        {
-            TCU_THROW(NotSupportedError,
-                      "VK_KHR_portability_subset: Triangle fans are not supported by this implementation");
-        }
-    }
-#endif // CTS_USES_VULKANSC
 }
 
 struct ConservativeTestConfig
@@ -6704,19 +6692,6 @@ void CullingTestCase::checkSupport(Context &context) const
     if (!context.getDeviceFeatures().fillModeNonSolid &&
         (m_polygonMode == VK_POLYGON_MODE_LINE || m_polygonMode == VK_POLYGON_MODE_POINT))
         TCU_THROW(NotSupportedError, "Wireframe fill modes are not supported");
-
-#ifndef CTS_USES_VULKANSC
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset"))
-    {
-        const VkPhysicalDevicePortabilitySubsetFeaturesKHR &subsetFeatures = context.getPortabilitySubsetFeatures();
-        if (m_polygonMode == VK_POLYGON_MODE_POINT && !subsetFeatures.pointPolygons)
-            TCU_THROW(NotSupportedError,
-                      "VK_KHR_portability_subset: Point polygons are not supported by this implementation");
-        if (m_primitiveTopology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN && !subsetFeatures.triangleFans)
-            TCU_THROW(NotSupportedError,
-                      "VK_KHR_portability_subset: Triangle fans are not supported by this implementation");
-    }
-#endif // CTS_USES_VULKANSC
 }
 
 class DiscardTestInstance : public BaseRenderingTestInstance
@@ -7194,14 +7169,6 @@ public:
     {
         if (m_queryFragmentShaderInvocations)
             context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_PIPELINE_STATISTICS_QUERY);
-
-#ifndef CTS_USES_VULKANSC
-        if (m_primitiveTopology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN &&
-            context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-            !context.getPortabilitySubsetFeatures().triangleFans)
-            TCU_THROW(NotSupportedError,
-                      "VK_KHR_portability_subset: Triangle fans are not supported by this implementation");
-#endif // CTS_USES_VULKANSC
     }
 
 protected:
@@ -7454,18 +7421,6 @@ public:
     virtual void checkSupport(Context &context) const
     {
         baseCheckSupport(context, VK_FORMAT_R8G8B8A8_UNORM, m_sampleCount);
-
-#ifndef CTS_USES_VULKANSC
-        if (m_primitiveTopology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN &&
-            context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-            !context.getPortabilitySubsetFeatures().triangleFans)
-        {
-            TCU_THROW(NotSupportedError,
-                      "VK_KHR_portability_subset: Triangle fans are not supported by this implementation");
-        }
-#else
-        DE_UNREF(context);
-#endif // CTS_USES_VULKANSC
     }
 
 protected:
@@ -8364,11 +8319,6 @@ void PolygonModeLargePointsCase::checkSupport(Context &context) const
     context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_FILL_MODE_NON_SOLID);
 
 #ifndef CTS_USES_VULKANSC
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().pointPolygons)
-        TCU_THROW(NotSupportedError,
-                  "VK_KHR_portability_subset: Point polygons are not supported by this implementation");
-
     if (!context.getMaintenance5Properties().polygonModePointSize && !m_config.defaultSize)
         TCU_THROW(NotSupportedError,
                   "VK_KHR_maintenance5: polygonModePointSize property is not supported by this implementation");

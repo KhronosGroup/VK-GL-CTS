@@ -90,7 +90,9 @@ m_vk.cmdClearAttachments = (CmdClearAttachmentsFunc) GET_PROC_ADDR("vkCmdClearAt
 m_vk.cmdClearColorImage = (CmdClearColorImageFunc) GET_PROC_ADDR("vkCmdClearColorImage");
 m_vk.cmdClearDepthStencilImage = (CmdClearDepthStencilImageFunc) GET_PROC_ADDR("vkCmdClearDepthStencilImage");
 m_vk.cmdControlVideoCodingKHR = (CmdControlVideoCodingKHRFunc) GET_PROC_ADDR("vkCmdControlVideoCodingKHR");
-m_vk.cmdConvertCooperativeVectorMatrixNV = (CmdConvertCooperativeVectorMatrixNVFunc) GET_PROC_ADDR("vkCmdConvertCooperativeVectorMatrixNV");
+m_vk.cmdConvertCooperativeVectorMatrixEXT = (CmdConvertCooperativeVectorMatrixEXTFunc) GET_PROC_ADDR("vkCmdConvertCooperativeVectorMatrixEXT");
+if (!m_vk.cmdConvertCooperativeVectorMatrixEXT)
+    m_vk.cmdConvertCooperativeVectorMatrixEXT = (CmdConvertCooperativeVectorMatrixEXTFunc) GET_PROC_ADDR("vkCmdConvertCooperativeVectorMatrixNV");
 m_vk.cmdCopyAccelerationStructureKHR = (CmdCopyAccelerationStructureKHRFunc) GET_PROC_ADDR("vkCmdCopyAccelerationStructureKHR");
 m_vk.cmdCopyAccelerationStructureNV = (CmdCopyAccelerationStructureNVFunc) GET_PROC_ADDR("vkCmdCopyAccelerationStructureNV");
 m_vk.cmdCopyAccelerationStructureToMemoryKHR = (CmdCopyAccelerationStructureToMemoryKHRFunc) GET_PROC_ADDR("vkCmdCopyAccelerationStructureToMemoryKHR");
@@ -412,7 +414,9 @@ if (usedApiVersion >= VK_MAKE_API_VERSION(0, 1, 3, 0))
 if (!m_vk.cmdWriteTimestamp2)
     m_vk.cmdWriteTimestamp2 = (CmdWriteTimestamp2Func) GET_PROC_ADDR("vkCmdWriteTimestamp2KHR");
 m_vk.compileDeferredNV = (CompileDeferredNVFunc) GET_PROC_ADDR("vkCompileDeferredNV");
-m_vk.convertCooperativeVectorMatrixNV = (ConvertCooperativeVectorMatrixNVFunc) GET_PROC_ADDR("vkConvertCooperativeVectorMatrixNV");
+m_vk.convertCooperativeVectorMatrixEXT = (ConvertCooperativeVectorMatrixEXTFunc) GET_PROC_ADDR("vkConvertCooperativeVectorMatrixEXT");
+if (!m_vk.convertCooperativeVectorMatrixEXT)
+    m_vk.convertCooperativeVectorMatrixEXT = (ConvertCooperativeVectorMatrixEXTFunc) GET_PROC_ADDR("vkConvertCooperativeVectorMatrixNV");
 m_vk.copyAccelerationStructureKHR = (CopyAccelerationStructureKHRFunc) GET_PROC_ADDR("vkCopyAccelerationStructureKHR");
 m_vk.copyAccelerationStructureToMemoryKHR = (CopyAccelerationStructureToMemoryKHRFunc) GET_PROC_ADDR("vkCopyAccelerationStructureToMemoryKHR");
 if (usedApiVersion >= VK_MAKE_API_VERSION(0, 1, 4, 0))

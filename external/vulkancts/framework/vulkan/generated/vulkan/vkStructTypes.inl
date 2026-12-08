@@ -2070,7 +2070,7 @@ struct VkCooperativeMatrixPropertiesNV
 	VkScopeNV			scope;
 };
 
-struct VkCooperativeVectorPropertiesNV
+struct VkCooperativeVectorPropertiesEXT
 {
 	VkStructureType		sType;
 	void*				pNext;
@@ -2081,6 +2081,7 @@ struct VkCooperativeVectorPropertiesNV
 	VkComponentTypeKHR	resultType;
 	VkBool32			transpose;
 };
+typedef VkCooperativeVectorPropertiesEXT VkCooperativeVectorPropertiesNV;
 
 struct VkCopyAccelerationStructureInfoKHR
 {
@@ -2963,7 +2964,7 @@ union VkAccelerationStructureGeometryDataKHR
 	VkAccelerationStructureGeometryInstancesDataKHR	instances;
 };
 
-struct VkConvertCooperativeVectorMatrixInfoNV
+struct VkConvertCooperativeVectorMatrixInfoEXT
 {
 	VkStructureType						sType;
 	const void*							pNext;
@@ -2975,11 +2976,12 @@ struct VkConvertCooperativeVectorMatrixInfoNV
 	VkComponentTypeKHR					dstComponentType;
 	uint32_t							numRows;
 	uint32_t							numColumns;
-	VkCooperativeVectorMatrixLayoutNV	srcLayout;
+	VkCooperativeVectorMatrixLayoutEXT	srcLayout;
 	size_t								srcStride;
-	VkCooperativeVectorMatrixLayoutNV	dstLayout;
+	VkCooperativeVectorMatrixLayoutEXT	dstLayout;
 	size_t								dstStride;
 };
+typedef VkConvertCooperativeVectorMatrixInfoEXT VkConvertCooperativeVectorMatrixInfoNV;
 
 struct VkCopyAccelerationStructureToMemoryInfoKHR
 {
@@ -5600,6 +5602,15 @@ struct VkPhysicalDeviceCooperativeMatrixPropertiesNV
 	VkShaderStageFlags	cooperativeMatrixSupportedStages;
 };
 
+struct VkPhysicalDeviceCooperativeVectorFeaturesEXT
+{
+	VkStructureType	sType;
+	void*			pNext;
+	VkBool32		cooperativeVector;
+	VkBool32		cooperativeVectorTraining;
+	VkBool32		cooperativeVectorRobustBufferAccess;
+};
+
 struct VkPhysicalDeviceCooperativeVectorFeaturesNV
 {
 	VkStructureType	sType;
@@ -5608,7 +5619,7 @@ struct VkPhysicalDeviceCooperativeVectorFeaturesNV
 	VkBool32		cooperativeVectorTraining;
 };
 
-struct VkPhysicalDeviceCooperativeVectorPropertiesNV
+struct VkPhysicalDeviceCooperativeVectorPropertiesEXT
 {
 	VkStructureType		sType;
 	void*				pNext;
@@ -5617,6 +5628,7 @@ struct VkPhysicalDeviceCooperativeVectorPropertiesNV
 	VkBool32			cooperativeVectorTrainingFloat32Accumulation;
 	uint32_t			maxCooperativeVectorComponents;
 };
+typedef VkPhysicalDeviceCooperativeVectorPropertiesEXT VkPhysicalDeviceCooperativeVectorPropertiesNV;
 
 struct VkPhysicalDeviceCopyMemoryIndirectFeaturesKHR
 {
@@ -7473,34 +7485,6 @@ struct VkPhysicalDevicePointClippingProperties
 	VkPointClippingBehavior	pointClippingBehavior;
 };
 typedef VkPhysicalDevicePointClippingProperties VkPhysicalDevicePointClippingPropertiesKHR;
-
-struct VkPhysicalDevicePortabilitySubsetFeaturesKHR
-{
-	VkStructureType	sType;
-	void*			pNext;
-	VkBool32		constantAlphaColorBlendFactors;
-	VkBool32		events;
-	VkBool32		imageViewFormatReinterpretation;
-	VkBool32		imageViewFormatSwizzle;
-	VkBool32		imageView2DOn3DImage;
-	VkBool32		multisampleArrayImage;
-	VkBool32		mutableComparisonSamplers;
-	VkBool32		pointPolygons;
-	VkBool32		samplerMipLodBias;
-	VkBool32		separateStencilMaskRef;
-	VkBool32		shaderSampleRateInterpolationFunctions;
-	VkBool32		tessellationIsolines;
-	VkBool32		tessellationPointMode;
-	VkBool32		triangleFans;
-	VkBool32		vertexAttributeAccessBeyondStride;
-};
-
-struct VkPhysicalDevicePortabilitySubsetPropertiesKHR
-{
-	VkStructureType	sType;
-	void*			pNext;
-	uint32_t		minVertexInputBindingStrideAlignment;
-};
 
 struct VkPhysicalDevicePresentId2FeaturesKHR
 {
@@ -12927,6 +12911,12 @@ typedef VkCommandBufferSubmitInfo VkCommandBufferSubmitInfoKHR;
 typedef VkConformanceVersion VkConformanceVersionKHR;
 
 
+typedef VkConvertCooperativeVectorMatrixInfoEXT VkConvertCooperativeVectorMatrixInfoNV;
+
+
+typedef VkCooperativeVectorPropertiesEXT VkCooperativeVectorPropertiesNV;
+
+
 typedef VkCopyBufferInfo2 VkCopyBufferInfo2KHR;
 
 
@@ -13168,6 +13158,9 @@ typedef VkPhysicalDeviceBufferDeviceAddressFeaturesEXT VkPhysicalDeviceBufferAdd
 
 
 typedef VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR VkPhysicalDeviceComputeShaderDerivativesFeaturesNV;
+
+
+typedef VkPhysicalDeviceCooperativeVectorPropertiesEXT VkPhysicalDeviceCooperativeVectorPropertiesNV;
 
 
 typedef VkPhysicalDeviceCopyMemoryIndirectPropertiesKHR VkPhysicalDeviceCopyMemoryIndirectPropertiesNV;

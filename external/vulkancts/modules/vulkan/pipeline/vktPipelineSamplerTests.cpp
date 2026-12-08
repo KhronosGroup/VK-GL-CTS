@@ -227,15 +227,6 @@ private:
 void SamplerLodTest::checkSupport(Context &context) const
 {
     SamplerTest::checkSupport(context);
-
-#ifndef CTS_USES_VULKANSC
-    if (m_mipLodBias != 0.0f && context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().samplerMipLodBias)
-    {
-        TCU_THROW(NotSupportedError,
-                  "VK_KHR_portability_subset: Sampler mipmap LOD bias is not supported by this implementation");
-    }
-#endif // CTS_USES_VULKANSC
 }
 
 class SamplerAddressModesTest : public SamplerTest

@@ -2433,14 +2433,14 @@ void DeviceDriver::cmdSetDepthClampRangeEXT (VkCommandBuffer commandBuffer, VkDe
     m_vk.cmdSetDepthClampRangeEXT(commandBuffer, depthClampMode, pDepthClampRange);
 }
 
-VkResult DeviceDriver::convertCooperativeVectorMatrixNV (VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo) const
+VkResult DeviceDriver::convertCooperativeVectorMatrixEXT (VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo) const
 {
-    return m_vk.convertCooperativeVectorMatrixNV(device, pInfo);
+    return m_vk.convertCooperativeVectorMatrixEXT(device, pInfo);
 }
 
-void DeviceDriver::cmdConvertCooperativeVectorMatrixNV (VkCommandBuffer commandBuffer, uint32_t infoCount, const VkConvertCooperativeVectorMatrixInfoNV* pInfos) const
+void DeviceDriver::cmdConvertCooperativeVectorMatrixEXT (VkCommandBuffer commandBuffer, uint32_t infoCount, const VkConvertCooperativeVectorMatrixInfoEXT* pInfos) const
 {
-    m_vk.cmdConvertCooperativeVectorMatrixNV(commandBuffer, infoCount, pInfos);
+    m_vk.cmdConvertCooperativeVectorMatrixEXT(commandBuffer, infoCount, pInfos);
 }
 
 VkResult DeviceDriver::setLatencySleepModeNV (VkDevice device, VkSwapchainKHR swapchain, const VkLatencySleepModeInfoNV* pSleepModeInfo) const

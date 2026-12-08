@@ -1262,12 +1262,6 @@ void checkHostSynchronizationSupport(Context &context, TestParams)
 
     context.requireDeviceFunctionality("VK_KHR_timeline_semaphore");
 
-#ifndef CTS_USES_VULKANSC
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().events)
-        TCU_THROW(NotSupportedError, "VK_KHR_portability_subset: Events are not supported by this implementation");
-#endif // CTS_USES_VULKANSC
-
     auto &vki           = context.getInstanceInterface();
     auto physicalDevice = context.getPhysicalDevice();
 

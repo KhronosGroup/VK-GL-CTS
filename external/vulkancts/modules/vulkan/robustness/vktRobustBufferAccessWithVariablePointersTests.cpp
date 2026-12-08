@@ -203,11 +203,6 @@ void RobustAccessWithPointersTest::checkSupport(Context &context) const
     if (!pointerFeatures.variablePointersStorageBuffer)
         TCU_THROW(NotSupportedError, "VariablePointersStorageBuffer SPIR-V capability not supported");
 
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getDeviceFeatures().robustBufferAccess)
-        TCU_THROW(NotSupportedError,
-                  "VK_KHR_portability_subset: robustBufferAccess not supported by this implementation");
-
     if (m_bufferFormat == VK_FORMAT_R64_UINT || m_bufferFormat == VK_FORMAT_R64_SINT)
     {
         if (!context.getDeviceFeatures().shaderInt64)

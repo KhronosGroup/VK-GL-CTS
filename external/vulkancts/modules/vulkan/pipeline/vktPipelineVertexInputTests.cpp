@@ -676,20 +676,6 @@ TestInstance *VertexInputTest::createInstance(Context &context) const
         }
     }
 
-    // Portability requires stride to be multiply of minVertexInputBindingStrideAlignment
-#ifndef CTS_USES_VULKANSC
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset"))
-    {
-        uint32_t minStrideAlignment = context.getPortabilitySubsetProperties().minVertexInputBindingStrideAlignment;
-        for (size_t bindingNdx = 0; bindingNdx < bindingDescriptions.size(); ++bindingNdx)
-        {
-            if ((bindingDescriptions[bindingNdx].stride % minStrideAlignment) != 0)
-                TCU_THROW(NotSupportedError,
-                          "VK_KHR_portability_subset: stride is not multiply of minVertexInputBindingStrideAlignment");
-        }
-    }
-#endif // CTS_USES_VULKANSC
-
     return new VertexInputInstance(context, m_pipelineConstructionType, attributeDescriptions, bindingDescriptions,
                                    bindingOffsets);
 }

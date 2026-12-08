@@ -418,9 +418,9 @@ template<> VkStructureType getStructureType<VkConditionalRenderingBeginInfoEXT> 
 	return VK_STRUCTURE_TYPE_CONDITIONAL_RENDERING_BEGIN_INFO_EXT;
 }
 
-template<> VkStructureType getStructureType<VkConvertCooperativeVectorMatrixInfoNV> (void)
+template<> VkStructureType getStructureType<VkConvertCooperativeVectorMatrixInfoEXT> (void)
 {
-	return VK_STRUCTURE_TYPE_CONVERT_COOPERATIVE_VECTOR_MATRIX_INFO_NV;
+	return VK_STRUCTURE_TYPE_CONVERT_COOPERATIVE_VECTOR_MATRIX_INFO_EXT;
 }
 
 template<> VkStructureType getStructureType<VkCooperativeMatrixFlexibleDimensionsPropertiesNV> (void)
@@ -443,9 +443,9 @@ template<> VkStructureType getStructureType<VkCooperativeMatrixPropertiesNV> (vo
 	return VK_STRUCTURE_TYPE_COOPERATIVE_MATRIX_PROPERTIES_NV;
 }
 
-template<> VkStructureType getStructureType<VkCooperativeVectorPropertiesNV> (void)
+template<> VkStructureType getStructureType<VkCooperativeVectorPropertiesEXT> (void)
 {
-	return VK_STRUCTURE_TYPE_COOPERATIVE_VECTOR_PROPERTIES_NV;
+	return VK_STRUCTURE_TYPE_COOPERATIVE_VECTOR_PROPERTIES_EXT;
 }
 
 template<> VkStructureType getStructureType<VkCopyAccelerationStructureInfoKHR> (void)
@@ -2048,14 +2048,19 @@ template<> VkStructureType getStructureType<VkPhysicalDeviceCooperativeMatrixPro
 	return VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_PROPERTIES_NV;
 }
 
+template<> VkStructureType getStructureType<VkPhysicalDeviceCooperativeVectorFeaturesEXT> (void)
+{
+	return VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_FEATURES_EXT;
+}
+
 template<> VkStructureType getStructureType<VkPhysicalDeviceCooperativeVectorFeaturesNV> (void)
 {
 	return VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_FEATURES_NV;
 }
 
-template<> VkStructureType getStructureType<VkPhysicalDeviceCooperativeVectorPropertiesNV> (void)
+template<> VkStructureType getStructureType<VkPhysicalDeviceCooperativeVectorPropertiesEXT> (void)
 {
-	return VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_PROPERTIES_NV;
+	return VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_PROPERTIES_EXT;
 }
 
 template<> VkStructureType getStructureType<VkPhysicalDeviceCopyMemoryIndirectFeaturesKHR> (void)
@@ -2941,16 +2946,6 @@ template<> VkStructureType getStructureType<VkPhysicalDevicePipelineRobustnessPr
 template<> VkStructureType getStructureType<VkPhysicalDevicePointClippingProperties> (void)
 {
 	return VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_POINT_CLIPPING_PROPERTIES;
-}
-
-template<> VkStructureType getStructureType<VkPhysicalDevicePortabilitySubsetFeaturesKHR> (void)
-{
-	return VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR;
-}
-
-template<> VkStructureType getStructureType<VkPhysicalDevicePortabilitySubsetPropertiesKHR> (void)
-{
-	return VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_PROPERTIES_KHR;
 }
 
 template<> VkStructureType getStructureType<VkPhysicalDevicePresentId2FeaturesKHR> (void)

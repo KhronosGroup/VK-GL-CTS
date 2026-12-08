@@ -203,7 +203,6 @@ void SharedData::setup(Context &context)
     //         they are in the extension list advertised to tests.
     const auto &extensionPtrs = context.getDeviceCreationExtensions();
 
-    VkPhysicalDevicePortabilitySubsetFeaturesKHR portabilitySubsetFeatures                   = initVulkanStructure();
     VkPhysicalDeviceMultiviewFeatures multiviewFeatures                                      = initVulkanStructure();
     VkPhysicalDeviceImagelessFramebufferFeatures imagelessFramebufferFeatures                = initVulkanStructure();
     VkPhysicalDeviceDynamicRenderingFeatures dynamicRenderingFeatures                        = initVulkanStructure();
@@ -216,9 +215,6 @@ void SharedData::setup(Context &context)
     VkPhysicalDeviceFeatures2 features2                                                      = initVulkanStructure();
 
     const auto addFeatures = makeStructChainAdder(&features2);
-
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset"))
-        addFeatures(&portabilitySubsetFeatures);
 
     if (context.isDeviceFunctionalitySupported("VK_KHR_multiview"))
         addFeatures(&multiviewFeatures);
@@ -1676,15 +1672,6 @@ void FragmentDensityMapTest::checkSupport(Context &context) const
 
     if ((imageFormatProperties.sampleCounts & m_testParams.colorSamples) == 0)
         TCU_THROW(NotSupportedError, "Color image type not supported");
-
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().multisampleArrayImage &&
-        (m_testParams.colorSamples != VK_SAMPLE_COUNT_1_BIT) && (m_testParams.viewCount != 1))
-    {
-        TCU_THROW(
-            NotSupportedError,
-            "VK_KHR_portability_subset: Implementation does not support image array with multiple samples per texel");
-    }
 
     if (m_testParams.colorSamples != VK_SAMPLE_COUNT_1_BIT)
         context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SAMPLE_RATE_SHADING);

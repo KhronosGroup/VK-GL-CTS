@@ -1142,25 +1142,6 @@ struct GatherCaseBaseParams
     }
 };
 
-static void checkMutableComparisonSamplersSupport(Context &context, const GatherCaseBaseParams &m_baseParams)
-{
-    // when compare mode is not none then ShaderRenderCaseInstance::createSamplerUniform
-    // uses mapSampler utill from vkImageUtil that sets compareEnable to true
-    // for portability this needs to be under feature flag
-#ifndef CTS_USES_VULKANSC
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().mutableComparisonSamplers &&
-        (m_baseParams.shadowCompareMode != tcu::Sampler::COMPAREMODE_NONE))
-    {
-        TCU_THROW(NotSupportedError,
-                  "VK_KHR_portability_subset: mutableComparisonSamplers are not supported by this implementation");
-    }
-#else
-    DE_UNREF(context);
-    DE_UNREF(m_baseParams);
-#endif // CTS_USES_VULKANSC
-}
-
 IVec2 getOffsetRange(const OffsetSize offsetSize, const vk::VkPhysicalDeviceLimits &deviceLimits)
 {
     switch (offsetSize)
@@ -2267,7 +2248,6 @@ TestInstance *TextureGather2DCase::createInstance(Context &context) const
 void TextureGather2DCase::checkSupport(Context &context) const
 {
     context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SHADER_IMAGE_GATHER_EXTENDED);
-    checkMutableComparisonSamplersSupport(context, m_baseParams);
 
     if (m_baseParams.gatherType == GATHERTYPE_OFFSETS && m_baseParams.offsetSize == OFFSETSIZE_IMPLEMENTATION_MAXIMUM)
     {
@@ -2493,7 +2473,6 @@ TestInstance *TextureGather2DArrayCase::createInstance(Context &context) const
 void TextureGather2DArrayCase::checkSupport(Context &context) const
 {
     context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SHADER_IMAGE_GATHER_EXTENDED);
-    checkMutableComparisonSamplersSupport(context, m_baseParams);
 
     if (m_baseParams.gatherType == GATHERTYPE_OFFSETS && m_baseParams.offsetSize == OFFSETSIZE_IMPLEMENTATION_MAXIMUM)
     {
@@ -2727,7 +2706,6 @@ TestInstance *TextureGatherCubeCase::createInstance(Context &context) const
 void TextureGatherCubeCase::checkSupport(Context &context) const
 {
     context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SHADER_IMAGE_GATHER_EXTENDED);
-    checkMutableComparisonSamplersSupport(context, m_baseParams);
 }
 
 class TextureGatherTests : public tcu::TestCaseGroup

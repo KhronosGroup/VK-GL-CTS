@@ -1212,7 +1212,14 @@ VKAPI_ATTR void VKAPI_CALL cmdControlVideoCodingKHR (VkCommandBuffer commandBuff
 	DE_UNREF(pCodingControlInfo);
 }
 
-VKAPI_ATTR void VKAPI_CALL cmdConvertCooperativeVectorMatrixNV (VkCommandBuffer commandBuffer, uint32_t infoCount, const VkConvertCooperativeVectorMatrixInfoNV* pInfos)
+VKAPI_ATTR void VKAPI_CALL cmdConvertCooperativeVectorMatrixEXT (VkCommandBuffer commandBuffer, uint32_t infoCount, const VkConvertCooperativeVectorMatrixInfoEXT* pInfos)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(infoCount);
+	DE_UNREF(pInfos);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdConvertCooperativeVectorMatrixNV (VkCommandBuffer commandBuffer, uint32_t infoCount, const VkConvertCooperativeVectorMatrixInfoEXT* pInfos)
 {
 	DE_UNREF(commandBuffer);
 	DE_UNREF(infoCount);
@@ -2972,7 +2979,14 @@ VKAPI_ATTR VkResult VKAPI_CALL compileDeferredNV (VkDevice device, VkPipeline pi
 	return VK_SUCCESS;
 }
 
-VKAPI_ATTR VkResult VKAPI_CALL convertCooperativeVectorMatrixNV (VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo)
+VKAPI_ATTR VkResult VKAPI_CALL convertCooperativeVectorMatrixEXT (VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo)
+{
+	DE_UNREF(device);
+	DE_UNREF(pInfo);
+	return VK_SUCCESS;
+}
+
+VKAPI_ATTR VkResult VKAPI_CALL convertCooperativeVectorMatrixNV (VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo)
 {
 	DE_UNREF(device);
 	DE_UNREF(pInfo);
@@ -3955,7 +3969,15 @@ VKAPI_ATTR VkResult VKAPI_CALL getPhysicalDeviceCooperativeMatrixPropertiesNV (V
 	return VK_SUCCESS;
 }
 
-VKAPI_ATTR VkResult VKAPI_CALL getPhysicalDeviceCooperativeVectorPropertiesNV (VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesNV* pProperties)
+VKAPI_ATTR VkResult VKAPI_CALL getPhysicalDeviceCooperativeVectorPropertiesEXT (VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesEXT* pProperties)
+{
+	DE_UNREF(physicalDevice);
+	DE_UNREF(pPropertyCount);
+	DE_UNREF(pProperties);
+	return VK_SUCCESS;
+}
+
+VKAPI_ATTR VkResult VKAPI_CALL getPhysicalDeviceCooperativeVectorPropertiesNV (VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesEXT* pProperties)
 {
 	DE_UNREF(physicalDevice);
 	DE_UNREF(pPropertyCount);
@@ -5361,7 +5383,7 @@ static const tcu::StaticFunctionLibrary::Entry s_instanceFunctions[] =
 	VK_NULL_FUNC_ENTRY(vkGetPhysicalDeviceCooperativeMatrixProperties2EXT,						getPhysicalDeviceCooperativeMatrixProperties2EXT),
 	VK_NULL_FUNC_ENTRY(vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR,						getPhysicalDeviceCooperativeMatrixPropertiesKHR),
 	VK_NULL_FUNC_ENTRY(vkGetPhysicalDeviceCooperativeMatrixPropertiesNV,						getPhysicalDeviceCooperativeMatrixPropertiesNV),
-	VK_NULL_FUNC_ENTRY(vkGetPhysicalDeviceCooperativeVectorPropertiesNV,						getPhysicalDeviceCooperativeVectorPropertiesNV),
+	VK_NULL_FUNC_ENTRY(vkGetPhysicalDeviceCooperativeVectorPropertiesEXT,						getPhysicalDeviceCooperativeVectorPropertiesEXT),
 	VK_NULL_FUNC_ENTRY(vkGetPhysicalDeviceDescriptorSizeEXT,									getPhysicalDeviceDescriptorSizeEXT),
 	VK_NULL_FUNC_ENTRY(vkGetPhysicalDeviceDirectFBPresentationSupportEXT,						getPhysicalDeviceDirectFBPresentationSupportEXT),
 	VK_NULL_FUNC_ENTRY(vkGetPhysicalDeviceDisplayPlaneProperties2KHR,							getPhysicalDeviceDisplayPlaneProperties2KHR),
@@ -5482,7 +5504,7 @@ static const tcu::StaticFunctionLibrary::Entry s_deviceFunctions[] =
 	VK_NULL_FUNC_ENTRY(vkCmdClearColorImage,										cmdClearColorImage),
 	VK_NULL_FUNC_ENTRY(vkCmdClearDepthStencilImage,									cmdClearDepthStencilImage),
 	VK_NULL_FUNC_ENTRY(vkCmdControlVideoCodingKHR,									cmdControlVideoCodingKHR),
-	VK_NULL_FUNC_ENTRY(vkCmdConvertCooperativeVectorMatrixNV,						cmdConvertCooperativeVectorMatrixNV),
+	VK_NULL_FUNC_ENTRY(vkCmdConvertCooperativeVectorMatrixEXT,						cmdConvertCooperativeVectorMatrixEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdCopyAccelerationStructureKHR,							cmdCopyAccelerationStructureKHR),
 	VK_NULL_FUNC_ENTRY(vkCmdCopyAccelerationStructureNV,							cmdCopyAccelerationStructureNV),
 	VK_NULL_FUNC_ENTRY(vkCmdCopyAccelerationStructureToMemoryKHR,					cmdCopyAccelerationStructureToMemoryKHR),
@@ -5683,7 +5705,7 @@ static const tcu::StaticFunctionLibrary::Entry s_deviceFunctions[] =
 	VK_NULL_FUNC_ENTRY(vkCmdWriteTimestamp,											cmdWriteTimestamp),
 	VK_NULL_FUNC_ENTRY(vkCmdWriteTimestamp2,										cmdWriteTimestamp2),
 	VK_NULL_FUNC_ENTRY(vkCompileDeferredNV,											compileDeferredNV),
-	VK_NULL_FUNC_ENTRY(vkConvertCooperativeVectorMatrixNV,							convertCooperativeVectorMatrixNV),
+	VK_NULL_FUNC_ENTRY(vkConvertCooperativeVectorMatrixEXT,							convertCooperativeVectorMatrixEXT),
 	VK_NULL_FUNC_ENTRY(vkCopyAccelerationStructureKHR,								copyAccelerationStructureKHR),
 	VK_NULL_FUNC_ENTRY(vkCopyAccelerationStructureToMemoryKHR,						copyAccelerationStructureToMemoryKHR),
 	VK_NULL_FUNC_ENTRY(vkCopyImageToImage,											copyImageToImage),

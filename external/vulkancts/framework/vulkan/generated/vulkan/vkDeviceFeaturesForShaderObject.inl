@@ -25,6 +25,7 @@ auto fCooperativeMatrix2FeaturesNV                      = m_context.getCooperati
 auto fCooperativeMatrixFeatures                         = m_context.getCooperativeMatrixFeatures();
 auto fCooperativeMatrixFeaturesNV                       = m_context.getCooperativeMatrixFeaturesNV();
 auto fCooperativeMatrixMaintenance1FeaturesEXT          = m_context.getCooperativeMatrixMaintenance1FeaturesEXT();
+auto fCooperativeVectorFeaturesEXT                      = m_context.getCooperativeVectorFeaturesEXT();
 auto fCooperativeVectorFeaturesNV                       = m_context.getCooperativeVectorFeaturesNV();
 auto fCopyMemoryIndirectFeatures                        = m_context.getCopyMemoryIndirectFeatures();
 auto fCornerSampledImageFeatures                        = m_context.getCornerSampledImageFeatures();
@@ -127,7 +128,6 @@ auto fPipelineLibraryGroupHandlesFeatures               = m_context.getPipelineL
 auto fPipelinePropertiesFeaturesEXT                     = m_context.getPipelinePropertiesFeaturesEXT();
 auto fPipelineProtectedAccessFeatures                   = m_context.getPipelineProtectedAccessFeatures();
 auto fPipelineRobustnessFeatures                        = m_context.getPipelineRobustnessFeatures();
-auto fPortabilitySubsetFeatures                         = m_context.getPortabilitySubsetFeatures();
 auto fPresentId2Features                                = m_context.getPresentId2Features();
 auto fPresentIdFeatures                                 = m_context.getPresentIdFeatures();
 auto fPresentModeFifoLatestReadyFeatures                = m_context.getPresentModeFifoLatestReadyFeatures();
@@ -244,6 +244,7 @@ std::vector<void *> pNextFeatures = {
 	&fCooperativeMatrixFeatures,
 	&fCooperativeMatrixFeaturesNV,
 	&fCooperativeMatrixMaintenance1FeaturesEXT,
+	&fCooperativeVectorFeaturesEXT,
 	&fCooperativeVectorFeaturesNV,
 	&fCopyMemoryIndirectFeatures,
 	&fCornerSampledImageFeatures,
@@ -346,7 +347,6 @@ std::vector<void *> pNextFeatures = {
 	&fPipelinePropertiesFeaturesEXT,
 	&fPipelineProtectedAccessFeatures,
 	&fPipelineRobustnessFeatures,
-	&fPortabilitySubsetFeatures,
 	&fPresentId2Features,
 	&fPresentIdFeatures,
 	&fPresentModeFifoLatestReadyFeatures,

@@ -126,6 +126,11 @@ void checkBasicMandatoryFeatures(const vkt::Context& context, std::vector<std::s
 	if (canUseFeaturesStruct(deviceExtensions, usedApiVersion, "VK_EXT_cooperative_matrix_maintenance1"))
 		addFeatures(&physicalDeviceCooperativeMatrixMaintenance1FeaturesEXT);
 
+	// VkPhysicalDeviceCooperativeVectorFeaturesEXT for ext [VK_EXT_cooperative_vector]
+	vk::VkPhysicalDeviceCooperativeVectorFeaturesEXT physicalDeviceCooperativeVectorFeaturesEXT = initVulkanStructure();
+	if (canUseFeaturesStruct(deviceExtensions, usedApiVersion, "VK_EXT_cooperative_vector"))
+		addFeatures(&physicalDeviceCooperativeVectorFeaturesEXT);
+
 	// VkPhysicalDeviceCooperativeVectorFeaturesNV for ext [VK_NV_cooperative_vector]
 	vk::VkPhysicalDeviceCooperativeVectorFeaturesNV physicalDeviceCooperativeVectorFeaturesNV = initVulkanStructure();
 	if (canUseFeaturesStruct(deviceExtensions, usedApiVersion, "VK_NV_cooperative_vector"))
@@ -2876,6 +2881,20 @@ void checkBasicMandatoryFeatures(const vkt::Context& context, std::vector<std::s
 	{
 		if ( physicalDeviceImageTilingControlFeaturesEXT.imageTilingControl == VK_FALSE )
 			failMesages.push_back("imageTilingControl");
+	}
+
+	// VkPhysicalDeviceCooperativeVectorFeaturesEXT
+	if ( isExtensionStructSupported(deviceExtensions, RequiredExtension("VK_EXT_cooperative_vector")) )
+	{
+		if ( physicalDeviceCooperativeVectorFeaturesEXT.cooperativeVector == VK_FALSE )
+			failMesages.push_back("cooperativeVector");
+	}
+
+	// VkPhysicalDeviceCooperativeVectorFeaturesEXT
+	if ( isExtensionStructSupported(deviceExtensions, RequiredExtension("VK_EXT_cooperative_vector")) )
+	{
+		if ( physicalDeviceCooperativeVectorFeaturesEXT.cooperativeVectorRobustBufferAccess == VK_FALSE )
+			failMesages.push_back("cooperativeVectorRobustBufferAccess");
 	}
 
 	// VkPhysicalDeviceAccelerationStructureFeaturesKHR

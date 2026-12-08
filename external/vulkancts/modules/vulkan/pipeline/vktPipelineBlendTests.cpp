@@ -405,27 +405,6 @@ void BlendTest::checkSupport(Context &context) const
 
     checkPipelineConstructionRequirements(context.getInstanceInterface(), context.getPhysicalDevice(),
                                           m_pipelineConstructionType);
-#ifndef CTS_USES_VULKANSC
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().constantAlphaColorBlendFactors)
-    {
-        int quadNdx = 0;
-        for (; quadNdx < BlendTest::QUAD_COUNT; quadNdx++)
-        {
-            const VkPipelineColorBlendAttachmentState &blendState = m_blendStates[quadNdx];
-            if (blendState.srcColorBlendFactor == VK_BLEND_FACTOR_CONSTANT_ALPHA ||
-                blendState.dstColorBlendFactor == VK_BLEND_FACTOR_CONSTANT_ALPHA ||
-                blendState.srcColorBlendFactor == VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA ||
-                blendState.dstColorBlendFactor == VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA)
-            {
-                break;
-            }
-        }
-        if (quadNdx < BlendTest::QUAD_COUNT)
-            TCU_THROW(NotSupportedError, "VK_KHR_portability_subset: Constant alpha color blend factors are not "
-                                         "supported by this implementation");
-    }
-#endif // CTS_USES_VULKANSC
 }
 
 void BlendTest::initPrograms(SourceCollections &sourceCollections) const

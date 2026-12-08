@@ -24,6 +24,7 @@ const VkPhysicalDeviceCooperativeMatrix2FeaturesNV&						getCooperativeMatrix2Fe
 const VkPhysicalDeviceCooperativeMatrixFeaturesKHR&						getCooperativeMatrixFeatures						(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDeviceCooperativeMatrixFeaturesKHR>();					}
 const VkPhysicalDeviceCooperativeMatrixFeaturesNV&						getCooperativeMatrixFeaturesNV						(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDeviceCooperativeMatrixFeaturesNV>();					}
 const VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT&			getCooperativeMatrixMaintenance1FeaturesEXT			(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT>();		}
+const VkPhysicalDeviceCooperativeVectorFeaturesEXT&						getCooperativeVectorFeaturesEXT						(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDeviceCooperativeVectorFeaturesEXT>();					}
 const VkPhysicalDeviceCooperativeVectorFeaturesNV&						getCooperativeVectorFeaturesNV						(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDeviceCooperativeVectorFeaturesNV>();					}
 const VkPhysicalDeviceCopyMemoryIndirectFeaturesKHR&					getCopyMemoryIndirectFeatures						(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDeviceCopyMemoryIndirectFeaturesKHR>();					}
 const VkPhysicalDeviceCornerSampledImageFeaturesNV&						getCornerSampledImageFeatures						(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDeviceCornerSampledImageFeaturesNV>();					}
@@ -126,7 +127,6 @@ const VkPhysicalDevicePipelineLibraryGroupHandlesFeaturesKHR&			getPipelineLibra
 const VkPhysicalDevicePipelinePropertiesFeaturesEXT&					getPipelinePropertiesFeaturesEXT					(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDevicePipelinePropertiesFeaturesEXT>();					}
 const VkPhysicalDevicePipelineProtectedAccessFeatures&					getPipelineProtectedAccessFeatures					(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDevicePipelineProtectedAccessFeatures>();				}
 const VkPhysicalDevicePipelineRobustnessFeatures&						getPipelineRobustnessFeatures						(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDevicePipelineRobustnessFeatures>();					}
-const VkPhysicalDevicePortabilitySubsetFeaturesKHR&						getPortabilitySubsetFeatures						(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDevicePortabilitySubsetFeaturesKHR>();					}
 const VkPhysicalDevicePresentId2FeaturesKHR&							getPresentId2Features								(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDevicePresentId2FeaturesKHR>();							}
 const VkPhysicalDevicePresentIdFeaturesKHR&								getPresentIdFeatures								(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDevicePresentIdFeaturesKHR>();							}
 const VkPhysicalDevicePresentModeFifoLatestReadyFeaturesKHR&			getPresentModeFifoLatestReadyFeatures				(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDevicePresentModeFifoLatestReadyFeaturesKHR>();			}

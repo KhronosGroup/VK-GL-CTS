@@ -178,6 +178,11 @@ tcu::TestStatus        testGetDeviceProcAddr        (Context& context)
 		// "VK_EXT_cooperative_matrix_maintenance1
 		"vkGetPhysicalDeviceCooperativeMatrixProperties2EXT",
 
+		// "VK_EXT_cooperative_vector
+		"vkCmdConvertCooperativeVectorMatrixEXT",
+		"vkConvertCooperativeVectorMatrixEXT",
+		"vkGetPhysicalDeviceCooperativeVectorPropertiesEXT",
+
 		// "VK_EXT_custom_resolve
 		"vkCmdBeginCustomResolveEXT",
 

@@ -895,15 +895,6 @@ public:
         if (m_type == SynchronizationType::SYNCHRONIZATION2)
             context.requireDeviceFunctionality("VK_KHR_synchronization2");
 
-#ifndef CTS_USES_VULKANSC
-        if (SYNC_PRIMITIVE_EVENT == m_syncPrimitive &&
-            context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-            !context.getPortabilitySubsetFeatures().events)
-        {
-            TCU_THROW(NotSupportedError, "VK_KHR_portability_subset: Events are not supported by this implementation");
-        }
-#endif // CTS_USES_VULKANSC
-
         if (m_syncPrimitive == SYNC_PRIMITIVE_TIMELINE_SEMAPHORE)
         {
             if (!context.getTimelineSemaphoreFeatures().timelineSemaphore)
@@ -1036,14 +1027,6 @@ public:
     {
         if (m_type == SynchronizationType::SYNCHRONIZATION2)
             context.requireDeviceFunctionality("VK_KHR_synchronization2");
-
-#ifndef CTS_USES_VULKANSC
-        if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-            !context.getPortabilitySubsetFeatures().events)
-        {
-            TCU_THROW(NotSupportedError, "VK_KHR_portability_subset: Events are not supported by this implementation");
-        }
-#endif // CTS_USES_VULKANSC
 
         if (m_resourceDesc1.type == RESOURCE_TYPE_IMAGE)
         {

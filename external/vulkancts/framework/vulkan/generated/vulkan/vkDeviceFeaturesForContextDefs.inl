@@ -24,6 +24,7 @@ const vk::VkPhysicalDeviceCooperativeMatrix2FeaturesNV&						Context::getCoopera
 const vk::VkPhysicalDeviceCooperativeMatrixFeaturesKHR&						Context::getCooperativeMatrixFeatures						(void) const { return m_device->getCooperativeMatrixFeatures();						}
 const vk::VkPhysicalDeviceCooperativeMatrixFeaturesNV&						Context::getCooperativeMatrixFeaturesNV						(void) const { return m_device->getCooperativeMatrixFeaturesNV();					}
 const vk::VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT&			Context::getCooperativeMatrixMaintenance1FeaturesEXT		(void) const { return m_device->getCooperativeMatrixMaintenance1FeaturesEXT();		}
+const vk::VkPhysicalDeviceCooperativeVectorFeaturesEXT&						Context::getCooperativeVectorFeaturesEXT					(void) const { return m_device->getCooperativeVectorFeaturesEXT();					}
 const vk::VkPhysicalDeviceCooperativeVectorFeaturesNV&						Context::getCooperativeVectorFeaturesNV						(void) const { return m_device->getCooperativeVectorFeaturesNV();					}
 const vk::VkPhysicalDeviceCopyMemoryIndirectFeaturesKHR&					Context::getCopyMemoryIndirectFeatures						(void) const { return m_device->getCopyMemoryIndirectFeatures();					}
 const vk::VkPhysicalDeviceCornerSampledImageFeaturesNV&						Context::getCornerSampledImageFeatures						(void) const { return m_device->getCornerSampledImageFeatures();					}
@@ -126,7 +127,6 @@ const vk::VkPhysicalDevicePipelineLibraryGroupHandlesFeaturesKHR&			Context::get
 const vk::VkPhysicalDevicePipelinePropertiesFeaturesEXT&					Context::getPipelinePropertiesFeaturesEXT					(void) const { return m_device->getPipelinePropertiesFeaturesEXT();					}
 const vk::VkPhysicalDevicePipelineProtectedAccessFeatures&					Context::getPipelineProtectedAccessFeatures					(void) const { return m_device->getPipelineProtectedAccessFeatures();				}
 const vk::VkPhysicalDevicePipelineRobustnessFeatures&						Context::getPipelineRobustnessFeatures						(void) const { return m_device->getPipelineRobustnessFeatures();					}
-const vk::VkPhysicalDevicePortabilitySubsetFeaturesKHR&						Context::getPortabilitySubsetFeatures						(void) const { return m_device->getPortabilitySubsetFeatures();						}
 const vk::VkPhysicalDevicePresentId2FeaturesKHR&							Context::getPresentId2Features								(void) const { return m_device->getPresentId2Features();							}
 const vk::VkPhysicalDevicePresentIdFeaturesKHR&								Context::getPresentIdFeatures								(void) const { return m_device->getPresentIdFeatures();								}
 const vk::VkPhysicalDevicePresentModeFifoLatestReadyFeaturesKHR&			Context::getPresentModeFifoLatestReadyFeatures				(void) const { return m_device->getPresentModeFifoLatestReadyFeatures();			}

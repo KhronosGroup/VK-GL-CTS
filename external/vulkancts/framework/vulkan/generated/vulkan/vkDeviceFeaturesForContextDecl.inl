@@ -24,6 +24,7 @@ const vk::VkPhysicalDeviceCooperativeMatrix2FeaturesNV&						getCooperativeMatri
 const vk::VkPhysicalDeviceCooperativeMatrixFeaturesKHR&						getCooperativeMatrixFeatures						(void) const;
 const vk::VkPhysicalDeviceCooperativeMatrixFeaturesNV&						getCooperativeMatrixFeaturesNV						(void) const;
 const vk::VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT&			getCooperativeMatrixMaintenance1FeaturesEXT			(void) const;
+const vk::VkPhysicalDeviceCooperativeVectorFeaturesEXT&						getCooperativeVectorFeaturesEXT						(void) const;
 const vk::VkPhysicalDeviceCooperativeVectorFeaturesNV&						getCooperativeVectorFeaturesNV						(void) const;
 const vk::VkPhysicalDeviceCopyMemoryIndirectFeaturesKHR&					getCopyMemoryIndirectFeatures						(void) const;
 const vk::VkPhysicalDeviceCornerSampledImageFeaturesNV&						getCornerSampledImageFeatures						(void) const;
@@ -126,7 +127,6 @@ const vk::VkPhysicalDevicePipelineLibraryGroupHandlesFeaturesKHR&			getPipelineL
 const vk::VkPhysicalDevicePipelinePropertiesFeaturesEXT&					getPipelinePropertiesFeaturesEXT					(void) const;
 const vk::VkPhysicalDevicePipelineProtectedAccessFeatures&					getPipelineProtectedAccessFeatures					(void) const;
 const vk::VkPhysicalDevicePipelineRobustnessFeatures&						getPipelineRobustnessFeatures						(void) const;
-const vk::VkPhysicalDevicePortabilitySubsetFeaturesKHR&						getPortabilitySubsetFeatures						(void) const;
 const vk::VkPhysicalDevicePresentId2FeaturesKHR&							getPresentId2Features								(void) const;
 const vk::VkPhysicalDevicePresentIdFeaturesKHR&								getPresentIdFeatures								(void) const;
 const vk::VkPhysicalDevicePresentModeFifoLatestReadyFeaturesKHR&			getPresentModeFifoLatestReadyFeatures				(void) const;

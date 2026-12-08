@@ -1664,13 +1664,6 @@ void checkSupport(Context &context)
 void checkFan(Context &context)
 {
     checkSupport(context);
-
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().triangleFans)
-    {
-        TCU_THROW(NotSupportedError,
-                  "VK_KHR_portability_subset: Triangle fans are not supported by this implementation");
-    }
 }
 
 void checkMaintenance5Support(Context &context)

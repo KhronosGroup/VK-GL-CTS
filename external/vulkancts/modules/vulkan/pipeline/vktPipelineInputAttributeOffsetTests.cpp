@@ -350,19 +350,6 @@ void InputAttributeOffsetCase::checkSupport(Context &context) const
 
     checkPipelineConstructionRequirements(vki, physicalDevice, m_params.constructionType);
 
-#ifndef CTS_USES_VULKANSC
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset"))
-    {
-        const auto &properties     = context.getPortabilitySubsetProperties();
-        const auto &minStrideAlign = properties.minVertexInputBindingStrideAlignment;
-        const auto bindingStride   = m_params.bindingStride();
-
-        if (bindingStride < minStrideAlign || bindingStride % minStrideAlign != 0u)
-            TCU_THROW(NotSupportedError, "Binding stride " + std::to_string(bindingStride) + " not a multiple of " +
-                                             std::to_string(minStrideAlign));
-    }
-#endif // CTS_USES_VULKANSC
-
     if (m_params.dynamic)
         context.requireDeviceFunctionality("VK_EXT_vertex_input_dynamic_state");
 }

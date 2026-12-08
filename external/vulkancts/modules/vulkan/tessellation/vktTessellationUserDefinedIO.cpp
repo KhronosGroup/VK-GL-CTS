@@ -468,7 +468,6 @@ private:
 
 void UserDefinedIOTest::checkSupport(Context &context) const
 {
-    checkSupportCase(context, m_caseDef);
     requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
                     FEATURE_TESSELLATION_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
 }

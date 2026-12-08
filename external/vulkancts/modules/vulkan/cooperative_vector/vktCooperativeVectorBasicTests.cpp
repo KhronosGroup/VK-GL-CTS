@@ -380,7 +380,7 @@ void CooperativeVectorTestCase::checkSupport(Context &context) const
         {
             TCU_THROW(NotSupportedError, "cooperativeVector not supported");
         }
-        if (m_data.inputVectorSize > context.getCooperativeVectorPropertiesNV().maxCooperativeVectorComponents)
+        if (m_data.inputVectorSize > context.getCooperativeVectorPropertiesEXT().maxCooperativeVectorComponents)
         {
             TCU_THROW(NotSupportedError, "number of components not supported");
         }
@@ -413,7 +413,7 @@ void CooperativeVectorTestCase::checkSupport(Context &context) const
         }
     }
 
-    if (!(context.getCooperativeVectorPropertiesNV().cooperativeVectorSupportedStages &
+    if (!(context.getCooperativeVectorPropertiesEXT().cooperativeVectorSupportedStages &
           getShaderStageFlag(m_data.stage)))
     {
         TCU_THROW(NotSupportedError, "cooperative vectors not supported in this shader stage");
@@ -487,11 +487,11 @@ void CooperativeVectorTestCase::checkSupport(Context &context) const
     if (m_data.testType == TT_OUTERPRODUCT || m_data.testType == TT_REDUCESUM)
     {
         if (m_data.matrixType == VK_COMPONENT_TYPE_FLOAT16_KHR &&
-            !context.getCooperativeVectorPropertiesNV().cooperativeVectorTrainingFloat16Accumulation)
+            !context.getCooperativeVectorPropertiesEXT().cooperativeVectorTrainingFloat16Accumulation)
             TCU_THROW(NotSupportedError, "cooperativeVectorTrainingFloat16Accumulation not supported");
 
         if (m_data.matrixType == VK_COMPONENT_TYPE_FLOAT32_KHR &&
-            !context.getCooperativeVectorPropertiesNV().cooperativeVectorTrainingFloat32Accumulation)
+            !context.getCooperativeVectorPropertiesEXT().cooperativeVectorTrainingFloat32Accumulation)
             TCU_THROW(NotSupportedError, "cooperativeVectorTrainingFloat32Accumulation not supported");
     }
 
@@ -499,8 +499,8 @@ void CooperativeVectorTestCase::checkSupport(Context &context) const
     {
         uint32_t propertyCount = 0;
         std::vector<VkCooperativeVectorPropertiesNV> properties;
-        context.getInstanceInterface().getPhysicalDeviceCooperativeVectorPropertiesNV(context.getPhysicalDevice(),
-                                                                                      &propertyCount, nullptr);
+        context.getInstanceInterface().getPhysicalDeviceCooperativeVectorPropertiesEXT(context.getPhysicalDevice(),
+                                                                                       &propertyCount, nullptr);
         if (propertyCount == 0)
             TCU_THROW(NotSupportedError, "cooperative vectors not supported");
 
@@ -514,7 +514,7 @@ void CooperativeVectorTestCase::checkSupport(Context &context) const
             p->pNext                           = nullptr;
         }
 
-        context.getInstanceInterface().getPhysicalDeviceCooperativeVectorPropertiesNV(
+        context.getInstanceInterface().getPhysicalDeviceCooperativeVectorPropertiesEXT(
             context.getPhysicalDevice(), &propertyCount, properties.data());
 
         for (uint32_t i = 0; i < propertyCount; ++i)
@@ -2006,7 +2006,7 @@ tcu::TestStatus CooperativeVectorTestInstance::iterate(void)
                     0,                      // size_t                                dstStride;
                 };
 
-                VK_CHECK(vk.convertCooperativeVectorMatrixNV(device, &info));
+                VK_CHECK(vk.convertCooperativeVectorMatrixEXT(device, &info));
                 layerSizes[i] = (uint32_t)dstSize;
                 // The converted matrix starts at the aligned offset, after the raw matrix
                 totalLayerSize = layerOffsets[i] + layerSizes[i];
@@ -2053,7 +2053,7 @@ tcu::TestStatus CooperativeVectorTestInstance::iterate(void)
                 0,                                                 // size_t                                dstStride;
             };
 
-            VK_CHECK(vk.convertCooperativeVectorMatrixNV(device, &info));
+            VK_CHECK(vk.convertCooperativeVectorMatrixEXT(device, &info));
 
             elementsPer16B             = 16 * 8 / getComponentTypeInfo(m_data.inputType).bits;
             outputVectorPaddedElements = ((N + (elementsPer16B - 1)) & ~(elementsPer16B - 1));
@@ -2388,7 +2388,7 @@ tcu::TestStatus CooperativeVectorTestInstance::iterate(void)
                         {
                             info.srcData.hostAddress = (uint8_t *)(ptrs[1]) + offsetRaw;
                             info.dstData.hostAddress = (uint8_t *)(ptrs[1]) + offsetOpt;
-                            VK_CHECK(vk.convertCooperativeVectorMatrixNV(device, &info));
+                            VK_CHECK(vk.convertCooperativeVectorMatrixEXT(device, &info));
 
                             if (m_data.testType == TT_MATRIXMUL_TRAININGBIAS)
                             {
@@ -2410,7 +2410,7 @@ tcu::TestStatus CooperativeVectorTestInstance::iterate(void)
 
                     if (deviceConvert)
                     {
-                        vk.cmdConvertCooperativeVectorMatrixNV(*cmdBuffer, numWeightSets, infos.data());
+                        vk.cmdConvertCooperativeVectorMatrixEXT(*cmdBuffer, numWeightSets, infos.data());
 
                         VkMemoryBarrier2KHR memoryBarrier = {
                             VK_STRUCTURE_TYPE_MEMORY_BARRIER_2_KHR,                       // sType
@@ -2909,7 +2909,7 @@ tcu::TestStatus CooperativeVectorTestInstance::iterate(void)
                         N * elementSize[3], // size_t                                dstStride;
                     };
 
-                    VK_CHECK(vk.convertCooperativeVectorMatrixNV(device, &info));
+                    VK_CHECK(vk.convertCooperativeVectorMatrixEXT(device, &info));
 
                     uint32_t index = 0;
                     switch (m_data.resultAddr)
@@ -2931,7 +2931,7 @@ tcu::TestStatus CooperativeVectorTestInstance::iterate(void)
                     std::vector<uint8_t> readBack(dstSize);
                     info.srcData.hostAddress = (const uint8_t *)ptrs[3] + outerProductSize * index;
                     info.dstData.hostAddress = readBack.data();
-                    VK_CHECK(vk.convertCooperativeVectorMatrixNV(device, &info));
+                    VK_CHECK(vk.convertCooperativeVectorMatrixEXT(device, &info));
 
                     float output;
                     switch (m_data.resultAddr)

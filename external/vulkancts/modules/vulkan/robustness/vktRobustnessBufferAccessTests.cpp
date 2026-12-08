@@ -261,11 +261,6 @@ RobustBufferAccessTest::RobustBufferAccessTest(tcu::TestContext &testContext, co
 
 void RobustBufferAccessTest::checkSupport(Context &context) const
 {
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getDeviceFeatures().robustBufferAccess)
-        TCU_THROW(NotSupportedError,
-                  "VK_KHR_portability_subset: robustBufferAccess not supported by this implementation");
-
     if (is64BitsTest())
         context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SHADER_INT64);
 

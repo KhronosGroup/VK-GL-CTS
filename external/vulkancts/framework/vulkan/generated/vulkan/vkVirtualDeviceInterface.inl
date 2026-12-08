@@ -66,7 +66,7 @@ virtual void				cmdClearAttachments										(VkCommandBuffer commandBuffer, uin
 virtual void				cmdClearColorImage										(VkCommandBuffer commandBuffer, VkImage image, VkImageLayout imageLayout, const VkClearColorValue* pColor, uint32_t rangeCount, const VkImageSubresourceRange* pRanges) const = 0;
 virtual void				cmdClearDepthStencilImage								(VkCommandBuffer commandBuffer, VkImage image, VkImageLayout imageLayout, const VkClearDepthStencilValue* pDepthStencil, uint32_t rangeCount, const VkImageSubresourceRange* pRanges) const = 0;
 virtual void				cmdControlVideoCodingKHR								(VkCommandBuffer commandBuffer, const VkVideoCodingControlInfoKHR* pCodingControlInfo) const = 0;
-virtual void				cmdConvertCooperativeVectorMatrixNV						(VkCommandBuffer commandBuffer, uint32_t infoCount, const VkConvertCooperativeVectorMatrixInfoNV* pInfos) const = 0;
+virtual void				cmdConvertCooperativeVectorMatrixEXT					(VkCommandBuffer commandBuffer, uint32_t infoCount, const VkConvertCooperativeVectorMatrixInfoEXT* pInfos) const = 0;
 virtual void				cmdCopyAccelerationStructureKHR							(VkCommandBuffer commandBuffer, const VkCopyAccelerationStructureInfoKHR* pInfo) const = 0;
 virtual void				cmdCopyAccelerationStructureNV							(VkCommandBuffer commandBuffer, VkAccelerationStructureNV dst, VkAccelerationStructureNV src, VkCopyAccelerationStructureModeKHR mode) const = 0;
 virtual void				cmdCopyAccelerationStructureToMemoryKHR					(VkCommandBuffer commandBuffer, const VkCopyAccelerationStructureToMemoryInfoKHR* pInfo) const = 0;
@@ -267,7 +267,7 @@ virtual void				cmdWriteMicromapsPropertiesEXT							(VkCommandBuffer commandBuf
 virtual void				cmdWriteTimestamp										(VkCommandBuffer commandBuffer, VkPipelineStageFlagBits pipelineStage, VkQueryPool queryPool, uint32_t query) const = 0;
 virtual void				cmdWriteTimestamp2										(VkCommandBuffer commandBuffer, VkPipelineStageFlags2 stage, VkQueryPool queryPool, uint32_t query) const = 0;
 virtual VkResult			compileDeferredNV										(VkDevice device, VkPipeline pipeline, uint32_t shader) const = 0;
-virtual VkResult			convertCooperativeVectorMatrixNV						(VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo) const = 0;
+virtual VkResult			convertCooperativeVectorMatrixEXT						(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo) const = 0;
 virtual VkResult			copyAccelerationStructureKHR							(VkDevice device, VkDeferredOperationKHR deferredOperation, const VkCopyAccelerationStructureInfoKHR* pInfo) const = 0;
 virtual VkResult			copyAccelerationStructureToMemoryKHR					(VkDevice device, VkDeferredOperationKHR deferredOperation, const VkCopyAccelerationStructureToMemoryInfoKHR* pInfo) const = 0;
 virtual VkResult			copyImageToImage										(VkDevice device, const VkCopyImageToImageInfo* pCopyImageToImageInfo) const = 0;

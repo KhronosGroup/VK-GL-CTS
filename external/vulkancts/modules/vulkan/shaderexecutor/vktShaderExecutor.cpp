@@ -827,17 +827,6 @@ static VkFormat getAttributeFormat(const glu::DataType dataType)
 void FragmentOutExecutor::addAttribute(uint32_t bindingLocation, VkFormat format, uint32_t sizePerElement,
                                        uint32_t count, const void *dataPtr)
 {
-    // Portability requires stride to be multiply of minVertexInputBindingStrideAlignment
-    // this value is usually 4 and current tests meet this requirement but
-    // if this changes in future then this limit should be verified in checkSupport
-#ifndef CTS_USES_VULKANSC
-    if (m_context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        ((sizePerElement % m_context.getPortabilitySubsetProperties().minVertexInputBindingStrideAlignment) != 0))
-    {
-        DE_FATAL("stride is not multiply of minVertexInputBindingStrideAlignment");
-    }
-#endif // CTS_USES_VULKANSC
-
     // Add binding specification
     const uint32_t binding                                   = (uint32_t)m_vertexBindingDescriptions.size();
     const VkVertexInputBindingDescription bindingDescription = {binding, sizePerElement, VK_VERTEX_INPUT_RATE_VERTEX};
@@ -4435,16 +4424,6 @@ void checkSupportShader(Context &context, const glu::ShaderType shaderType)
         DE_FATAL("Unsupported shader type");
         break;
     }
-
-#ifndef CTS_USES_VULKANSC
-    if (shaderType == glu::SHADERTYPE_TESSELLATION_EVALUATION &&
-        context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().tessellationIsolines)
-    {
-        TCU_THROW(NotSupportedError,
-                  "VK_KHR_portability_subset: Tessellation iso lines are not supported by this implementation");
-    }
-#endif // CTS_USES_VULKANSC
 }
 
 } // namespace shaderexecutor

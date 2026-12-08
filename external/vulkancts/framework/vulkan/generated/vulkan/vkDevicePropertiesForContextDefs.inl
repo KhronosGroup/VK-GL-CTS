@@ -10,7 +10,7 @@ const vk::VkPhysicalDeviceConservativeRasterizationPropertiesEXT&	Context::getCo
 const vk::VkPhysicalDeviceCooperativeMatrix2PropertiesNV&			Context::getCooperativeMatrix2PropertiesNV				(void) const { return m_device->getCooperativeMatrix2PropertiesNV();			}
 const vk::VkPhysicalDeviceCooperativeMatrixPropertiesKHR&			Context::getCooperativeMatrixProperties					(void) const { return m_device->getCooperativeMatrixProperties();				}
 const vk::VkPhysicalDeviceCooperativeMatrixPropertiesNV&			Context::getCooperativeMatrixPropertiesNV				(void) const { return m_device->getCooperativeMatrixPropertiesNV();				}
-const vk::VkPhysicalDeviceCooperativeVectorPropertiesNV&			Context::getCooperativeVectorPropertiesNV				(void) const { return m_device->getCooperativeVectorPropertiesNV();				}
+const vk::VkPhysicalDeviceCooperativeVectorPropertiesEXT&			Context::getCooperativeVectorPropertiesEXT				(void) const { return m_device->getCooperativeVectorPropertiesEXT();			}
 const vk::VkPhysicalDeviceCopyMemoryIndirectPropertiesKHR&			Context::getCopyMemoryIndirectProperties				(void) const { return m_device->getCopyMemoryIndirectProperties();				}
 const vk::VkPhysicalDeviceCustomBorderColorPropertiesEXT&			Context::getCustomBorderColorPropertiesEXT				(void) const { return m_device->getCustomBorderColorPropertiesEXT();			}
 const vk::VkPhysicalDeviceDepthStencilResolveProperties&			Context::getDepthStencilResolveProperties				(void) const { return m_device->getDepthStencilResolveProperties();				}
@@ -72,7 +72,6 @@ const vk::VkPhysicalDevicePerformanceQueryPropertiesKHR&			Context::getPerforman
 const vk::VkPhysicalDevicePipelineBinaryPropertiesKHR&				Context::getPipelineBinaryProperties					(void) const { return m_device->getPipelineBinaryProperties();					}
 const vk::VkPhysicalDevicePipelineRobustnessProperties&				Context::getPipelineRobustnessProperties				(void) const { return m_device->getPipelineRobustnessProperties();				}
 const vk::VkPhysicalDevicePointClippingProperties&					Context::getPointClippingProperties						(void) const { return m_device->getPointClippingProperties();					}
-const vk::VkPhysicalDevicePortabilitySubsetPropertiesKHR&			Context::getPortabilitySubsetProperties					(void) const { return m_device->getPortabilitySubsetProperties();				}
 const vk::VkPhysicalDeviceProtectedMemoryProperties&				Context::getProtectedMemoryProperties					(void) const { return m_device->getProtectedMemoryProperties();					}
 const vk::VkPhysicalDeviceProvokingVertexPropertiesEXT&				Context::getProvokingVertexPropertiesEXT				(void) const { return m_device->getProvokingVertexPropertiesEXT();				}
 const vk::VkPhysicalDevicePushConstantBankPropertiesNV&				Context::getPushConstantBankPropertiesNV				(void) const { return m_device->getPushConstantBankPropertiesNV();				}

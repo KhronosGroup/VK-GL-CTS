@@ -416,21 +416,6 @@ void checkSupportImageSamplingInstance(Context &context, ImageSamplingInstancePa
         context.requireDeviceFunctionality("VK_KHR_dedicated_allocation");
 
 #ifndef CTS_USES_VULKANSC
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset"))
-    {
-        const auto portabilitySubsetFeatures = context.getPortabilitySubsetFeatures();
-        const auto componentMapping          = params.componentMapping;
-        if (!portabilitySubsetFeatures.imageViewFormatSwizzle &&
-            ((componentMapping.r != VK_COMPONENT_SWIZZLE_IDENTITY) ||
-             (componentMapping.g != VK_COMPONENT_SWIZZLE_IDENTITY) ||
-             (componentMapping.b != VK_COMPONENT_SWIZZLE_IDENTITY) ||
-             (componentMapping.a != VK_COMPONENT_SWIZZLE_IDENTITY)))
-        {
-            TCU_THROW(NotSupportedError,
-                      "VK_KHR_portability_subset: Implementation does not support remapping format components");
-        }
-    }
-
     bool formatRgba10x6WithoutYCbCrSampler = context.getRGBA10X6FormatsFeaturesEXT().formatRgba10x6WithoutYCbCrSampler;
 #else
     bool formatRgba10x6WithoutYCbCrSampler = VK_FALSE;

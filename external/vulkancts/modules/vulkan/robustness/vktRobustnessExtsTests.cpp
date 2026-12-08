@@ -678,11 +678,6 @@ void RobustnessExtsTestCase::checkSupport(Context &context) const
     if (m_data.viewType == VK_IMAGE_VIEW_TYPE_CUBE_ARRAY && !features2.features.imageCubeArray)
         TCU_THROW(NotSupportedError, "Cube array image view type not supported");
 
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getDeviceFeatures().robustBufferAccess)
-        TCU_THROW(NotSupportedError,
-                  "VK_KHR_portability_subset: robustBufferAccess not supported by this implementation");
-
 #ifndef CTS_USES_VULKANSC
     if (m_data.needsPipelineRobustness() && !pipelineRobustnessFeatures.pipelineRobustness)
         TCU_THROW(NotSupportedError, "pipelineRobustness not supported");

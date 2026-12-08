@@ -368,12 +368,12 @@ PACKAGES = [
     GitRepo(
         "https://github.com/KhronosGroup/SPIRV-Tools.git",
         "git@github.com:KhronosGroup/SPIRV-Tools.git",
-        "4032a7e10e840871c64604f0cf81f499ea248ce1",
+        "58239f33b7dc29c1ed9c4d1eba6a4713bde04160",
         "spirv-tools"),
     GitRepo(
         "https://github.com/KhronosGroup/glslang.git",
         "git@github.com:KhronosGroup/glslang.git",
-        "83f75db6ada23801a65eed1cde4763a0a5bfbda6",
+        "eadc336415f50a628aba3a902f4aaf597931925c",
         "glslang",
         removeTags = ["main-tot", "master-tot"]),
     GitRepo(
@@ -384,18 +384,18 @@ PACKAGES = [
     GitRepo(
         "https://github.com/KhronosGroup/Vulkan-Docs.git",
         "git@github.com:KhronosGroup/Vulkan-Docs.git",
-        "fa30d4e312e843193601be7cb926c7e25d9ec885",
+        "ec77e84a2a1d5c56f4fead970a1db9150ec39d1b",
         "vulkan-docs"),
     GitRepo(
         "https://github.com/KhronosGroup/Vulkan-ValidationLayers.git",
         "git@github.com:KhronosGroup/Vulkan-ValidationLayers.git",
-        "2f953039cb303878b3fb312f3932faeea6ade074",
+        "16a0af0451783ff0443a4477339585e63eb97fa5",
         "vulkan-validationlayers",
         postCheckout="python3 scripts/update_deps.py --dir external  --optional tests  --api vulkan"),
     GitRepo(
         "https://github.com/google/amber.git",
         "git@github.com:google/amber.git",
-        "c9f1e2871ccbb0b0564c4a33e359801144f6b7c1",
+        "21e232b95ae6d9baa00d56132bab3b3a62b4a6dc",
         "amber"),
     GitRepo(
         "https://github.com/open-source-parsers/jsoncpp.git",
@@ -405,7 +405,7 @@ PACKAGES = [
     GitRepo(
         "https://github.com/KhronosGroup/VulkanSC-pcutil.git",
         "git@github.com:KhronosGroup/VulkanSC-pcutil.git",
-        "9723c1288a33f902a8129eda8f3f7577d4716b00",
+        "0f8728d4b4e6fc4ac0c78bf9a42c9c38bb326c7c",
         "vulkansc-pcutil"),
     GitRepo(
         "https://github.com/KhronosGroup/Vulkan-Video-Samples.git",

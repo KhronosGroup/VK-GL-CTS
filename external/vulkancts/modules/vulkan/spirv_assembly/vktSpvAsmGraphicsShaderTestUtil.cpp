@@ -3165,32 +3165,6 @@ void defaultCheckSupport(Context &context, InstanceContextPtr instancePtr)
     {
         TCU_THROW(NotSupportedError, "longVector not supported");
     }
-
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset"))
-    {
-        if (!context.getPortabilitySubsetFeatures().mutableComparisonSamplers)
-        {
-            // In portability when mutableComparisonSamplers is false then
-            // VkSamplerCreateInfo can't have compareEnable set to true
-            const uint32_t numInResources = static_cast<uint32_t>(instance.resources.inputs.size());
-            for (uint32_t inputNdx = 0; inputNdx < numInResources; ++inputNdx)
-            {
-                const Resource &resource = instance.resources.inputs[inputNdx];
-                const bool hasSampler    = (resource.descriptorType == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE) ||
-                                        (resource.descriptorType == VK_DESCRIPTOR_TYPE_SAMPLER) ||
-                                        (resource.descriptorType == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
-                if (hasSampler && tcu::hasDepthComponent(vk::mapVkFormat(instance.resources.inputFormat).order))
-                {
-                    TCU_THROW(NotSupportedError,
-                              "VK_KHR_portability_subset: mutableComparisonSamplers are not supported");
-                }
-            }
-        }
-
-        const uint32_t stride = instance.interfaces.getInputType().getNumBytes();
-        if ((stride % context.getPortabilitySubsetProperties().minVertexInputBindingStrideAlignment) != 0)
-            DE_FATAL("stride is not multiply of minVertexInputBindingStrideAlignment");
-    }
 #endif // CTS_USES_VULKANSC
 
     {

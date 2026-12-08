@@ -3101,13 +3101,7 @@ void checkGetPhysicalDevicePropertiesExtension(Context &context, const Device::P
 
 void checkEventSupport(Context &context, const Event::Parameters)
 {
-#ifndef CTS_USES_VULKANSC
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().events)
-        TCU_THROW(NotSupportedError, "VK_KHR_portability_subset: Events are not supported by this implementation");
-#else
     DE_UNREF(context);
-#endif // CTS_USES_VULKANSC
 }
 
 void checkDeviceGroupSupport(Context &context, const DeviceGroup::Parameters params)

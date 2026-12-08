@@ -172,11 +172,6 @@ void OOBBufferTestCase::checkSupport(Context &context) const
 
     if (m_params.isRobust)
     {
-        if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-            !getPhysicalDeviceFeatures(vki, physicalDevice).robustBufferAccess)
-            TCU_THROW(NotSupportedError,
-                      "VK_KHR_portability_subset: robustBufferAccess not supported by this implementation");
-
         if (m_bufferParams.robustnessLevel == ROBUST_BUFFER_ACCESS2)
         {
             VkPhysicalDeviceRobustness2FeaturesEXT robustness2Features = initVulkanStructure();
@@ -961,15 +956,8 @@ public:
     {
     }
 
-    virtual void checkSupport(Context &ctx) const override
+    virtual void checkSupport(Context &) const override
     {
-        const auto &vki           = ctx.getInstanceInterface();
-        const auto physicalDevice = ctx.getPhysicalDevice();
-
-        if (ctx.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-            !getPhysicalDeviceFeatures(vki, physicalDevice).robustBufferAccess)
-            TCU_THROW(NotSupportedError,
-                      "VK_KHR_portability_subset: robustBufferAccess not supported by this implementation");
     }
 
     virtual std::string getRequiredCapabilitiesId() const override

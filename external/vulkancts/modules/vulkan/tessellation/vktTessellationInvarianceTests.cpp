@@ -1170,13 +1170,6 @@ public:
         requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
                         FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER |
                             FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
-
-#ifndef CTS_USES_VULKANSC
-        if (const vk::VkPhysicalDevicePortabilitySubsetFeaturesKHR *const features = getPortability(context))
-            checkPointMode(*features);
-#else
-        DE_UNREF(context);
-#endif // CTS_USES_VULKANSC
     }
 
 private:
@@ -1210,8 +1203,6 @@ public:
         requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
                         FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER |
                             FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
-
-        checkSupportCase(context, m_caseDef);
     }
 
 private:
@@ -1244,8 +1235,6 @@ public:
         requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
                         FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER |
                             FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
-
-        checkSupportCase(context, m_caseDef);
     }
 
 private:
@@ -1475,8 +1464,6 @@ void InvarianceTestCase::checkSupport(Context &context) const
 {
     requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
                     FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
-
-    checkSupportCase(context, m_caseDef);
 }
 
 class InvarianceTestInstance : public TestInstance
@@ -2285,9 +2272,8 @@ void initPrograms(vk::SourceCollections &programCollection, const CaseDefinition
     }
 }
 
-void checkTestSupport(Context &context, const CaseDefinition caseDef)
+void checkTestSupport(Context &context, const CaseDefinition)
 {
-    checkSupportCase(context, caseDef);
     requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
                     FEATURE_TESSELLATION_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
 }

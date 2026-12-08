@@ -153,11 +153,6 @@ private:
 
 void IdentityGeometryShaderTestCase::checkSupport(Context &context) const
 {
-#ifndef CTS_USES_VULKANSC
-    checkSupportPrimitive(context, m_primitiveType);
-#else
-    DE_UNREF(context);
-#endif // CTS_USES_VULKANSC
     const auto ctx = context.getContextCommonData();
     requireFeatures(ctx.vki, ctx.physicalDevice, (FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER));
 }
@@ -255,11 +250,6 @@ private:
 
 void IdentityTessellationShaderTestCase::checkSupport(Context &context) const
 {
-#ifndef CTS_USES_VULKANSC
-    checkSupportPrimitive(context, m_primitiveType);
-#else
-    DE_UNREF(context);
-#endif // CTS_USES_VULKANSC
     const auto ctx = context.getContextCommonData();
     requireFeatures(ctx.vki, ctx.physicalDevice, (FEATURE_TESSELLATION_SHADER | FEATURE_GEOMETRY_SHADER));
 }

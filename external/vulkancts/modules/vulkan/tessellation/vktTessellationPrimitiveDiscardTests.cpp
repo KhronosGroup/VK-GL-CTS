@@ -363,9 +363,8 @@ void initPrograms(vk::SourceCollections &programCollection, const CaseDefinition
     }
 }
 
-void checkTestSupport(Context &context, const CaseDefinition caseDef)
+void checkTestSupport(Context &context, const CaseDefinition)
 {
-    checkSupportCase(context, caseDef);
     requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
                     FEATURE_TESSELLATION_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
 }

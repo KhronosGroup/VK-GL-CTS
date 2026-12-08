@@ -4594,13 +4594,7 @@ void genComputeIncrementSourceBadInheritance(SourceCollections &programCollectio
 
 void checkEventSupport(Context &context)
 {
-#ifndef CTS_USES_VULKANSC
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().events)
-        TCU_THROW(NotSupportedError, "VK_KHR_portability_subset: Events are not supported by this implementation");
-#else
     DE_UNREF(context);
-#endif // CTS_USES_VULKANSC
 }
 
 #ifndef CTS_USES_VULKANSC

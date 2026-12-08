@@ -10,7 +10,7 @@ const vk::VkPhysicalDeviceConservativeRasterizationPropertiesEXT&	getConservativ
 const vk::VkPhysicalDeviceCooperativeMatrix2PropertiesNV&			getCooperativeMatrix2PropertiesNV			(void) const;
 const vk::VkPhysicalDeviceCooperativeMatrixPropertiesKHR&			getCooperativeMatrixProperties				(void) const;
 const vk::VkPhysicalDeviceCooperativeMatrixPropertiesNV&			getCooperativeMatrixPropertiesNV			(void) const;
-const vk::VkPhysicalDeviceCooperativeVectorPropertiesNV&			getCooperativeVectorPropertiesNV			(void) const;
+const vk::VkPhysicalDeviceCooperativeVectorPropertiesEXT&			getCooperativeVectorPropertiesEXT			(void) const;
 const vk::VkPhysicalDeviceCopyMemoryIndirectPropertiesKHR&			getCopyMemoryIndirectProperties				(void) const;
 const vk::VkPhysicalDeviceCustomBorderColorPropertiesEXT&			getCustomBorderColorPropertiesEXT			(void) const;
 const vk::VkPhysicalDeviceDepthStencilResolveProperties&			getDepthStencilResolveProperties			(void) const;
@@ -72,7 +72,6 @@ const vk::VkPhysicalDevicePerformanceQueryPropertiesKHR&			getPerformanceQueryPr
 const vk::VkPhysicalDevicePipelineBinaryPropertiesKHR&				getPipelineBinaryProperties					(void) const;
 const vk::VkPhysicalDevicePipelineRobustnessProperties&				getPipelineRobustnessProperties				(void) const;
 const vk::VkPhysicalDevicePointClippingProperties&					getPointClippingProperties					(void) const;
-const vk::VkPhysicalDevicePortabilitySubsetPropertiesKHR&			getPortabilitySubsetProperties				(void) const;
 const vk::VkPhysicalDeviceProtectedMemoryProperties&				getProtectedMemoryProperties				(void) const;
 const vk::VkPhysicalDeviceProvokingVertexPropertiesEXT&				getProvokingVertexPropertiesEXT				(void) const;
 const vk::VkPhysicalDevicePushConstantBankPropertiesNV&				getPushConstantBankPropertiesNV				(void) const;

@@ -129,8 +129,8 @@ void CooperativeVectorLayoutTestCase::checkSupport(Context &context) const
 
     uint32_t propertyCount = 0;
     std::vector<VkCooperativeVectorPropertiesNV> properties;
-    context.getInstanceInterface().getPhysicalDeviceCooperativeVectorPropertiesNV(context.getPhysicalDevice(),
-                                                                                  &propertyCount, nullptr);
+    context.getInstanceInterface().getPhysicalDeviceCooperativeVectorPropertiesEXT(context.getPhysicalDevice(),
+                                                                                   &propertyCount, nullptr);
     if (propertyCount == 0)
         TCU_THROW(NotSupportedError, "cooperative vectors not supported");
 
@@ -143,8 +143,8 @@ void CooperativeVectorLayoutTestCase::checkSupport(Context &context) const
         p->pNext                           = nullptr;
     }
 
-    context.getInstanceInterface().getPhysicalDeviceCooperativeVectorPropertiesNV(context.getPhysicalDevice(),
-                                                                                  &propertyCount, properties.data());
+    context.getInstanceInterface().getPhysicalDeviceCooperativeVectorPropertiesEXT(context.getPhysicalDevice(),
+                                                                                   &propertyCount, properties.data());
 
     for (uint32_t i = 0; i < propertyCount; ++i)
     {
@@ -293,19 +293,19 @@ tcu::TestStatus CooperativeVectorLayoutTestInstance::iterate(void)
                     matrixStrides[m],           // size_t                                dstStride;
                 };
 
-                VK_CHECK(vk.convertCooperativeVectorMatrixNV(device, &info));
+                VK_CHECK(vk.convertCooperativeVectorMatrixEXT(device, &info));
 
                 if (m_data.hostConvert)
                 {
                     info.srcData.hostAddress = (uint8_t *)(ptr) + matrixOffsets[m - 1];
                     info.dstData.hostAddress = (uint8_t *)(ptr) + matrixOffsets[m];
-                    VK_CHECK(vk.convertCooperativeVectorMatrixNV(device, &info));
+                    VK_CHECK(vk.convertCooperativeVectorMatrixEXT(device, &info));
                 }
                 else
                 {
                     info.srcData.deviceAddress = bufferDeviceAddress + matrixOffsets[m - 1];
                     info.dstData.deviceAddress = bufferDeviceAddress + matrixOffsets[m];
-                    vk.cmdConvertCooperativeVectorMatrixNV(*cmdBuffer, 1, &info);
+                    vk.cmdConvertCooperativeVectorMatrixEXT(*cmdBuffer, 1, &info);
 
                     VkMemoryBarrier2KHR memoryBarrier = {
                         VK_STRUCTURE_TYPE_MEMORY_BARRIER_2_KHR,                       // sType
@@ -563,8 +563,8 @@ void CooperativeVectorTypeConversionTestCase::checkSupport(Context &context) con
 
     uint32_t propertyCount = 0;
     std::vector<VkCooperativeVectorPropertiesNV> properties;
-    context.getInstanceInterface().getPhysicalDeviceCooperativeVectorPropertiesNV(context.getPhysicalDevice(),
-                                                                                  &propertyCount, nullptr);
+    context.getInstanceInterface().getPhysicalDeviceCooperativeVectorPropertiesEXT(context.getPhysicalDevice(),
+                                                                                   &propertyCount, nullptr);
     if (propertyCount == 0)
         TCU_THROW(NotSupportedError, "cooperative vectors not supported");
 
@@ -577,8 +577,8 @@ void CooperativeVectorTypeConversionTestCase::checkSupport(Context &context) con
         p->pNext                           = nullptr;
     }
 
-    context.getInstanceInterface().getPhysicalDeviceCooperativeVectorPropertiesNV(context.getPhysicalDevice(),
-                                                                                  &propertyCount, properties.data());
+    context.getInstanceInterface().getPhysicalDeviceCooperativeVectorPropertiesEXT(context.getPhysicalDevice(),
+                                                                                   &propertyCount, properties.data());
 
     bool supported[2]{};
 
@@ -654,7 +654,7 @@ tcu::TestStatus CooperativeVectorTypeConversionTestInstance::iterate(void)
         0,                                                          // size_t                                dstStride;
     };
 
-    VK_CHECK(vk.convertCooperativeVectorMatrixNV(device, &info));
+    VK_CHECK(vk.convertCooperativeVectorMatrixEXT(device, &info));
 
     VkDeviceSize bufferSize = numElements * (srcElementSize + dstElementSize) + optimalSize;
 
@@ -747,13 +747,13 @@ tcu::TestStatus CooperativeVectorTypeConversionTestInstance::iterate(void)
     {
         info.srcData.hostAddress = (uint8_t *)(ptr);
         info.dstData.hostAddress = (uint8_t *)(ptr) + optimalOffset;
-        VK_CHECK(vk.convertCooperativeVectorMatrixNV(device, &info));
+        VK_CHECK(vk.convertCooperativeVectorMatrixEXT(device, &info));
     }
     else
     {
         info.srcData.deviceAddress = bufferDeviceAddress;
         info.dstData.deviceAddress = bufferDeviceAddress + optimalOffset;
-        vk.cmdConvertCooperativeVectorMatrixNV(*cmdBuffer, 1, &info);
+        vk.cmdConvertCooperativeVectorMatrixEXT(*cmdBuffer, 1, &info);
 
         VkMemoryBarrier2KHR memoryBarrier = {
             VK_STRUCTURE_TYPE_MEMORY_BARRIER_2_KHR,                       // sType
@@ -800,13 +800,13 @@ tcu::TestStatus CooperativeVectorTypeConversionTestInstance::iterate(void)
     {
         info.srcData.hostAddress = (uint8_t *)(ptr) + optimalOffset;
         info.dstData.hostAddress = (uint8_t *)(ptr) + dstOffset;
-        VK_CHECK(vk.convertCooperativeVectorMatrixNV(device, &info));
+        VK_CHECK(vk.convertCooperativeVectorMatrixEXT(device, &info));
     }
     else
     {
         info.srcData.deviceAddress = bufferDeviceAddress + optimalOffset;
         info.dstData.deviceAddress = bufferDeviceAddress + dstOffset;
-        vk.cmdConvertCooperativeVectorMatrixNV(*cmdBuffer, 1, &info);
+        vk.cmdConvertCooperativeVectorMatrixEXT(*cmdBuffer, 1, &info);
     }
 
     flushAlloc(vk, device, buffer->getAllocation());

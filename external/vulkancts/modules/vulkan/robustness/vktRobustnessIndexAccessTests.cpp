@@ -620,11 +620,6 @@ DrawIndexedTestCase::DrawIndexedTestCase(tcu::TestContext &testContext, const st
 
 void DrawIndexedTestCase::checkSupport(Context &context) const
 {
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getDeviceFeatures().robustBufferAccess)
-        TCU_THROW(NotSupportedError,
-                  "VK_KHR_portability_subset: robustBufferAccess not supported by this implementation");
-
     if (m_params.mode == TestMode::TM_DRAW_INDEXED_INDIRECT_COUNT)
         context.requireDeviceFunctionality("VK_KHR_draw_indirect_count");
     if (m_params.mode == TestMode::TM_DRAW_MULTI_INDEXED)

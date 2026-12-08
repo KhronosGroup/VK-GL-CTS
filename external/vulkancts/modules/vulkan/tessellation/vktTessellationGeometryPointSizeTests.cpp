@@ -440,13 +440,7 @@ void checkSupportTess(Context &context, const Flags flags)
     const auto &properties = context.getDeviceProperties();
     if (expectedPointSize > static_cast<int>(properties.limits.pointSizeRange[1]))
         TCU_THROW(NotSupportedError, "Test requires point size " + de::toString(expectedPointSize));
-        // Point size granularity must be 1.0 at most, so no need to check it for this test.
-
-#ifndef CTS_USES_VULKANSC
-    if (isTessellationStage(flags))
-        if (const vk::VkPhysicalDevicePortabilitySubsetFeaturesKHR *const features = getPortability(context))
-            checkPointMode(*features);
-#endif // CTS_USES_VULKANSC
+    // Point size granularity must be 1.0 at most, so no need to check it for this test.
 }
 
 } // namespace

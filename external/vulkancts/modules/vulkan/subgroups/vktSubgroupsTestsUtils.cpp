@@ -4169,16 +4169,6 @@ void vkt::subgroups::supportedCheckShader(Context &context, const VkShaderStageF
         else
             TCU_THROW(NotSupportedError, "Subgroup support is not available for test shader stage(s)");
     }
-
-#ifndef CTS_USES_VULKANSC
-    if ((VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT | VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) & shaderStages &&
-        context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().tessellationIsolines)
-    {
-        TCU_THROW(NotSupportedError,
-                  "VK_KHR_portability_subset: Tessellation iso lines are not supported by this implementation");
-    }
-#endif // CTS_USES_VULKANSC
 }
 
 namespace vkt

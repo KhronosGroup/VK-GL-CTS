@@ -10,7 +10,7 @@ const VkPhysicalDeviceConservativeRasterizationPropertiesEXT&	getConservativeRas
 const VkPhysicalDeviceCooperativeMatrix2PropertiesNV&			getCooperativeMatrix2PropertiesNV			(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDeviceCooperativeMatrix2PropertiesNV>();				}
 const VkPhysicalDeviceCooperativeMatrixPropertiesKHR&			getCooperativeMatrixProperties				(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDeviceCooperativeMatrixPropertiesKHR>();				}
 const VkPhysicalDeviceCooperativeMatrixPropertiesNV&			getCooperativeMatrixPropertiesNV			(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDeviceCooperativeMatrixPropertiesNV>();				}
-const VkPhysicalDeviceCooperativeVectorPropertiesNV&			getCooperativeVectorPropertiesNV			(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDeviceCooperativeVectorPropertiesNV>();				}
+const VkPhysicalDeviceCooperativeVectorPropertiesEXT&			getCooperativeVectorPropertiesEXT			(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDeviceCooperativeVectorPropertiesEXT>();				}
 const VkPhysicalDeviceCopyMemoryIndirectPropertiesKHR&			getCopyMemoryIndirectProperties				(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDeviceCopyMemoryIndirectPropertiesKHR>();			}
 const VkPhysicalDeviceCustomBorderColorPropertiesEXT&			getCustomBorderColorPropertiesEXT			(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDeviceCustomBorderColorPropertiesEXT>();				}
 const VkPhysicalDeviceDepthStencilResolveProperties&			getDepthStencilResolveProperties			(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDeviceDepthStencilResolveProperties>();				}
@@ -72,7 +72,6 @@ const VkPhysicalDevicePerformanceQueryPropertiesKHR&			getPerformanceQueryProper
 const VkPhysicalDevicePipelineBinaryPropertiesKHR&				getPipelineBinaryProperties					(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDevicePipelineBinaryPropertiesKHR>();				}
 const VkPhysicalDevicePipelineRobustnessProperties&				getPipelineRobustnessProperties				(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDevicePipelineRobustnessProperties>();				}
 const VkPhysicalDevicePointClippingProperties&					getPointClippingProperties					(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDevicePointClippingProperties>();					}
-const VkPhysicalDevicePortabilitySubsetPropertiesKHR&			getPortabilitySubsetProperties				(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDevicePortabilitySubsetPropertiesKHR>();				}
 const VkPhysicalDeviceProtectedMemoryProperties&				getProtectedMemoryProperties				(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDeviceProtectedMemoryProperties>();					}
 const VkPhysicalDeviceProvokingVertexPropertiesEXT&				getProvokingVertexPropertiesEXT				(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDeviceProvokingVertexPropertiesEXT>();				}
 const VkPhysicalDevicePushConstantBankPropertiesNV&				getPushConstantBankPropertiesNV				(void) const { return m_deviceProperties.getPropertyType<VkPhysicalDevicePushConstantBankPropertiesNV>();				}

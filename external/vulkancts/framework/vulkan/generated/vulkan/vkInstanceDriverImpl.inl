@@ -508,9 +508,9 @@ void InstanceDriver::getPhysicalDeviceExternalTensorPropertiesARM (VkPhysicalDev
     m_vk.getPhysicalDeviceExternalTensorPropertiesARM(physicalDevice, pExternalTensorInfo, pExternalTensorProperties);
 }
 
-VkResult InstanceDriver::getPhysicalDeviceCooperativeVectorPropertiesNV (VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesNV* pProperties) const
+VkResult InstanceDriver::getPhysicalDeviceCooperativeVectorPropertiesEXT (VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesEXT* pProperties) const
 {
-    return m_vk.getPhysicalDeviceCooperativeVectorPropertiesNV(physicalDevice, pPropertyCount, pProperties);
+    return m_vk.getPhysicalDeviceCooperativeVectorPropertiesEXT(physicalDevice, pPropertyCount, pProperties);
 }
 
 VkResult InstanceDriver::getPhysicalDeviceQueueFamilyDataGraphPropertiesARM (VkPhysicalDevice physicalDevice, uint32_t queueFamilyIndex, uint32_t* pQueueFamilyDataGraphPropertyCount, VkQueueFamilyDataGraphPropertiesARM* pQueueFamilyDataGraphProperties) const

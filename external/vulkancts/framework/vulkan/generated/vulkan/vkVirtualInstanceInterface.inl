@@ -48,7 +48,7 @@ virtual VkResult		getPhysicalDeviceCooperativeMatrixFlexibleDimensionsProperties
 virtual VkResult		getPhysicalDeviceCooperativeMatrixProperties2EXT					(VkPhysicalDevice physicalDevice, const VkPhysicalDeviceCooperativeMatrixInfo2EXT* pCooperativeMatrixInfo, uint32_t* pPropertyCount, VkCooperativeMatrixProperties2EXT* pProperties) const = 0;
 virtual VkResult		getPhysicalDeviceCooperativeMatrixPropertiesKHR						(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeMatrixPropertiesKHR* pProperties) const = 0;
 virtual VkResult		getPhysicalDeviceCooperativeMatrixPropertiesNV						(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeMatrixPropertiesNV* pProperties) const = 0;
-virtual VkResult		getPhysicalDeviceCooperativeVectorPropertiesNV						(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesNV* pProperties) const = 0;
+virtual VkResult		getPhysicalDeviceCooperativeVectorPropertiesEXT						(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesEXT* pProperties) const = 0;
 virtual VkDeviceSize	getPhysicalDeviceDescriptorSizeEXT									(VkPhysicalDevice physicalDevice, VkDescriptorType descriptorType) const = 0;
 virtual VkBool32		getPhysicalDeviceDirectFBPresentationSupportEXT						(VkPhysicalDevice physicalDevice, uint32_t queueFamilyIndex, pt::IDirectFB* dfb) const = 0;
 virtual VkResult		getPhysicalDeviceDisplayPlaneProperties2KHR							(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkDisplayPlaneProperties2KHR* pProperties) const = 0;

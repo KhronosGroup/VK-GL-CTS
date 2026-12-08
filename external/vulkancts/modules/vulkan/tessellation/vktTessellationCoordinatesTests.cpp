@@ -397,14 +397,6 @@ void TessCoordTest::checkSupport(Context &context) const
 {
     requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(),
                     FEATURE_TESSELLATION_SHADER | FEATURE_VERTEX_PIPELINE_STORES_AND_ATOMICS);
-
-#ifndef CTS_USES_VULKANSC
-    if (const vk::VkPhysicalDevicePortabilitySubsetFeaturesKHR *const features = getPortability(context))
-    {
-        checkPointMode(*features);
-        checkPrimitive(*features, m_primitiveType);
-    }
-#endif // CTS_USES_VULKANSC
 }
 
 void TessCoordTest::initPrograms(SourceCollections &programCollection) const

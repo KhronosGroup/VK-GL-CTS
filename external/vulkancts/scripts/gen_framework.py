@@ -71,6 +71,7 @@ VK_EXT_color_write_enable
 VK_EXT_conditional_rendering
 VK_EXT_conservative_rasterization
 VK_EXT_cooperative_matrix_maintenance1
+VK_EXT_cooperative_vector
 VK_EXT_custom_border_color
 VK_EXT_custom_resolve
 VK_EXT_debug_marker
@@ -214,7 +215,6 @@ VK_KHR_pipeline_executable_properties
 VK_KHR_pipeline_library
 VK_KHR_pipeline_library_group_handles
 VK_KHR_portability_enumeration
-VK_KHR_portability_subset
 VK_KHR_present_id
 VK_KHR_present_id2
 VK_KHR_present_mode_fifo_latest_ready

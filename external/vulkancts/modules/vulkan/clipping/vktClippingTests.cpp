@@ -428,26 +428,8 @@ void initProgramsPointSize(SourceCollections &programCollection)
     addSimplePrograms(programCollection, 0.75f * static_cast<float>(RENDER_SIZE));
 }
 
-void checkTopologySupport(Context &context, const VkPrimitiveTopology topology)
-{
-#ifndef CTS_USES_VULKANSC
-    if (topology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN &&
-        context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().triangleFans)
-    {
-        TCU_THROW(NotSupportedError,
-                  "VK_KHR_portability_subset: Triangle fans are not supported by this implementation");
-    }
-#else
-    DE_UNREF(context);
-    DE_UNREF(topology);
-#endif // CTS_USES_VULKANSC
-}
-
 void primitivesInsideOutsideCheckSupport(Context &context, const VkPrimitiveTopology topology)
 {
-    checkTopologySupport(context, topology);
-
     switch (topology)
     {
     case VK_PRIMITIVE_TOPOLOGY_LINE_LIST_WITH_ADJACENCY:
@@ -591,9 +573,8 @@ tcu::TestStatus testPrimitivesOutside(Context &context, const VkPrimitiveTopolog
                                                      tcu::TestStatus::fail("Rendered image(s) are incorrect"));
 }
 
-void primitivesDepthClampCheckSupport(Context &context, const VkPrimitiveTopology topology)
+void primitivesDepthClampCheckSupport(Context &context, const VkPrimitiveTopology)
 {
-    checkTopologySupport(context, topology);
     requireFeatures(context.getInstanceInterface(), context.getPhysicalDevice(), FEATURE_DEPTH_CLAMP);
 }
 
@@ -688,10 +669,8 @@ tcu::TestStatus testPrimitivesDepthClamp(Context &context, const VkPrimitiveTopo
                                     tcu::TestStatus::fail("Rendered image(s) are incorrect"));
 }
 
-void primitivesDepthClipCheckSupport(Context &context, const VkPrimitiveTopology topology)
+void primitivesDepthClipCheckSupport(Context &context, const VkPrimitiveTopology)
 {
-    checkTopologySupport(context, topology);
-
     if (!context.getDepthClipEnableFeaturesEXT().depthClipEnable)
         throw tcu::NotSupportedError("VK_EXT_depth_clip_enable not supported");
 }

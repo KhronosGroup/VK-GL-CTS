@@ -31,6 +31,10 @@ void getInstanceExtensionFunctions (uint32_t apiVersion, const std::vector<std::
 	{
 		return;
 	}
+	if (extName == "VK_AMDX_multi_level_acceleration_structure")
+	{
+		return;
+	}
 	if (extName == "VK_AMDX_shader_enqueue")
 	{
 		return;
@@ -273,6 +277,11 @@ void getInstanceExtensionFunctions (uint32_t apiVersion, const std::vector<std::
 		functions.push_back("vkGetPhysicalDeviceCooperativeMatrixProperties2EXT");
 		return;
 	}
+	if (extName == "VK_EXT_cooperative_vector")
+	{
+		functions.push_back("vkGetPhysicalDeviceCooperativeVectorPropertiesEXT");
+		return;
+	}
 	if (extName == "VK_EXT_custom_border_color")
 	{
 		return;
@@ -405,6 +414,10 @@ void getInstanceExtensionFunctions (uint32_t apiVersion, const std::vector<std::
 		return;
 	}
 	if (extName == "VK_EXT_external_memory_metal")
+	{
+		return;
+	}
+	if (extName == "VK_EXT_external_semaphore_drm_syncobj")
 	{
 		return;
 	}
@@ -701,6 +714,10 @@ void getInstanceExtensionFunctions (uint32_t apiVersion, const std::vector<std::
 		return;
 	}
 	if (extName == "VK_EXT_shader_demote_to_helper_invocation")
+	{
+		return;
+	}
+	if (extName == "VK_EXT_shader_early_and_late_fragment_tests")
 	{
 		return;
 	}
@@ -1275,10 +1292,6 @@ void getInstanceExtensionFunctions (uint32_t apiVersion, const std::vector<std::
 		return;
 	}
 	if (extName == "VK_KHR_portability_enumeration")
-	{
-		return;
-	}
-	if (extName == "VK_KHR_portability_subset")
 	{
 		return;
 	}
@@ -1914,6 +1927,10 @@ void getInstanceExtensionFunctions (uint32_t apiVersion, const std::vector<std::
 	{
 		return;
 	}
+	if (extName == "VK_NV_ycbcr_image_mipmaps")
+	{
+		return;
+	}
 	if (extName == "VK_OHOS_external_memory")
 	{
 		return;
@@ -2066,6 +2083,10 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	(void)vIEP;
 	(void)vDEP;
 	if (extName == "VK_AMDX_dense_geometry_format")
+	{
+		return;
+	}
+	if (extName == "VK_AMDX_multi_level_acceleration_structure")
 	{
 		return;
 	}
@@ -2363,6 +2384,12 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	{
 		return;
 	}
+	if (extName == "VK_EXT_cooperative_vector")
+	{
+		functions.push_back("vkConvertCooperativeVectorMatrixEXT");
+		functions.push_back("vkCmdConvertCooperativeVectorMatrixEXT");
+		return;
+	}
 	if (extName == "VK_EXT_custom_border_color")
 	{
 		return;
@@ -2649,6 +2676,10 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	{
 		functions.push_back("vkGetMemoryMetalHandleEXT");
 		functions.push_back("vkGetMemoryMetalHandlePropertiesEXT");
+		return;
+	}
+	if (extName == "VK_EXT_external_semaphore_drm_syncobj")
+	{
 		return;
 	}
 	if (extName == "VK_EXT_filter_cubic")
@@ -2994,6 +3025,10 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 		return;
 	}
 	if (extName == "VK_EXT_shader_demote_to_helper_invocation")
+	{
+		return;
+	}
+	if (extName == "VK_EXT_shader_early_and_late_fragment_tests")
 	{
 		return;
 	}
@@ -3844,10 +3879,6 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	{
 		return;
 	}
-	if (extName == "VK_KHR_portability_subset")
-	{
-		return;
-	}
 	if (extName == "VK_KHR_present_id")
 	{
 		return;
@@ -4593,6 +4624,10 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	{
 		return;
 	}
+	if (extName == "VK_NV_ycbcr_image_mipmaps")
+	{
+		return;
+	}
 	if (extName == "VK_OHOS_external_memory")
 	{
 		functions.push_back("vkGetNativeBufferPropertiesOHOS");
@@ -4838,7 +4873,6 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	"VK_KHR_image_format_list",
 	"VK_KHR_sampler_ycbcr_conversion",
 	"VK_KHR_bind_memory2",
-	"VK_KHR_portability_subset",
 	"VK_KHR_maintenance3",
 	"VK_KHR_draw_indirect_count",
 	"VK_KHR_shader_subgroup_extended_types",
@@ -5215,6 +5249,7 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	"VK_SEC_pipeline_cache_incremental_mode",
 	"VK_EXT_shader_uniform_buffer_unsized_array",
 	"VK_NV_compute_occupancy_priority",
+	"VK_AMDX_multi_level_acceleration_structure",
 	"VK_EXT_cooperative_matrix_maintenance1",
 	"VK_EXT_shader_subgroup_partitioned",
 	"VK_NV_internal_handle",
@@ -5223,13 +5258,17 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	"VK_VALVE_shader_mixed_float_dot_product",
 	"VK_SEC_throttle_hint",
 	"VK_ARM_data_graph_neural_accelerator_statistics",
+	"VK_EXT_external_semaphore_drm_syncobj",
 	"VK_EXT_primitive_restart_index",
 	"VK_EXT_vertex_address_binding_unrestricted",
 	"VK_EXT_image_tiling_control",
 	"VK_NV_cooperative_matrix_decode_vector",
+	"VK_EXT_cooperative_vector",
+	"VK_EXT_shader_early_and_late_fragment_tests",
 	"VK_NV_private_data_base_handle",
 	"VK_INTEL_device_info",
 	"VK_VALVE_buffer_device_address_allocation_alignment",
+	"VK_NV_ycbcr_image_mipmaps",
 	"VK_GOOGLE_hdr_smpte_st_209450_metadata",
 	"VK_KHR_acceleration_structure",
 	"VK_KHR_ray_tracing_pipeline",

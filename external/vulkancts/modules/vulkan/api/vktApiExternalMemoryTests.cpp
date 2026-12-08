@@ -4363,27 +4363,15 @@ void commonCheckSupport(Context &context, const TestConfig config)
     }
 }
 
-void checkEvent(Context &context)
-{
-    if (context.isDeviceFunctionalitySupported("VK_KHR_portability_subset") &&
-        !context.getPortabilitySubsetFeatures().events)
-        TCU_THROW(NotSupportedError, "VK_KHR_portability_subset: Events are not supported by this implementation");
-}
-
 template <class TestConfig>
 void checkSupportWithEvent(Context &context, const TestConfig config)
 {
-    checkEvent(context);
     commonCheckSupport(context, config);
 }
 
 template <class TestConfig>
 void checkSupportWithTransference(Context &context, const TestConfig config)
 {
-    const Transference transference(getHandelTypeTransferences(config.externalType));
-    if (transference == TRANSFERENCE_COPY)
-        checkEvent(context);
-
     commonCheckSupport(context, config);
 }
 
