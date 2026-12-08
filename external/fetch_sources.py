@@ -356,8 +356,8 @@ PACKAGES = [
         "b3a24de97a8fdbc835b9833169501030b8977031bcb54b3b3ac13740f846ab30",
         "zlib"),
     SourcePackage(
-        "https://github.com/pnggroup/libpng/archive/refs/tags/v1.6.50.tar.gz",
-        "71158e53cfdf2877bc99bcab33641d78df3f48e6e0daad030afe9cb8c031aa46",
+        "https://github.com/pnggroup/libpng/archive/refs/tags/v1.6.59.tar.gz",
+        "2540302a1844ad2b2b501977abecfa850f265f97b78f065a712ab4074a89f5b5",
         "libpng",
         postExtract = postExtractLibpng),
     SourceFile(
