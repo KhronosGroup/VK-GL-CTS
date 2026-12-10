@@ -31,6 +31,8 @@
 #include "gluContextInfo.hpp"
 #include "glwEnums.hpp"
 
+#include <limits>
+
 namespace gl4cts
 {
 
@@ -116,9 +118,10 @@ tcu::TestNode::IterateResult TextureBufferTestBase::iterate(void)
     bool out_of_memory = false;
     try
     {
-        const glw::Functions &gl = m_context.getRenderContext().getFunctions();
-        const size_t pixelSize   = 1;
-        const size_t exceed      = 10;
+        const glw::Functions &gl  = m_context.getRenderContext().getFunctions();
+        const size_t pixelSize    = 1;
+        const size_t exceed       = 10;
+        uint64_t actualBufferSize = 0;
 
         glw::GLint maxTexBufferSize;
         gl.getIntegerv(GL_MAX_TEXTURE_BUFFER_SIZE, &maxTexBufferSize);
@@ -153,10 +156,21 @@ tcu::TestNode::IterateResult TextureBufferTestBase::iterate(void)
         GLU_EXPECT_NO_ERROR(gl.getError(), "glGetTexLevelParameteriv GL_TEXTURE_WIDTH");
 
         glw::GLint textureSize = 0;
-        gl.getTexLevelParameteriv(GL_TEXTURE_BUFFER, 0, GL_TEXTURE_BUFFER_SIZE, &textureSize);
-        GLU_EXPECT_NO_ERROR(gl.getError(), "glGetTexLevelParameteriv GL_TEXTURE_BUFFER_SIZE");
+        if (dataSize > static_cast<size_t>(std::numeric_limits<glw::GLint>::max()))
+        {
+            glw::GLint64 bufferSize = 0;
+            gl.getBufferParameteri64v(GL_TEXTURE_BUFFER, GL_BUFFER_SIZE, &bufferSize);
+            GLU_EXPECT_NO_ERROR(gl.getError(), "glGetBufferParameteri64v GL_BUFFER_SIZE");
+            actualBufferSize = static_cast<uint64_t>(bufferSize);
+        }
+        else
+        {
+            gl.getTexLevelParameteriv(GL_TEXTURE_BUFFER, 0, GL_TEXTURE_BUFFER_SIZE, &textureSize);
+            GLU_EXPECT_NO_ERROR(gl.getError(), "glGetTexLevelParameteriv GL_TEXTURE_BUFFER_SIZE");
+            actualBufferSize = static_cast<uint64_t>(textureSize);
+        }
 
-        is_ok = (textureWidth == maxTexBufferSize) && ((static_cast<size_t>(textureSize)) == dataSize);
+        is_ok = (textureWidth == maxTexBufferSize) && (actualBufferSize == static_cast<uint64_t>(dataSize));
     }
     catch (const glu::OutOfMemoryError &error)
     {

@@ -1755,6 +1755,12 @@ LinkProgram::LinkProgram(SharedPtr<Program> program, bool useSync, bool serverSy
     , m_program(program)
 {
     modifyGLObject(SharedPtr<Object>(m_program));
+
+    if (program->vertexShader)
+        readGLObject(SharedPtr<Object>(program->vertexShader));
+    if (program->fragmentShader)
+        readGLObject(SharedPtr<Object>(program->fragmentShader));
+
     program->linked = true;
 }
 
