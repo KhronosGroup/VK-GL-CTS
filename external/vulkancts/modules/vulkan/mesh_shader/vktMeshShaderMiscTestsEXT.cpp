@@ -7741,7 +7741,7 @@ std::unique_ptr<BufferWithMemory> makeIndirectBuffer(const DeviceInterface &vkd,
     auto &allocation = buffer->getAllocation();
     void *dataPtr    = allocation.getHostPtr();
 
-    deMemcpy(dataPtr, &data, sizeof(data));
+    memcpy(dataPtr, &data, sizeof(data));
     flushAlloc(vkd, device, allocation);
 
     return buffer;

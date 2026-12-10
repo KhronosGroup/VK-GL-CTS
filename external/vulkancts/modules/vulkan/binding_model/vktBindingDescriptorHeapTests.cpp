@@ -21689,7 +21689,7 @@ void DescriptorHeapTestInstanceNoDecoration::createDescriptors(std::vector<std::
                     physDevProps.limits.minStorageBufferOffsetAlignment);
         buffers.emplace_back(createBufferAndMemory(
             outputBufferSize, VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR));
-        deMemset(buffers.back()->memory->getHostPtr(), 15, (size_t)outputBufferSize);
+        memset(buffers.back()->memory->getHostPtr(), 15, (size_t)outputBufferSize);
         flushMappedMemoryRange(di, *m_device, buffers.back()->memory->getMemory(), 0, VK_WHOLE_SIZE);
     }
 
@@ -21704,8 +21704,8 @@ void DescriptorHeapTestInstanceNoDecoration::createDescriptors(std::vector<std::
             buffers.emplace_back(createBufferAndMemory(
                 descsBufferSize, VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT |
                                      VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR));
-            deMemset(buffers.back()->memory->getHostPtr(), 0, static_cast<size_t>(descsBufferSize));
-            deMemcpy(buffers.back()->memory->getHostPtr(), &expectedData[i], sizeof(uint32_t));
+            memset(buffers.back()->memory->getHostPtr(), 0, static_cast<size_t>(descsBufferSize));
+            memcpy(buffers.back()->memory->getHostPtr(), &expectedData[i], sizeof(uint32_t));
             flushMappedMemoryRange(di, *m_device, buffers.back()->memory->getMemory(), 0, VK_WHOLE_SIZE);
         }
         else if (isTexelBuffer)
@@ -21714,8 +21714,8 @@ void DescriptorHeapTestInstanceNoDecoration::createDescriptors(std::vector<std::
                 createBufferAndMemory(descsBufferSize, VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT |
                                                            VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT |
                                                            VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT_KHR));
-            deMemset(buffers.back()->memory->getHostPtr(), 0, static_cast<size_t>(descsBufferSize));
-            deMemcpy(buffers.back()->memory->getHostPtr(), &expectedData[i], sizeof(uint32_t));
+            memset(buffers.back()->memory->getHostPtr(), 0, static_cast<size_t>(descsBufferSize));
+            memcpy(buffers.back()->memory->getHostPtr(), &expectedData[i], sizeof(uint32_t));
             flushMappedMemoryRange(di, *m_device, buffers.back()->memory->getMemory(), 0, VK_WHOLE_SIZE);
         }
         else // image
@@ -21807,7 +21807,7 @@ std::unique_ptr<Buffer> DescriptorHeapTestInstanceNoDecoration::createDescriptor
     std::vector<VkHostAddressRangeEXT> hostRanges(allDescriptorCount);
 
     auto heapHostPtr = static_cast<std::byte *>(cpuDescriptorHeap->memory->getHostPtr());
-    deMemset(heapHostPtr, 0, (size_t)heapSize);
+    memset(heapHostPtr, 0, (size_t)heapSize);
     VkDeviceSize slotOffset = 0;
 
     if (m_params.stage == TestParamsNoDecoration::Stage::RayTracing)

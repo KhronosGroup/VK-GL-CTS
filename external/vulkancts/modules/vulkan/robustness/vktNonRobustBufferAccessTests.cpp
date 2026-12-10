@@ -111,8 +111,9 @@ tcu::TestStatus unreferencedVertexIndexTest(Context &context)
     BufferWithMemory buffer(vk, device, alloc, makeBufferCreateInfo(bufferSize, bufferUsage),
                             MemoryRequirement::HostVisible);
 
-    auto *data = static_cast<UnreferencedVertexBufferData *>(buffer.getAllocation().getHostPtr());
-    deMemset(data, 0, sizeof(UnreferencedVertexBufferData));
+    void *hostPtr = buffer.getAllocation().getHostPtr();
+    memset(hostPtr, 0, sizeof(UnreferencedVertexBufferData));
+    auto *data = static_cast<UnreferencedVertexBufferData *>(hostPtr);
     for (uint32_t i = 0u; i < 16u; ++i)
         data->remap[i] = kOobIndex;
 
@@ -131,7 +132,7 @@ tcu::TestStatus unreferencedVertexIndexTest(Context &context)
 
     // References 1, 2, 3 (in 4-aligned group 0..3) and 9 (in 4-aligned group 8..11), leaving 0 and 8, 10, 11 unreferenced.
     const uint32_t drawIndices[6] = {1u, 2u, 3u, 2u, 9u, 3u};
-    deMemcpy(data->indices, drawIndices, sizeof(drawIndices));
+    memcpy(data->indices, drawIndices, sizeof(drawIndices));
     flushAlloc(vk, device, buffer.getAllocation());
 
     const auto setLayout = DescriptorSetLayoutBuilder()

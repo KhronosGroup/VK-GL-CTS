@@ -1932,7 +1932,7 @@ void IncompleteCacheDataTestInstance::preparePipelines(void)
         if (requestSize >= fullDataSize)
             continue;
 
-        deMemset(data.data(), kSentinel, data.size());
+        memset(data.data(), kSentinel, data.size());
         dataSize = requestSize;
 
         if (vk.getPipelineCacheData(vkDevice, *m_cache, &dataSize, data.data()) != VK_INCOMPLETE)
