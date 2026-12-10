@@ -52,6 +52,7 @@ vulkanObjectPath = os.path.join(VULKAN_XML_DIR, "..", "scripts")
 sys.path.insert(0, vulkanObjectPath)
 
 from reg import Registry
+from parse_dependency import evaluateDependency
 import base_generator
 from base_generator import BaseGenerator, BaseGeneratorOptions, SetTargetApiName, SetOutputDirectory, SetMergedApiNames, OutputGenerator
 
@@ -356,6 +357,7 @@ VK_LUNARG_direct_driver_loading
 VK_MVK_ios_surface
 VK_MVK_macos_surface
 VK_NN_vi_surface
+VK_NV_application_driver_state
 VK_NV_display_stereo
 VK_NV_external_memory_capabilities
 VK_OHOS_surface
@@ -2167,27 +2169,24 @@ class ExtensionFunctionsGenerator(CTSGenerator):
         yield '}'
 
     def genHelperFunctions(self):
-        if self.targetApiName != 'vulkansc':
-            # This one does not seem to be used in vulkansc
-            yield 'bool checkVersion(uint32_t major, uint32_t minor, const uint32_t testedApiVersion)'
-            yield '{'
-            yield '\tuint32_t testedMajor = VK_API_VERSION_MAJOR(testedApiVersion);'
-            yield '\tuint32_t testedMinor = VK_API_VERSION_MINOR(testedApiVersion);'
-            yield '\t// return true when tested api version is greater'
-            yield '\t// or equal to version represented by two uints'
-            yield '\tif (major == testedMajor)'
-            yield '\t\treturn minor <= testedMinor;'
-            yield '\treturn major < testedMajor;'
-            yield '}\n'
-        if self.targetApiName != 'vulkansc':
-            yield 'bool extensionIsSupported(const std::vector<std::string> extNames, const std::string& ext)'
-            yield '{'
-            yield '\tfor (const std::string& supportedExtension : extNames)'
-            yield '\t{'
-            yield '\t\tif (supportedExtension == ext) return true;'
-            yield '\t}'
-            yield '\treturn false;'
-            yield '}\n'
+        yield 'bool checkVersion(uint32_t major, uint32_t minor, const uint32_t testedApiVersion)'
+        yield '{'
+        yield '\tuint32_t testedMajor = VK_API_VERSION_MAJOR(testedApiVersion);'
+        yield '\tuint32_t testedMinor = VK_API_VERSION_MINOR(testedApiVersion);'
+        yield '\t// return true when tested api version is greater'
+        yield '\t// or equal to version represented by two uints'
+        yield '\tif (major == testedMajor)'
+        yield '\t\treturn minor <= testedMinor;'
+        yield '\treturn major < testedMajor;'
+        yield '}\n'
+        yield 'bool extensionIsSupported(const std::vector<std::string> extNames, const std::string& ext)'
+        yield '{'
+        yield '\tfor (const std::string& supportedExtension : extNames)'
+        yield '\t{'
+        yield '\t\tif (supportedExtension == ext) return true;'
+        yield '\t}'
+        yield '\treturn false;'
+        yield '}\n'
 
     def generate(self):
         self.write(INL_HEADER)
@@ -2976,12 +2975,12 @@ class MandatoryFeaturesGenerator(CTSGenerator):
             if ext.name not in self.cts.extensions:
                continue
             # generate check
-            for fr in ext.featureRequirement:
+            for fr in self.getApplicableFeatureRequirements(ext):
                 self.checkRequirement(ext.name, fr, f'isExtensionStructSupported(deviceExtensions, RequiredExtension("{ext.name}"))')
 
         if self.targetApiName == 'vulkan':
             for ver in self.vk.versions.values():
-                for fr in ver.featureRequirement:
+                for fr in self.getApplicableFeatureRequirements(ver):
                     verStr = ver.name[-3:].replace('_', ', ')
                     self.checkRequirement(ver.name, fr, f'context.contextSupports(vk::ApiVersion(0, {verStr}, 0))')
 
@@ -2990,7 +2989,7 @@ class MandatoryFeaturesGenerator(CTSGenerator):
     def addFeatureStructs(self, objectList):
         # generic code that handles list of Extension or Version objects
         for obj in objectList:
-            for fr in obj.featureRequirement:
+            for fr in self.getApplicableFeatureRequirements(obj):
                 self.addSingleFeatureStruct(fr.struct)
                 # check if dependency is also a feature structure
                 if fr.depends is not None:
@@ -2999,6 +2998,22 @@ class MandatoryFeaturesGenerator(CTSGenerator):
                         if '::' in definedCheck:
                             structName, _ = definedCheck.split('::')
                             self.addSingleFeatureStruct(structName)
+
+    def getApplicableFeatureRequirements(self, obj):
+        # requirement can depend on an extension that is not part of the target api (e.g. in Vulkan SC
+        # VK_EXT_extended_dynamic_state3 has a requirement that depends on VK_EXT_transform_feedback);
+        # such requirement can never apply and the feature structure it refers to may not exist
+        return [fr for fr in obj.featureRequirement if self.isDependencyAchievable(fr.depends)]
+
+    def isDependencyAchievable(self, depends):
+        if depends is None:
+            return True
+        # versions and feature names are always available; extensions only when part of the target api
+        def isAvailable(name):
+            if '::' in name or re.match(r'VK\w*_VERSION_\d+_\d+$', name):
+                return True
+            return name in self.vk.extensions
+        return evaluateDependency(depends, isAvailable)
 
     def addSingleFeatureStruct(self, structName):
         # skip VkPhysicalDeviceFeatures as it is always present
