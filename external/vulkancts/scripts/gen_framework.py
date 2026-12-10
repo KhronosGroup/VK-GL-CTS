@@ -31,6 +31,7 @@ import json
 import argparse
 import datetime
 import ast
+import copy
 import logging
 from lxml import etree
 from dataclasses import dataclass
@@ -773,6 +774,15 @@ class ConformanceItemLists:
 
         self.structs = self.filterToSupportedByCTS(vkObject.structs)
         self.commands = self.filterToSupportedByCTS(vkObject.commands, False)
+
+        # a command of a tested extension can be an alias of a command that is provided only by
+        # an extension that is not tested by CTS (e.g. a not yet released KHR promotion of a tested
+        # EXT); the alias target was filtered out above, so treat such alias as a regular command
+        commandNames = {c.name for c in self.commands}
+        for i, c in enumerate(self.commands):
+            if c.alias and c.alias not in commandNames:
+                self.commands[i] = copy.copy(c)
+                self.commands[i].alias = None
 
         # <vulkan_object_issues_workaround>
         if isSC:
