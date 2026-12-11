@@ -15,6 +15,7 @@ https://github.com/KhronosGroup/VK-GL-CTS/tags:
 - vulkan-cts-1.4.3.0
 - vulkan-cts-1.4.3.1
 - vulkan-cts-1.4.3.2
+- vulkan-cts-1.4.3.3
 
 More information about Khronos Conformance and withdrawal policies can be found
 in the Khronos Group Conformance Process document
