@@ -665,7 +665,7 @@ void MemoryModelTestCase::initPrograms(SourceCollections &programCollection) con
             break;
         case STAGE_VERTEX:
             css << "   uint bufferCoord        = gl_VertexIndex;\n"
-                   "   uint partnerBufferCoord = subgroupShuffleXor(gl_VertexIndex, gl_SubgroupSize-1);\n"
+                   "   uint partnerBufferCoord = subgroupShuffleXor(bufferCoord, gl_SubgroupSize-1);\n"
                    "   ivec2 imageCoord        = ivec2(gl_VertexIndex % (DIM*NUM_WORKGROUP_EACH_DIM), gl_VertexIndex / "
                    "(DIM*NUM_WORKGROUP_EACH_DIM));\n"
                    "   ivec2 partnerImageCoord = subgroupShuffleXor(imageCoord, gl_SubgroupSize-1);\n"

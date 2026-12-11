@@ -299,8 +299,9 @@ working directory. This can be overridden with:
 
 	--deqp-archive-dir=<path>
 
-By default, the shader cache will be written into the path "shadercache.bin". If the
-platform requires a different path, it can be specified with:
+By default, the shader cache will be written into the path "shadercache.bin", or
+"shadercache-I.bin" when running fraction I (see below). If the platform requires a
+different path, it can be specified with:
 
 	--deqp-shadercache-filename=<path>
 
@@ -313,6 +314,10 @@ CTS execution may be split into N fractions ( for the purpose of running it in p
 	--deqp-fraction=I,N
 
 where I denotes index of current CTS execution ( I=[0..N-1], N=[1..16] )
+
+Fractions that run at the same time must not share a shader cache file. If
+`--deqp-shadercache-filename` is given, use a different file for each fraction,
+or disable the shader cache.
 
 When collecting results for a Conformance Submission Package the number of fractions must not exceed 16,
 and a list of mandatory information tests for each fraction must be supplied:
@@ -829,28 +834,12 @@ Disable the shader cache. All shaders will be compiled every time.
 
 Set the name of the file where the cached shaders will be stored. This
 option may be required for the shader cache to work at all on Android
-targets.
+targets. CTS instances running at the same time must use different files.
 
 	--deqp-shadercache-truncate=disable
 
 Do not truncate the shader cache file at startup. No shader compilation will
 occur on repeated runs of the CTS.
-
-	--deqp-shadercache-ipc=enable
-
-Enables the use of inter-process communication primitives to allow several
-instances of CTS to share a single cache file. All of the instances must
-use the same shader cache filename.
-
-Note that if one instance should crash while holding the cache file lock,
-the other instances will hang. The lock is only held while reading or
-writing to the cache, so crashes are unlikely.
-
-In case of a crash outside the cache file lock, the named shared memory
-and shared semaphore may be left behind. These will be re-used by CTS on
-subsequent runs, so additional memory leak will not occur. Shader cache
-truncate may not work in this case. On Windows, when all instances of
-CTS have terminated the shared resources get automatically cleaned up.
 
 RenderDoc
 ---------
@@ -1017,6 +1006,10 @@ OpenGL and OpenCL parameters not affecting Vulkan API were suppressed.
     Vulkan device ID (IDs start from 1)
     default: '1'
 
+  --deqp-max-custom-vk-devices=<value>
+    Maximum number of custom devices
+    default: '5'
+
   --deqp-vk-device-group-id=<value>
     Vulkan device Group ID (IDs start from 1)
     default: '1'
@@ -1077,8 +1070,8 @@ OpenGL and OpenCL parameters not affecting Vulkan API were suppressed.
     default: 'enable'
 
   --deqp-shadercache-filename=<value>
-    Write shader cache to given file
-    default: 'shadercache.bin'
+    Write shader cache to given file (if not given: shadercache.bin, or shadercache-<I>.bin with --deqp-fraction=I,N)
+    default: ''
 
   --deqp-shadercache-truncate=[enable|disable]
     Truncate shader cache before running tests

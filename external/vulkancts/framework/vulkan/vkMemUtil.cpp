@@ -370,7 +370,7 @@ MovePtr<Allocation> SimpleAllocator::allocate(const VkMemoryRequirements &memReq
     return SimpleAllocator::allocate(memReqs, requirement, tcu::just(intent), memoryOpaqueCaptureAddr);
 }
 
-#if ENABLE_DMA_HEAP_ALLOCATOR
+#if defined(ENABLE_DMA_HEAP_ALLOCATOR) && ENABLE_DMA_HEAP_ALLOCATOR
 
 namespace
 {
@@ -477,6 +477,10 @@ DmaHeapAllocator::DmaHeapAllocator(const DeviceInterface &vk, VkDevice device,
         // If an offset is provided, a non-coherent atom size must be provided too.
         DE_ASSERT(m_offsetParams->offset == zero || m_offsetParams->nonCoherentAtomSize != zero);
     }
+
+    (void)m_vk;
+    (void)m_device;
+    (void)m_memProps;
 }
 
 bool DmaHeapAllocator::isSupported()
@@ -578,6 +582,10 @@ DmaHeapAllocator::DmaHeapAllocator(const DeviceInterface &vk, VkDevice device,
 {
     // DMA heap allocation is not supported
     DE_ASSERT(false);
+
+    (void)m_vk;
+    (void)m_device;
+    (void)m_memProps;
 }
 
 bool DmaHeapAllocator::isSupported()
