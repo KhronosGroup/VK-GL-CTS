@@ -998,7 +998,7 @@ void VertexAttributeDivisorCase::checkSupport(Context &context) const
     {
         TCU_THROW(NotSupportedError, "drawIndirectFirstInstancenot supported");
     }
-    if (m_params.attribDivisor == 1u && !attributeDivisorFeatures.vertexAttributeInstanceRateDivisor)
+    if (m_params.attribDivisor != 1u && !attributeDivisorFeatures.vertexAttributeInstanceRateDivisor)
         TCU_THROW(NotSupportedError, "vertexAttributeInstanceRateDivisor not supported");
     if (m_params.attribDivisor == 0u && !attributeDivisorFeatures.vertexAttributeInstanceRateZeroDivisor)
         TCU_THROW(NotSupportedError, "vertexAttributeInstanceRateZeroDivisor not supported");

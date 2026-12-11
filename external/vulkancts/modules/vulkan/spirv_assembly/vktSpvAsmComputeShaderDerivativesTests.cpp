@@ -2922,6 +2922,9 @@ void ComputeShaderDerivativeCase::checkSupport(Context &context) const
         // VUID-VkPipelineShaderStageCreateInfo-flags-02759
         if (m_params.testType == TestType::VERIFY_NDX)
         {
+            // VUID-VkPipelineShaderStageCreateInfo-flags-02785
+            context.requireDeviceFunctionality("VK_EXT_subgroup_size_control");
+
             if (m_params.numWorkgroup.x() % subgroupProps.subgroupSize != 0)
                 TCU_THROW(NotSupportedError, "workgroup X dimension (" + std::to_string(m_params.numWorkgroup.x()) +
                                                  ") is not a multiple of subgroupSize (" +

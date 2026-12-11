@@ -387,7 +387,7 @@ public:
             };
 
             m_drawTestData.colorFormat     = surfaceFormat.format;
-            m_drawTestData.swapchain       = createSwapchainKHR(vk, device, &swapchainInfo);
+            m_drawTestData.swapchain       = vk::wsi::createWsiSwapchain(m_wsiType, vk, device, &swapchainInfo);
             m_drawTestData.swapchainImages = wsi::getSwapchainImages(vk, device, *m_drawTestData.swapchain);
             for (const auto &image : m_drawTestData.swapchainImages)
             {

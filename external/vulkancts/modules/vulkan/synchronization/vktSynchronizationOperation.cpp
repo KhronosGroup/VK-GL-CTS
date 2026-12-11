@@ -39,6 +39,9 @@
 #include "tcuTextureUtil.hpp"
 #include <vector>
 #include <sstream>
+#include <cmath>
+#include <iomanip>
+#include <limits>
 
 namespace vkt::synchronization
 {
@@ -371,17 +374,88 @@ VkExtent3D get2DImageExtentWithSize(const VkDeviceSize sizeBytes, const uint32_t
                         (size / MAX_IMAGE_DIMENSION_2D) + (size % MAX_IMAGE_DIMENSION_2D != 0 ? 1u : 0u), 1u);
 }
 
+// When converting floating point values to UNORM, the spec allows either of the two closest representable values and
+// only recommends rounding to nearest, and some implementations round down. To make rounding to nearest and rounding
+// down agree, this returns a value slightly above the representable value closest to the given one, ideally by a
+// quarter of the LSB. Values are compared exactly, and the expected results are calculated by rounding to nearest.
+float getUnormValue(const float value, const int bits)
+{
+    if (bits == 0) // Channel not present in the format.
+        return value;
+
+    const double maxValue = static_cast<double>((uint64_t{1} << bits) - 1u);
+    const double k        = std::round(static_cast<double>(value) * maxValue);
+
+    // 0.0 and 1.0 are converted exactly.
+    if (k == 0.0 || k == maxValue)
+        return static_cast<float>(k / maxValue);
+
+    const float result = static_cast<float>((k + 0.25) / maxValue);
+
+    // Converting to float may lose part of the offset for high bit depths (e.g. 24-bit depth), but the value must still
+    // be at or above k and below the midpoint between k and k + 1.
+    const double offset = static_cast<double>(result) * maxValue - k;
+    if (offset < 0.0 || offset >= 0.5)
+        TCU_THROW(InternalError, "Unable to find a suitable UNORM value");
+
+    return result;
+}
+
 VkClearValue makeClearValue(const VkFormat format)
 {
+    const auto tcuFormat = mapVkFormat(format);
+
     if (isDepthStencilFormat(format))
-        return makeClearValueDepthStencil(0.4f, 21u);
-    else
     {
-        if (isIntFormat(format) || isUintFormat(format))
-            return makeClearValueColorU32(8u, 16u, 24u, 32u);
-        else
-            return makeClearValueColorF32(0.25f, 0.49f, 0.75f, 1.0f);
+        float depth = 0.4f;
+
+        if (tcu::hasDepthComponent(tcuFormat.order))
+        {
+            const auto depthFormat = tcu::getEffectiveDepthStencilTextureFormat(tcuFormat, tcu::Sampler::MODE_DEPTH);
+            const auto depthClass  = tcu::getTextureChannelClass(depthFormat.type);
+
+            if (depthClass == tcu::TEXTURECHANNELCLASS_UNSIGNED_FIXED_POINT)
+                depth = getUnormValue(depth, tcu::getTextureFormatBitDepth(depthFormat).x());
+        }
+
+        return makeClearValueDepthStencil(depth, 21u);
     }
+
+    const tcu::Vec4 colorValue(0.25f, 0.49f, 0.75f, 1.0f);
+    const auto bitDepth = tcu::getTextureFormatBitDepth(tcuFormat);
+
+    switch (tcu::getTextureChannelClass(tcuFormat.type))
+    {
+    case tcu::TEXTURECHANNELCLASS_SIGNED_INTEGER:
+    case tcu::TEXTURECHANNELCLASS_UNSIGNED_INTEGER:
+        return makeClearValueColorU32(8u, 16u, 24u, 32u);
+
+    case tcu::TEXTURECHANNELCLASS_FLOATING_POINT:
+        // The values above are only exact for 32-bit floats.
+        for (int i = 0; i < tcu::Vec4::SIZE; ++i)
+        {
+            if (bitDepth[i] != 0 && bitDepth[i] != 32)
+                TCU_THROW(InternalError, "Choose suitable clear values for this format");
+        }
+        return makeClearValueColorVec4(colorValue);
+
+    case tcu::TEXTURECHANNELCLASS_UNSIGNED_FIXED_POINT:
+        // sRGB conversions are not linear.
+        if (!tcu::isSRGB(tcuFormat))
+        {
+            tcu::Vec4 unormValue;
+            for (int i = 0; i < tcu::Vec4::SIZE; ++i)
+                unormValue[i] = getUnormValue(colorValue[i], bitDepth[i]);
+            return makeClearValueColorVec4(unormValue);
+        }
+        break;
+
+    default:
+        break;
+    }
+
+    // Other formats (e.g. SNORM) are not used and may need different values.
+    TCU_THROW(InternalError, "Choose suitable clear values for this format");
 }
 
 void clearPixelBuffer(tcu::PixelBufferAccess &pixels, const VkClearValue &clearValue)
@@ -4452,6 +4526,8 @@ template <typename T, std::size_t N>
 std::string toString(const T (&values)[N])
 {
     std::ostringstream str;
+    // Floating point values must be preserved exactly (see getUnormValue).
+    str << std::setprecision(std::numeric_limits<float>::max_digits10);
     for (std::size_t i = 0; i < N; ++i)
         str << (i != 0 ? ", " : "") << values[i];
     return str.str();
