@@ -499,17 +499,6 @@ CustomDevice createTestDevice(Context &context, const InstanceWrapper &instance,
         &features2.features,                            // const VkPhysicalDeviceFeatures* pEnabledFeatures;
     };
 
-    const bool validationEnabled = context.getTestContext().getCommandLine().isValidationEnabled();
-
-    vector<const char *> enabledLayers;
-
-    if (createInfo.enabledLayerCount == 0u && validationEnabled)
-    {
-        enabledLayers                  = getValidationLayers(vki, physicalDevice);
-        createInfo.enabledLayerCount   = static_cast<uint32_t>(enabledLayers.size());
-        createInfo.ppEnabledLayerNames = (enabledLayers.empty() ? nullptr : enabledLayers.data());
-    }
-
     return instance.createCustomDevice(physicalDevice, &createInfo, nullptr);
 }
 
@@ -683,7 +672,8 @@ PerformanceCountersByRegionContainer::PerformanceCountersByRegionContainer(Conte
 
     clearColorImage(m_deviceDriver, *m_device, m_queue, m_queueFamilyIndex, *m_image, clearColor,
                     VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                    VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+                    VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0u,
+                    m_layerCount);
 }
 
 PerformanceCountersByRegionContainer::~PerformanceCountersByRegionContainer(void)
@@ -852,8 +842,8 @@ bool PerformanceCountersByRegionContainer::getPerRegionPerformanceCounterIndices
 
     for (uint32_t idx = 0; idx < perfCounterCount; idx++)
     {
-        perfCounters[idx].sType     = VK_STRUCTURE_TYPE_PERFORMANCE_COUNTER_KHR;
-        perfCounterDescs[idx].sType = VK_STRUCTURE_TYPE_PERFORMANCE_COUNTER_DESCRIPTION_KHR;
+        perfCounters[idx].sType     = VK_STRUCTURE_TYPE_PERFORMANCE_COUNTER_ARM;
+        perfCounterDescs[idx].sType = VK_STRUCTURE_TYPE_PERFORMANCE_COUNTER_DESCRIPTION_ARM;
     }
 
     // Get the counters supported
@@ -1074,7 +1064,7 @@ void PerformanceCountersByRegionContainer::buildInternalDynamicRendering(Context
 
         const VkCommandBufferInheritanceRenderingInfoKHR inheritanceRenderingInfo{
             VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_RENDERING_INFO_KHR, // VkStructureType sType;
-            &perRegionPerfCtr,                                               // const void* pNext;
+            nullptr,                                                         // const void* pNext;
             0u,                                                              // VkRenderingFlagsKHR flags;
             0u,                                                              // uint32_t viewMask;
             colorAttachmentCount,                                            // uint32_t colorAttachmentCount;

@@ -329,6 +329,30 @@ RayTracingTestCase::RayTracingTestCase(tcu::TestContext &context, const char *na
 {
 }
 
+static bool usesRayQuery(HitObjectTestType testType)
+{
+    switch (testType)
+    {
+    case HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_EMPTY:
+    case HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_PROCEED:
+    case HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_TRACE_EXECUTE:
+    case HitObjectTestType::HIT_OBJECT_SET_SBT_RECORD_INDEX:
+    case HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_TRI_ATTRIBS:
+    case HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_PROCEDURAL_ATTRIBS:
+    case HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_SBT_INDEX:
+    case HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_MISS:
+    case HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_SBT_INDEX_AABB:
+    case HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_TRI_ATTRIBS_LOC1:
+    case HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_PROCEDURAL_ATTRIBS_LOC1:
+    case HitObjectTestType::HIT_OBJECT_MULTI_ATTRIB_LOCATIONS:
+    case HitObjectTestType::HIT_OBJECT_QUERY_HITKIND_AABB:
+    case HitObjectTestType::HIT_OBJECT_QUERY_HITKIND_TRI:
+        return true;
+    default:
+        return false;
+    }
+}
+
 void RayTracingTestCase::checkSupport(Context &context) const
 {
     context.requireDeviceFunctionality("VK_KHR_acceleration_structure");
@@ -351,6 +375,13 @@ void RayTracingTestCase::checkSupport(Context &context) const
     if (invocationReorderFeaturesEXT.rayTracingInvocationReorder == false)
         TCU_THROW(TestError, "VK_EXT_ray_tracing_invocation_reorder requires "
                              "VkPhysicalDeviceRayTracingInvocationReorderFeaturesEXT.rayTracingInvocationReorder");
+
+    if (usesRayQuery(m_data.testType))
+    {
+        context.requireDeviceFunctionality("VK_KHR_ray_query");
+        if (context.getRayQueryFeatures().rayQuery == false)
+            TCU_THROW(NotSupportedError, "Requires VkPhysicalDeviceRayQueryFeaturesKHR.rayQuery");
+    }
 
     if (m_data.testType == HitObjectTestType::MOTION_TRACERAY ||
         m_data.testType == HitObjectTestType::MOTION_RECORD_MISS ||
@@ -432,20 +463,7 @@ void RayTracingTestCase::initPrograms(SourceCollections &programCollection) cons
     const vk::ShaderBuildOptions buildOptions(programCollection.usedVulkanVersion, vk::SPIRV_VERSION_1_4, 0u, true);
     {
         std::stringstream extensions;
-        if (m_data.testType == HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_EMPTY ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_PROCEED ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_TRACE_EXECUTE ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_SET_SBT_RECORD_INDEX ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_TRI_ATTRIBS ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_PROCEDURAL_ATTRIBS ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_SBT_INDEX ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_MISS ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_SBT_INDEX_AABB ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_TRI_ATTRIBS_LOC1 ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_RECORD_FROM_QUERY_PROCEDURAL_ATTRIBS_LOC1 ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_MULTI_ATTRIB_LOCATIONS ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_QUERY_HITKIND_AABB ||
-            m_data.testType == HitObjectTestType::HIT_OBJECT_QUERY_HITKIND_TRI)
+        if (usesRayQuery(m_data.testType))
         {
             extensions << "#extension GL_EXT_ray_query : require\n";
         }

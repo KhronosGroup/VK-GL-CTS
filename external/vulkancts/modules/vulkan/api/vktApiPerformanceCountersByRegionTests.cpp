@@ -129,13 +129,13 @@ void resetCounters(std::vector<VkPerformanceCounterARM> &perfCounters,
 {
     for (uint32_t idx = 0; idx < perfCounters.size(); idx++)
     {
-        perfCounters[idx].sType     = VK_STRUCTURE_TYPE_PERFORMANCE_COUNTER_KHR;
+        perfCounters[idx].sType     = VK_STRUCTURE_TYPE_PERFORMANCE_COUNTER_ARM;
         perfCounters[idx].counterID = dummyValue;
     }
 
     for (uint32_t idx = 0; idx < perfCounterDescs.size(); idx++)
     {
-        perfCounterDescs[idx].sType   = VK_STRUCTURE_TYPE_PERFORMANCE_COUNTER_DESCRIPTION_KHR;
+        perfCounterDescs[idx].sType   = VK_STRUCTURE_TYPE_PERFORMANCE_COUNTER_DESCRIPTION_ARM;
         perfCounterDescs[idx].flags   = dummyValue;
         perfCounterDescs[idx].name[0] = 0u;
     }
@@ -203,8 +203,10 @@ tcu::TestStatus PerformanceCountersByRegionRenderPassBasicTestInstance::iterate(
         return tcu::TestStatus(m_resultCollector.getResult(), m_resultCollector.getMessage());
     }
 
-    std::vector<VkPerformanceCounterARM> perfCounters(perfCounterCount + 1);
-    std::vector<VkPerformanceCounterDescriptionARM> perfCounterDescs(perfCounterCount + 1);
+    const VkPerformanceCounterARM initCounter                = initVulkanStructure();
+    const VkPerformanceCounterDescriptionARM initCounterDesc = initVulkanStructure();
+    std::vector<VkPerformanceCounterARM> perfCounters(perfCounterCount + 1, initCounter);
+    std::vector<VkPerformanceCounterDescriptionARM> perfCounterDescs(perfCounterCount + 1, initCounterDesc);
 
     // A value not used for counterId or flags, to use when detecting which counter structs were written.
     const uint32_t dummyValue = findDummyValue(m_context, perfCounters, perfCounterDescs, perfCounterCount);

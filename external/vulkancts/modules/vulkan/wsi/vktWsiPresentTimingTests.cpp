@@ -125,18 +125,18 @@ struct SwapchainAndImage
 {
     SwapchainAndImage() = default;
 
-    SwapchainAndImage(const DeviceInterface &vkd, vk::VkDevice device,
+    SwapchainAndImage(vk::wsi::Type wsiType, const DeviceInterface &vkd, vk::VkDevice device,
                       const vk::VkSwapchainCreateInfoKHR &swapchainInfo)
     {
-        createSwapchain(vkd, device, swapchainInfo);
+        createSwapchain(wsiType, vkd, device, swapchainInfo);
     }
 
-    void createSwapchain(const DeviceInterface &vkd, vk::VkDevice device,
+    void createSwapchain(vk::wsi::Type wsiType, const DeviceInterface &vkd, vk::VkDevice device,
                          const vk::VkSwapchainCreateInfoKHR &swapchainInfo)
     {
         m_isSharedPresentMode = (swapchainInfo.presentMode == VK_PRESENT_MODE_SHARED_DEMAND_REFRESH_KHR ||
                                  swapchainInfo.presentMode == VK_PRESENT_MODE_SHARED_CONTINUOUS_REFRESH_KHR);
-        m_swapchain           = createSwapchainKHR(vkd, device, &swapchainInfo);
+        m_swapchain           = vk::wsi::createWsiSwapchain(wsiType, vkd, device, &swapchainInfo);
     }
 
     vk::VkSwapchainKHR operator*()
@@ -333,7 +333,15 @@ vk::VkSwapchainCreateInfoKHR getBasicSwapchainParameters(vk::wsi::Type wsiType, 
     const std::vector<vk::VkSurfaceFormatKHR> formats =
         vk::wsi::getPhysicalDeviceSurfaceFormats(vki, physicalDevice, surface);
     const vk::wsi::PlatformProperties &platformProperties = vk::wsi::getPlatformProperties(wsiType);
-    const vk::VkSwapchainCreateInfoKHR parameters         = {
+    // VUID-VkSwapchainCreateInfoKHR-compositeAlpha-01280: compositeAlpha must be one of the
+    // bits in supportedCompositeAlpha. Prefer INHERIT, otherwise the lowest supported bit.
+    vk::VkCompositeAlphaFlagBitsKHR compositeAlpha = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
+    if (!(capabilities.supportedCompositeAlpha & compositeAlpha) && (capabilities.supportedCompositeAlpha != 0u))
+    {
+        compositeAlpha = static_cast<vk::VkCompositeAlphaFlagBitsKHR>(capabilities.supportedCompositeAlpha &
+                                                                      ~(capabilities.supportedCompositeAlpha - 1u));
+    }
+    const vk::VkSwapchainCreateInfoKHR parameters = {
         VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
         nullptr,
         VK_SWAPCHAIN_CREATE_PRESENT_TIMING_BIT_EXT | VK_SWAPCHAIN_CREATE_PRESENT_ID_2_BIT_KHR,
@@ -342,15 +350,15 @@ vk::VkSwapchainCreateInfoKHR getBasicSwapchainParameters(vk::wsi::Type wsiType, 
         formats[0].format,
         formats[0].colorSpace,
         (platformProperties.swapchainExtent == vk::wsi::PlatformProperties::SWAPCHAIN_EXTENT_MUST_MATCH_WINDOW_SIZE ?
-                     capabilities.currentExtent :
-                     makeExtent2D(desiredSize.x(), desiredSize.y())),
+             capabilities.currentExtent :
+             makeExtent2D(desiredSize.x(), desiredSize.y())),
         1u,
         VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
         VK_SHARING_MODE_EXCLUSIVE,
         0u,
         nullptr,
         VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR,
-        VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
+        compositeAlpha,
         presentMode,
         VK_FALSE,
         VK_NULL_HANDLE,
@@ -1090,7 +1098,7 @@ tcu::TestStatus timingQueueTest(Context &context, vk::wsi::Type wsiType)
     vk::VkSwapchainCreateInfoKHR swapchainInfo = getBasicSwapchainParameters(
         wsiType, instHelper.vki, devHelper.physicalDevice, *surface, kDefaultWindowSize, VK_PRESENT_MODE_FIFO_KHR, 2);
 
-    SwapchainAndImage swapchain(vkd, device, swapchainInfo);
+    SwapchainAndImage swapchain(wsiType, vkd, device, swapchainInfo);
 
     vk::VkResult result;
     const uint32_t minQueueSize = 2;
@@ -1224,7 +1232,7 @@ tcu::TestStatus timingTest(Context &context, PresentTimingTestConfig config)
     vk::VkSwapchainCreateInfoKHR swapchainInfo =
         getBasicSwapchainParameters(config.wsiType, instHelper.vki, devHelper.physicalDevice, *surface,
                                     tcu::UVec2(kDefaultWindowWidth, kDefaultWindowHeight), config.presentMode, 3);
-    SwapchainAndImage swapchain(vkd, device, swapchainInfo);
+    SwapchainAndImage swapchain(config.wsiType, vkd, device, swapchainInfo);
     const std::vector<vk::VkImage> images     = getSwapchainImages(vkd, device, *swapchain);
     const uint32_t imageCount                 = static_cast<uint32_t>(images.size());
     std::vector<SemaphoreSp> renderSemaphores = allocateSemaphores(vkd, device, imageCount);
@@ -1315,7 +1323,7 @@ tcu::TestStatus largeQueueSizeTest(Context &context, vk::wsi::Type wsiType)
     vk::VkSwapchainCreateInfoKHR swapchainInfo =
         getBasicSwapchainParameters(wsiType, instHelper.vki, devHelper.physicalDevice, *surface,
                                     tcu::UVec2(kDefaultWindowWidth, kDefaultWindowHeight), presentMode, 3);
-    SwapchainAndImage swapchain(vkd, device, swapchainInfo);
+    SwapchainAndImage swapchain(wsiType, vkd, device, swapchainInfo);
     const std::vector<vk::VkImage> images     = getSwapchainImages(vkd, device, *swapchain);
     std::vector<SemaphoreSp> renderSemaphores = allocateSemaphores(vkd, device, images.size());
 
@@ -1487,7 +1495,7 @@ tcu::TestStatus timingTestWithBackgroundQueryThreads(Context &context, Type wsiT
     vk::VkSwapchainCreateInfoKHR swapchainInfo =
         getBasicSwapchainParameters(wsiType, instHelper.vki, devHelper.physicalDevice, *surface,
                                     tcu::UVec2(kDefaultWindowWidth, kDefaultWindowHeight), VK_PRESENT_MODE_FIFO_KHR, 3);
-    SwapchainAndImage swapchain(vkd, device, swapchainInfo);
+    SwapchainAndImage swapchain(wsiType, vkd, device, swapchainInfo);
     const std::vector<vk::VkImage> images     = getSwapchainImages(vkd, device, *swapchain);
     std::vector<SemaphoreSp> renderSemaphores = allocateSemaphores(vkd, device, images.size());
 
@@ -1636,7 +1644,7 @@ tcu::TestStatus retiredSwapchainTest(Context &context, vk::wsi::Type wsiType)
 
     for (uint32_t swapchainIdx = 0; swapchainIdx < 2; swapchainIdx++)
     {
-        swapchains[swapchainIdx].createSwapchain(vkd, device, swapchainInfo);
+        swapchains[swapchainIdx].createSwapchain(wsiType, vkd, device, swapchainInfo);
         vk::VkSwapchainKHR swapchain = *swapchains[swapchainIdx];
 
         TimeDomainHelper timeDomainsHelper(vkd, device, swapchain);
@@ -1732,7 +1740,7 @@ tcu::TestStatus presentAtTest(Context &context, PresentTimingTestConfig config)
         TCU_THROW(NotSupportedError, "Present Mode not supported");
 
     const uint32_t frameCount = 10;
-    SwapchainAndImage swapchain(vkd, device, swapchainInfo);
+    SwapchainAndImage swapchain(config.wsiType, vkd, device, swapchainInfo);
 
     TimeDomainHelper timeDomainsHelper(vkd, device, *swapchain);
     const uint64_t timeDomainId = timeDomainsHelper.getSwapchainTimeDomainId(config.timeDomain);
@@ -1977,7 +1985,7 @@ tcu::TestStatus timeDomainPropertiesTest(Context &context, Type wsiType)
     vk::VkSwapchainCreateInfoKHR swapchainInfo = getBasicSwapchainParameters(
         wsiType, instHelper.vki, devHelper.physicalDevice, *surface, kDefaultWindowSize, VK_PRESENT_MODE_FIFO_KHR, 2);
 
-    SwapchainAndImage swapchain(vkd, device, swapchainInfo);
+    SwapchainAndImage swapchain(wsiType, vkd, device, swapchainInfo);
 
     // Call vkGetSwapchainTimeDomainPropertiesEXT
     TimeDomainHelper timeDomainsHelper(vkd, device, *swapchain);
@@ -2121,7 +2129,7 @@ tcu::TestStatus timeDomainCalibrationTest(Context &context, CalibrationTestConfi
     vk::VkSwapchainCreateInfoKHR swapchainInfo =
         getBasicSwapchainParameters(config.wsiType, instHelper.vki, devHelper.physicalDevice, *surface,
                                     tcu::UVec2(kDefaultWindowWidth, kDefaultWindowHeight), VK_PRESENT_MODE_FIFO_KHR, 3);
-    SwapchainAndImage swapchain(vkd, device, swapchainInfo);
+    SwapchainAndImage swapchain(config.wsiType, vkd, device, swapchainInfo);
     const std::vector<vk::VkImage> images     = getSwapchainImages(vkd, device, *swapchain);
     std::vector<SemaphoreSp> renderSemaphores = allocateSemaphores(vkd, device, images.size());
 

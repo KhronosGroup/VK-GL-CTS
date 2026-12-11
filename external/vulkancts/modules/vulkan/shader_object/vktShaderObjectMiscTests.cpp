@@ -3468,6 +3468,9 @@ void ShaderObjectPushConstCase::checkSupport(vkt::Context &context) const
 {
     context.requireDeviceFunctionality("VK_EXT_shader_object");
     context.requireDeviceFunctionality("VK_KHR_8bit_storage");
+
+    if (!context.get8BitStorageFeatures().storagePushConstant8)
+        TCU_THROW(NotSupportedError, "storagePushConstant8 not supported");
 }
 
 void ShaderObjectPushConstCase::initPrograms(vk::SourceCollections &programCollection) const

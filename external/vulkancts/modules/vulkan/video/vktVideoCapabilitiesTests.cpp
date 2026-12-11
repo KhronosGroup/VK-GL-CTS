@@ -22,6 +22,7 @@
  *//*--------------------------------------------------------------------*/
 
 #include "vktVideoCapabilitiesTests.hpp"
+#include "vktTestGroupUtil.hpp"
 #include "vktVideoTestUtils.hpp"
 
 #include "vkDefs.hpp"
@@ -2860,6 +2861,22 @@ uint32_t getProfileIdc(VkVideoCodecOperationFlagBitsKHR codec, VkVideoChromaSubs
 
 } // namespace formats
 
+void createVideoCapabilitesGroupTests(tcu::TestCaseGroup *group, bool extendedFlags)
+{
+    tcu::TestContext &testCtx = group->getTestContext();
+
+    for (int testTypeNdx = 0; testTypeNdx < TEST_TYPE_LAST; ++testTypeNdx)
+    {
+        const TestType testType = static_cast<TestType>(testTypeNdx);
+        const CaseDef caseDef   = {
+            testType,     //  TestType testType;
+            extendedFlags //  bool extendedFlags; // will have to check this
+        };
+
+        group->addChild(new VideoCapabilitiesQueryTestCase(testCtx, getTestName(testType), caseDef));
+    }
+}
+
 } // namespace
 
 tcu::TestCaseGroup *createVideoCapabilitiesTests(tcu::TestContext &testCtx)
@@ -2867,22 +2884,8 @@ tcu::TestCaseGroup *createVideoCapabilitiesTests(tcu::TestContext &testCtx)
     // Video encoding and decoding capability query tests
     de::MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, "capabilities"));
 
-    for (const bool extendedFlags : {false, true})
-    {
-        const char *flagsGroupName = extendedFlags ? "extended_flags" : "none";
-        de::MovePtr<tcu::TestCaseGroup> flagsGroup(new tcu::TestCaseGroup(testCtx, flagsGroupName));
-        for (int testTypeNdx = 0; testTypeNdx < TEST_TYPE_LAST; ++testTypeNdx)
-        {
-            const TestType testType = static_cast<TestType>(testTypeNdx);
-            const CaseDef caseDef   = {
-                testType,     //  TestType testType;
-                extendedFlags //  bool extendedFlags;
-            };
-
-            flagsGroup->addChild(new VideoCapabilitiesQueryTestCase(testCtx, getTestName(testType), caseDef));
-        }
-        group->addChild(flagsGroup.release());
-    }
+    addTestGroup(group.get(), "extended_flags", createVideoCapabilitesGroupTests, true);
+    addTestGroup(group.get(), "none", createVideoCapabilitesGroupTests, false);
 
     return group.release();
 }
