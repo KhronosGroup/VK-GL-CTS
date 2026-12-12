@@ -4266,6 +4266,8 @@ public:
                                               m_groupParams->pipelineConstructionType);
         if (m_groupParams->renderingType == RENDERING_TYPE_DYNAMIC_RENDERING)
             TCU_THROW(NotSupportedError, "Dynamic rendering is not supported in this test");
+        if (m_groupParams->renderingType == RENDERING_TYPE_RENDERPASS2)
+            context.requireDeviceFunctionality("VK_KHR_create_renderpass2");
 
         // VK_ATTACHMENT_STORE_OP_NONE is core in Vulkan 1.3 and also comes from several extensions.
         if (m_resolveStoreOp == VK_ATTACHMENT_STORE_OP_NONE && !context.contextSupports(vk::ApiVersion(0, 1, 3, 0)) &&
