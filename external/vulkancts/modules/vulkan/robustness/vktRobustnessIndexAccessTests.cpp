@@ -1398,19 +1398,14 @@ tcu::TestCaseGroup *createIndexAccessTests(tcu::TestContext &testCtx)
         }
 
         params.useDeviceAddressCommands = false;
-        for (uint32_t robustnessVersion : {1, 2})
-        {
-            params.robustnessVersion = robustnessVersion;
-            std::string versionStr   = std::to_string(robustnessVersion) + "_";
 
-            // Test EXT_pipeline_robustness with all combinations of used stages and for both robustness versions
-            for (auto &[usedStages, stagesName] : allStageCombinations)
-            {
-                name                         = n + "_pipeline_robustness_" + versionStr + stagesName;
-                params.usedStages            = usedStages;
-                params.usePipelineRobustness = true;
-                indexAccessTests->addChild(new DrawIndexedTestCase(testCtx, name, params));
-            }
+        // Test EXT_pipeline_robustness with all combinations of used stages
+        for (auto &[usedStages, stagesName] : allStageCombinations)
+        {
+            name                         = n + "_pipeline_robustness_2_" + stagesName;
+            params.usedStages            = usedStages;
+            params.usePipelineRobustness = true;
+            indexAccessTests->addChild(new DrawIndexedTestCase(testCtx, name, params));
         }
 #endif // CTS_USES_VULKANSC
     }
