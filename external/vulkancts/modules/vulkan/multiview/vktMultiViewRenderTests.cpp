@@ -2955,6 +2955,7 @@ class MultiViewQueriesTestInstance : public MultiViewRenderTestInstance
 {
 public:
     MultiViewQueriesTestInstance(Context &context, const TestParameters &parameters);
+    ~MultiViewQueriesTestInstance();
 
 protected:
     tcu::TestStatus iterate(void);
@@ -2973,6 +2974,8 @@ private:
     vector<uint64_t> m_timestampEndValues;
     vector<uint64_t> m_timestampStartAvailabilityValues;
     vector<uint64_t> m_timestampEndAvailabilityValues;
+    VkQueryPool m_timestampStartQueryPool;
+    VkQueryPool m_timestampEndQueryPool;
     vector<bool> m_counterSeriesStart;
     vector<bool> m_counterSeriesEnd;
     vector<uint64_t> m_occlusionValues;
@@ -2985,6 +2988,8 @@ private:
 MultiViewQueriesTestInstance::MultiViewQueriesTestInstance(Context &context, const TestParameters &parameters)
     : MultiViewRenderTestInstance(context, parameters)
     , m_verticesPerPrimitive(4u)
+    , m_timestampStartQueryPool(VK_NULL_HANDLE)
+    , m_timestampEndQueryPool(VK_NULL_HANDLE)
     , m_occlusionQueryFlags(usePreciseQueries(parameters.viewIndex) * VK_QUERY_CONTROL_PRECISE_BIT)
     , m_occlusionObjectsOffset(0)
 {
@@ -3225,10 +3230,6 @@ void MultiViewQueriesTestInstance::draw(const uint32_t subpassCount, VkRenderPas
     };
     const Unique<VkQueryPool> occlusionQueryPool(
         createQueryPool(m_device, m_logicalDevice, &occlusionQueryPoolCreateInfo));
-    const Unique<VkQueryPool> timestampStartQueryPool(
-        createQueryPool(m_device, m_logicalDevice, &timestampQueryPoolCreateInfo));
-    const Unique<VkQueryPool> timestampEndQueryPool(
-        createQueryPool(m_device, m_logicalDevice, &timestampQueryPoolCreateInfo));
     uint32_t queryStartIndex = 0;
 
     const bool withAvailability   = (m_parameters.viewIndex == TEST_TYPE_NON_PRECISE_QUERIES_WITH_AVAILABILITY);
@@ -3238,6 +3239,7 @@ void MultiViewQueriesTestInstance::draw(const uint32_t subpassCount, VkRenderPas
     const auto extraFlag =
         (withAvailability ? VK_QUERY_RESULT_WITH_AVAILABILITY_BIT : static_cast<VkQueryResultFlagBits>(0));
     const auto queryFlags = (VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT | extraFlag);
+    const bool useTS = useTimestampQueries(m_parameters.viewIndex);
 
     vk::BufferWithMemory queryBuffer(
         m_context.getDeviceInterface(), m_logicalDevice, m_allocator,
@@ -3245,14 +3247,21 @@ void MultiViewQueriesTestInstance::draw(const uint32_t subpassCount, VkRenderPas
                              VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT),
         vk::MemoryRequirement::HostVisible);
 
+    if (useTS) {
+        VK_CHECK(m_device.createQueryPool(m_logicalDevice, &timestampQueryPoolCreateInfo, nullptr, &m_timestampStartQueryPool));
+        VK_CHECK(m_device.createQueryPool(m_logicalDevice, &timestampQueryPoolCreateInfo, nullptr, &m_timestampEndQueryPool));
+    }
+
     beginCommandBuffer(m_device, *m_cmdBuffer);
 
     beforeRenderPass();
 
     // Query pools must be reset before use
     m_device.cmdResetQueryPool(*m_cmdBuffer, *occlusionQueryPool, queryStartIndex, queryCountersNumber);
-    m_device.cmdResetQueryPool(*m_cmdBuffer, *timestampStartQueryPool, queryStartIndex, queryCountersNumber);
-    m_device.cmdResetQueryPool(*m_cmdBuffer, *timestampEndQueryPool, queryStartIndex, queryCountersNumber);
+    if (useTS) {
+        m_device.cmdResetQueryPool(*m_cmdBuffer, m_timestampStartQueryPool, queryStartIndex, queryCountersNumber);
+        m_device.cmdResetQueryPool(*m_cmdBuffer, m_timestampEndQueryPool, queryStartIndex, queryCountersNumber);
+    }
 
     if (!m_useDynamicRendering)
     {
@@ -3298,8 +3307,9 @@ void MultiViewQueriesTestInstance::draw(const uint32_t subpassCount, VkRenderPas
             const uint32_t primitiveNumber = drawNdx + subpassNdx % m_squareCount;
             const uint32_t firstVertex     = primitiveNumber * m_verticesPerPrimitive;
 
-            m_device.cmdWriteTimestamp(*m_cmdBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, *timestampStartQueryPool,
-                                       queryStartIndex);
+            if (useTS)
+                m_device.cmdWriteTimestamp(*m_cmdBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, m_timestampStartQueryPool,
+                                           queryStartIndex);
             {
                 m_device.cmdDraw(*m_cmdBuffer, m_verticesPerPrimitive, 1u, firstVertex, 0u);
 
@@ -3315,8 +3325,9 @@ void MultiViewQueriesTestInstance::draw(const uint32_t subpassCount, VkRenderPas
                     m_counterSeriesEnd.push_back(viewMaskNdx + 1 == queryCountersToUse);
                 }
             }
-            m_device.cmdWriteTimestamp(*m_cmdBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, *timestampEndQueryPool,
-                                       queryStartIndex);
+            if (useTS)
+                m_device.cmdWriteTimestamp(*m_cmdBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, m_timestampEndQueryPool,
+                                           queryStartIndex);
 
             queryStartIndex += queryCountersToUse;
         }
@@ -3348,8 +3359,6 @@ void MultiViewQueriesTestInstance::draw(const uint32_t subpassCount, VkRenderPas
     std::vector<uint64_t> occlusionQueryResultsBuffer(valuesNumber, 0u);
     std::vector<uint64_t> timestampStartQueryResultsBuffer(valuesNumber, 0u);
     std::vector<uint64_t> timestampEndQueryResultsBuffer(valuesNumber, 0u);
-
-    const bool useTS = useTimestampQueries(m_parameters.viewIndex);
 
     m_occlusionValues.resize(queryCountersNumber);
 
@@ -3392,10 +3401,10 @@ void MultiViewQueriesTestInstance::draw(const uint32_t subpassCount, VkRenderPas
 
         if (useTS)
         {
-            m_device.getQueryPoolResults(m_logicalDevice, *timestampStartQueryPool, 0u, queryCountersNumber,
+            m_device.getQueryPoolResults(m_logicalDevice, m_timestampStartQueryPool, 0u, queryCountersNumber,
                                          de::dataSize(timestampStartQueryResultsBuffer),
                                          de::dataOrNull(timestampStartQueryResultsBuffer), queryStride, queryFlags);
-            m_device.getQueryPoolResults(m_logicalDevice, *timestampEndQueryPool, 0u, queryCountersNumber,
+            m_device.getQueryPoolResults(m_logicalDevice, m_timestampEndQueryPool, 0u, queryCountersNumber,
                                          de::dataSize(timestampEndQueryResultsBuffer),
                                          de::dataOrNull(timestampEndQueryResultsBuffer), queryStride, queryFlags);
         }
@@ -3417,6 +3426,17 @@ void MultiViewQueriesTestInstance::draw(const uint32_t subpassCount, VkRenderPas
         for (uint32_t ndx = 0; ndx < m_timestampEndValues.size(); ++ndx)
             m_timestampEndValues[ndx] &= m_timestampMask;
     }
+}
+
+MultiViewQueriesTestInstance::~MultiViewQueriesTestInstance(void)
+{
+#ifndef CTS_USES_VULKANSC
+    if(m_timestampStartQueryPool != VK_NULL_HANDLE)
+        m_device.destroyQueryPool(m_logicalDevice, m_timestampStartQueryPool, nullptr);
+
+    if(m_timestampEndQueryPool != VK_NULL_HANDLE)
+        m_device.destroyQueryPool(m_logicalDevice, m_timestampEndQueryPool, nullptr);
+#endif
 }
 
 uint32_t MultiViewQueriesTestInstance::getUsedViewsCount(const uint32_t viewMaskIndex)
