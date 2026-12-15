@@ -475,6 +475,7 @@ typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkGetAccelerationStructureHandleNV)
 typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkGetAccelerationStructureMemoryRequirementsNV)	(VkDevice device, const VkAccelerationStructureMemoryRequirementsInfoNV* pInfo, VkMemoryRequirements2* pMemoryRequirements);
 typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkGetAccelerationStructureOpaqueCaptureDescriptorDataEXT)	(VkDevice device, const VkAccelerationStructureCaptureDescriptorDataInfoEXT* pInfo, void* pData);
 typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkGetAndroidHardwareBufferPropertiesANDROID)	(VkDevice device, const struct pt::AndroidHardwareBufferPtr buffer, VkAndroidHardwareBufferPropertiesANDROID* pProperties);
+typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkGetApplicationDriverStateDataNV)	(VkPhysicalDevice physicalDevice, size_t* pDataSize, void* pData);
 typedef VKAPI_ATTR VkDeviceAddress	(VKAPI_CALL *PFN_vkGetBufferDeviceAddress)	(VkDevice device, const VkBufferDeviceAddressInfo* pInfo);
 typedef VKAPI_ATTR VkDeviceAddress	(VKAPI_CALL *PFN_vkGetBufferDeviceAddressEXT)	(VkDevice device, const VkBufferDeviceAddressInfo* pInfo);
 typedef VKAPI_ATTR VkDeviceAddress	(VKAPI_CALL *PFN_vkGetBufferDeviceAddressKHR)	(VkDevice device, const VkBufferDeviceAddressInfo* pInfo);
@@ -719,6 +720,7 @@ typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkResetFences)	(VkDevice device, ui
 typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkResetGpaSessionAMD)	(VkDevice device, VkGpaSessionAMD gpaSession);
 typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkResetQueryPool)	(VkDevice device, VkQueryPool queryPool, uint32_t firstQuery, uint32_t queryCount);
 typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkResetQueryPoolEXT)	(VkDevice device, VkQueryPool queryPool, uint32_t firstQuery, uint32_t queryCount);
+typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkRestoreApplicationDriverStateNV)	(VkPhysicalDevice physicalDevice, const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo);
 typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkSetDebugUtilsObjectNameEXT)	(VkDevice device, const VkDebugUtilsObjectNameInfoEXT* pNameInfo);
 typedef VKAPI_ATTR VkResult	(VKAPI_CALL *PFN_vkSetDebugUtilsObjectTagEXT)	(VkDevice device, const VkDebugUtilsObjectTagInfoEXT* pTagInfo);
 typedef VKAPI_ATTR void	(VKAPI_CALL *PFN_vkSetDeviceMemoryPriorityEXT)	(VkDevice device, VkDeviceMemory memory, float priority);

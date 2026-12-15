@@ -545,6 +545,22 @@ void DeviceDriverSC::cmdResolveImage2KHR (VkCommandBuffer commandBuffer, const V
 		increaseCommandBufferSize(commandBuffer, 0u);
 }
 
+void DeviceDriverSC::cmdSetAlphaToCoverageEnableEXT (VkCommandBuffer commandBuffer, VkBool32 alphaToCoverageEnable) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetAlphaToCoverageEnableEXT(commandBuffer, alphaToCoverageEnable);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
+void DeviceDriverSC::cmdSetAlphaToOneEnableEXT (VkCommandBuffer commandBuffer, VkBool32 alphaToOneEnable) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetAlphaToOneEnableEXT(commandBuffer, alphaToOneEnable);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
 void DeviceDriverSC::cmdSetBlendConstants (VkCommandBuffer commandBuffer, const float blendConstants[4]) const
 {
 	if (m_normalMode)
@@ -553,10 +569,50 @@ void DeviceDriverSC::cmdSetBlendConstants (VkCommandBuffer commandBuffer, const 
 		increaseCommandBufferSize(commandBuffer, 0u);
 }
 
+void DeviceDriverSC::cmdSetColorBlendAdvancedEXT (VkCommandBuffer commandBuffer, uint32_t firstAttachment, uint32_t attachmentCount, const VkColorBlendAdvancedEXT* pColorBlendAdvanced) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetColorBlendAdvancedEXT(commandBuffer, firstAttachment, attachmentCount, pColorBlendAdvanced);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
+void DeviceDriverSC::cmdSetColorBlendEnableEXT (VkCommandBuffer commandBuffer, uint32_t firstAttachment, uint32_t attachmentCount, const VkBool32* pColorBlendEnables) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetColorBlendEnableEXT(commandBuffer, firstAttachment, attachmentCount, pColorBlendEnables);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
+void DeviceDriverSC::cmdSetColorBlendEquationEXT (VkCommandBuffer commandBuffer, uint32_t firstAttachment, uint32_t attachmentCount, const VkColorBlendEquationEXT* pColorBlendEquations) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetColorBlendEquationEXT(commandBuffer, firstAttachment, attachmentCount, pColorBlendEquations);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
 void DeviceDriverSC::cmdSetColorWriteEnableEXT (VkCommandBuffer commandBuffer, uint32_t attachmentCount, const VkBool32* pColorWriteEnables) const
 {
 	if (m_normalMode)
 		m_vk.cmdSetColorWriteEnableEXT(commandBuffer, attachmentCount, pColorWriteEnables);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
+void DeviceDriverSC::cmdSetColorWriteMaskEXT (VkCommandBuffer commandBuffer, uint32_t firstAttachment, uint32_t attachmentCount, const VkColorComponentFlags* pColorWriteMasks) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetColorWriteMaskEXT(commandBuffer, firstAttachment, attachmentCount, pColorWriteMasks);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
+void DeviceDriverSC::cmdSetConservativeRasterizationModeEXT (VkCommandBuffer commandBuffer, VkConservativeRasterizationModeEXT conservativeRasterizationMode) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetConservativeRasterizationModeEXT(commandBuffer, conservativeRasterizationMode);
 	else
 		increaseCommandBufferSize(commandBuffer, 0u);
 }
@@ -597,6 +653,22 @@ void DeviceDriverSC::cmdSetDepthBoundsTestEnableEXT (VkCommandBuffer commandBuff
 {
 	if (m_normalMode)
 		m_vk.cmdSetDepthBoundsTestEnableEXT(commandBuffer, depthBoundsTestEnable);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
+void DeviceDriverSC::cmdSetDepthClampEnableEXT (VkCommandBuffer commandBuffer, VkBool32 depthClampEnable) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetDepthClampEnableEXT(commandBuffer, depthClampEnable);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
+void DeviceDriverSC::cmdSetDepthClipEnableEXT (VkCommandBuffer commandBuffer, VkBool32 depthClipEnable) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetDepthClipEnableEXT(commandBuffer, depthClipEnable);
 	else
 		increaseCommandBufferSize(commandBuffer, 0u);
 }
@@ -673,6 +745,14 @@ void DeviceDriverSC::cmdSetEvent2KHR (VkCommandBuffer commandBuffer, VkEvent eve
 		increaseCommandBufferSize(commandBuffer, 0u);
 }
 
+void DeviceDriverSC::cmdSetExtraPrimitiveOverestimationSizeEXT (VkCommandBuffer commandBuffer, float extraPrimitiveOverestimationSize) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetExtraPrimitiveOverestimationSizeEXT(commandBuffer, extraPrimitiveOverestimationSize);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
 void DeviceDriverSC::cmdSetFragmentShadingRateKHR (VkCommandBuffer commandBuffer, const VkExtent2D* pFragmentSize, const VkFragmentShadingRateCombinerOpKHR combinerOps[2]) const
 {
 	if (m_normalMode)
@@ -689,10 +769,26 @@ void DeviceDriverSC::cmdSetFrontFaceEXT (VkCommandBuffer commandBuffer, VkFrontF
 		increaseCommandBufferSize(commandBuffer, 0u);
 }
 
+void DeviceDriverSC::cmdSetLineRasterizationModeEXT (VkCommandBuffer commandBuffer, VkLineRasterizationModeEXT lineRasterizationMode) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetLineRasterizationModeEXT(commandBuffer, lineRasterizationMode);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
 void DeviceDriverSC::cmdSetLineStippleEXT (VkCommandBuffer commandBuffer, uint32_t lineStippleFactor, uint16_t lineStipplePattern) const
 {
 	if (m_normalMode)
 		m_vk.cmdSetLineStippleEXT(commandBuffer, lineStippleFactor, lineStipplePattern);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
+void DeviceDriverSC::cmdSetLineStippleEnableEXT (VkCommandBuffer commandBuffer, VkBool32 stippledLineEnable) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetLineStippleEnableEXT(commandBuffer, stippledLineEnable);
 	else
 		increaseCommandBufferSize(commandBuffer, 0u);
 }
@@ -721,10 +817,26 @@ void DeviceDriverSC::cmdSetLogicOpEXT (VkCommandBuffer commandBuffer, VkLogicOp 
 		increaseCommandBufferSize(commandBuffer, 0u);
 }
 
+void DeviceDriverSC::cmdSetLogicOpEnableEXT (VkCommandBuffer commandBuffer, VkBool32 logicOpEnable) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetLogicOpEnableEXT(commandBuffer, logicOpEnable);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
 void DeviceDriverSC::cmdSetPatchControlPointsEXT (VkCommandBuffer commandBuffer, uint32_t patchControlPoints) const
 {
 	if (m_normalMode)
 		m_vk.cmdSetPatchControlPointsEXT(commandBuffer, patchControlPoints);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
+void DeviceDriverSC::cmdSetPolygonModeEXT (VkCommandBuffer commandBuffer, VkPolygonMode polygonMode) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetPolygonModeEXT(commandBuffer, polygonMode);
 	else
 		increaseCommandBufferSize(commandBuffer, 0u);
 }
@@ -741,6 +853,14 @@ void DeviceDriverSC::cmdSetPrimitiveTopologyEXT (VkCommandBuffer commandBuffer, 
 {
 	if (m_normalMode)
 		m_vk.cmdSetPrimitiveTopologyEXT(commandBuffer, primitiveTopology);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
+void DeviceDriverSC::cmdSetRasterizationSamplesEXT (VkCommandBuffer commandBuffer, VkSampleCountFlagBits rasterizationSamples) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetRasterizationSamplesEXT(commandBuffer, rasterizationSamples);
 	else
 		increaseCommandBufferSize(commandBuffer, 0u);
 }
@@ -773,6 +893,22 @@ void DeviceDriverSC::cmdSetSampleLocationsEXT (VkCommandBuffer commandBuffer, co
 {
 	if (m_normalMode)
 		m_vk.cmdSetSampleLocationsEXT(commandBuffer, pSampleLocationsInfo);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
+void DeviceDriverSC::cmdSetSampleLocationsEnableEXT (VkCommandBuffer commandBuffer, VkBool32 sampleLocationsEnable) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetSampleLocationsEnableEXT(commandBuffer, sampleLocationsEnable);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
+void DeviceDriverSC::cmdSetSampleMaskEXT (VkCommandBuffer commandBuffer, VkSampleCountFlagBits samples, const VkSampleMask* pSampleMask) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetSampleMaskEXT(commandBuffer, samples, pSampleMask);
 	else
 		increaseCommandBufferSize(commandBuffer, 0u);
 }
@@ -829,6 +965,14 @@ void DeviceDriverSC::cmdSetStencilWriteMask (VkCommandBuffer commandBuffer, VkSt
 {
 	if (m_normalMode)
 		m_vk.cmdSetStencilWriteMask(commandBuffer, faceMask, writeMask);
+	else
+		increaseCommandBufferSize(commandBuffer, 0u);
+}
+
+void DeviceDriverSC::cmdSetTessellationDomainOriginEXT (VkCommandBuffer commandBuffer, VkTessellationDomainOrigin domainOrigin) const
+{
+	if (m_normalMode)
+		m_vk.cmdSetTessellationDomainOriginEXT(commandBuffer, domainOrigin);
 	else
 		increaseCommandBufferSize(commandBuffer, 0u);
 }

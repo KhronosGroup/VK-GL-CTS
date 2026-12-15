@@ -397,6 +397,7 @@ const char* getDriverIdName (VkDriverId value)
 		case VK_DRIVER_ID_INTEL_OPEN_SOURCE_MESA:			return "VK_DRIVER_ID_INTEL_OPEN_SOURCE_MESA";
 		case VK_DRIVER_ID_INTEL_PROPRIETARY_WINDOWS:		return "VK_DRIVER_ID_INTEL_PROPRIETARY_WINDOWS";
 		case VK_DRIVER_ID_JUICE_PROPRIETARY:				return "VK_DRIVER_ID_JUICE_PROPRIETARY";
+		case VK_DRIVER_ID_MESA_DORAJI:						return "VK_DRIVER_ID_MESA_DORAJI";
 		case VK_DRIVER_ID_MESA_DOZEN:						return "VK_DRIVER_ID_MESA_DOZEN";
 		case VK_DRIVER_ID_MESA_GFXSTREAM:					return "VK_DRIVER_ID_MESA_GFXSTREAM";
 		case VK_DRIVER_ID_MESA_HONEYKRISP:					return "VK_DRIVER_ID_MESA_HONEYKRISP";
@@ -426,41 +427,59 @@ const char* getDynamicStateName (VkDynamicState value)
 {
 	switch (value)
 	{
-		case VK_DYNAMIC_STATE_BLEND_CONSTANTS:				return "VK_DYNAMIC_STATE_BLEND_CONSTANTS";
-		case VK_DYNAMIC_STATE_COLOR_WRITE_ENABLE_EXT:		return "VK_DYNAMIC_STATE_COLOR_WRITE_ENABLE_EXT";
-		case VK_DYNAMIC_STATE_CULL_MODE:					return "VK_DYNAMIC_STATE_CULL_MODE";
-		case VK_DYNAMIC_STATE_DEPTH_BIAS:					return "VK_DYNAMIC_STATE_DEPTH_BIAS";
-		case VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE:			return "VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE";
-		case VK_DYNAMIC_STATE_DEPTH_BOUNDS:					return "VK_DYNAMIC_STATE_DEPTH_BOUNDS";
-		case VK_DYNAMIC_STATE_DEPTH_BOUNDS_TEST_ENABLE:		return "VK_DYNAMIC_STATE_DEPTH_BOUNDS_TEST_ENABLE";
-		case VK_DYNAMIC_STATE_DEPTH_COMPARE_OP:				return "VK_DYNAMIC_STATE_DEPTH_COMPARE_OP";
-		case VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE:			return "VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE";
-		case VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE:			return "VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE";
-		case VK_DYNAMIC_STATE_DISCARD_RECTANGLE_ENABLE_EXT:	return "VK_DYNAMIC_STATE_DISCARD_RECTANGLE_ENABLE_EXT";
-		case VK_DYNAMIC_STATE_DISCARD_RECTANGLE_EXT:		return "VK_DYNAMIC_STATE_DISCARD_RECTANGLE_EXT";
-		case VK_DYNAMIC_STATE_DISCARD_RECTANGLE_MODE_EXT:	return "VK_DYNAMIC_STATE_DISCARD_RECTANGLE_MODE_EXT";
-		case VK_DYNAMIC_STATE_FRAGMENT_SHADING_RATE_KHR:	return "VK_DYNAMIC_STATE_FRAGMENT_SHADING_RATE_KHR";
-		case VK_DYNAMIC_STATE_FRONT_FACE:					return "VK_DYNAMIC_STATE_FRONT_FACE";
-		case VK_DYNAMIC_STATE_LINE_STIPPLE:					return "VK_DYNAMIC_STATE_LINE_STIPPLE";
-		case VK_DYNAMIC_STATE_LINE_WIDTH:					return "VK_DYNAMIC_STATE_LINE_WIDTH";
-		case VK_DYNAMIC_STATE_LOGIC_OP_EXT:					return "VK_DYNAMIC_STATE_LOGIC_OP_EXT";
-		case VK_DYNAMIC_STATE_PATCH_CONTROL_POINTS_EXT:		return "VK_DYNAMIC_STATE_PATCH_CONTROL_POINTS_EXT";
-		case VK_DYNAMIC_STATE_PRIMITIVE_RESTART_ENABLE:		return "VK_DYNAMIC_STATE_PRIMITIVE_RESTART_ENABLE";
-		case VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY:			return "VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY";
-		case VK_DYNAMIC_STATE_RASTERIZER_DISCARD_ENABLE:	return "VK_DYNAMIC_STATE_RASTERIZER_DISCARD_ENABLE";
-		case VK_DYNAMIC_STATE_SAMPLE_LOCATIONS_EXT:			return "VK_DYNAMIC_STATE_SAMPLE_LOCATIONS_EXT";
-		case VK_DYNAMIC_STATE_SCISSOR:						return "VK_DYNAMIC_STATE_SCISSOR";
-		case VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT:			return "VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT";
-		case VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK:			return "VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK";
-		case VK_DYNAMIC_STATE_STENCIL_OP:					return "VK_DYNAMIC_STATE_STENCIL_OP";
-		case VK_DYNAMIC_STATE_STENCIL_REFERENCE:			return "VK_DYNAMIC_STATE_STENCIL_REFERENCE";
-		case VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE:			return "VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE";
-		case VK_DYNAMIC_STATE_STENCIL_WRITE_MASK:			return "VK_DYNAMIC_STATE_STENCIL_WRITE_MASK";
-		case VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE:	return "VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE";
-		case VK_DYNAMIC_STATE_VERTEX_INPUT_EXT:				return "VK_DYNAMIC_STATE_VERTEX_INPUT_EXT";
-		case VK_DYNAMIC_STATE_VIEWPORT:						return "VK_DYNAMIC_STATE_VIEWPORT";
-		case VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT:			return "VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT";
-		default:											return nullptr;
+		case VK_DYNAMIC_STATE_ALPHA_TO_COVERAGE_ENABLE_EXT:				return "VK_DYNAMIC_STATE_ALPHA_TO_COVERAGE_ENABLE_EXT";
+		case VK_DYNAMIC_STATE_ALPHA_TO_ONE_ENABLE_EXT:					return "VK_DYNAMIC_STATE_ALPHA_TO_ONE_ENABLE_EXT";
+		case VK_DYNAMIC_STATE_BLEND_CONSTANTS:							return "VK_DYNAMIC_STATE_BLEND_CONSTANTS";
+		case VK_DYNAMIC_STATE_COLOR_BLEND_ADVANCED_EXT:					return "VK_DYNAMIC_STATE_COLOR_BLEND_ADVANCED_EXT";
+		case VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT:					return "VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT";
+		case VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT:					return "VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT";
+		case VK_DYNAMIC_STATE_COLOR_WRITE_ENABLE_EXT:					return "VK_DYNAMIC_STATE_COLOR_WRITE_ENABLE_EXT";
+		case VK_DYNAMIC_STATE_COLOR_WRITE_MASK_EXT:						return "VK_DYNAMIC_STATE_COLOR_WRITE_MASK_EXT";
+		case VK_DYNAMIC_STATE_CONSERVATIVE_RASTERIZATION_MODE_EXT:		return "VK_DYNAMIC_STATE_CONSERVATIVE_RASTERIZATION_MODE_EXT";
+		case VK_DYNAMIC_STATE_CULL_MODE:								return "VK_DYNAMIC_STATE_CULL_MODE";
+		case VK_DYNAMIC_STATE_DEPTH_BIAS:								return "VK_DYNAMIC_STATE_DEPTH_BIAS";
+		case VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE:						return "VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE";
+		case VK_DYNAMIC_STATE_DEPTH_BOUNDS:								return "VK_DYNAMIC_STATE_DEPTH_BOUNDS";
+		case VK_DYNAMIC_STATE_DEPTH_BOUNDS_TEST_ENABLE:					return "VK_DYNAMIC_STATE_DEPTH_BOUNDS_TEST_ENABLE";
+		case VK_DYNAMIC_STATE_DEPTH_CLAMP_ENABLE_EXT:					return "VK_DYNAMIC_STATE_DEPTH_CLAMP_ENABLE_EXT";
+		case VK_DYNAMIC_STATE_DEPTH_CLIP_ENABLE_EXT:					return "VK_DYNAMIC_STATE_DEPTH_CLIP_ENABLE_EXT";
+		case VK_DYNAMIC_STATE_DEPTH_COMPARE_OP:							return "VK_DYNAMIC_STATE_DEPTH_COMPARE_OP";
+		case VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE:						return "VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE";
+		case VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE:						return "VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE";
+		case VK_DYNAMIC_STATE_DISCARD_RECTANGLE_ENABLE_EXT:				return "VK_DYNAMIC_STATE_DISCARD_RECTANGLE_ENABLE_EXT";
+		case VK_DYNAMIC_STATE_DISCARD_RECTANGLE_EXT:					return "VK_DYNAMIC_STATE_DISCARD_RECTANGLE_EXT";
+		case VK_DYNAMIC_STATE_DISCARD_RECTANGLE_MODE_EXT:				return "VK_DYNAMIC_STATE_DISCARD_RECTANGLE_MODE_EXT";
+		case VK_DYNAMIC_STATE_EXTRA_PRIMITIVE_OVERESTIMATION_SIZE_EXT:	return "VK_DYNAMIC_STATE_EXTRA_PRIMITIVE_OVERESTIMATION_SIZE_EXT";
+		case VK_DYNAMIC_STATE_FRAGMENT_SHADING_RATE_KHR:				return "VK_DYNAMIC_STATE_FRAGMENT_SHADING_RATE_KHR";
+		case VK_DYNAMIC_STATE_FRONT_FACE:								return "VK_DYNAMIC_STATE_FRONT_FACE";
+		case VK_DYNAMIC_STATE_LINE_RASTERIZATION_MODE_EXT:				return "VK_DYNAMIC_STATE_LINE_RASTERIZATION_MODE_EXT";
+		case VK_DYNAMIC_STATE_LINE_STIPPLE:								return "VK_DYNAMIC_STATE_LINE_STIPPLE";
+		case VK_DYNAMIC_STATE_LINE_STIPPLE_ENABLE_EXT:					return "VK_DYNAMIC_STATE_LINE_STIPPLE_ENABLE_EXT";
+		case VK_DYNAMIC_STATE_LINE_WIDTH:								return "VK_DYNAMIC_STATE_LINE_WIDTH";
+		case VK_DYNAMIC_STATE_LOGIC_OP_ENABLE_EXT:						return "VK_DYNAMIC_STATE_LOGIC_OP_ENABLE_EXT";
+		case VK_DYNAMIC_STATE_LOGIC_OP_EXT:								return "VK_DYNAMIC_STATE_LOGIC_OP_EXT";
+		case VK_DYNAMIC_STATE_PATCH_CONTROL_POINTS_EXT:					return "VK_DYNAMIC_STATE_PATCH_CONTROL_POINTS_EXT";
+		case VK_DYNAMIC_STATE_POLYGON_MODE_EXT:							return "VK_DYNAMIC_STATE_POLYGON_MODE_EXT";
+		case VK_DYNAMIC_STATE_PRIMITIVE_RESTART_ENABLE:					return "VK_DYNAMIC_STATE_PRIMITIVE_RESTART_ENABLE";
+		case VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY:						return "VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY";
+		case VK_DYNAMIC_STATE_RASTERIZATION_SAMPLES_EXT:				return "VK_DYNAMIC_STATE_RASTERIZATION_SAMPLES_EXT";
+		case VK_DYNAMIC_STATE_RASTERIZER_DISCARD_ENABLE:				return "VK_DYNAMIC_STATE_RASTERIZER_DISCARD_ENABLE";
+		case VK_DYNAMIC_STATE_SAMPLE_LOCATIONS_ENABLE_EXT:				return "VK_DYNAMIC_STATE_SAMPLE_LOCATIONS_ENABLE_EXT";
+		case VK_DYNAMIC_STATE_SAMPLE_LOCATIONS_EXT:						return "VK_DYNAMIC_STATE_SAMPLE_LOCATIONS_EXT";
+		case VK_DYNAMIC_STATE_SAMPLE_MASK_EXT:							return "VK_DYNAMIC_STATE_SAMPLE_MASK_EXT";
+		case VK_DYNAMIC_STATE_SCISSOR:									return "VK_DYNAMIC_STATE_SCISSOR";
+		case VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT:						return "VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT";
+		case VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK:						return "VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK";
+		case VK_DYNAMIC_STATE_STENCIL_OP:								return "VK_DYNAMIC_STATE_STENCIL_OP";
+		case VK_DYNAMIC_STATE_STENCIL_REFERENCE:						return "VK_DYNAMIC_STATE_STENCIL_REFERENCE";
+		case VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE:						return "VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE";
+		case VK_DYNAMIC_STATE_STENCIL_WRITE_MASK:						return "VK_DYNAMIC_STATE_STENCIL_WRITE_MASK";
+		case VK_DYNAMIC_STATE_TESSELLATION_DOMAIN_ORIGIN_EXT:			return "VK_DYNAMIC_STATE_TESSELLATION_DOMAIN_ORIGIN_EXT";
+		case VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE:				return "VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE";
+		case VK_DYNAMIC_STATE_VERTEX_INPUT_EXT:							return "VK_DYNAMIC_STATE_VERTEX_INPUT_EXT";
+		case VK_DYNAMIC_STATE_VIEWPORT:									return "VK_DYNAMIC_STATE_VIEWPORT";
+		case VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT:						return "VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT";
+		default:														return nullptr;
 	}
 }
 
@@ -1571,6 +1590,8 @@ const char* getStructureTypeName (VkStructureType value)
 		case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES:					return "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES";
 		case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_LOCAL_READ_FEATURES:		return "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_LOCAL_READ_FEATURES";
 		case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT:		return "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT";
+		case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT:		return "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT";
+		case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_PROPERTIES_EXT:		return "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_PROPERTIES_EXT";
 		case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT:			return "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT";
 		case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_BUFFER_INFO:						return "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_BUFFER_INFO";
 		case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_FENCE_INFO:							return "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_FENCE_INFO";
@@ -3520,6 +3541,31 @@ std::ostream& operator<< (std::ostream& s, const VkClearValue& value)
 	s << "VkClearValue = {\n";
 	s << "\tcolor = " << value.color << '\n';
 	s << "\tdepthStencil = " << value.depthStencil << '\n';
+	s << '}';
+	return s;
+}
+
+std::ostream& operator<< (std::ostream& s, const VkColorBlendAdvancedEXT& value)
+{
+	s << "VkColorBlendAdvancedEXT = {\n";
+	s << "\tadvancedBlendOp = " << value.advancedBlendOp << '\n';
+	s << "\tsrcPremultiplied = " << value.srcPremultiplied << '\n';
+	s << "\tdstPremultiplied = " << value.dstPremultiplied << '\n';
+	s << "\tblendOverlap = " << value.blendOverlap << '\n';
+	s << "\tclampResults = " << value.clampResults << '\n';
+	s << '}';
+	return s;
+}
+
+std::ostream& operator<< (std::ostream& s, const VkColorBlendEquationEXT& value)
+{
+	s << "VkColorBlendEquationEXT = {\n";
+	s << "\tsrcColorBlendFactor = " << value.srcColorBlendFactor << '\n';
+	s << "\tdstColorBlendFactor = " << value.dstColorBlendFactor << '\n';
+	s << "\tcolorBlendOp = " << value.colorBlendOp << '\n';
+	s << "\tsrcAlphaBlendFactor = " << value.srcAlphaBlendFactor << '\n';
+	s << "\tdstAlphaBlendFactor = " << value.dstAlphaBlendFactor << '\n';
+	s << "\talphaBlendOp = " << value.alphaBlendOp << '\n';
 	s << '}';
 	return s;
 }
@@ -5938,6 +5984,56 @@ std::ostream& operator<< (std::ostream& s, const VkPhysicalDeviceExtendedDynamic
 	s << "\textendedDynamicState2 = " << value.extendedDynamicState2 << '\n';
 	s << "\textendedDynamicState2LogicOp = " << value.extendedDynamicState2LogicOp << '\n';
 	s << "\textendedDynamicState2PatchControlPoints = " << value.extendedDynamicState2PatchControlPoints << '\n';
+	s << '}';
+	return s;
+}
+
+std::ostream& operator<< (std::ostream& s, const VkPhysicalDeviceExtendedDynamicState3FeaturesEXT& value)
+{
+	s << "VkPhysicalDeviceExtendedDynamicState3FeaturesEXT = {\n";
+	s << "\tsType = " << value.sType << '\n';
+	s << "\tpNext = " << value.pNext << '\n';
+	s << "\textendedDynamicState3TessellationDomainOrigin = " << value.extendedDynamicState3TessellationDomainOrigin << '\n';
+	s << "\textendedDynamicState3DepthClampEnable = " << value.extendedDynamicState3DepthClampEnable << '\n';
+	s << "\textendedDynamicState3PolygonMode = " << value.extendedDynamicState3PolygonMode << '\n';
+	s << "\textendedDynamicState3RasterizationSamples = " << value.extendedDynamicState3RasterizationSamples << '\n';
+	s << "\textendedDynamicState3SampleMask = " << value.extendedDynamicState3SampleMask << '\n';
+	s << "\textendedDynamicState3AlphaToCoverageEnable = " << value.extendedDynamicState3AlphaToCoverageEnable << '\n';
+	s << "\textendedDynamicState3AlphaToOneEnable = " << value.extendedDynamicState3AlphaToOneEnable << '\n';
+	s << "\textendedDynamicState3LogicOpEnable = " << value.extendedDynamicState3LogicOpEnable << '\n';
+	s << "\textendedDynamicState3ColorBlendEnable = " << value.extendedDynamicState3ColorBlendEnable << '\n';
+	s << "\textendedDynamicState3ColorBlendEquation = " << value.extendedDynamicState3ColorBlendEquation << '\n';
+	s << "\textendedDynamicState3ColorWriteMask = " << value.extendedDynamicState3ColorWriteMask << '\n';
+	s << "\textendedDynamicState3RasterizationStream = " << value.extendedDynamicState3RasterizationStream << '\n';
+	s << "\textendedDynamicState3ConservativeRasterizationMode = " << value.extendedDynamicState3ConservativeRasterizationMode << '\n';
+	s << "\textendedDynamicState3ExtraPrimitiveOverestimationSize = " << value.extendedDynamicState3ExtraPrimitiveOverestimationSize << '\n';
+	s << "\textendedDynamicState3DepthClipEnable = " << value.extendedDynamicState3DepthClipEnable << '\n';
+	s << "\textendedDynamicState3SampleLocationsEnable = " << value.extendedDynamicState3SampleLocationsEnable << '\n';
+	s << "\textendedDynamicState3ColorBlendAdvanced = " << value.extendedDynamicState3ColorBlendAdvanced << '\n';
+	s << "\textendedDynamicState3ProvokingVertexMode = " << value.extendedDynamicState3ProvokingVertexMode << '\n';
+	s << "\textendedDynamicState3LineRasterizationMode = " << value.extendedDynamicState3LineRasterizationMode << '\n';
+	s << "\textendedDynamicState3LineStippleEnable = " << value.extendedDynamicState3LineStippleEnable << '\n';
+	s << "\textendedDynamicState3DepthClipNegativeOneToOne = " << value.extendedDynamicState3DepthClipNegativeOneToOne << '\n';
+	s << "\textendedDynamicState3ViewportWScalingEnable = " << value.extendedDynamicState3ViewportWScalingEnable << '\n';
+	s << "\textendedDynamicState3ViewportSwizzle = " << value.extendedDynamicState3ViewportSwizzle << '\n';
+	s << "\textendedDynamicState3CoverageToColorEnable = " << value.extendedDynamicState3CoverageToColorEnable << '\n';
+	s << "\textendedDynamicState3CoverageToColorLocation = " << value.extendedDynamicState3CoverageToColorLocation << '\n';
+	s << "\textendedDynamicState3CoverageModulationMode = " << value.extendedDynamicState3CoverageModulationMode << '\n';
+	s << "\textendedDynamicState3CoverageModulationTableEnable = " << value.extendedDynamicState3CoverageModulationTableEnable << '\n';
+	s << "\textendedDynamicState3CoverageModulationTable = " << value.extendedDynamicState3CoverageModulationTable << '\n';
+	s << "\textendedDynamicState3CoverageReductionMode = " << value.extendedDynamicState3CoverageReductionMode << '\n';
+	s << "\textendedDynamicState3RepresentativeFragmentTestEnable = " << value.extendedDynamicState3RepresentativeFragmentTestEnable << '\n';
+	s << "\textendedDynamicState3ShadingRateImageEnable = " << value.extendedDynamicState3ShadingRateImageEnable << '\n';
+	s << '}';
+	return s;
+}
+
+std::ostream& operator<< (std::ostream& s, const VkPhysicalDeviceExtendedDynamicState3PropertiesEXT& value)
+{
+	s << "VkPhysicalDeviceExtendedDynamicState3PropertiesEXT = {\n";
+	s << "\tsType = " << value.sType << '\n';
+	s << "\tpNext = " << value.pNext << '\n';
+	s << "\tdynamicPrimitiveTopologyUnrestricted = " << value.dynamicPrimitiveTopologyUnrestricted << '\n';
 	s << '}';
 	return s;
 }

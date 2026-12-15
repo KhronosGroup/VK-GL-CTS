@@ -153,6 +153,11 @@ template<> VkStructureType getStructureType<VkAndroidSurfaceCreateInfoKHR> (void
 	return VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
 }
 
+template<> VkStructureType getStructureType<VkApplicationDriverStateRestoreInfoNV> (void)
+{
+	return VK_STRUCTURE_TYPE_APPLICATION_DRIVER_STATE_RESTORE_INFO_NV;
+}
+
 template<> VkStructureType getStructureType<VkApplicationInfo> (void)
 {
 	return VK_STRUCTURE_TYPE_APPLICATION_INFO;
@@ -1921,6 +1926,16 @@ template<> VkStructureType getStructureType<VkPhysicalDeviceAccelerationStructur
 template<> VkStructureType getStructureType<VkPhysicalDeviceAddressBindingReportFeaturesEXT> (void)
 {
 	return VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ADDRESS_BINDING_REPORT_FEATURES_EXT;
+}
+
+template<> VkStructureType getStructureType<VkPhysicalDeviceApplicationDriverStateFeaturesNV> (void)
+{
+	return VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_APPLICATION_DRIVER_STATE_FEATURES_NV;
+}
+
+template<> VkStructureType getStructureType<VkPhysicalDeviceApplicationDriverStatePropertiesNV> (void)
+{
+	return VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_APPLICATION_DRIVER_STATE_PROPERTIES_NV;
 }
 
 template<> VkStructureType getStructureType<VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT> (void)

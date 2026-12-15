@@ -314,6 +314,25 @@ struct VkClearAttachment
 	VkClearValue		clearValue;
 };
 
+struct VkColorBlendAdvancedEXT
+{
+	VkBlendOp			advancedBlendOp;
+	VkBool32			srcPremultiplied;
+	VkBool32			dstPremultiplied;
+	VkBlendOverlapEXT	blendOverlap;
+	VkBool32			clampResults;
+};
+
+struct VkColorBlendEquationEXT
+{
+	VkBlendFactor	srcColorBlendFactor;
+	VkBlendFactor	dstColorBlendFactor;
+	VkBlendOp		colorBlendOp;
+	VkBlendFactor	srcAlphaBlendFactor;
+	VkBlendFactor	dstAlphaBlendFactor;
+	VkBlendOp		alphaBlendOp;
+};
+
 struct VkCommandBufferAllocateInfo
 {
 	VkStructureType			sType;
@@ -2043,6 +2062,50 @@ struct VkPhysicalDeviceExtendedDynamicState2FeaturesEXT
 	VkBool32		extendedDynamicState2;
 	VkBool32		extendedDynamicState2LogicOp;
 	VkBool32		extendedDynamicState2PatchControlPoints;
+};
+
+struct VkPhysicalDeviceExtendedDynamicState3FeaturesEXT
+{
+	VkStructureType	sType;
+	void*			pNext;
+	VkBool32		extendedDynamicState3TessellationDomainOrigin;
+	VkBool32		extendedDynamicState3DepthClampEnable;
+	VkBool32		extendedDynamicState3PolygonMode;
+	VkBool32		extendedDynamicState3RasterizationSamples;
+	VkBool32		extendedDynamicState3SampleMask;
+	VkBool32		extendedDynamicState3AlphaToCoverageEnable;
+	VkBool32		extendedDynamicState3AlphaToOneEnable;
+	VkBool32		extendedDynamicState3LogicOpEnable;
+	VkBool32		extendedDynamicState3ColorBlendEnable;
+	VkBool32		extendedDynamicState3ColorBlendEquation;
+	VkBool32		extendedDynamicState3ColorWriteMask;
+	VkBool32		extendedDynamicState3RasterizationStream;
+	VkBool32		extendedDynamicState3ConservativeRasterizationMode;
+	VkBool32		extendedDynamicState3ExtraPrimitiveOverestimationSize;
+	VkBool32		extendedDynamicState3DepthClipEnable;
+	VkBool32		extendedDynamicState3SampleLocationsEnable;
+	VkBool32		extendedDynamicState3ColorBlendAdvanced;
+	VkBool32		extendedDynamicState3ProvokingVertexMode;
+	VkBool32		extendedDynamicState3LineRasterizationMode;
+	VkBool32		extendedDynamicState3LineStippleEnable;
+	VkBool32		extendedDynamicState3DepthClipNegativeOneToOne;
+	VkBool32		extendedDynamicState3ViewportWScalingEnable;
+	VkBool32		extendedDynamicState3ViewportSwizzle;
+	VkBool32		extendedDynamicState3CoverageToColorEnable;
+	VkBool32		extendedDynamicState3CoverageToColorLocation;
+	VkBool32		extendedDynamicState3CoverageModulationMode;
+	VkBool32		extendedDynamicState3CoverageModulationTableEnable;
+	VkBool32		extendedDynamicState3CoverageModulationTable;
+	VkBool32		extendedDynamicState3CoverageReductionMode;
+	VkBool32		extendedDynamicState3RepresentativeFragmentTestEnable;
+	VkBool32		extendedDynamicState3ShadingRateImageEnable;
+};
+
+struct VkPhysicalDeviceExtendedDynamicState3PropertiesEXT
+{
+	VkStructureType	sType;
+	void*			pNext;
+	VkBool32		dynamicPrimitiveTopologyUnrestricted;
 };
 
 struct VkPhysicalDeviceExtendedDynamicStateFeaturesEXT

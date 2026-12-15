@@ -8,6 +8,7 @@ const vk::VkPhysicalDevice8BitStorageFeatures&								Context::get8BitStorageFea
 const vk::VkPhysicalDeviceASTCDecodeFeaturesEXT&							Context::getASTCDecodeFeaturesEXT							(void) const { return m_device->getASTCDecodeFeaturesEXT();							}
 const vk::VkPhysicalDeviceAccelerationStructureFeaturesKHR&					Context::getAccelerationStructureFeatures					(void) const { return m_device->getAccelerationStructureFeatures();					}
 const vk::VkPhysicalDeviceAddressBindingReportFeaturesEXT&					Context::getAddressBindingReportFeaturesEXT					(void) const { return m_device->getAddressBindingReportFeaturesEXT();				}
+const vk::VkPhysicalDeviceApplicationDriverStateFeaturesNV&					Context::getApplicationDriverStateFeaturesNV				(void) const { return m_device->getApplicationDriverStateFeaturesNV();				}
 const vk::VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT&	Context::getAttachmentFeedbackLoopDynamicStateFeaturesEXT	(void) const { return m_device->getAttachmentFeedbackLoopDynamicStateFeaturesEXT();	}
 const vk::VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT&			Context::getAttachmentFeedbackLoopLayoutFeaturesEXT			(void) const { return m_device->getAttachmentFeedbackLoopLayoutFeaturesEXT();		}
 const vk::VkPhysicalDeviceBlendOperationAdvancedFeaturesEXT&				Context::getBlendOperationAdvancedFeaturesEXT				(void) const { return m_device->getBlendOperationAdvancedFeaturesEXT();				}

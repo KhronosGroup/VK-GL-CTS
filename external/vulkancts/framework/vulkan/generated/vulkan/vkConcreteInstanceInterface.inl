@@ -37,6 +37,7 @@ virtual VkResult		enumeratePhysicalDeviceGroups										(VkInstance instance, u
 virtual VkResult		enumeratePhysicalDeviceQueueFamilyPerformanceCountersByRegionARM	(VkPhysicalDevice physicalDevice, uint32_t queueFamilyIndex, uint32_t* pCounterCount, VkPerformanceCounterARM* pCounters, VkPerformanceCounterDescriptionARM* pCounterDescriptions) const;
 virtual VkResult		enumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR		(VkPhysicalDevice physicalDevice, uint32_t queueFamilyIndex, uint32_t* pCounterCount, VkPerformanceCounterKHR* pCounters, VkPerformanceCounterDescriptionKHR* pCounterDescriptions) const;
 virtual VkResult		enumeratePhysicalDevices											(VkInstance instance, uint32_t* pPhysicalDeviceCount, VkPhysicalDevice* pPhysicalDevices) const;
+virtual VkResult		getApplicationDriverStateDataNV										(VkPhysicalDevice physicalDevice, size_t* pDataSize, void* pData) const;
 virtual VkResult		getDisplayModeProperties2KHR										(VkPhysicalDevice physicalDevice, VkDisplayKHR display, uint32_t* pPropertyCount, VkDisplayModeProperties2KHR* pProperties) const;
 virtual VkResult		getDisplayModePropertiesKHR											(VkPhysicalDevice physicalDevice, VkDisplayKHR display, uint32_t* pPropertyCount, VkDisplayModePropertiesKHR* pProperties) const;
 virtual VkResult		getDisplayPlaneCapabilities2KHR										(VkPhysicalDevice physicalDevice, const VkDisplayPlaneInfo2KHR* pDisplayPlaneInfo, VkDisplayPlaneCapabilities2KHR* pCapabilities) const;
@@ -101,4 +102,5 @@ virtual VkBool32		getPhysicalDeviceXcbPresentationSupportKHR							(VkPhysicalDe
 virtual VkBool32		getPhysicalDeviceXlibPresentationSupportKHR							(VkPhysicalDevice physicalDevice, uint32_t queueFamilyIndex, pt::XlibDisplayPtr dpy, pt::XlibVisualID visualID) const;
 virtual VkResult		getRandROutputDisplayEXT											(VkPhysicalDevice physicalDevice, pt::XlibDisplayPtr dpy, pt::RROutput rrOutput, VkDisplayKHR* pDisplay) const;
 virtual VkResult		releaseDisplayEXT													(VkPhysicalDevice physicalDevice, VkDisplayKHR display) const;
+virtual VkResult		restoreApplicationDriverStateNV										(VkPhysicalDevice physicalDevice, const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo) const;
 virtual void			submitDebugUtilsMessageEXT											(VkInstance instance, VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity, VkDebugUtilsMessageTypeFlagsEXT messageTypes, const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData) const;

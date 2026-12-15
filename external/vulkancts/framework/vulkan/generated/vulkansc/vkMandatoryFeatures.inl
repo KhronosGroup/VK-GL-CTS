@@ -51,6 +51,11 @@ void checkBasicMandatoryFeatures(const vkt::Context& context, std::vector<std::s
 	if (canUseFeaturesStruct(deviceExtensions, usedApiVersion, "VK_EXT_extended_dynamic_state2"))
 		addFeatures(&physicalDeviceExtendedDynamicState2FeaturesEXT);
 
+	// VkPhysicalDeviceExtendedDynamicState3FeaturesEXT for ext [VK_EXT_extended_dynamic_state3]
+	vk::VkPhysicalDeviceExtendedDynamicState3FeaturesEXT physicalDeviceExtendedDynamicState3FeaturesEXT = initVulkanStructure();
+	if (canUseFeaturesStruct(deviceExtensions, usedApiVersion, "VK_EXT_extended_dynamic_state3"))
+		addFeatures(&physicalDeviceExtendedDynamicState3FeaturesEXT);
+
 	// VkPhysicalDeviceExtendedDynamicStateFeaturesEXT for ext [VK_EXT_extended_dynamic_state]
 	vk::VkPhysicalDeviceExtendedDynamicStateFeaturesEXT physicalDeviceExtendedDynamicStateFeaturesEXT = initVulkanStructure();
 	if (canUseFeaturesStruct(deviceExtensions, usedApiVersion, "VK_EXT_extended_dynamic_state"))
@@ -433,6 +438,41 @@ void checkBasicMandatoryFeatures(const vkt::Context& context, std::vector<std::s
 	{
 		if ( physicalDeviceColorWriteEnableFeaturesEXT.colorWriteEnable == VK_FALSE )
 			failMesages.push_back("colorWriteEnable");
+	}
+
+	// VkPhysicalDeviceFeatures
+	if ( isExtensionStructSupported(deviceExtensions, RequiredExtension("VK_EXT_extended_dynamic_state3")) && physicalDeviceExtendedDynamicState3FeaturesEXT.extendedDynamicState3TessellationDomainOrigin )
+	{
+		if ( coreFeatures.features.tessellationShader == VK_FALSE )
+			failMesages.push_back("tessellationShader");
+	}
+
+	// VkPhysicalDeviceFeatures
+	if ( isExtensionStructSupported(deviceExtensions, RequiredExtension("VK_EXT_extended_dynamic_state3")) && physicalDeviceExtendedDynamicState3FeaturesEXT.extendedDynamicState3DepthClampEnable )
+	{
+		if ( coreFeatures.features.depthClamp == VK_FALSE )
+			failMesages.push_back("depthClamp");
+	}
+
+	// VkPhysicalDeviceFeatures
+	if ( isExtensionStructSupported(deviceExtensions, RequiredExtension("VK_EXT_extended_dynamic_state3")) && physicalDeviceExtendedDynamicState3FeaturesEXT.extendedDynamicState3PolygonMode )
+	{
+		if ( coreFeatures.features.fillModeNonSolid == VK_FALSE )
+			failMesages.push_back("fillModeNonSolid");
+	}
+
+	// VkPhysicalDeviceFeatures
+	if ( isExtensionStructSupported(deviceExtensions, RequiredExtension("VK_EXT_extended_dynamic_state3")) && physicalDeviceExtendedDynamicState3FeaturesEXT.extendedDynamicState3AlphaToOneEnable )
+	{
+		if ( coreFeatures.features.alphaToOne == VK_FALSE )
+			failMesages.push_back("alphaToOne");
+	}
+
+	// VkPhysicalDeviceFeatures
+	if ( isExtensionStructSupported(deviceExtensions, RequiredExtension("VK_EXT_extended_dynamic_state3")) && physicalDeviceExtendedDynamicState3FeaturesEXT.extendedDynamicState3LogicOpEnable )
+	{
+		if ( coreFeatures.features.logicOp == VK_FALSE )
+			failMesages.push_back("logicOp");
 	}
 
 	// VkPhysicalDeviceExternalSciSync2FeaturesNV

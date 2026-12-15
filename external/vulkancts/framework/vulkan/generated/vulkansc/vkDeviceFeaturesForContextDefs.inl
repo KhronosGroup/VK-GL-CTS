@@ -15,6 +15,7 @@ const vk::VkPhysicalDeviceDescriptorIndexingFeatures&				Context::getDescriptorI
 const vk::VkPhysicalDeviceDynamicRenderingFeatures&					Context::getDynamicRenderingFeatures				(void) const { return m_device->getDynamicRenderingFeatures();					}
 const vk::VkPhysicalDeviceDynamicRenderingLocalReadFeatures&		Context::getDynamicRenderingLocalReadFeatures		(void) const { return m_device->getDynamicRenderingLocalReadFeatures();			}
 const vk::VkPhysicalDeviceExtendedDynamicState2FeaturesEXT&			Context::getExtendedDynamicState2FeaturesEXT		(void) const { return m_device->getExtendedDynamicState2FeaturesEXT();			}
+const vk::VkPhysicalDeviceExtendedDynamicState3FeaturesEXT&			Context::getExtendedDynamicState3FeaturesEXT		(void) const { return m_device->getExtendedDynamicState3FeaturesEXT();			}
 const vk::VkPhysicalDeviceExtendedDynamicStateFeaturesEXT&			Context::getExtendedDynamicStateFeaturesEXT			(void) const { return m_device->getExtendedDynamicStateFeaturesEXT();			}
 const vk::VkPhysicalDeviceExternalMemorySciBufFeaturesNV&			Context::getExternalMemorySciBufFeaturesNV			(void) const { return m_device->getExternalMemorySciBufFeaturesNV();			}
 const vk::VkPhysicalDeviceExternalMemoryScreenBufferFeaturesQNX&	Context::getExternalMemoryScreenBufferFeaturesQNX	(void) const { return m_device->getExternalMemoryScreenBufferFeaturesQNX();		}

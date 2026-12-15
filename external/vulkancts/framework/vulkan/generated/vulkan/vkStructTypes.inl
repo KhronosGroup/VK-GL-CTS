@@ -1435,6 +1435,14 @@ struct VkAndroidSurfaceCreateInfoKHR
 	struct pt::AndroidNativeWindowPtr	window;
 };
 
+struct VkApplicationDriverStateRestoreInfoNV
+{
+	VkStructureType	sType;
+	const void*		pNext;
+	size_t			restoreDataSize;
+	const void*		pRestoreData;
+};
+
 struct VkApplicationInfo
 {
 	VkStructureType	sType;
@@ -5381,6 +5389,20 @@ struct VkPhysicalDeviceAddressBindingReportFeaturesEXT
 	VkStructureType	sType;
 	void*			pNext;
 	VkBool32		reportAddressBinding;
+};
+
+struct VkPhysicalDeviceApplicationDriverStateFeaturesNV
+{
+	VkStructureType	sType;
+	void*			pNext;
+	VkBool32		applicationDriverState;
+};
+
+struct VkPhysicalDeviceApplicationDriverStatePropertiesNV
+{
+	VkStructureType	sType;
+	void*			pNext;
+	uint8_t			driverStateCompatUUID[VK_UUID_SIZE];
 };
 
 struct VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT

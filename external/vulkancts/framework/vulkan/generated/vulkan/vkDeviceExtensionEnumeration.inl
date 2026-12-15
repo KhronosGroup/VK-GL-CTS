@@ -396,6 +396,8 @@ static const std::map<std::string, std::vector<const char*>> deviceDeviceDepende
 	{"VK_NV_ray_tracing_invocation_reorder",				{"VK_KHR_ray_tracing_pipeline", }},
 	{"VK_NV_ray_tracing_linear_swept_spheres",				{"VK_KHR_ray_tracing_pipeline", }},
 	{"VK_NV_ray_tracing_motion_blur",						{"VK_KHR_ray_tracing_pipeline", }},
+	{"VK_NV_video_encode_downsampled_pictures",				{"VK_KHR_video_encode_queue", }},
+	{"VK_NV_video_encode_rate_limited_quantization_map",	{"VK_KHR_video_encode_quantization_map", }},
 	{"VK_NV_win32_keyed_mutex",								{"VK_NV_external_memory_win32", }},
 	{"VK_NV_ycbcr_image_mipmaps",							{"VK_KHR_sampler_ycbcr_conversion", }},
 	{"VK_OHOS_external_memory",								{"VK_KHR_sampler_ycbcr_conversion", "VK_KHR_external_memory", "VK_KHR_dedicated_allocation", "VK_EXT_queue_family_foreign", }},

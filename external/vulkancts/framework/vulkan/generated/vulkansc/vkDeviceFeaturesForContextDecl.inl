@@ -15,6 +15,7 @@ const vk::VkPhysicalDeviceDescriptorIndexingFeatures&				getDescriptorIndexingFe
 const vk::VkPhysicalDeviceDynamicRenderingFeatures&					getDynamicRenderingFeatures					(void) const;
 const vk::VkPhysicalDeviceDynamicRenderingLocalReadFeatures&		getDynamicRenderingLocalReadFeatures		(void) const;
 const vk::VkPhysicalDeviceExtendedDynamicState2FeaturesEXT&			getExtendedDynamicState2FeaturesEXT			(void) const;
+const vk::VkPhysicalDeviceExtendedDynamicState3FeaturesEXT&			getExtendedDynamicState3FeaturesEXT			(void) const;
 const vk::VkPhysicalDeviceExtendedDynamicStateFeaturesEXT&			getExtendedDynamicStateFeaturesEXT			(void) const;
 const vk::VkPhysicalDeviceExternalMemorySciBufFeaturesNV&			getExternalMemorySciBufFeaturesNV			(void) const;
 const vk::VkPhysicalDeviceExternalMemoryScreenBufferFeaturesQNX&	getExternalMemoryScreenBufferFeaturesQNX	(void) const;

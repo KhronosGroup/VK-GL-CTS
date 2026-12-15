@@ -364,6 +364,18 @@ bool check_VK_NN_vi_surface(const tcu::UVec2& v, const ExtPropVect& vIEP, const 
 	return isSupported(vIEP, "VK_KHR_surface");
 }
 
+bool check_VK_NV_application_driver_state(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
+{
+	DE_UNREF(v);
+	DE_UNREF(vDEP);
+
+	if (!isSupported(vIEP, "VK_NV_application_driver_state"))
+		return true;
+
+	// depends attribute in xml: VK_VERSION_1_2+(VK_KHR_get_physical_device_properties2,VK_VERSION_1_1)
+	return (isCompatible(1, 2, v) && (isSupported(vIEP, "VK_KHR_get_physical_device_properties2") || isCompatible(1, 1, v)));
+}
+
 bool check_VK_NV_display_stereo(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
 {
 	DE_UNREF(v);
@@ -442,6 +454,7 @@ static const DependencyCheckVect instanceExtensionDependencies
 	{"VK_MVK_ios_surface",						&check_VK_MVK_ios_surface},
 	{"VK_MVK_macos_surface",						&check_VK_MVK_macos_surface},
 	{"VK_NN_vi_surface",							&check_VK_NN_vi_surface},
+	{"VK_NV_application_driver_state",			&check_VK_NV_application_driver_state},
 	{"VK_NV_display_stereo",						&check_VK_NV_display_stereo},
 	{"VK_OHOS_surface",							&check_VK_OHOS_surface},
 	{"VK_QNX_screen_surface",						&check_VK_QNX_screen_surface},
@@ -2582,6 +2595,30 @@ bool check_VK_NV_shader_subgroup_partitioned(const tcu::UVec2& v, const ExtPropV
 	return isCompatible(1, 1, v);
 }
 
+bool check_VK_NV_video_encode_downsampled_pictures(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
+{
+	DE_UNREF(v);
+	DE_UNREF(vIEP);
+
+	if (!isSupported(vDEP, "VK_NV_video_encode_downsampled_pictures"))
+		return true;
+
+	// depends attribute in xml: VK_KHR_video_encode_queue
+	return isSupported(vDEP, "VK_KHR_video_encode_queue");
+}
+
+bool check_VK_NV_video_encode_rate_limited_quantization_map(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
+{
+	DE_UNREF(v);
+	DE_UNREF(vIEP);
+
+	if (!isSupported(vDEP, "VK_NV_video_encode_rate_limited_quantization_map"))
+		return true;
+
+	// depends attribute in xml: VK_KHR_video_encode_quantization_map
+	return isSupported(vDEP, "VK_KHR_video_encode_quantization_map");
+}
+
 bool check_VK_NV_win32_keyed_mutex(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
 {
 	DE_UNREF(v);
@@ -2986,6 +3023,8 @@ static const DependencyCheckVect deviceExtensionDependencies
 	{"VK_NV_ray_tracing_motion_blur",							&check_VK_NV_ray_tracing_motion_blur},
 	{"VK_NV_shader_sm_builtins",								&check_VK_NV_shader_sm_builtins},
 	{"VK_NV_shader_subgroup_partitioned",						&check_VK_NV_shader_subgroup_partitioned},
+	{"VK_NV_video_encode_downsampled_pictures",				&check_VK_NV_video_encode_downsampled_pictures},
+	{"VK_NV_video_encode_rate_limited_quantization_map",		&check_VK_NV_video_encode_rate_limited_quantization_map},
 	{"VK_NV_win32_keyed_mutex",								&check_VK_NV_win32_keyed_mutex},
 	{"VK_NV_ycbcr_image_mipmaps",								&check_VK_NV_ycbcr_image_mipmaps},
 	{"VK_OHOS_external_memory",								&check_VK_OHOS_external_memory},
@@ -3401,6 +3440,7 @@ static const std::tuple<uint32_t, uint32_t, const char*>	extensionRequiredCoreVe
 	{1, 0, "VK_NVX_image_view_handle"},
 	{1, 0, "VK_NVX_multiview_per_view_attributes"},
 	{1, 0, "VK_NV_acquire_winrt_display"},
+	{1, 2, "VK_NV_application_driver_state"},
 	{1, 0, "VK_NV_clip_space_w_scaling"},
 	{1, 0, "VK_NV_cluster_acceleration_structure"},
 	{1, 0, "VK_NV_command_buffer_inheritance"},
@@ -3464,6 +3504,8 @@ static const std::tuple<uint32_t, uint32_t, const char*>	extensionRequiredCoreVe
 	{1, 1, "VK_NV_shader_sm_builtins"},
 	{1, 1, "VK_NV_shader_subgroup_partitioned"},
 	{1, 0, "VK_NV_shading_rate_image"},
+	{1, 0, "VK_NV_video_encode_downsampled_pictures"},
+	{1, 0, "VK_NV_video_encode_rate_limited_quantization_map"},
 	{1, 0, "VK_NV_viewport_array2"},
 	{1, 0, "VK_NV_viewport_swizzle"},
 	{1, 0, "VK_NV_win32_keyed_mutex"},

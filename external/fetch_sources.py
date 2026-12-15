@@ -384,7 +384,7 @@ PACKAGES = [
     GitRepo(
         "https://github.com/KhronosGroup/Vulkan-Docs.git",
         "git@github.com:KhronosGroup/Vulkan-Docs.git",
-        "ec77e84a2a1d5c56f4fead970a1db9150ec39d1b",
+        "5adf3d5f0c06dabf6c532aa263d2dcade334341a",
         "vulkan-docs"),
     GitRepo(
         "https://github.com/KhronosGroup/Vulkan-ValidationLayers.git",

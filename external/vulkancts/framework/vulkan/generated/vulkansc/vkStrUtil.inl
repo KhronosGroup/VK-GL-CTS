@@ -352,6 +352,8 @@ std::ostream&	operator<<	(std::ostream& s, const VkClearColorValue& value);
 std::ostream&	operator<<	(std::ostream& s, const VkClearDepthStencilValue& value);
 std::ostream&	operator<<	(std::ostream& s, const VkClearRect& value);
 std::ostream&	operator<<	(std::ostream& s, const VkClearValue& value);
+std::ostream&	operator<<	(std::ostream& s, const VkColorBlendAdvancedEXT& value);
+std::ostream&	operator<<	(std::ostream& s, const VkColorBlendEquationEXT& value);
 std::ostream&	operator<<	(std::ostream& s, const VkCommandBufferAllocateInfo& value);
 std::ostream&	operator<<	(std::ostream& s, const VkCommandBufferBeginInfo& value);
 std::ostream&	operator<<	(std::ostream& s, const VkCommandBufferInheritanceInfo& value);
@@ -552,6 +554,8 @@ std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceDriverPropertie
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceDynamicRenderingFeatures& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceDynamicRenderingLocalReadFeatures& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceExtendedDynamicState2FeaturesEXT& value);
+std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceExtendedDynamicState3FeaturesEXT& value);
+std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceExtendedDynamicState3PropertiesEXT& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceExtendedDynamicStateFeaturesEXT& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceExternalBufferInfo& value);
 std::ostream&	operator<<	(std::ostream& s, const VkPhysicalDeviceExternalFenceInfo& value);

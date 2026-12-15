@@ -96,6 +96,10 @@ void getInstanceExtensionFunctions (uint32_t apiVersion, const std::vector<std::
 	{
 		return;
 	}
+	if (extName == "VK_EXT_extended_dynamic_state3")
+	{
+		return;
+	}
 	if (extName == "VK_EXT_external_memory_dma_buf")
 	{
 		return;
@@ -470,6 +474,46 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 		functions.push_back("vkCmdSetPrimitiveRestartEnableEXT");
 		return;
 	}
+	if (extName == "VK_EXT_extended_dynamic_state3")
+	{
+		functions.push_back("vkCmdSetDepthClampEnableEXT");
+		functions.push_back("vkCmdSetPolygonModeEXT");
+		functions.push_back("vkCmdSetRasterizationSamplesEXT");
+		functions.push_back("vkCmdSetSampleMaskEXT");
+		functions.push_back("vkCmdSetAlphaToCoverageEnableEXT");
+		functions.push_back("vkCmdSetAlphaToOneEnableEXT");
+		functions.push_back("vkCmdSetLogicOpEnableEXT");
+		functions.push_back("vkCmdSetColorBlendEnableEXT");
+		functions.push_back("vkCmdSetColorBlendEquationEXT");
+		functions.push_back("vkCmdSetColorWriteMaskEXT");
+		// Dependencies: VK_KHR_maintenance2,VK_VERSION_1_1
+		if ((true || true)) {
+			functions.push_back("vkCmdSetTessellationDomainOriginEXT");
+		}
+		// Dependencies: VK_EXT_conservative_rasterization
+		if (extensionIsSupported(vDEP, "VK_EXT_conservative_rasterization")) {
+			functions.push_back("vkCmdSetConservativeRasterizationModeEXT");
+			functions.push_back("vkCmdSetExtraPrimitiveOverestimationSizeEXT");
+		}
+		// Dependencies: VK_EXT_depth_clip_enable
+		if (extensionIsSupported(vDEP, "VK_EXT_depth_clip_enable")) {
+			functions.push_back("vkCmdSetDepthClipEnableEXT");
+		}
+		// Dependencies: VK_EXT_sample_locations
+		if (extensionIsSupported(vDEP, "VK_EXT_sample_locations")) {
+			functions.push_back("vkCmdSetSampleLocationsEnableEXT");
+		}
+		// Dependencies: VK_EXT_blend_operation_advanced
+		if (extensionIsSupported(vDEP, "VK_EXT_blend_operation_advanced")) {
+			functions.push_back("vkCmdSetColorBlendAdvancedEXT");
+		}
+		// Dependencies: VK_VERSION_1_4,VK_KHR_line_rasterization,VK_EXT_line_rasterization
+		if ((checkVersion(1, 4, apiVersion) || extensionIsSupported(vDEP, "VK_KHR_line_rasterization") || extensionIsSupported(vDEP, "VK_EXT_line_rasterization"))) {
+			functions.push_back("vkCmdSetLineRasterizationModeEXT");
+			functions.push_back("vkCmdSetLineStippleEnableEXT");
+		}
+		return;
+	}
 	if (extName == "VK_EXT_external_memory_dma_buf")
 	{
 		return;
@@ -842,6 +886,7 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	"VK_NV_external_memory_sci_buf",
 	"VK_EXT_extended_dynamic_state2",
 	"VK_EXT_color_write_enable",
+	"VK_EXT_extended_dynamic_state3",
 	"VK_NV_external_sci_sync2",
 	"VK_QNX_external_memory_screen_buffer",
 };

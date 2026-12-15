@@ -9,6 +9,7 @@ auto f8BitStorageFeatures                               = m_context.get8BitStora
 auto fASTCDecodeFeaturesEXT                             = m_context.getASTCDecodeFeaturesEXT();
 auto fAccelerationStructureFeatures                     = m_context.getAccelerationStructureFeatures();
 auto fAddressBindingReportFeaturesEXT                   = m_context.getAddressBindingReportFeaturesEXT();
+auto fApplicationDriverStateFeaturesNV                  = m_context.getApplicationDriverStateFeaturesNV();
 auto fAttachmentFeedbackLoopDynamicStateFeaturesEXT     = m_context.getAttachmentFeedbackLoopDynamicStateFeaturesEXT();
 auto fAttachmentFeedbackLoopLayoutFeaturesEXT           = m_context.getAttachmentFeedbackLoopLayoutFeaturesEXT();
 auto fBlendOperationAdvancedFeaturesEXT                 = m_context.getBlendOperationAdvancedFeaturesEXT();
@@ -229,6 +230,7 @@ std::vector<void *> pNextFeatures = {
 	&fASTCDecodeFeaturesEXT,
 	&fAccelerationStructureFeatures,
 	&fAddressBindingReportFeaturesEXT,
+	&fApplicationDriverStateFeaturesNV,
 	&fAttachmentFeedbackLoopDynamicStateFeaturesEXT,
 	&fAttachmentFeedbackLoopLayoutFeaturesEXT,
 	&fBlendOperationAdvancedFeaturesEXT,

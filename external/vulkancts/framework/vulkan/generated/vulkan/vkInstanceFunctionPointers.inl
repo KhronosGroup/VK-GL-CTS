@@ -105,6 +105,8 @@ CreateDirectFBSurfaceEXTFunc											createDirectFBSurfaceEXT;
 GetPhysicalDeviceDirectFBPresentationSupportEXTFunc						getPhysicalDeviceDirectFBPresentationSupportEXT;
 CreateScreenSurfaceQNXFunc												createScreenSurfaceQNX;
 GetPhysicalDeviceScreenPresentationSupportQNXFunc						getPhysicalDeviceScreenPresentationSupportQNX;
+GetApplicationDriverStateDataNVFunc										getApplicationDriverStateDataNV;
+RestoreApplicationDriverStateNVFunc										restoreApplicationDriverStateNV;
 GetPhysicalDeviceExternalTensorPropertiesARMFunc						getPhysicalDeviceExternalTensorPropertiesARM;
 GetPhysicalDeviceCooperativeVectorPropertiesEXTFunc						getPhysicalDeviceCooperativeVectorPropertiesEXT;
 GetPhysicalDeviceCooperativeVectorPropertiesNVFunc						getPhysicalDeviceCooperativeVectorPropertiesNV;

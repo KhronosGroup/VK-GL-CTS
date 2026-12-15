@@ -16,6 +16,7 @@ auto fDescriptorIndexingFeatures                        = m_context.getDescripto
 auto fDynamicRenderingFeatures                          = m_context.getDynamicRenderingFeatures();
 auto fDynamicRenderingLocalReadFeatures                 = m_context.getDynamicRenderingLocalReadFeatures();
 auto fExtendedDynamicState2FeaturesEXT                  = m_context.getExtendedDynamicState2FeaturesEXT();
+auto fExtendedDynamicState3FeaturesEXT                  = m_context.getExtendedDynamicState3FeaturesEXT();
 auto fExtendedDynamicStateFeaturesEXT                   = m_context.getExtendedDynamicStateFeaturesEXT();
 auto fExternalMemorySciBufFeaturesNV                    = m_context.getExternalMemorySciBufFeaturesNV();
 auto fExternalMemoryScreenBufferFeaturesQNX             = m_context.getExternalMemoryScreenBufferFeaturesQNX();
@@ -91,6 +92,7 @@ std::vector<void *> pNextFeatures = {
 	&fDynamicRenderingFeatures,
 	&fDynamicRenderingLocalReadFeatures,
 	&fExtendedDynamicState2FeaturesEXT,
+	&fExtendedDynamicState3FeaturesEXT,
 	&fExtendedDynamicStateFeaturesEXT,
 	&fExternalMemorySciBufFeaturesNV,
 	&fExternalMemoryScreenBufferFeaturesQNX,

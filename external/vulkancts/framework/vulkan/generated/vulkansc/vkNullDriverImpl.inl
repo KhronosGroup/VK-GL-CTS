@@ -796,10 +796,46 @@ VKAPI_ATTR void VKAPI_CALL cmdResolveImage2KHR (VkCommandBuffer commandBuffer, c
 	DE_UNREF(pResolveImageInfo);
 }
 
+VKAPI_ATTR void VKAPI_CALL cmdSetAlphaToCoverageEnableEXT (VkCommandBuffer commandBuffer, VkBool32 alphaToCoverageEnable)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(alphaToCoverageEnable);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdSetAlphaToOneEnableEXT (VkCommandBuffer commandBuffer, VkBool32 alphaToOneEnable)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(alphaToOneEnable);
+}
+
 VKAPI_ATTR void VKAPI_CALL cmdSetBlendConstants (VkCommandBuffer commandBuffer, const float blendConstants[4])
 {
 	DE_UNREF(commandBuffer);
 	DE_UNREF(blendConstants);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdSetColorBlendAdvancedEXT (VkCommandBuffer commandBuffer, uint32_t firstAttachment, uint32_t attachmentCount, const VkColorBlendAdvancedEXT* pColorBlendAdvanced)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(firstAttachment);
+	DE_UNREF(attachmentCount);
+	DE_UNREF(pColorBlendAdvanced);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdSetColorBlendEnableEXT (VkCommandBuffer commandBuffer, uint32_t firstAttachment, uint32_t attachmentCount, const VkBool32* pColorBlendEnables)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(firstAttachment);
+	DE_UNREF(attachmentCount);
+	DE_UNREF(pColorBlendEnables);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdSetColorBlendEquationEXT (VkCommandBuffer commandBuffer, uint32_t firstAttachment, uint32_t attachmentCount, const VkColorBlendEquationEXT* pColorBlendEquations)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(firstAttachment);
+	DE_UNREF(attachmentCount);
+	DE_UNREF(pColorBlendEquations);
 }
 
 VKAPI_ATTR void VKAPI_CALL cmdSetColorWriteEnableEXT (VkCommandBuffer commandBuffer, uint32_t attachmentCount, const VkBool32* pColorWriteEnables)
@@ -807,6 +843,20 @@ VKAPI_ATTR void VKAPI_CALL cmdSetColorWriteEnableEXT (VkCommandBuffer commandBuf
 	DE_UNREF(commandBuffer);
 	DE_UNREF(attachmentCount);
 	DE_UNREF(pColorWriteEnables);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdSetColorWriteMaskEXT (VkCommandBuffer commandBuffer, uint32_t firstAttachment, uint32_t attachmentCount, const VkColorComponentFlags* pColorWriteMasks)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(firstAttachment);
+	DE_UNREF(attachmentCount);
+	DE_UNREF(pColorWriteMasks);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdSetConservativeRasterizationModeEXT (VkCommandBuffer commandBuffer, VkConservativeRasterizationModeEXT conservativeRasterizationMode)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(conservativeRasterizationMode);
 }
 
 VKAPI_ATTR void VKAPI_CALL cmdSetCullModeEXT (VkCommandBuffer commandBuffer, VkCullModeFlags cullMode)
@@ -840,6 +890,18 @@ VKAPI_ATTR void VKAPI_CALL cmdSetDepthBoundsTestEnableEXT (VkCommandBuffer comma
 {
 	DE_UNREF(commandBuffer);
 	DE_UNREF(depthBoundsTestEnable);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdSetDepthClampEnableEXT (VkCommandBuffer commandBuffer, VkBool32 depthClampEnable)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(depthClampEnable);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdSetDepthClipEnableEXT (VkCommandBuffer commandBuffer, VkBool32 depthClipEnable)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(depthClipEnable);
 }
 
 VKAPI_ATTR void VKAPI_CALL cmdSetDepthCompareOpEXT (VkCommandBuffer commandBuffer, VkCompareOp depthCompareOp)
@@ -900,6 +962,12 @@ VKAPI_ATTR void VKAPI_CALL cmdSetEvent2KHR (VkCommandBuffer commandBuffer, VkEve
 	DE_UNREF(pDependencyInfo);
 }
 
+VKAPI_ATTR void VKAPI_CALL cmdSetExtraPrimitiveOverestimationSizeEXT (VkCommandBuffer commandBuffer, float extraPrimitiveOverestimationSize)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(extraPrimitiveOverestimationSize);
+}
+
 VKAPI_ATTR void VKAPI_CALL cmdSetFragmentShadingRateKHR (VkCommandBuffer commandBuffer, const VkExtent2D* pFragmentSize, const VkFragmentShadingRateCombinerOpKHR combinerOps[2])
 {
 	DE_UNREF(commandBuffer);
@@ -913,11 +981,23 @@ VKAPI_ATTR void VKAPI_CALL cmdSetFrontFaceEXT (VkCommandBuffer commandBuffer, Vk
 	DE_UNREF(frontFace);
 }
 
+VKAPI_ATTR void VKAPI_CALL cmdSetLineRasterizationModeEXT (VkCommandBuffer commandBuffer, VkLineRasterizationModeEXT lineRasterizationMode)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(lineRasterizationMode);
+}
+
 VKAPI_ATTR void VKAPI_CALL cmdSetLineStippleEXT (VkCommandBuffer commandBuffer, uint32_t lineStippleFactor, uint16_t lineStipplePattern)
 {
 	DE_UNREF(commandBuffer);
 	DE_UNREF(lineStippleFactor);
 	DE_UNREF(lineStipplePattern);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdSetLineStippleEnableEXT (VkCommandBuffer commandBuffer, VkBool32 stippledLineEnable)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(stippledLineEnable);
 }
 
 VKAPI_ATTR void VKAPI_CALL cmdSetLineStippleKHR (VkCommandBuffer commandBuffer, uint32_t lineStippleFactor, uint16_t lineStipplePattern)
@@ -939,10 +1019,22 @@ VKAPI_ATTR void VKAPI_CALL cmdSetLogicOpEXT (VkCommandBuffer commandBuffer, VkLo
 	DE_UNREF(logicOp);
 }
 
+VKAPI_ATTR void VKAPI_CALL cmdSetLogicOpEnableEXT (VkCommandBuffer commandBuffer, VkBool32 logicOpEnable)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(logicOpEnable);
+}
+
 VKAPI_ATTR void VKAPI_CALL cmdSetPatchControlPointsEXT (VkCommandBuffer commandBuffer, uint32_t patchControlPoints)
 {
 	DE_UNREF(commandBuffer);
 	DE_UNREF(patchControlPoints);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdSetPolygonModeEXT (VkCommandBuffer commandBuffer, VkPolygonMode polygonMode)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(polygonMode);
 }
 
 VKAPI_ATTR void VKAPI_CALL cmdSetPrimitiveRestartEnableEXT (VkCommandBuffer commandBuffer, VkBool32 primitiveRestartEnable)
@@ -955,6 +1047,12 @@ VKAPI_ATTR void VKAPI_CALL cmdSetPrimitiveTopologyEXT (VkCommandBuffer commandBu
 {
 	DE_UNREF(commandBuffer);
 	DE_UNREF(primitiveTopology);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdSetRasterizationSamplesEXT (VkCommandBuffer commandBuffer, VkSampleCountFlagBits rasterizationSamples)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(rasterizationSamples);
 }
 
 VKAPI_ATTR void VKAPI_CALL cmdSetRasterizerDiscardEnableEXT (VkCommandBuffer commandBuffer, VkBool32 rasterizerDiscardEnable)
@@ -979,6 +1077,19 @@ VKAPI_ATTR void VKAPI_CALL cmdSetSampleLocationsEXT (VkCommandBuffer commandBuff
 {
 	DE_UNREF(commandBuffer);
 	DE_UNREF(pSampleLocationsInfo);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdSetSampleLocationsEnableEXT (VkCommandBuffer commandBuffer, VkBool32 sampleLocationsEnable)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(sampleLocationsEnable);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdSetSampleMaskEXT (VkCommandBuffer commandBuffer, VkSampleCountFlagBits samples, const VkSampleMask* pSampleMask)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(samples);
+	DE_UNREF(pSampleMask);
 }
 
 VKAPI_ATTR void VKAPI_CALL cmdSetScissor (VkCommandBuffer commandBuffer, uint32_t firstScissor, uint32_t scissorCount, const VkRect2D* pScissors)
@@ -1031,6 +1142,12 @@ VKAPI_ATTR void VKAPI_CALL cmdSetStencilWriteMask (VkCommandBuffer commandBuffer
 	DE_UNREF(commandBuffer);
 	DE_UNREF(faceMask);
 	DE_UNREF(writeMask);
+}
+
+VKAPI_ATTR void VKAPI_CALL cmdSetTessellationDomainOriginEXT (VkCommandBuffer commandBuffer, VkTessellationDomainOrigin domainOrigin)
+{
+	DE_UNREF(commandBuffer);
+	DE_UNREF(domainOrigin);
 }
 
 VKAPI_ATTR void VKAPI_CALL cmdSetVertexInputEXT (VkCommandBuffer commandBuffer, uint32_t vertexBindingDescriptionCount, const VkVertexInputBindingDescription2EXT* pVertexBindingDescriptions, uint32_t vertexAttributeDescriptionCount, const VkVertexInputAttributeDescription2EXT* pVertexAttributeDescriptions)
@@ -2171,13 +2288,22 @@ static const tcu::StaticFunctionLibrary::Entry s_deviceFunctions[] =
 	VK_NULL_FUNC_ENTRY(vkCmdResetQueryPool,							cmdResetQueryPool),
 	VK_NULL_FUNC_ENTRY(vkCmdResolveImage,							cmdResolveImage),
 	VK_NULL_FUNC_ENTRY(vkCmdResolveImage2KHR,						cmdResolveImage2KHR),
+	VK_NULL_FUNC_ENTRY(vkCmdSetAlphaToCoverageEnableEXT,			cmdSetAlphaToCoverageEnableEXT),
+	VK_NULL_FUNC_ENTRY(vkCmdSetAlphaToOneEnableEXT,					cmdSetAlphaToOneEnableEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetBlendConstants,						cmdSetBlendConstants),
+	VK_NULL_FUNC_ENTRY(vkCmdSetColorBlendAdvancedEXT,				cmdSetColorBlendAdvancedEXT),
+	VK_NULL_FUNC_ENTRY(vkCmdSetColorBlendEnableEXT,					cmdSetColorBlendEnableEXT),
+	VK_NULL_FUNC_ENTRY(vkCmdSetColorBlendEquationEXT,				cmdSetColorBlendEquationEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetColorWriteEnableEXT,					cmdSetColorWriteEnableEXT),
+	VK_NULL_FUNC_ENTRY(vkCmdSetColorWriteMaskEXT,					cmdSetColorWriteMaskEXT),
+	VK_NULL_FUNC_ENTRY(vkCmdSetConservativeRasterizationModeEXT,	cmdSetConservativeRasterizationModeEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetCullModeEXT,							cmdSetCullModeEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetDepthBias,							cmdSetDepthBias),
 	VK_NULL_FUNC_ENTRY(vkCmdSetDepthBiasEnableEXT,					cmdSetDepthBiasEnableEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetDepthBounds,							cmdSetDepthBounds),
 	VK_NULL_FUNC_ENTRY(vkCmdSetDepthBoundsTestEnableEXT,			cmdSetDepthBoundsTestEnableEXT),
+	VK_NULL_FUNC_ENTRY(vkCmdSetDepthClampEnableEXT,					cmdSetDepthClampEnableEXT),
+	VK_NULL_FUNC_ENTRY(vkCmdSetDepthClipEnableEXT,					cmdSetDepthClipEnableEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetDepthCompareOpEXT,					cmdSetDepthCompareOpEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetDepthTestEnableEXT,					cmdSetDepthTestEnableEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetDepthWriteEnableEXT,					cmdSetDepthWriteEnableEXT),
@@ -2187,19 +2313,27 @@ static const tcu::StaticFunctionLibrary::Entry s_deviceFunctions[] =
 	VK_NULL_FUNC_ENTRY(vkCmdSetDiscardRectangleModeEXT,				cmdSetDiscardRectangleModeEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetEvent,								cmdSetEvent),
 	VK_NULL_FUNC_ENTRY(vkCmdSetEvent2KHR,							cmdSetEvent2KHR),
+	VK_NULL_FUNC_ENTRY(vkCmdSetExtraPrimitiveOverestimationSizeEXT,	cmdSetExtraPrimitiveOverestimationSizeEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetFragmentShadingRateKHR,				cmdSetFragmentShadingRateKHR),
 	VK_NULL_FUNC_ENTRY(vkCmdSetFrontFaceEXT,						cmdSetFrontFaceEXT),
+	VK_NULL_FUNC_ENTRY(vkCmdSetLineRasterizationModeEXT,			cmdSetLineRasterizationModeEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetLineStippleEXT,						cmdSetLineStippleEXT),
+	VK_NULL_FUNC_ENTRY(vkCmdSetLineStippleEnableEXT,				cmdSetLineStippleEnableEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetLineStippleKHR,						cmdSetLineStippleKHR),
 	VK_NULL_FUNC_ENTRY(vkCmdSetLineWidth,							cmdSetLineWidth),
 	VK_NULL_FUNC_ENTRY(vkCmdSetLogicOpEXT,							cmdSetLogicOpEXT),
+	VK_NULL_FUNC_ENTRY(vkCmdSetLogicOpEnableEXT,					cmdSetLogicOpEnableEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetPatchControlPointsEXT,				cmdSetPatchControlPointsEXT),
+	VK_NULL_FUNC_ENTRY(vkCmdSetPolygonModeEXT,						cmdSetPolygonModeEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetPrimitiveRestartEnableEXT,			cmdSetPrimitiveRestartEnableEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetPrimitiveTopologyEXT,				cmdSetPrimitiveTopologyEXT),
+	VK_NULL_FUNC_ENTRY(vkCmdSetRasterizationSamplesEXT,				cmdSetRasterizationSamplesEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetRasterizerDiscardEnableEXT,			cmdSetRasterizerDiscardEnableEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetRenderingAttachmentLocations,		cmdSetRenderingAttachmentLocations),
 	VK_NULL_FUNC_ENTRY(vkCmdSetRenderingInputAttachmentIndices,		cmdSetRenderingInputAttachmentIndices),
 	VK_NULL_FUNC_ENTRY(vkCmdSetSampleLocationsEXT,					cmdSetSampleLocationsEXT),
+	VK_NULL_FUNC_ENTRY(vkCmdSetSampleLocationsEnableEXT,			cmdSetSampleLocationsEnableEXT),
+	VK_NULL_FUNC_ENTRY(vkCmdSetSampleMaskEXT,						cmdSetSampleMaskEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetScissor,								cmdSetScissor),
 	VK_NULL_FUNC_ENTRY(vkCmdSetScissorWithCountEXT,					cmdSetScissorWithCountEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetStencilCompareMask,					cmdSetStencilCompareMask),
@@ -2207,6 +2341,7 @@ static const tcu::StaticFunctionLibrary::Entry s_deviceFunctions[] =
 	VK_NULL_FUNC_ENTRY(vkCmdSetStencilReference,					cmdSetStencilReference),
 	VK_NULL_FUNC_ENTRY(vkCmdSetStencilTestEnableEXT,				cmdSetStencilTestEnableEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetStencilWriteMask,					cmdSetStencilWriteMask),
+	VK_NULL_FUNC_ENTRY(vkCmdSetTessellationDomainOriginEXT,			cmdSetTessellationDomainOriginEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetVertexInputEXT,						cmdSetVertexInputEXT),
 	VK_NULL_FUNC_ENTRY(vkCmdSetViewport,							cmdSetViewport),
 	VK_NULL_FUNC_ENTRY(vkCmdSetViewportWithCountEXT,				cmdSetViewportWithCountEXT),

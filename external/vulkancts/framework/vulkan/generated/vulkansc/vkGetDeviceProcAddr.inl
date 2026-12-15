@@ -112,6 +112,26 @@ tcu::TestStatus        testGetDeviceProcAddr        (Context& context)
 		"vkCmdSetPrimitiveRestartEnableEXT",
 		"vkCmdSetRasterizerDiscardEnableEXT",
 
+		// "VK_EXT_extended_dynamic_state3
+		"vkCmdSetAlphaToCoverageEnableEXT",
+		"vkCmdSetAlphaToOneEnableEXT",
+		"vkCmdSetColorBlendAdvancedEXT",
+		"vkCmdSetColorBlendEnableEXT",
+		"vkCmdSetColorBlendEquationEXT",
+		"vkCmdSetColorWriteMaskEXT",
+		"vkCmdSetConservativeRasterizationModeEXT",
+		"vkCmdSetDepthClampEnableEXT",
+		"vkCmdSetDepthClipEnableEXT",
+		"vkCmdSetExtraPrimitiveOverestimationSizeEXT",
+		"vkCmdSetLineRasterizationModeEXT",
+		"vkCmdSetLineStippleEnableEXT",
+		"vkCmdSetLogicOpEnableEXT",
+		"vkCmdSetPolygonModeEXT",
+		"vkCmdSetRasterizationSamplesEXT",
+		"vkCmdSetSampleLocationsEnableEXT",
+		"vkCmdSetSampleMaskEXT",
+		"vkCmdSetTessellationDomainOriginEXT",
+
 		// "VK_EXT_external_memory_host
 		"vkGetMemoryHostPointerPropertiesEXT",
 

@@ -1656,6 +1656,12 @@ void getInstanceExtensionFunctions (uint32_t apiVersion, const std::vector<std::
 		functions.push_back("vkGetWinrtDisplayNV");
 		return;
 	}
+	if (extName == "VK_NV_application_driver_state")
+	{
+		functions.push_back("vkGetApplicationDriverStateDataNV");
+		functions.push_back("vkRestoreApplicationDriverStateNV");
+		return;
+	}
 	if (extName == "VK_NV_clip_space_w_scaling")
 	{
 		return;
@@ -1912,6 +1918,14 @@ void getInstanceExtensionFunctions (uint32_t apiVersion, const std::vector<std::
 		return;
 	}
 	if (extName == "VK_NV_shading_rate_image")
+	{
+		return;
+	}
+	if (extName == "VK_NV_video_encode_downsampled_pictures")
+	{
+		return;
+	}
+	if (extName == "VK_NV_video_encode_rate_limited_quantization_map")
 	{
 		return;
 	}
@@ -4279,6 +4293,10 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	{
 		return;
 	}
+	if (extName == "VK_NV_application_driver_state")
+	{
+		return;
+	}
 	if (extName == "VK_NV_clip_space_w_scaling")
 	{
 		functions.push_back("vkCmdSetViewportWScalingNV");
@@ -4612,6 +4630,14 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 		functions.push_back("vkCmdSetCoarseSampleOrderNV");
 		return;
 	}
+	if (extName == "VK_NV_video_encode_downsampled_pictures")
+	{
+		return;
+	}
+	if (extName == "VK_NV_video_encode_rate_limited_quantization_map")
+	{
+		return;
+	}
 	if (extName == "VK_NV_viewport_array2")
 	{
 		return;
@@ -4821,6 +4847,7 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	"VK_EXT_acquire_drm_display",
 	"VK_EXT_directfb_surface",
 	"VK_QNX_screen_surface",
+	"VK_NV_application_driver_state",
 	"VK_GOOGLE_surfaceless_query",
 	"VK_LUNARG_direct_driver_loading",
 	"VK_EXT_layer_settings",
@@ -5269,6 +5296,8 @@ void getDeviceExtensionFunctions (uint32_t apiVersion, const std::vector<std::st
 	"VK_INTEL_device_info",
 	"VK_VALVE_buffer_device_address_allocation_alignment",
 	"VK_NV_ycbcr_image_mipmaps",
+	"VK_NV_video_encode_downsampled_pictures",
+	"VK_NV_video_encode_rate_limited_quantization_map",
 	"VK_GOOGLE_hdr_smpte_st_209450_metadata",
 	"VK_KHR_acceleration_structure",
 	"VK_KHR_ray_tracing_pipeline",

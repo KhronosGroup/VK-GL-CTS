@@ -39,6 +39,7 @@ if (!m_vk.enumeratePhysicalDeviceGroups)
 m_vk.enumeratePhysicalDeviceQueueFamilyPerformanceCountersByRegionARM = (EnumeratePhysicalDeviceQueueFamilyPerformanceCountersByRegionARMFunc) GET_PROC_ADDR("vkEnumeratePhysicalDeviceQueueFamilyPerformanceCountersByRegionARM");
 m_vk.enumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR = (EnumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHRFunc) GET_PROC_ADDR("vkEnumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR");
 m_vk.enumeratePhysicalDevices = (EnumeratePhysicalDevicesFunc) GET_PROC_ADDR("vkEnumeratePhysicalDevices");
+m_vk.getApplicationDriverStateDataNV = (GetApplicationDriverStateDataNVFunc) GET_PROC_ADDR("vkGetApplicationDriverStateDataNV");
 m_vk.getDisplayModeProperties2KHR = (GetDisplayModeProperties2KHRFunc) GET_PROC_ADDR("vkGetDisplayModeProperties2KHR");
 m_vk.getDisplayModePropertiesKHR = (GetDisplayModePropertiesKHRFunc) GET_PROC_ADDR("vkGetDisplayModePropertiesKHR");
 m_vk.getDisplayPlaneCapabilities2KHR = (GetDisplayPlaneCapabilities2KHRFunc) GET_PROC_ADDR("vkGetDisplayPlaneCapabilities2KHR");
@@ -142,4 +143,5 @@ m_vk.getPhysicalDeviceXcbPresentationSupportKHR = (GetPhysicalDeviceXcbPresentat
 m_vk.getPhysicalDeviceXlibPresentationSupportKHR = (GetPhysicalDeviceXlibPresentationSupportKHRFunc) GET_PROC_ADDR("vkGetPhysicalDeviceXlibPresentationSupportKHR");
 m_vk.getRandROutputDisplayEXT = (GetRandROutputDisplayEXTFunc) GET_PROC_ADDR("vkGetRandROutputDisplayEXT");
 m_vk.releaseDisplayEXT = (ReleaseDisplayEXTFunc) GET_PROC_ADDR("vkReleaseDisplayEXT");
+m_vk.restoreApplicationDriverStateNV = (RestoreApplicationDriverStateNVFunc) GET_PROC_ADDR("vkRestoreApplicationDriverStateNV");
 m_vk.submitDebugUtilsMessageEXT = (SubmitDebugUtilsMessageEXTFunc) GET_PROC_ADDR("vkSubmitDebugUtilsMessageEXT");

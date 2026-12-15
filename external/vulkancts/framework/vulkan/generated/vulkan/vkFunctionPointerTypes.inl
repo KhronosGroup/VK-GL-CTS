@@ -739,6 +739,8 @@ typedef VKAPI_ATTR void					(VKAPI_CALL* SetDeviceMemoryPriorityEXTFunc)								
 typedef VKAPI_ATTR void					(VKAPI_CALL* GetPipelineIndirectMemoryRequirementsNVFunc)								(VkDevice device, const VkComputePipelineCreateInfo* pCreateInfo, VkMemoryRequirements2* pMemoryRequirements);
 typedef VKAPI_ATTR void					(VKAPI_CALL* CmdUpdatePipelineIndirectBufferNVFunc)										(VkCommandBuffer commandBuffer, VkPipelineBindPoint pipelineBindPoint, VkPipeline pipeline);
 typedef VKAPI_ATTR VkDeviceAddress		(VKAPI_CALL* GetPipelineIndirectDeviceAddressNVFunc)									(VkDevice device, const VkPipelineIndirectDeviceAddressInfoNV* pInfo);
+typedef VKAPI_ATTR VkResult				(VKAPI_CALL* GetApplicationDriverStateDataNVFunc)										(VkPhysicalDevice physicalDevice, size_t* pDataSize, void* pData);
+typedef VKAPI_ATTR VkResult				(VKAPI_CALL* RestoreApplicationDriverStateNVFunc)										(VkPhysicalDevice physicalDevice, const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo);
 typedef VKAPI_ATTR void					(VKAPI_CALL* CmdSetDepthClampEnableEXTFunc)												(VkCommandBuffer commandBuffer, VkBool32 depthClampEnable);
 typedef VKAPI_ATTR void					(VKAPI_CALL* CmdSetPolygonModeEXTFunc)													(VkCommandBuffer commandBuffer, VkPolygonMode polygonMode);
 typedef VKAPI_ATTR void					(VKAPI_CALL* CmdSetRasterizationSamplesEXTFunc)											(VkCommandBuffer commandBuffer, VkSampleCountFlagBits rasterizationSamples);

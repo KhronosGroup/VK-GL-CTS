@@ -935,6 +935,10 @@ tcu::TestStatus        testGetDeviceProcAddr        (Context& context)
 		"vkAcquireWinrtDisplayNV",
 		"vkGetWinrtDisplayNV",
 
+		// "VK_NV_application_driver_state
+		"vkGetApplicationDriverStateDataNV",
+		"vkRestoreApplicationDriverStateNV",
+
 		// "VK_NV_clip_space_w_scaling
 		"vkCmdSetViewportWScalingNV",
 

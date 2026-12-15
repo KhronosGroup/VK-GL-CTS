@@ -51,6 +51,11 @@ void checkBasicMandatoryFeatures(const vkt::Context& context, std::vector<std::s
 	if (canUseFeaturesStruct(deviceExtensions, usedApiVersion, "VK_EXT_device_address_binding_report"))
 		addFeatures(&physicalDeviceAddressBindingReportFeaturesEXT);
 
+	// VkPhysicalDeviceApplicationDriverStateFeaturesNV for ext [VK_NV_application_driver_state]
+	vk::VkPhysicalDeviceApplicationDriverStateFeaturesNV physicalDeviceApplicationDriverStateFeaturesNV = initVulkanStructure();
+	if (canUseFeaturesStruct(deviceExtensions, usedApiVersion, "VK_NV_application_driver_state"))
+		addFeatures(&physicalDeviceApplicationDriverStateFeaturesNV);
+
 	// VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT for ext [VK_EXT_attachment_feedback_loop_dynamic_state]
 	vk::VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT physicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT = initVulkanStructure();
 	if (canUseFeaturesStruct(deviceExtensions, usedApiVersion, "VK_EXT_attachment_feedback_loop_dynamic_state"))
@@ -2480,6 +2485,13 @@ void checkBasicMandatoryFeatures(const vkt::Context& context, std::vector<std::s
 	{
 		if ( physicalDeviceLinearColorAttachmentFeaturesNV.linearColorAttachment == VK_FALSE )
 			failMesages.push_back("linearColorAttachment");
+	}
+
+	// VkPhysicalDeviceApplicationDriverStateFeaturesNV
+	if ( isExtensionStructSupported(deviceExtensions, RequiredExtension("VK_NV_application_driver_state")) )
+	{
+		if ( physicalDeviceApplicationDriverStateFeaturesNV.applicationDriverState == VK_FALSE )
+			failMesages.push_back("applicationDriverState");
 	}
 
 	// VkPhysicalDeviceImageCompressionControlSwapchainFeaturesEXT

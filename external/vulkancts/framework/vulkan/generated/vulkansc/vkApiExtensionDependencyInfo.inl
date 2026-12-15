@@ -255,6 +255,18 @@ bool check_VK_EXT_extended_dynamic_state2(const tcu::UVec2& v, const ExtPropVect
 	return (true || true);
 }
 
+bool check_VK_EXT_extended_dynamic_state3(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
+{
+	DE_UNREF(v);
+	DE_UNREF(vIEP);
+
+	if (!isSupported(vDEP, "VK_EXT_extended_dynamic_state3"))
+		return true;
+
+	// depends attribute in xml: VK_KHR_get_physical_device_properties2,VK_VERSION_1_1
+	return (true || true);
+}
+
 bool check_VK_EXT_external_memory_dma_buf(const tcu::UVec2& v, const ExtPropVect& vIEP, const ExtPropVect& vDEP)
 {
 	DE_UNREF(v);
@@ -822,6 +834,7 @@ static const DependencyCheckVect deviceExtensionDependencies
 	{"VK_EXT_display_control",						&check_VK_EXT_display_control},
 	{"VK_EXT_extended_dynamic_state",				&check_VK_EXT_extended_dynamic_state},
 	{"VK_EXT_extended_dynamic_state2",				&check_VK_EXT_extended_dynamic_state2},
+	{"VK_EXT_extended_dynamic_state3",				&check_VK_EXT_extended_dynamic_state3},
 	{"VK_EXT_external_memory_dma_buf",				&check_VK_EXT_external_memory_dma_buf},
 	{"VK_EXT_external_memory_host",					&check_VK_EXT_external_memory_host},
 	{"VK_EXT_fragment_shader_interlock",				&check_VK_EXT_fragment_shader_interlock},
@@ -894,6 +907,7 @@ static const std::tuple<uint32_t, uint32_t, const char*>	extensionRequiredCoreVe
 	{1, 0, "VK_EXT_display_surface_counter"},
 	{1, 0, "VK_EXT_extended_dynamic_state"},
 	{1, 0, "VK_EXT_extended_dynamic_state2"},
+	{1, 0, "VK_EXT_extended_dynamic_state3"},
 	{1, 0, "VK_EXT_external_memory_dma_buf"},
 	{1, 0, "VK_EXT_external_memory_host"},
 	{1, 0, "VK_EXT_filter_cubic"},

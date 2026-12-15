@@ -15,6 +15,7 @@ const VkPhysicalDeviceDescriptorIndexingFeatures&				getDescriptorIndexingFeatur
 const VkPhysicalDeviceDynamicRenderingFeatures&					getDynamicRenderingFeatures					(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDeviceDynamicRenderingFeatures>();					}
 const VkPhysicalDeviceDynamicRenderingLocalReadFeatures&		getDynamicRenderingLocalReadFeatures		(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDeviceDynamicRenderingLocalReadFeatures>();			}
 const VkPhysicalDeviceExtendedDynamicState2FeaturesEXT&			getExtendedDynamicState2FeaturesEXT			(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDeviceExtendedDynamicState2FeaturesEXT>();			}
+const VkPhysicalDeviceExtendedDynamicState3FeaturesEXT&			getExtendedDynamicState3FeaturesEXT			(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDeviceExtendedDynamicState3FeaturesEXT>();			}
 const VkPhysicalDeviceExtendedDynamicStateFeaturesEXT&			getExtendedDynamicStateFeaturesEXT			(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDeviceExtendedDynamicStateFeaturesEXT>();			}
 const VkPhysicalDeviceExternalMemorySciBufFeaturesNV&			getExternalMemorySciBufFeaturesNV			(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDeviceExternalMemorySciBufFeaturesNV>();			}
 const VkPhysicalDeviceExternalMemoryScreenBufferFeaturesQNX&	getExternalMemoryScreenBufferFeaturesQNX	(void) const { return m_deviceFeatures.getFeatureType<VkPhysicalDeviceExternalMemoryScreenBufferFeaturesQNX>();		}

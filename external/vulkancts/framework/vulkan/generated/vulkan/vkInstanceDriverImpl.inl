@@ -503,6 +503,16 @@ VkBool32 InstanceDriver::getPhysicalDeviceScreenPresentationSupportQNX (VkPhysic
     return m_vk.getPhysicalDeviceScreenPresentationSupportQNX(physicalDevice, queueFamilyIndex, window);
 }
 
+VkResult InstanceDriver::getApplicationDriverStateDataNV (VkPhysicalDevice physicalDevice, size_t* pDataSize, void* pData) const
+{
+    return m_vk.getApplicationDriverStateDataNV(physicalDevice, pDataSize, pData);
+}
+
+VkResult InstanceDriver::restoreApplicationDriverStateNV (VkPhysicalDevice physicalDevice, const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo) const
+{
+    return m_vk.restoreApplicationDriverStateNV(physicalDevice, pRestoreInfo);
+}
+
 void InstanceDriver::getPhysicalDeviceExternalTensorPropertiesARM (VkPhysicalDevice physicalDevice, const VkPhysicalDeviceExternalTensorInfoARM* pExternalTensorInfo, VkExternalTensorPropertiesARM* pExternalTensorProperties) const
 {
     m_vk.getPhysicalDeviceExternalTensorPropertiesARM(physicalDevice, pExternalTensorInfo, pExternalTensorProperties);

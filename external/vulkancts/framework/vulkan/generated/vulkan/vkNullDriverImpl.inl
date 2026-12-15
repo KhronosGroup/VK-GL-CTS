@@ -3249,6 +3249,14 @@ VKAPI_ATTR VkResult VKAPI_CALL getAndroidHardwareBufferPropertiesANDROID (VkDevi
 	return VK_SUCCESS;
 }
 
+VKAPI_ATTR VkResult VKAPI_CALL getApplicationDriverStateDataNV (VkPhysicalDevice physicalDevice, size_t* pDataSize, void* pData)
+{
+	DE_UNREF(physicalDevice);
+	DE_UNREF(pDataSize);
+	DE_UNREF(pData);
+	return VK_SUCCESS;
+}
+
 VKAPI_ATTR VkDeviceAddress VKAPI_CALL getBufferDeviceAddress (VkDevice device, const VkBufferDeviceAddressInfo* pInfo)
 {
 	DE_UNREF(device);
@@ -5030,6 +5038,13 @@ VKAPI_ATTR void VKAPI_CALL resetQueryPoolEXT (VkDevice device, VkQueryPool query
 	DE_UNREF(queryCount);
 }
 
+VKAPI_ATTR VkResult VKAPI_CALL restoreApplicationDriverStateNV (VkPhysicalDevice physicalDevice, const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo)
+{
+	DE_UNREF(physicalDevice);
+	DE_UNREF(pRestoreInfo);
+	return VK_SUCCESS;
+}
+
 VKAPI_ATTR VkResult VKAPI_CALL setDebugUtilsObjectNameEXT (VkDevice device, const VkDebugUtilsObjectNameInfoEXT* pNameInfo)
 {
 	DE_UNREF(device);
@@ -5372,6 +5387,7 @@ static const tcu::StaticFunctionLibrary::Entry s_instanceFunctions[] =
 	VK_NULL_FUNC_ENTRY(vkEnumeratePhysicalDeviceQueueFamilyPerformanceCountersByRegionARM,		enumeratePhysicalDeviceQueueFamilyPerformanceCountersByRegionARM),
 	VK_NULL_FUNC_ENTRY(vkEnumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR,			enumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR),
 	VK_NULL_FUNC_ENTRY(vkEnumeratePhysicalDevices,												enumeratePhysicalDevices),
+	VK_NULL_FUNC_ENTRY(vkGetApplicationDriverStateDataNV,										getApplicationDriverStateDataNV),
 	VK_NULL_FUNC_ENTRY(vkGetDisplayModeProperties2KHR,											getDisplayModeProperties2KHR),
 	VK_NULL_FUNC_ENTRY(vkGetDisplayModePropertiesKHR,											getDisplayModePropertiesKHR),
 	VK_NULL_FUNC_ENTRY(vkGetDisplayPlaneCapabilities2KHR,										getDisplayPlaneCapabilities2KHR),
@@ -5436,6 +5452,7 @@ static const tcu::StaticFunctionLibrary::Entry s_instanceFunctions[] =
 	VK_NULL_FUNC_ENTRY(vkGetPhysicalDeviceXlibPresentationSupportKHR,							getPhysicalDeviceXlibPresentationSupportKHR),
 	VK_NULL_FUNC_ENTRY(vkGetRandROutputDisplayEXT,												getRandROutputDisplayEXT),
 	VK_NULL_FUNC_ENTRY(vkReleaseDisplayEXT,														releaseDisplayEXT),
+	VK_NULL_FUNC_ENTRY(vkRestoreApplicationDriverStateNV,										restoreApplicationDriverStateNV),
 	VK_NULL_FUNC_ENTRY(vkSubmitDebugUtilsMessageEXT,											submitDebugUtilsMessageEXT),
 };
 

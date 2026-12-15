@@ -55,6 +55,29 @@ inline VkClearDepthStencilValue makeClearDepthStencilValue (float depth, uint32_
 	return res;
 }
 
+inline VkColorBlendAdvancedEXT makeColorBlendAdvancedEXT (VkBlendOp advancedBlendOp, VkBool32 srcPremultiplied, VkBool32 dstPremultiplied, VkBlendOverlapEXT blendOverlap, VkBool32 clampResults)
+{
+	VkColorBlendAdvancedEXT res;
+	res.advancedBlendOp		= advancedBlendOp;
+	res.srcPremultiplied	= srcPremultiplied;
+	res.dstPremultiplied	= dstPremultiplied;
+	res.blendOverlap		= blendOverlap;
+	res.clampResults		= clampResults;
+	return res;
+}
+
+inline VkColorBlendEquationEXT makeColorBlendEquationEXT (VkBlendFactor srcColorBlendFactor, VkBlendFactor dstColorBlendFactor, VkBlendOp colorBlendOp, VkBlendFactor srcAlphaBlendFactor, VkBlendFactor dstAlphaBlendFactor, VkBlendOp alphaBlendOp)
+{
+	VkColorBlendEquationEXT res;
+	res.srcColorBlendFactor	= srcColorBlendFactor;
+	res.dstColorBlendFactor	= dstColorBlendFactor;
+	res.colorBlendOp		= colorBlendOp;
+	res.srcAlphaBlendFactor	= srcAlphaBlendFactor;
+	res.dstAlphaBlendFactor	= dstAlphaBlendFactor;
+	res.alphaBlendOp		= alphaBlendOp;
+	return res;
+}
+
 inline VkComponentMapping makeComponentMapping (VkComponentSwizzle r, VkComponentSwizzle g, VkComponentSwizzle b, VkComponentSwizzle a)
 {
 	VkComponentMapping res;
