@@ -367,6 +367,8 @@ void RenderAttachmentTestCase::checkSupport(Context &context) const
     if (m_disjoint)
         createFlags |= VK_IMAGE_CREATE_DISJOINT_BIT;
 
+    checkImageSupport(context, m_format, createFlags);
+
     // Check if this combination of format and flags are supported
     if (instInt.getPhysicalDeviceImageFormatProperties(physicalDevice, m_format, VK_IMAGE_TYPE_2D,
                                                        VK_IMAGE_TILING_OPTIMAL, usageFlags, createFlags,
