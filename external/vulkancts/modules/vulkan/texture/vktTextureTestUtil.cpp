@@ -40,7 +40,6 @@
 #include "vkCmdUtil.hpp"
 #include "vkObjUtil.hpp"
 #include "vkMemUtil.hpp"
-#include "../image/vktImageTestsUtil.hpp"
 #include <map>
 #include <string>
 #include <vector>
@@ -376,7 +375,7 @@ void initializePrograms(vk::SourceCollections &programCollection, glu::Precision
         params["FRAG_IN"]     = "in";
         params["FRAG_COLOR"]  = "dEQP_FragColor";
 
-        params["IMAGE_FORMAT"] = image::getShaderImageFormatQualifier(mapVkFormat(outputFormat));
+        params["IMAGE_FORMAT"] = vk::getShaderImageFormatQualifier(mapVkFormat(outputFormat));
         params["IMAGE_TYPE"]   = "image2D";
         params["RESULT_TYPE"]  = "vec4";
 

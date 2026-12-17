@@ -384,7 +384,7 @@ void BorderSwizzleCase::initPrograms(vk::SourceCollections &programCollection) c
         // Compute shader implementation
         const VkFormat outputFormat = getColorAttachmentFormat(m_params.textureFormat, m_params.useStencilAspect);
         const std::string imageType = image::getShaderImageType(mapVkFormat(outputFormat), image::IMAGE_TYPE_2D);
-        const std::string imageFmtQualifier = image::getShaderImageFormatQualifier(mapVkFormat(outputFormat));
+        const std::string imageFmtQualifier = vk::getShaderImageFormatQualifier(mapVkFormat(outputFormat));
 
         std::ostringstream comp;
         comp << "#version 450\n"

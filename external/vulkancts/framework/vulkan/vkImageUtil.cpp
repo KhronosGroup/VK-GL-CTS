@@ -6395,4 +6395,174 @@ std::vector<uint8_t> makeSolidCompressedBlock(VkFormat format, de::Random &rnd)
     return block;
 }
 
+bool isPackedType(const VkFormat format)
+{
+    const tcu::TextureFormat textureFormat = mapVkFormat(format);
+
+    DE_STATIC_ASSERT(tcu::TextureFormat::CHANNELTYPE_LAST == 48);
+
+    switch (textureFormat.type)
+    {
+    case tcu::TextureFormat::UNORM_BYTE_44:
+    case tcu::TextureFormat::UNORM_SHORT_565:
+    case tcu::TextureFormat::UNORM_SHORT_555:
+    case tcu::TextureFormat::UNORM_SHORT_4444:
+    case tcu::TextureFormat::UNORM_SHORT_5551:
+    case tcu::TextureFormat::UNORM_SHORT_1555:
+    case tcu::TextureFormat::UNORM_INT_101010:
+    case tcu::TextureFormat::SNORM_INT_1010102_REV:
+    case tcu::TextureFormat::UNORM_INT_1010102_REV:
+    case tcu::TextureFormat::UNSIGNED_BYTE_44:
+    case tcu::TextureFormat::UNSIGNED_SHORT_565:
+    case tcu::TextureFormat::UNSIGNED_SHORT_4444:
+    case tcu::TextureFormat::UNSIGNED_SHORT_5551:
+    case tcu::TextureFormat::SIGNED_INT_1010102_REV:
+    case tcu::TextureFormat::UNSIGNED_INT_1010102_REV:
+    case tcu::TextureFormat::UNSIGNED_INT_11F_11F_10F_REV:
+    case tcu::TextureFormat::UNSIGNED_INT_999_E5_REV:
+    case tcu::TextureFormat::UNSIGNED_INT_16_8_8:
+    case tcu::TextureFormat::UNSIGNED_INT_24_8:
+    case tcu::TextureFormat::UNSIGNED_INT_24_8_REV:
+    case tcu::TextureFormat::SSCALED_INT_1010102_REV:
+    case tcu::TextureFormat::USCALED_INT_1010102_REV:
+        return true;
+
+    default:
+        return false;
+    }
+}
+
+std::string getFormatPrefix(const tcu::TextureFormat &format)
+{
+    const std::string image64 =
+        ((mapTextureFormat(format) == VK_FORMAT_R64_UINT || mapTextureFormat(format) == VK_FORMAT_R64_SINT) ? "64" :
+                                                                                                              "");
+    return tcu::getTextureChannelClass(format.type) == tcu::TEXTURECHANNELCLASS_UNSIGNED_INTEGER ? "u" + image64 :
+           tcu::getTextureChannelClass(format.type) == tcu::TEXTURECHANNELCLASS_SIGNED_INTEGER   ? "i" + image64 :
+                                                                                                   "";
+}
+
+std::string getShaderImageFormatQualifier(const tcu::TextureFormat &format)
+{
+    // Non packed types
+    if (!isPackedType(mapTextureFormat(format)))
+    {
+        const char *orderPart;
+        const char *typePart;
+
+        switch (format.order)
+        {
+        case tcu::TextureFormat::R:
+        case tcu::TextureFormat::A:
+        case tcu::TextureFormat::L:
+        case tcu::TextureFormat::I:
+        case tcu::TextureFormat::sR:
+            orderPart = "r";
+            break;
+        case tcu::TextureFormat::RG:
+        case tcu::TextureFormat::RA:
+        case tcu::TextureFormat::LA:
+        case tcu::TextureFormat::sRG:
+            orderPart = "rg";
+            break;
+        case tcu::TextureFormat::RGB:
+        case tcu::TextureFormat::BGR:
+        case tcu::TextureFormat::sRGB:
+        case tcu::TextureFormat::sBGR:
+            orderPart = "rgb";
+            break;
+        case tcu::TextureFormat::RGBA:
+        case tcu::TextureFormat::BGRA:
+        case tcu::TextureFormat::ARGB:
+        case tcu::TextureFormat::ABGR:
+        case tcu::TextureFormat::sRGBA:
+        case tcu::TextureFormat::sBGRA:
+            orderPart = "rgba";
+            break;
+
+        default:
+            DE_FATAL("Order not found");
+            orderPart = nullptr;
+        }
+
+        switch (format.type)
+        {
+        case tcu::TextureFormat::FLOAT:
+            typePart = "32f";
+            break;
+        case tcu::TextureFormat::HALF_FLOAT:
+            typePart = "16f";
+            break;
+
+        case tcu::TextureFormat::UNSIGNED_INT64:
+            typePart = "64ui";
+            break;
+        case tcu::TextureFormat::UNSIGNED_INT32:
+            typePart = "32ui";
+            break;
+        case tcu::TextureFormat::USCALED_INT16:
+        case tcu::TextureFormat::UNSIGNED_INT16:
+            typePart = "16ui";
+            break;
+        case tcu::TextureFormat::USCALED_INT8:
+        case tcu::TextureFormat::UNSIGNED_INT8:
+            typePart = "8ui";
+            break;
+
+        case tcu::TextureFormat::SIGNED_INT64:
+            typePart = "64i";
+            break;
+        case tcu::TextureFormat::SIGNED_INT32:
+            typePart = "32i";
+            break;
+        case tcu::TextureFormat::SSCALED_INT16:
+        case tcu::TextureFormat::SIGNED_INT16:
+            typePart = "16i";
+            break;
+        case tcu::TextureFormat::SSCALED_INT8:
+        case tcu::TextureFormat::SIGNED_INT8:
+            typePart = "8i";
+            break;
+
+        case tcu::TextureFormat::UNORM_INT16:
+            typePart = "16";
+            break;
+        case tcu::TextureFormat::UNORM_INT8:
+            typePart = "8";
+            break;
+
+        case tcu::TextureFormat::SNORM_INT16:
+            typePart = "16_snorm";
+            break;
+        case tcu::TextureFormat::SNORM_INT8:
+            typePart = "8_snorm";
+            break;
+
+        default:
+            DE_FATAL("Type not found");
+            typePart = nullptr;
+        }
+
+        return std::string() + orderPart + typePart;
+    }
+    else
+    {
+        switch (mapTextureFormat(format))
+        {
+        case VK_FORMAT_B10G11R11_UFLOAT_PACK32:
+            return "r11f_g11f_b10f";
+        case VK_FORMAT_A2B10G10R10_UNORM_PACK32:
+        case VK_FORMAT_A2R10G10B10_UNORM_PACK32:
+            return "rgb10_a2";
+        case VK_FORMAT_A2B10G10R10_UINT_PACK32:
+        case VK_FORMAT_A2R10G10B10_UINT_PACK32:
+            return "rgb10_a2ui";
+
+        default:
+            DE_FATAL("Qualifier not found");
+            return "";
+        }
+    }
+}
+
 } // namespace vk

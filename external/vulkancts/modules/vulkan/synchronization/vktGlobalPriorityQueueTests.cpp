@@ -640,7 +640,7 @@ void GPQCase::initPrograms(SourceCollections &programs) const
     )glsl");
 
     const auto format      = mapVkFormat(m_config.format);
-    const auto imageFormat = image::getShaderImageFormatQualifier(format);
+    const auto imageFormat = vk::getShaderImageFormatQualifier(format);
     const auto imageType   = image::getShaderImageType(format, image::ImageType::IMAGE_TYPE_2D, false);
     const auto colorType   = image::getGlslAttachmentType(m_config.format); // ivec4
 

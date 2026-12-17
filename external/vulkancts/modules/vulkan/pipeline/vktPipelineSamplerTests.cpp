@@ -32,7 +32,6 @@
 #include "vkComputePipelineConstructionUtil.hpp"
 #include "vktPipelineImageUtil.hpp"
 #include "vktPipelineVertexUtil.hpp"
-#include "../image/vktImageTestsUtil.hpp"
 #include "vktTestCase.hpp"
 
 #include "vkImageUtil.hpp"
@@ -1648,7 +1647,7 @@ void ExactSamplingCase::initPrograms(vk::SourceCollections &programCollection) c
     else // compute
     {
         const std::string imageType  = typePrefix + "image2D";
-        const std::string formatQual = image::getShaderImageFormatQualifier(mapVkFormat(m_params.format));
+        const std::string formatQual = vk::getShaderImageFormatQualifier(mapVkFormat(m_params.format));
 
         std::ostringstream computeShader;
         computeShader << "#version 450\n"

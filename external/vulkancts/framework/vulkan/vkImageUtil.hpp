@@ -35,6 +35,7 @@
 #include "vkMemUtil.hpp"
 #include "vkTypeUtil.hpp"
 #include <memory>
+#include <string>
 
 namespace vk
 {
@@ -397,6 +398,12 @@ void allocateAndBindSparseImage(const vk::DeviceInterface &vk, vk::VkDevice devi
                                 std::vector<de::SharedPtr<vk::Allocation>> &allocations, tcu::TextureFormat format,
                                 vk::VkImage destImage, vk::VkFence fence = VK_NULL_HANDLE);
 #endif // CTS_USES_VULKANSC
+
+// GLSL helpers for image formats.
+bool isPackedType(const VkFormat format);
+std::string getFormatPrefix(const tcu::TextureFormat &format); // "u", "i", "u64", "i64" or "".
+std::string getShaderImageFormatQualifier(const tcu::TextureFormat &format);
+
 } // namespace vk
 
 #endif // _VKIMAGEUTIL_HPP

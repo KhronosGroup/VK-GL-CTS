@@ -53,16 +53,13 @@ enum ImageType
 vk::VkImageType mapImageType(const ImageType imageType);
 vk::VkImageViewType mapImageViewType(const ImageType imageType);
 std::string getImageTypeName(const ImageType imageType);
-std::string getFormatPrefix(const tcu::TextureFormat &format);
 std::string getShaderImageType(const tcu::TextureFormat &format, const ImageType imageType,
                                const bool multisample = false);
-std::string getShaderImageFormatQualifier(const tcu::TextureFormat &format);
 std::string getGlslSamplerType(const tcu::TextureFormat &format, vk::VkImageViewType type);
 const char *getGlslInputFormatType(const vk::VkFormat format);
 const char *getGlslFormatType(const vk::VkFormat format);
 const char *getGlslAttachmentType(const vk::VkFormat format);
 const char *getGlslInputAttachmentType(const vk::VkFormat format);
-bool isPackedType(const vk::VkFormat format);
 bool isComponentSwizzled(const vk::VkFormat format);
 int getNumUsedChannels(const vk::VkFormat format);
 bool isFormatImageLoadStoreCapable(const vk::VkFormat format);

@@ -45,7 +45,6 @@
 #include "deSharedPtr.hpp"
 #include "deArrayUtil.hpp"
 #include "tcuVectorUtil.hpp"
-#include "../image/vktImageTestsUtil.hpp"
 #include <cstring>
 
 namespace vkt
@@ -1329,7 +1328,7 @@ const std::string strLayoutFormat(VkFormat format)
 {
     std::ostringstream buf;
 
-    buf << ", " << image::getShaderImageFormatQualifier(mapVkFormat(format)).c_str();
+    buf << ", " << vk::getShaderImageFormatQualifier(mapVkFormat(format)).c_str();
 
     return buf.str();
 }
@@ -1390,7 +1389,7 @@ void BufferViewAllFormatsTestCase::initPrograms(SourceCollections &programCollec
 
 bool isSupportedImageLoadStore(const tcu::TextureFormat &format)
 {
-    if (!image::isPackedType(mapTextureFormat(format)))
+    if (!vk::isPackedType(mapTextureFormat(format)))
     {
         switch (format.order)
         {
