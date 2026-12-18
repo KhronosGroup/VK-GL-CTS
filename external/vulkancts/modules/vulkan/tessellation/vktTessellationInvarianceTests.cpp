@@ -1566,9 +1566,6 @@ tcu::TestStatus InvarianceTestInstance::iterate(void)
 
     for (int tessLevelCaseNdx = 0; tessLevelCaseNdx < static_cast<int>(tessLevelCases.size()); ++tessLevelCaseNdx)
     {
-        if (m_caseDef.caseType == CASETYPE_INVARIANT_OUTER_TRIANGLE_SET)
-            m_context.getTestContext().touchWatchdog();
-
         const LevelCase &levelCase = tessLevelCases[tessLevelCaseNdx];
         PerPrimitiveVec firstPrim;
 
@@ -1604,6 +1601,8 @@ tcu::TestStatus InvarianceTestInstance::iterate(void)
             for (std::vector<Winding>::const_iterator windingIter = windingCases.begin();
                  windingIter != windingCases.end(); ++windingIter)
             {
+                m_context.getTestContext().touchWatchdog();
+
                 const Unique<VkPipeline> pipeline(
                     GraphicsPipelineBuilder()
                         .setPatchControlPoints(NUM_TESS_LEVELS)

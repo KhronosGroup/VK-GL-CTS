@@ -288,6 +288,9 @@ tcu::TestStatus AstcSampleTestInstance::iterate(void)
         makeImageSubresourceLayers(vk::VK_IMAGE_ASPECT_COLOR_BIT, 0u, 0u, 1u);
     const vk::VkComponentMapping componentMapping = makeComponentMappingRGBA();
 
+    const bool host_copy = (m_parameters.testType == TEST_TYPE_HOST_COPY_INTO_IMAGE ||
+                            m_parameters.testType == TEST_TYPE_HOST_COPY_FROM_IMAGE);
+
     VkImageCreateFlags imageCreateFlags = 0u;
     VkFormat imageFormat                = sampledFormat;
     if (m_parameters.testType == TEST_TYPE_SAMPLE_ALIAS)
@@ -307,15 +310,13 @@ tcu::TestStatus AstcSampleTestInstance::iterate(void)
         1u,
         VK_SAMPLE_COUNT_1_BIT,
         VK_IMAGE_TILING_OPTIMAL,
-        VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+        VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+            (host_copy ? static_cast<VkImageUsageFlags>(VK_IMAGE_USAGE_HOST_TRANSFER_BIT) : 0u),
         VK_SHARING_MODE_EXCLUSIVE,
         0u,
         nullptr,
         VK_IMAGE_LAYOUT_UNDEFINED,
     };
-
-    const bool host_copy = (m_parameters.testType == TEST_TYPE_HOST_COPY_INTO_IMAGE ||
-                            m_parameters.testType == TEST_TYPE_HOST_COPY_FROM_IMAGE);
 
     vk::ImageWithMemory sampledImage(vk, device, alloc, imageCreateInfo,
                                      host_copy ? vk::MemoryRequirement::HostVisible : vk::MemoryRequirement::Any);
@@ -496,6 +497,7 @@ tcu::TestStatus AstcSampleTestInstance::iterate(void)
             vk.copyImageToMemory(device, &copyImageToMemoryInfo);
         }
 
+        commandBuffers.clear();
         commandBuffers.push_back(*cmdBufferSample);
         commandBuffers.push_back(*cmdBufferFinish);
         submit(commandBuffers);
@@ -622,7 +624,6 @@ void AstcSampleCase::checkSupport(Context &context) const
     const VkPhysicalDevice physicalDevice = context.getPhysicalDevice();
     const InstanceInterface &vk           = context.getInstanceInterface();
 
-    context.requireDeviceFunctionality("VK_EXT_astc_decode_mode");
     if (!getPhysicalDeviceFeatures(vk, physicalDevice).textureCompressionASTC_LDR)
         TCU_THROW(NotSupportedError, "textureCompressionASTC_LDR not supported");
 
@@ -634,7 +635,17 @@ void AstcSampleCase::checkSupport(Context &context) const
 
     if (m_parameters.testType == TEST_TYPE_HOST_COPY_FROM_IMAGE ||
         m_parameters.testType == TEST_TYPE_HOST_COPY_INTO_IMAGE)
+    {
         context.requireDeviceFunctionality("VK_EXT_host_image_copy");
+        if (!context.getHostImageCopyFeatures().hostImageCopy)
+            TCU_THROW(NotSupportedError, "hostImageCopy not supported");
+
+        VkFormatProperties3 formatProperties3 = initVulkanStructure();
+        VkFormatProperties2 formatProperties2 = initVulkanStructure(&formatProperties3);
+        vk.getPhysicalDeviceFormatProperties2(physicalDevice, VK_FORMAT_ASTC_8x8_UNORM_BLOCK, &formatProperties2);
+        if (!(formatProperties3.optimalTilingFeatures & VK_FORMAT_FEATURE_2_HOST_IMAGE_TRANSFER_BIT))
+            TCU_THROW(NotSupportedError, "format feature host image transfer bit not supported");
+    }
 }
 
 TestInstance *AstcSampleCase::createInstance(Context &context) const
