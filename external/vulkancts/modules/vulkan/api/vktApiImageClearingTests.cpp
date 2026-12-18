@@ -31,6 +31,8 @@
 #include "deUniquePtr.hpp"
 #include "deArrayUtil.hpp"
 #include "deInt32.h"
+#include "vkBarrierUtil.hpp"
+#include "vkBuilderUtil.hpp"
 #include "vkImageUtil.hpp"
 #include "vkMemUtil.hpp"
 #include "vktTestCase.hpp"
@@ -51,6 +53,8 @@
 #include <sstream>
 #include <numeric>
 #include <cstring>
+#include <map>
+#include <utility>
 
 namespace vkt::api
 {
@@ -2138,6 +2142,568 @@ void ImageClearingTestCase<T>::checkSupport(Context &context) const
     }
 }
 
+namespace DepthLevelLayer
+{
+
+struct Params
+{
+    const VkFormat format;
+
+    VkImageAspectFlags getAspectFlags() const
+    {
+        const auto tcuFormat = mapVkFormat(format);
+        const auto flags     = getImageAspectFlags(tcuFormat);
+        return flags;
+    }
+
+    VkClearDepthStencilValue getInitialValues() const
+    {
+        return makeClearDepthStencilValue(1.0f, 255u);
+    }
+
+    VkClearDepthStencilValue getFastClearValues() const
+    {
+        return makeClearDepthStencilValue(0.0f, 0u);
+    }
+
+    using Key   = std::pair<uint32_t, uint32_t>; // Level, layer.
+    using Value = std::pair<float, uint32_t>;    // Depth, stencil.
+    std::map<Key, Value> getClearValues() const
+    {
+        // What triggered an issue for some drivers are fast clear paths, which are hit when clearing to values like
+        // 0.0 in depth and 0 in stencil. In the test, at the start, we will clear the whole image to 1.0/255. Here,
+        // we will decide if we keep that value or if we do a clear to 0.0/0.
+        const auto seed = static_cast<uint32_t>(format);
+        de::Random rng(seed);
+        std::map<Key, Value> clearValues;
+        const auto fastClearValues = getFastClearValues();
+
+        for (;;)
+        {
+
+            for (uint32_t level = 0u; level < getMipLevelCount(); ++level)
+                for (uint32_t layer = 0u; layer < getLayerCount(); ++layer)
+                {
+                    const bool zeroOut = rng.getBool();
+                    if (zeroOut)
+                    {
+                        const Key key(level, layer);
+                        const Value value(fastClearValues.depth, fastClearValues.stencil);
+                        clearValues[key] = value;
+                    }
+                }
+
+            // We need to clear at least something.
+            if (!clearValues.empty())
+                break;
+        }
+
+        return clearValues;
+    }
+
+    bool hasDepth() const
+    {
+        return ((getAspectFlags() & VK_IMAGE_ASPECT_DEPTH_BIT) != 0u);
+    }
+
+    bool hasStencil() const
+    {
+        return ((getAspectFlags() & VK_IMAGE_ASPECT_STENCIL_BIT) != 0u);
+    }
+
+    uint32_t getMipLevelCount() const
+    {
+        return 4u;
+    }
+
+    uint32_t getLayerCount() const
+    {
+        return 2u;
+    }
+
+    VkImageCreateInfo getDepthStencilCreateInfo() const
+    {
+        const auto levels = getMipLevelCount();
+        const auto dim    = (1u << (levels + 2u));
+        const auto extent = makeExtent3D(dim, dim, 1u);
+        const auto layers = getLayerCount();
+        const auto usage =
+            static_cast<VkImageUsageFlags>(VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                                           VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
+
+        const VkImageCreateInfo createInfo{
+            VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+            nullptr,
+            0u,
+            VK_IMAGE_TYPE_2D,
+            format,
+            extent,
+            levels,
+            layers,
+            VK_SAMPLE_COUNT_1_BIT,
+            VK_IMAGE_TILING_OPTIMAL,
+            usage,
+            VK_SHARING_MODE_EXCLUSIVE,
+            0u,
+            nullptr,
+            VK_IMAGE_LAYOUT_UNDEFINED,
+        };
+
+        return createInfo;
+    }
+
+    // For reading the attachment, see frag shader.
+    VkFormat getColorFormat(bool stencil) const
+    {
+        return (stencil ? VK_FORMAT_R8_UINT : VK_FORMAT_R32_SFLOAT);
+    }
+
+    VkImageCreateInfo getColorCreateInfo(bool stencil) const
+    {
+        const auto levels      = getMipLevelCount();
+        const auto layers      = getLayerCount();
+        const auto extent      = makeExtent3D(levels, layers, 1u);
+        const auto colorFormat = getColorFormat(stencil);
+        const auto usage       = static_cast<VkImageUsageFlags>(
+            VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+
+        const VkImageCreateInfo createInfo{
+            VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+            nullptr,
+            0u,
+            VK_IMAGE_TYPE_2D,
+            colorFormat,
+            extent,
+            1u,
+            1u,
+            VK_SAMPLE_COUNT_1_BIT,
+            VK_IMAGE_TILING_OPTIMAL,
+            usage,
+            VK_SHARING_MODE_EXCLUSIVE,
+            0u,
+            nullptr,
+            VK_IMAGE_LAYOUT_UNDEFINED,
+        };
+
+        return createInfo;
+    }
+};
+using ParamsPtr = std::shared_ptr<const Params>;
+
+void checkSupport(Context &context, ParamsPtr params)
+{
+    const auto ctx = context.getContextCommonData();
+    VkFormatProperties props;
+    ctx.vki.getPhysicalDeviceFormatProperties(ctx.physicalDevice, params->format, &props);
+
+    if ((props.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) == 0u)
+        TCU_THROW(NotSupportedError, "Depth/stencil attachment not supported for format");
+
+    if ((props.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) == 0u)
+        TCU_THROW(NotSupportedError, "Sampling not supported for format");
+}
+
+void initPrograms(vk::SourceCollections &dst, ParamsPtr params)
+{
+    std::ostringstream vert;
+    vert << "#version 460\n"
+            "void main() {\n"
+            "    const vec2 uv = vec2((gl_VertexIndex & 1), ((gl_VertexIndex >> 1) & 1));\n"
+            "    gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);\n"
+            "}\n";
+    dst.glslSources.add("vert") << glu::VertexSource(vert.str());
+
+    const bool hasDepth   = params->hasDepth();
+    const bool hasStencil = params->hasStencil();
+
+    uint32_t idx        = 0u;
+    uint32_t depthIdx   = std::numeric_limits<uint32_t>::max();
+    uint32_t stencilIdx = std::numeric_limits<uint32_t>::max();
+
+    if (hasDepth)
+        depthIdx = idx++;
+
+    if (hasStencil)
+        stencilIdx = idx++;
+
+    std::ostringstream frag;
+    frag << "#version 460\n"
+         << (hasDepth ? "layout (location=" + std::to_string(depthIdx) + ") out vec4 outDepth;\n" : "")
+         << (hasStencil ? "layout (location=" + std::to_string(stencilIdx) + ") out uvec4 outStencil;\n" : "")
+         << (hasDepth ?
+                 "layout (set=0, binding=" + std::to_string(depthIdx) + ") uniform sampler2DArray samplerDepth;\n" :
+                 "")
+         << (hasStencil ? "layout (set=0, binding=" + std::to_string(stencilIdx) +
+                              ") uniform usampler2DArray samplerStencil;\n" :
+                          "")
+         << "void main(void) {\n"
+         << "    const int layer = int(gl_FragCoord.y);\n"
+         << "    const ivec3 coords = ivec3(0, 0, layer);\n"
+         << "    const int lod = int(gl_FragCoord.x);\n"
+         << (hasDepth ? "    outDepth = texelFetch(samplerDepth, coords, lod);\n" : "")
+         << (hasStencil ? "    outStencil = texelFetch(samplerStencil, coords, lod);\n" : "") << "}\n";
+    dst.glslSources.add("frag") << glu::FragmentSource(frag.str());
+}
+
+tcu::TestStatus runTest(Context &context, ParamsPtr params)
+{
+    const auto ctx          = context.getContextCommonData();
+    const auto clearValues  = params->getClearValues();
+    const auto dsCreateInfo = params->getDepthStencilCreateInfo();
+    const auto depthSRR =
+        makeImageSubresourceRange(VK_IMAGE_ASPECT_DEPTH_BIT, 0u, dsCreateInfo.mipLevels, 0u, dsCreateInfo.arrayLayers);
+    const auto stencilSRR  = makeImageSubresourceRange(VK_IMAGE_ASPECT_STENCIL_BIT, 0u, dsCreateInfo.mipLevels, 0u,
+                                                       dsCreateInfo.arrayLayers);
+    const bool hasDepth    = params->hasDepth();
+    const bool hasStencil  = params->hasStencil();
+    const auto tcuDSFormat = mapVkFormat(params->format);
+    const auto allAspects  = getImageAspectFlags(tcuDSFormat);
+    const auto fullSRR =
+        makeImageSubresourceRange(allAspects, 0u, dsCreateInfo.mipLevels, 0u, dsCreateInfo.arrayLayers);
+    const auto initialValues = params->getInitialValues();
+
+    ImageWithMemory dsImage(ctx.vkd, ctx.device, ctx.allocator, dsCreateInfo, MemoryRequirement::Any);
+
+    Move<VkImageView> depthView;
+    Move<VkImageView> stencilView;
+
+    if (hasDepth)
+        depthView = makeImageView(ctx.vkd, ctx.device, *dsImage, VK_IMAGE_VIEW_TYPE_2D_ARRAY, params->format, depthSRR);
+
+    if (hasStencil)
+        stencilView =
+            makeImageView(ctx.vkd, ctx.device, *dsImage, VK_IMAGE_VIEW_TYPE_2D_ARRAY, params->format, stencilSRR);
+
+    const VkSamplerCreateInfo samplerCreateInfo = initVulkanStructureConst();
+    const auto sampler                          = createSampler(ctx.vkd, ctx.device, &samplerCreateInfo);
+
+    std::unique_ptr<ImageWithBuffer> depthCopyBuffer;
+    std::unique_ptr<ImageWithBuffer> stencilCopyBuffer;
+    VkImageCreateInfo depthCopyCreateInfo   = initVulkanStructure();
+    VkImageCreateInfo stencilCopyCreateInfo = initVulkanStructure();
+
+    if (hasDepth)
+    {
+        depthCopyCreateInfo = params->getColorCreateInfo(false);
+        const auto srr = makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, depthCopyCreateInfo.mipLevels, 0u,
+                                                   depthCopyCreateInfo.arrayLayers);
+        depthCopyBuffer.reset(new ImageWithBuffer(ctx.vkd, ctx.device, ctx.allocator, depthCopyCreateInfo.extent,
+                                                  depthCopyCreateInfo.format, depthCopyCreateInfo.usage,
+                                                  depthCopyCreateInfo.imageType, srr, depthCopyCreateInfo.arrayLayers,
+                                                  depthCopyCreateInfo.samples, depthCopyCreateInfo.tiling,
+                                                  depthCopyCreateInfo.mipLevels, depthCopyCreateInfo.sharingMode));
+    }
+
+    if (hasStencil)
+    {
+        stencilCopyCreateInfo = params->getColorCreateInfo(true);
+        const auto srr = makeImageSubresourceRange(VK_IMAGE_ASPECT_COLOR_BIT, 0u, stencilCopyCreateInfo.mipLevels, 0u,
+                                                   stencilCopyCreateInfo.arrayLayers);
+        stencilCopyBuffer.reset(new ImageWithBuffer(
+            ctx.vkd, ctx.device, ctx.allocator, stencilCopyCreateInfo.extent, stencilCopyCreateInfo.format,
+            stencilCopyCreateInfo.usage, stencilCopyCreateInfo.imageType, srr, stencilCopyCreateInfo.arrayLayers,
+            stencilCopyCreateInfo.samples, stencilCopyCreateInfo.tiling, stencilCopyCreateInfo.mipLevels,
+            stencilCopyCreateInfo.sharingMode));
+    }
+
+    const auto descStages = static_cast<VkShaderStageFlags>(VK_SHADER_STAGE_FRAGMENT_BIT);
+    const auto descType   = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+
+    DescriptorPoolBuilder poolBuilder;
+    poolBuilder.addType(descType, static_cast<uint32_t>(hasDepth) + static_cast<uint32_t>(hasStencil));
+    const auto descPool = poolBuilder.build(ctx.vkd, ctx.device, VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT, 1u);
+
+    DescriptorSetLayoutBuilder setLayoutBuilder;
+    if (hasDepth)
+        setLayoutBuilder.addSingleBinding(descType, descStages);
+    if (hasStencil)
+        setLayoutBuilder.addSingleBinding(descType, descStages);
+    const auto setLayout      = setLayoutBuilder.build(ctx.vkd, ctx.device);
+    const auto pipelineLayout = makePipelineLayout(ctx.vkd, ctx.device, *setLayout);
+    const auto descriptorSet  = makeDescriptorSet(ctx.vkd, ctx.device, *descPool, *setLayout);
+
+    const auto binding    = DescriptorSetUpdateBuilder::Location::binding;
+    const auto descLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+    DescriptorSetUpdateBuilder updateBuilder;
+    uint32_t setBinding = 0u;
+    if (hasDepth)
+    {
+        const auto descInfo = makeDescriptorImageInfo(*sampler, *depthView, descLayout);
+        updateBuilder.writeSingle(*descriptorSet, binding(setBinding++), descType, &descInfo);
+    }
+    if (hasStencil)
+    {
+        const auto descInfo = makeDescriptorImageInfo(*sampler, *stencilView, descLayout);
+        updateBuilder.writeSingle(*descriptorSet, binding(setBinding++), descType, &descInfo);
+    }
+    updateBuilder.update(ctx.vkd, ctx.device);
+
+    std::vector<VkAttachmentDescription> attDescs;
+    attDescs.reserve(2u);
+
+    const auto attLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    const auto bindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+
+    if (hasDepth)
+        attDescs.push_back(makeAttachmentDescription(0u, depthCopyCreateInfo.format, depthCopyCreateInfo.samples,
+                                                     VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE,
+                                                     VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE,
+                                                     VK_IMAGE_LAYOUT_UNDEFINED, attLayout));
+
+    if (hasStencil)
+        attDescs.push_back(makeAttachmentDescription(0u, stencilCopyCreateInfo.format, stencilCopyCreateInfo.samples,
+                                                     VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE,
+                                                     VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE,
+                                                     VK_IMAGE_LAYOUT_UNDEFINED, attLayout));
+
+    std::vector<VkAttachmentReference> attRefs;
+    attRefs.reserve(2u);
+
+    if (hasDepth)
+        attRefs.push_back(makeAttachmentReference(de::sizeU32(attRefs), attLayout));
+
+    if (hasStencil)
+        attRefs.push_back(makeAttachmentReference(de::sizeU32(attRefs), attLayout));
+
+    const VkSubpassDescription subpass{
+        0u, bindPoint, 0u, nullptr, de::sizeU32(attRefs), de::dataOrNull(attRefs), nullptr, nullptr, 0u, nullptr,
+    };
+
+    const VkRenderPassCreateInfo rpCreateInfo{
+        VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
+        nullptr,
+        0u,
+        de::sizeU32(attDescs),
+        de::dataOrNull(attDescs),
+        1u,
+        &subpass,
+        0u,
+        nullptr,
+    };
+    const auto renderPass = createRenderPass(ctx.vkd, ctx.device, &rpCreateInfo);
+
+    std::vector<VkImageView> fbViews;
+    fbViews.reserve(2u);
+
+    if (hasDepth)
+        fbViews.push_back(depthCopyBuffer->getImageView());
+
+    if (hasStencil)
+        fbViews.push_back(stencilCopyBuffer->getImageView());
+
+    const VkFramebufferCreateInfo fbCreateInfo{
+        VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
+        nullptr,
+        0u,
+        *renderPass,
+        de::sizeU32(fbViews),
+        de::dataOrNull(fbViews),
+        std::max(depthCopyCreateInfo.extent.width, stencilCopyCreateInfo.extent.width),
+        std::max(depthCopyCreateInfo.extent.height, stencilCopyCreateInfo.extent.height),
+        std::max(depthCopyCreateInfo.arrayLayers, stencilCopyCreateInfo.arrayLayers),
+    };
+    const auto framebuffer = createFramebuffer(ctx.vkd, ctx.device, &fbCreateInfo);
+
+    const auto &binaries  = context.getBinaryCollection();
+    const auto vertShader = createShaderModule(ctx.vkd, ctx.device, binaries.get("vert"));
+    const auto fragShader = createShaderModule(ctx.vkd, ctx.device, binaries.get("frag"));
+
+    const std::vector<VkViewport> viewports(1u, makeViewport(fbCreateInfo.width, fbCreateInfo.height));
+    const std::vector<VkRect2D> scissors(1u, makeRect2D(fbCreateInfo.width, fbCreateInfo.height));
+
+    const VkPipelineVertexInputStateCreateInfo vertexInputStateCreateInfo = initVulkanStructureConst();
+
+    VkPipelineColorBlendAttachmentState blendAttachmentState;
+    memset(&blendAttachmentState, 0, sizeof(blendAttachmentState));
+    blendAttachmentState.colorWriteMask = 0xFu;
+
+    const std::vector<VkPipelineColorBlendAttachmentState> blendAttStates(de::sizeU32(fbViews), blendAttachmentState);
+
+    const VkPipelineColorBlendStateCreateInfo colorBlendInfo{
+        VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+        nullptr,
+        0u,
+        VK_FALSE,
+        VK_LOGIC_OP_CLEAR,
+        de::sizeU32(blendAttStates),
+        de::dataOrNull(blendAttStates),
+        {0.0f, 0.0f, 0.0f, 0.0f},
+    };
+
+    const auto pipeline = makeGraphicsPipeline(ctx.vkd, ctx.device, *pipelineLayout, *vertShader, VK_NULL_HANDLE,
+                                               VK_NULL_HANDLE, VK_NULL_HANDLE, *fragShader, *renderPass, viewports,
+                                               scissors, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP, 0u, 0u,
+                                               &vertexInputStateCreateInfo, nullptr, nullptr, nullptr, &colorBlendInfo);
+
+    CommandPoolWithBuffer cmd(ctx.vkd, ctx.device, ctx.qfIndex);
+    const auto cmdBuffer = *cmd.cmdBuffer;
+
+    beginCommandBuffer(ctx.vkd, cmdBuffer);
+
+    const auto clearLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+
+    // Prepare image for clearing.
+    {
+        const auto srcAccess = 0u;
+        const auto srcStage  = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+        const auto dstAccess = VK_ACCESS_TRANSFER_WRITE_BIT;
+        const auto dstStage  = VK_PIPELINE_STAGE_TRANSFER_BIT;
+        const auto oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        const auto newLayout = clearLayout;
+
+        const auto barrier = makeImageMemoryBarrier(srcAccess, dstAccess, oldLayout, newLayout, dsImage.get(), fullSRR);
+        cmdPipelineImageMemoryBarrier(ctx.vkd, cmdBuffer, srcStage, dstStage, &barrier);
+    }
+
+    // Initial clear.
+    {
+        ctx.vkd.cmdClearDepthStencilImage(cmdBuffer, *dsImage, clearLayout, &initialValues, 1u, &fullSRR);
+
+        // Sync with later clears.
+        const auto access  = VK_ACCESS_TRANSFER_WRITE_BIT;
+        const auto stage   = VK_PIPELINE_STAGE_TRANSFER_BIT;
+        const auto barrier = makeImageMemoryBarrier(access, access, clearLayout, clearLayout, dsImage.get(), fullSRR);
+        cmdPipelineImageMemoryBarrier(ctx.vkd, cmdBuffer, stage, stage, &barrier);
+    }
+
+    // Clear the levels and layers of the DS image.
+    for (const auto &kv : clearValues)
+    {
+        const auto &key   = kv.first;
+        const auto &level = key.first;
+        const auto &layer = key.second;
+
+        const auto &value   = kv.second;
+        const auto &depth   = value.first;
+        const auto &stencil = value.second;
+
+        const auto clearValue = makeClearDepthStencilValue(depth, stencil);
+        const VkImageSubresourceRange clearRange{
+            fullSRR.aspectMask, level, 1u, layer, 1u,
+        };
+        ctx.vkd.cmdClearDepthStencilImage(cmdBuffer, *dsImage, clearLayout, &clearValue, 1u, &clearRange);
+    }
+
+    // Prepare image for reading.
+    {
+        const auto srcAccess = VK_ACCESS_TRANSFER_WRITE_BIT;
+        const auto srcStage  = VK_PIPELINE_STAGE_TRANSFER_BIT;
+        const auto dstAccess = VK_ACCESS_SHADER_READ_BIT;
+        const auto dstStage  = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        const auto oldLayout = clearLayout;
+        const auto newLayout = descLayout;
+
+        const auto barrier = makeImageMemoryBarrier(srcAccess, dstAccess, oldLayout, newLayout, dsImage.get(), fullSRR);
+        cmdPipelineImageMemoryBarrier(ctx.vkd, cmdBuffer, srcStage, dstStage, &barrier);
+    }
+
+    // Read values using a pipeline.
+    VkClearValue rpClearValue;
+    memset(&rpClearValue, 0, sizeof(rpClearValue));
+
+    const std::vector<VkClearValue> rpClearValues(2u, rpClearValue);
+    beginRenderPass(ctx.vkd, cmdBuffer, *renderPass, *framebuffer, scissors.front(), de::sizeU32(rpClearValues),
+                    de::dataOrNull(rpClearValues));
+    ctx.vkd.cmdBindDescriptorSets(cmdBuffer, bindPoint, *pipelineLayout, 0u, 1u, &descriptorSet.get(), 0u, nullptr);
+    ctx.vkd.cmdBindPipeline(cmdBuffer, bindPoint, *pipeline);
+    ctx.vkd.cmdDraw(cmdBuffer, 4u, 1u, 0u, 0u);
+    endRenderPass(ctx.vkd, cmdBuffer);
+
+    // Copy output colors to their buffers.
+    {
+        const tcu::IVec2 extent(static_cast<int>(fbCreateInfo.width), static_cast<int>(fbCreateInfo.height));
+
+        if (hasDepth)
+            copyImageToBuffer(ctx.vkd, cmdBuffer, depthCopyBuffer->getImage(), depthCopyBuffer->getBuffer(), extent,
+                              VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, attLayout, fbCreateInfo.layers);
+
+        if (hasStencil)
+            copyImageToBuffer(ctx.vkd, cmdBuffer, stencilCopyBuffer->getImage(), stencilCopyBuffer->getBuffer(), extent,
+                              VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, attLayout, fbCreateInfo.layers);
+    }
+
+    endCommandBuffer(ctx.vkd, cmdBuffer);
+    submitCommandsAndWait(ctx.vkd, ctx.device, ctx.queue, cmdBuffer);
+
+    if (hasDepth)
+        invalidateAlloc(ctx.vkd, ctx.device, depthCopyBuffer->getBufferAllocation());
+
+    if (hasStencil)
+        invalidateAlloc(ctx.vkd, ctx.device, stencilCopyBuffer->getBufferAllocation());
+
+    const auto depthThreshold = 0.00002f; // 1/65535 < 0.00002 < 2/65535
+    auto &log                 = context.getTestContext().getLog();
+    bool fail                 = false;
+
+    if (hasDepth)
+    {
+        const auto tcuDepthCopyFormat = mapVkFormat(depthCopyCreateInfo.format);
+        const auto extent             = tcu::UVec3(depthCopyCreateInfo.extent.width, depthCopyCreateInfo.extent.height,
+                                                   depthCopyCreateInfo.arrayLayers);
+        const auto iExtent            = extent.asInt();
+
+        tcu::TextureLevel refLevel(tcuDepthCopyFormat, iExtent);
+        tcu::PixelBufferAccess reference = refLevel.getAccess();
+
+        for (int x = 0; x < iExtent.x(); ++x)
+            for (int y = 0; y < iExtent.y(); ++y)
+            {
+                const auto level = static_cast<uint32_t>(x);
+                const auto layer = static_cast<uint32_t>(y);
+                const auto key   = std::make_pair(level, layer);
+                const auto itr   = clearValues.find(key);
+                const auto depth = (itr == clearValues.end() ? initialValues.depth : itr->second.first);
+                const tcu::Vec4 color(depth, 0.0f, 0.0f, 0.0f);
+                reference.setPixel(color, x, y);
+            }
+
+        tcu::ConstPixelBufferAccess result(tcuDepthCopyFormat, iExtent,
+                                           depthCopyBuffer->getBufferAllocation().getHostPtr());
+
+        const auto threshold = tcu::Vec4(depthThreshold, 0.0f, 0.0f, 0.0f);
+        if (!tcu::floatThresholdCompare(log, "Depth", "", reference, result, threshold, tcu::COMPARE_LOG_ON_ERROR))
+            fail = true;
+    }
+
+    if (hasStencil)
+    {
+        const auto tcuStencilCopyFormat = mapVkFormat(stencilCopyCreateInfo.format);
+        const auto extent  = tcu::UVec3(stencilCopyCreateInfo.extent.width, stencilCopyCreateInfo.extent.height,
+                                        stencilCopyCreateInfo.arrayLayers);
+        const auto iExtent = extent.asInt();
+
+        tcu::TextureLevel refLevel(tcuStencilCopyFormat, iExtent);
+        tcu::PixelBufferAccess reference = refLevel.getAccess();
+
+        for (int x = 0; x < iExtent.x(); ++x)
+            for (int y = 0; y < iExtent.y(); ++y)
+            {
+                const auto level   = static_cast<uint32_t>(x);
+                const auto layer   = static_cast<uint32_t>(y);
+                const auto key     = std::make_pair(level, layer);
+                const auto itr     = clearValues.find(key);
+                const auto stencil = (itr == clearValues.end() ? initialValues.stencil : itr->second.second);
+                const tcu::UVec4 color(stencil, 0u, 0u, 0u);
+                reference.setPixel(color, x, y);
+            }
+
+        tcu::ConstPixelBufferAccess result(tcuStencilCopyFormat, iExtent,
+                                           stencilCopyBuffer->getBufferAllocation().getHostPtr());
+
+        const tcu::UVec4 threshold(0u);
+        if (!tcu::intThresholdCompare(log, "Stencil", "", reference, result, threshold, tcu::COMPARE_LOG_ON_ERROR))
+            fail = true;
+    }
+
+    if (fail)
+        TCU_FAIL("Unexpected results in output color buffers; check log for details --");
+
+    return tcu::TestStatus::pass("Pass");
+}
+
+} // namespace DepthLevelLayer
+
 VkClearValue makeClearColorValue(VkFormat format, float r, float g, float b, float a)
 {
     const TextureFormat tcuFormat = mapVkFormat(format);
@@ -2970,6 +3536,25 @@ TestCaseGroup *createImageClearingTestsCommon(TestContext &testCtx, tcu::TestCas
                 imageTypeGroup->addChild(imageLayersGroup.release());
             }
             depthStencilImageClearTests->addChild(imageTypeGroup.release());
+        }
+        if (allocationKind == ALLOCATION_KIND_SUBALLOCATED)
+        {
+            depthStencilImageClearTests->addChild(createTestGroup2(
+                testCtx, "separate_level_layer",
+                [](tcu::TestCaseGroup *separateGroup)
+                {
+                    const std::vector<VkFormat> dsFormats{VK_FORMAT_D16_UNORM,         VK_FORMAT_X8_D24_UNORM_PACK32,
+                                                          VK_FORMAT_D32_SFLOAT,        VK_FORMAT_S8_UINT,
+                                                          VK_FORMAT_D16_UNORM_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT,
+                                                          VK_FORMAT_D32_SFLOAT_S8_UINT};
+                    for (const auto &format : dsFormats)
+                    {
+                        DepthLevelLayer::ParamsPtr params(new DepthLevelLayer::Params{format});
+                        const auto testName = getFormatSimpleName(format);
+                        addFunctionCaseWithPrograms(separateGroup, testName, DepthLevelLayer::checkSupport,
+                                                    DepthLevelLayer::initPrograms, DepthLevelLayer::runTest, params);
+                    }
+                }));
         }
         imageClearingTests->addChild(depthStencilImageClearTests.release());
     }
