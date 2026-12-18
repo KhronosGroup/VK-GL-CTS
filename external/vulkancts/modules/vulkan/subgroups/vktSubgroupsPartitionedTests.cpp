@@ -72,7 +72,6 @@ struct CaseDefinition
     ScanType scanType;
     VkShaderStageFlags shaderStage;
     VecType vecType;
-    de::SharedPtr<bool> geometryPointSizeSupported;
     bool requiredSubgroupSize;
     bool requires8BitUniformBuffer;
     bool requires16BitUniformBuffer;
@@ -310,12 +309,11 @@ string getTestString(const CaseDefinition &caseDef)
 void initFrameBufferPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
 {
     const ShaderBuildOptions buildOptions(programCollection.usedVulkanVersion, SPIRV_VERSION_1_3, 0u);
-    const string extHeader      = getExtHeader(caseDef);
-    const string testSrc        = getTestString(caseDef);
-    const bool pointSizeSupport = *caseDef.geometryPointSizeSupported;
+    const string extHeader = getExtHeader(caseDef);
+    const string testSrc   = getTestString(caseDef);
 
     subgroups::initStdFrameBufferPrograms(programCollection, buildOptions, caseDef.shaderStage, caseDef.vecType,
-                                          pointSizeSupport, extHeader, testSrc, "");
+                                          extHeader, testSrc, "");
 }
 
 void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
@@ -324,12 +322,11 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
         (isAllRayTracingStages(caseDef.shaderStage) || isAllMeshShadingStages(caseDef.shaderStage));
     const SpirvVersion spirvVersion = spirv14required ? SPIRV_VERSION_1_4 : SPIRV_VERSION_1_3;
     const ShaderBuildOptions buildOptions(programCollection.usedVulkanVersion, spirvVersion, 0u, spirv14required);
-    const string extHeader      = getExtHeader(caseDef);
-    const string testSrc        = getTestString(caseDef);
-    const bool pointSizeSupport = *caseDef.geometryPointSizeSupported;
+    const string extHeader = getExtHeader(caseDef);
+    const string testSrc   = getTestString(caseDef);
 
-    subgroups::initStdPrograms(programCollection, buildOptions, caseDef.shaderStage, caseDef.vecType, pointSizeSupport,
-                               extHeader, testSrc, "");
+    subgroups::initStdPrograms(programCollection, buildOptions, caseDef.shaderStage, caseDef.vecType, extHeader,
+                               testSrc, "");
 }
 
 void supportedCheck(Context &context, CaseDefinition caseDef)
@@ -377,8 +374,6 @@ void supportedCheck(Context &context, CaseDefinition caseDef)
         if ((subgroupSizeControlProperties.requiredSubgroupSizeStages & caseDef.shaderStage) != caseDef.shaderStage)
             TCU_THROW(NotSupportedError, "Required subgroup size is not supported for shader stage");
     }
-
-    *caseDef.geometryPointSizeSupported = subgroups::isTessellationAndGeometryPointSizeSupported(context);
 
     if (isAllRayTracingStages(caseDef.shaderStage))
     {
@@ -576,14 +571,13 @@ TestCaseGroup *createSubgroupsPartitionedTests(TestContext &testCtx)
                     const bool requiredSubgroupSize = boolValues[groupSizeNdx];
                     const string testName           = name + (requiredSubgroupSize ? "_requiredsubgroupsize" : "");
                     const CaseDefinition caseDef    = {
-                        op,                            //  Operator op;
-                        st,                            //  ScanType scanType;
-                        VK_SHADER_STAGE_COMPUTE_BIT,   //  VkShaderStageFlags shaderStage;
-                        format,                        //  VkFormat format;
-                        de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                        requiredSubgroupSize,          //  bool requiredSubgroupSize;
-                        false,                         //  bool requires8BitUniformBuffer;
-                        false,                         //  bool requires16BitUniformBuffer;
+                        op,                          //  Operator op;
+                        st,                          //  ScanType scanType;
+                        VK_SHADER_STAGE_COMPUTE_BIT, //  VkShaderStageFlags shaderStage;
+                        format,                      //  VkFormat format;
+                        requiredSubgroupSize,        //  bool requiredSubgroupSize;
+                        false,                       //  bool requires8BitUniformBuffer;
+                        false,                       //  bool requires16BitUniformBuffer;
                     };
 
                     addFunctionCaseWithPrograms(computeGroup.get(), testName, supportedCheck, initPrograms, test,
@@ -598,14 +592,13 @@ TestCaseGroup *createSubgroupsPartitionedTests(TestContext &testCtx)
                         const string testName = name + (requiredSubgroupSize ? "_requiredsubgroupsize" : "") + "_" +
                                                 getShaderStageName(stage);
                         const CaseDefinition caseDef = {
-                            op,                            //  Operator op;
-                            st,                            //  ScanType scanType;
-                            stage,                         //  VkShaderStageFlags shaderStage;
-                            format,                        //  VkFormat format;
-                            de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                            requiredSubgroupSize,          //  bool requiredSubgroupSize;
-                            false,                         //  bool requires8BitUniformBuffer;
-                            false,                         //  bool requires16BitUniformBuffer;
+                            op,                   //  Operator op;
+                            st,                   //  ScanType scanType;
+                            stage,                //  VkShaderStageFlags shaderStage;
+                            format,               //  VkFormat format;
+                            requiredSubgroupSize, //  bool requiredSubgroupSize;
+                            false,                //  bool requires8BitUniformBuffer;
+                            false,                //  bool requires16BitUniformBuffer;
                         };
 
                         addFunctionCaseWithPrograms(meshGroup.get(), testName, supportedCheck, initPrograms, test,
@@ -615,14 +608,13 @@ TestCaseGroup *createSubgroupsPartitionedTests(TestContext &testCtx)
 
                 {
                     const CaseDefinition caseDef = {
-                        op,                            //  Operator op;
-                        st,                            //  ScanType scanType;
-                        VK_SHADER_STAGE_ALL_GRAPHICS,  //  VkShaderStageFlags shaderStage;
-                        format,                        //  VkFormat format;
-                        de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                        false,                         //  bool requiredSubgroupSize;
-                        false,                         //  bool requires8BitUniformBuffer;
-                        false                          //  bool requires16BitUniformBuffer;
+                        op,                           //  Operator op;
+                        st,                           //  ScanType scanType;
+                        VK_SHADER_STAGE_ALL_GRAPHICS, //  VkShaderStageFlags shaderStage;
+                        format,                       //  VkFormat format;
+                        false,                        //  bool requiredSubgroupSize;
+                        false,                        //  bool requires8BitUniformBuffer;
+                        false                         //  bool requires16BitUniformBuffer;
                     };
 
                     addFunctionCaseWithPrograms(graphicGroup.get(), name, supportedCheck, initPrograms, test, caseDef);
@@ -631,14 +623,13 @@ TestCaseGroup *createSubgroupsPartitionedTests(TestContext &testCtx)
                 for (int stageIndex = 0; stageIndex < DE_LENGTH_OF_ARRAY(fbStages); ++stageIndex)
                 {
                     const CaseDefinition caseDef = {
-                        op,                            //  Operator op;
-                        st,                            //  ScanType scanType;
-                        fbStages[stageIndex],          //  VkShaderStageFlags shaderStage;
-                        format,                        //  VkFormat format;
-                        de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                        false,                         //  bool requiredSubgroupSize;
-                        bool(needs8BitUBOStorage),     //  bool requires8BitUniformBuffer;
-                        bool(needs16BitUBOStorage)     //  bool requires16BitUniformBuffer;
+                        op,                        //  Operator op;
+                        st,                        //  ScanType scanType;
+                        fbStages[stageIndex],      //  VkShaderStageFlags shaderStage;
+                        format,                    //  VkFormat format;
+                        false,                     //  bool requiredSubgroupSize;
+                        bool(needs8BitUBOStorage), //  bool requires8BitUniformBuffer;
+                        bool(needs16BitUBOStorage) //  bool requires16BitUniformBuffer;
                     };
                     const string testName = name + "_" + getShaderStageName(caseDef.shaderStage);
 
@@ -676,14 +667,13 @@ TestCaseGroup *createSubgroupsPartitionedTests(TestContext &testCtx)
 
                 {
                     const CaseDefinition caseDef = {
-                        op,                            //  Operator op;
-                        st,                            //  ScanType scanType;
-                        SHADER_STAGE_ALL_RAY_TRACING,  //  VkShaderStageFlags shaderStage;
-                        format,                        //  VkFormat format;
-                        de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                        false,                         //  bool requiredSubgroupSize;
-                        false,                         //  bool requires8BitUniformBuffer;
-                        false                          //  bool requires16BitUniformBuffer;
+                        op,                           //  Operator op;
+                        st,                           //  ScanType scanType;
+                        SHADER_STAGE_ALL_RAY_TRACING, //  VkShaderStageFlags shaderStage;
+                        format,                       //  VkFormat format;
+                        false,                        //  bool requiredSubgroupSize;
+                        false,                        //  bool requires8BitUniformBuffer;
+                        false                         //  bool requires16BitUniformBuffer;
                     };
                     const string name = de::toLower(getOpTypeName(op, st)) + "_" + formatName;
 

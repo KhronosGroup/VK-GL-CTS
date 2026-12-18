@@ -54,7 +54,6 @@ struct CaseDefinition
 {
     OpType opType;
     VkShaderStageFlags shaderStage;
-    de::SharedPtr<bool> geometryPointSizeSupported;
     bool requiredSubgroupSize;
 };
 
@@ -281,10 +280,9 @@ void initFrameBufferPrograms(SourceCollections &programCollection, CaseDefinitio
     const string extHeader                = getExtHeader(caseDef);
     const string testSrc                  = getTestString(caseDef);
     const vector<string> headDeclarations = getFramebufferPerStageHeadDeclarations(caseDef);
-    const bool pointSizeSupported         = *caseDef.geometryPointSizeSupported;
 
     subgroups::initStdFrameBufferPrograms(programCollection, buildOptions, caseDef.shaderStage, VecType(TYPE_UINT, 1),
-                                          pointSizeSupported, extHeader, testSrc, "", headDeclarations);
+                                          extHeader, testSrc, "", headDeclarations);
 }
 
 void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
@@ -300,10 +298,9 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
     const string extHeader                = getExtHeader(caseDef);
     const string testSrc                  = getTestString(caseDef);
     const vector<string> headDeclarations = getPerStageHeadDeclarations(caseDef);
-    const bool pointSizeSupported         = *caseDef.geometryPointSizeSupported;
 
-    subgroups::initStdPrograms(programCollection, buildOptions, caseDef.shaderStage, VecType(TYPE_UINT, 1),
-                               pointSizeSupported, extHeader, testSrc, "", headDeclarations);
+    subgroups::initStdPrograms(programCollection, buildOptions, caseDef.shaderStage, VecType(TYPE_UINT, 1), extHeader,
+                               testSrc, "", headDeclarations);
 }
 
 void supportedCheck(Context &context, CaseDefinition caseDef)
@@ -332,8 +329,6 @@ void supportedCheck(Context &context, CaseDefinition caseDef)
         if ((subgroupSizeControlProperties.requiredSubgroupSizeStages & caseDef.shaderStage) != caseDef.shaderStage)
             TCU_THROW(NotSupportedError, "Required subgroup size is not supported for shader stage");
     }
-
-    *caseDef.geometryPointSizeSupported = subgroups::isTessellationAndGeometryPointSizeSupported(context);
 
 #ifndef CTS_USES_VULKANSC
     if (isAllRayTracingStages(caseDef.shaderStage))
@@ -488,10 +483,9 @@ TestCaseGroup *createSubgroupsBallotOtherTests(TestContext &testCtx)
             const bool requiredSubgroupSize = boolValues[groupSizeNdx];
             const string testName           = op + (requiredSubgroupSize ? "_requiredsubgroupsize" : "");
             const CaseDefinition caseDef    = {
-                opType,                        //  OpType opType;
-                VK_SHADER_STAGE_COMPUTE_BIT,   //  VkShaderStageFlags shaderStage;
-                de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                requiredSubgroupSize           //  bool requiredSubgroupSize;
+                opType,                      //  OpType opType;
+                VK_SHADER_STAGE_COMPUTE_BIT, //  VkShaderStageFlags shaderStage;
+                requiredSubgroupSize         //  bool requiredSubgroupSize;
             };
 
             addFunctionCaseWithPrograms(computeGroup.get(), testName, supportedCheck, initPrograms, test, caseDef);
@@ -506,10 +500,9 @@ TestCaseGroup *createSubgroupsBallotOtherTests(TestContext &testCtx)
                 const string testName =
                     op + (requiredSubgroupSize ? "_requiredsubgroupsize" : "") + "_" + getShaderStageName(stage);
                 const CaseDefinition caseDef = {
-                    opType,                        //  OpType opType;
-                    stage,                         //  VkShaderStageFlags shaderStage;
-                    de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                    requiredSubgroupSize           //  bool requiredSubgroupSize;
+                    opType,              //  OpType opType;
+                    stage,               //  VkShaderStageFlags shaderStage;
+                    requiredSubgroupSize //  bool requiredSubgroupSize;
                 };
 
                 addFunctionCaseWithPrograms(meshGroup.get(), testName, supportedCheck, initPrograms, test, caseDef);
@@ -519,10 +512,9 @@ TestCaseGroup *createSubgroupsBallotOtherTests(TestContext &testCtx)
 
         {
             const CaseDefinition caseDef = {
-                opType,                        //  OpType opType;
-                VK_SHADER_STAGE_ALL_GRAPHICS,  //  VkShaderStageFlags shaderStage;
-                de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                false                          //  bool requiredSubgroupSize;
+                opType,                       //  OpType opType;
+                VK_SHADER_STAGE_ALL_GRAPHICS, //  VkShaderStageFlags shaderStage;
+                false                         //  bool requiredSubgroupSize;
             };
 
             addFunctionCaseWithPrograms(graphicGroup.get(), op, supportedCheck, initPrograms, test, caseDef);
@@ -531,10 +523,9 @@ TestCaseGroup *createSubgroupsBallotOtherTests(TestContext &testCtx)
 #ifndef CTS_USES_VULKANSC
         {
             const CaseDefinition caseDef = {
-                opType,                        //  OpType opType;
-                SHADER_STAGE_ALL_RAY_TRACING,  //  VkShaderStageFlags shaderStage;
-                de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                false                          //  bool requiredSubgroupSize;
+                opType,                       //  OpType opType;
+                SHADER_STAGE_ALL_RAY_TRACING, //  VkShaderStageFlags shaderStage;
+                false                         //  bool requiredSubgroupSize;
             };
 
             addFunctionCaseWithPrograms(raytracingGroup.get(), op, supportedCheck, initPrograms, test, caseDef);
@@ -544,10 +535,9 @@ TestCaseGroup *createSubgroupsBallotOtherTests(TestContext &testCtx)
         for (int stageIndex = 0; stageIndex < DE_LENGTH_OF_ARRAY(fbStages); ++stageIndex)
         {
             const CaseDefinition caseDef = {
-                opType,                        //  OpType opType;
-                fbStages[stageIndex],          //  VkShaderStageFlags shaderStage;
-                de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                false                          //  bool requiredSubgroupSize;
+                opType,               //  OpType opType;
+                fbStages[stageIndex], //  VkShaderStageFlags shaderStage;
+                false                 //  bool requiredSubgroupSize;
             };
             const string testName = op + "_" + getShaderStageName(caseDef.shaderStage);
 

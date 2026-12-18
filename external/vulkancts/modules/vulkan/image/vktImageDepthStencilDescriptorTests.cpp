@@ -265,6 +265,9 @@ struct TestParams
 
     // Can this case run on compute queue
     bool isComputeCompatible() const;
+
+    // Does this case sample one aspect while writing to the other one as an attachment?
+    bool samplesWithWrittenSibling() const;
 };
 
 VkImageUsageFlags TestParams::getUsageFlags() const
@@ -394,6 +397,18 @@ bool TestParams::isComputeCompatible() const
     return true;
 }
 
+bool TestParams::samplesWithWrittenSibling() const
+{
+    // Note compute cases never write to any aspect.
+    const bool depthSampled = (depthAccess == AspectAccess::RO &&
+                               de::contains(begin(*depthROAccesses), end(*depthROAccesses), ReadOnlyAccess::SAMPLED));
+    const bool stencilSampled =
+        (stencilAccess == AspectAccess::RO &&
+         de::contains(begin(*stencilROAccesses), end(*stencilROAccesses), ReadOnlyAccess::SAMPLED));
+
+    return ((depthSampled && stencilAccess == AspectAccess::RW) || (stencilSampled && depthAccess == AspectAccess::RW));
+}
+
 class DepthStencilDescriptorCase : public vkt::TestCase
 {
 public:
@@ -469,6 +484,16 @@ void DepthStencilDescriptorCase::checkSupport(Context &context) const
     const auto requiredExtension = layoutExtension(m_params.layout);
     if (requiredExtension)
         context.requireDeviceFunctionality(*requiredExtension);
+
+    // Writes to one aspect must not result in writes to the sampled sibling aspect.
+    if (m_params.samplesWithWrittenSibling())
+    {
+        context.requireDeviceFunctionality("VK_KHR_maintenance7");
+#ifndef CTS_USES_VULKANSC
+        if (!context.getMaintenance7Properties().separateDepthStencilAttachmentAccess)
+            TCU_THROW(NotSupportedError, "separateDepthStencilAttachmentAccess not supported");
+#endif // CTS_USES_VULKANSC
+    }
 
     // Check format support.
     const auto &vki    = context.getInstanceInterface();

@@ -536,8 +536,8 @@ public:
 
         checkExtensionSupport(context, m_params.extensionFlags);
 
-        const VkPhysicalDeviceLimits &limits = context.getDeviceProperties().limits;
-        VkImageFormatProperties properties;
+        VkImageFormatProperties srcProperties;
+        VkImageFormatProperties dstProperties;
 
         VkImageCreateFlags srcCreateFlags = getCreateFlags(m_params.src.image);
         if (m_params.useSparseBinding)
@@ -555,57 +555,51 @@ public:
         if ((context.getInstanceInterface().getPhysicalDeviceImageFormatProperties(
                  context.getPhysicalDevice(), m_params.src.image.format, m_params.src.image.imageType,
                  m_params.src.image.tiling, VK_IMAGE_USAGE_TRANSFER_SRC_BIT, srcCreateFlags,
-                 &properties) == VK_ERROR_FORMAT_NOT_SUPPORTED) ||
+                 &srcProperties) == VK_ERROR_FORMAT_NOT_SUPPORTED) ||
             (context.getInstanceInterface().getPhysicalDeviceImageFormatProperties(
                  context.getPhysicalDevice(), m_params.dst.image.format, m_params.dst.image.imageType,
                  m_params.dst.image.tiling, VK_IMAGE_USAGE_TRANSFER_DST_BIT, dstCreateFlags,
-                 &properties) == VK_ERROR_FORMAT_NOT_SUPPORTED))
+                 &dstProperties) == VK_ERROR_FORMAT_NOT_SUPPORTED))
         {
             TCU_THROW(NotSupportedError, "Format not supported");
         }
 
-        // Check maxImageDimension1D
+        // Check the maximum extents supported for each format.
         {
             if (m_params.src.image.imageType == VK_IMAGE_TYPE_1D &&
-                m_params.src.image.extent.width > limits.maxImageDimension1D)
+                m_params.src.image.extent.width > srcProperties.maxExtent.width)
                 TCU_THROW(NotSupportedError, "Requested 1D src image dimensions not supported");
 
             if (m_params.dst.image.imageType == VK_IMAGE_TYPE_1D &&
-                m_params.dst.image.extent.width > limits.maxImageDimension1D)
+                m_params.dst.image.extent.width > dstProperties.maxExtent.width)
                 TCU_THROW(NotSupportedError, "Requested 1D dst image dimensions not supported");
-        }
 
-        // Check maxImageDimension2D
-        {
             if (m_params.src.image.imageType == VK_IMAGE_TYPE_2D &&
-                (m_params.src.image.extent.width > limits.maxImageDimension2D ||
-                 m_params.src.image.extent.height > limits.maxImageDimension2D))
+                (m_params.src.image.extent.width > srcProperties.maxExtent.width ||
+                 m_params.src.image.extent.height > srcProperties.maxExtent.height))
             {
                 TCU_THROW(NotSupportedError, "Requested 2D src image dimensions not supported");
             }
 
             if (m_params.dst.image.imageType == VK_IMAGE_TYPE_2D &&
-                (m_params.dst.image.extent.width > limits.maxImageDimension2D ||
-                 m_params.dst.image.extent.height > limits.maxImageDimension2D))
+                (m_params.dst.image.extent.width > dstProperties.maxExtent.width ||
+                 m_params.dst.image.extent.height > dstProperties.maxExtent.height))
             {
                 TCU_THROW(NotSupportedError, "Requested 2D dst image dimensions not supported");
             }
-        }
 
-        // Check maxImageDimension3D
-        {
             if (m_params.src.image.imageType == VK_IMAGE_TYPE_3D &&
-                (m_params.src.image.extent.width > limits.maxImageDimension3D ||
-                 m_params.src.image.extent.height > limits.maxImageDimension3D ||
-                 m_params.src.image.extent.depth > limits.maxImageDimension3D))
+                (m_params.src.image.extent.width > srcProperties.maxExtent.width ||
+                 m_params.src.image.extent.height > srcProperties.maxExtent.height ||
+                 m_params.src.image.extent.depth > srcProperties.maxExtent.depth))
             {
                 TCU_THROW(NotSupportedError, "Requested 3D src image dimensions not supported");
             }
 
             if (m_params.dst.image.imageType == VK_IMAGE_TYPE_3D &&
-                (m_params.dst.image.extent.width > limits.maxImageDimension3D ||
-                 m_params.dst.image.extent.height > limits.maxImageDimension3D ||
-                 m_params.src.image.extent.depth > limits.maxImageDimension3D))
+                (m_params.dst.image.extent.width > dstProperties.maxExtent.width ||
+                 m_params.dst.image.extent.height > dstProperties.maxExtent.height ||
+                 m_params.dst.image.extent.depth > dstProperties.maxExtent.depth))
             {
                 TCU_THROW(NotSupportedError, "Requested 3D dst image dimensions not supported");
             }
@@ -1064,8 +1058,8 @@ public:
 
         checkExtensionSupport(context, m_params.extensionFlags);
 
-        const VkPhysicalDeviceLimits limits = context.getDeviceProperties().limits;
-        VkImageFormatProperties properties;
+        VkImageFormatProperties srcProperties;
+        VkImageFormatProperties dstProperties;
 
 #ifndef CTS_USES_VULKANSC
         // VUID-vkGetPhysicalDeviceImageFormatProperties-format-parameter
@@ -1076,57 +1070,51 @@ public:
         if ((context.getInstanceInterface().getPhysicalDeviceImageFormatProperties(
                  context.getPhysicalDevice(), m_params.src.image.format, m_params.src.image.imageType,
                  VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_TRANSFER_SRC_BIT, 0,
-                 &properties) == VK_ERROR_FORMAT_NOT_SUPPORTED) ||
+                 &srcProperties) == VK_ERROR_FORMAT_NOT_SUPPORTED) ||
             (context.getInstanceInterface().getPhysicalDeviceImageFormatProperties(
                  context.getPhysicalDevice(), m_params.dst.image.format, m_params.dst.image.imageType,
                  VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_TRANSFER_DST_BIT, 0,
-                 &properties) == VK_ERROR_FORMAT_NOT_SUPPORTED))
+                 &dstProperties) == VK_ERROR_FORMAT_NOT_SUPPORTED))
         {
             TCU_THROW(NotSupportedError, "Format not supported");
         }
 
-        // Check maxImageDimension1D
+        // Check the maximum extents supported for each format.
         {
             if (m_params.src.image.imageType == VK_IMAGE_TYPE_1D &&
-                m_params.src.image.extent.width > limits.maxImageDimension1D)
+                m_params.src.image.extent.width > srcProperties.maxExtent.width)
                 TCU_THROW(NotSupportedError, "Requested 1D src image dimensions not supported");
 
             if (m_params.dst.image.imageType == VK_IMAGE_TYPE_1D &&
-                m_params.dst.image.extent.width > limits.maxImageDimension1D)
+                m_params.dst.image.extent.width > dstProperties.maxExtent.width)
                 TCU_THROW(NotSupportedError, "Requested 1D dst image dimensions not supported");
-        }
 
-        // Check maxImageDimension2D
-        {
             if (m_params.src.image.imageType == VK_IMAGE_TYPE_2D &&
-                (m_params.src.image.extent.width > limits.maxImageDimension2D ||
-                 m_params.src.image.extent.height > limits.maxImageDimension2D))
+                (m_params.src.image.extent.width > srcProperties.maxExtent.width ||
+                 m_params.src.image.extent.height > srcProperties.maxExtent.height))
             {
                 TCU_THROW(NotSupportedError, "Requested 2D src image dimensions not supported");
             }
 
             if (m_params.dst.image.imageType == VK_IMAGE_TYPE_2D &&
-                (m_params.dst.image.extent.width > limits.maxImageDimension2D ||
-                 m_params.dst.image.extent.height > limits.maxImageDimension2D))
+                (m_params.dst.image.extent.width > dstProperties.maxExtent.width ||
+                 m_params.dst.image.extent.height > dstProperties.maxExtent.height))
             {
                 TCU_THROW(NotSupportedError, "Requested 2D dst image dimensions not supported");
             }
-        }
 
-        // Check maxImageDimension3D
-        {
             if (m_params.src.image.imageType == VK_IMAGE_TYPE_3D &&
-                (m_params.src.image.extent.width > limits.maxImageDimension3D ||
-                 m_params.src.image.extent.height > limits.maxImageDimension3D ||
-                 m_params.src.image.extent.depth > limits.maxImageDimension3D))
+                (m_params.src.image.extent.width > srcProperties.maxExtent.width ||
+                 m_params.src.image.extent.height > srcProperties.maxExtent.height ||
+                 m_params.src.image.extent.depth > srcProperties.maxExtent.depth))
             {
                 TCU_THROW(NotSupportedError, "Requested 3D src image dimensions not supported");
             }
 
             if (m_params.dst.image.imageType == VK_IMAGE_TYPE_3D &&
-                (m_params.dst.image.extent.width > limits.maxImageDimension3D ||
-                 m_params.dst.image.extent.height > limits.maxImageDimension3D ||
-                 m_params.src.image.extent.depth > limits.maxImageDimension3D))
+                (m_params.dst.image.extent.width > dstProperties.maxExtent.width ||
+                 m_params.dst.image.extent.height > dstProperties.maxExtent.height ||
+                 m_params.dst.image.extent.depth > dstProperties.maxExtent.depth))
             {
                 TCU_THROW(NotSupportedError, "Requested 3D dst image dimensions not supported");
             }
