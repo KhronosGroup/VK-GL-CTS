@@ -145,6 +145,10 @@ auto getRequiredInstanceExtensions(vk::wsi::Type wsiType)
     if (isDisplaySurface(wsiType))
         requiredExtensions.push_back("VK_KHR_display");
 
+    // VUID-vkCreateInstance-ppEnabledExtensionNames-01388
+    if (wsiType == vk::wsi::TYPE_DIRECT_DRM)
+        requiredExtensions.push_back("VK_EXT_direct_mode_display");
+
     return requiredExtensions;
 }
 
@@ -900,6 +904,7 @@ void initializeRenderingAttachmentInfos(const TestParams &params, TestData &td,
         colorAttachmentInfo = emptyRenderingAttachmentInfo;
     }
 
+    // The attachments are single-sampled, so they need a resolve mode (VUID-VkRenderingAttachmentInfo-None-12256)
     // Output attachments
     {
         VkRenderingAttachmentInfo renderingAttachmentInfo = {
@@ -907,7 +912,7 @@ void initializeRenderingAttachmentInfos(const TestParams &params, TestData &td,
             nullptr,                                     // const void*                pNext
             td.getSwapchainImageView(),                  // VkImageView                imageView
             VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,    // VkImageLayout            imageLayout
-            VK_RESOLVE_MODE_NONE,                        // VkResolveModeFlagBits    resolveMode
+            VK_RESOLVE_MODE_AVERAGE_BIT,                 // VkResolveModeFlagBits    resolveMode
             VK_NULL_HANDLE,                              // VkImageView                resolveImageView
             VK_IMAGE_LAYOUT_UNDEFINED,                   // VkImageLayout            resolveImageLayout
             (attachmentUseMask & (1 << 0)) != 0 ? VK_ATTACHMENT_LOAD_OP_LOAD :
@@ -927,7 +932,7 @@ void initializeRenderingAttachmentInfos(const TestParams &params, TestData &td,
             nullptr,                                     // const void*                pNext
             td.floatColor.view.get(),                    // VkImageView                imageView
             VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,    // VkImageLayout            imageLayout
-            VK_RESOLVE_MODE_NONE,                        // VkResolveModeFlagBits    resolveMode
+            VK_RESOLVE_MODE_AVERAGE_BIT,                 // VkResolveModeFlagBits    resolveMode
             VK_NULL_HANDLE,                              // VkImageView                resolveImageView
             VK_IMAGE_LAYOUT_UNDEFINED,                   // VkImageLayout            resolveImageLayout
             (attachmentUseMask & (1 << 1)) != 0 ? VK_ATTACHMENT_LOAD_OP_LOAD :
@@ -947,7 +952,7 @@ void initializeRenderingAttachmentInfos(const TestParams &params, TestData &td,
             nullptr,                                     // const void*                pNext
             td.intColor.view.get(),                      // VkImageView                imageView
             VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,    // VkImageLayout            imageLayout
-            VK_RESOLVE_MODE_NONE,                        // VkResolveModeFlagBits    resolveMode
+            VK_RESOLVE_MODE_SAMPLE_ZERO_BIT,             // VkResolveModeFlagBits    resolveMode
             VK_NULL_HANDLE,                              // VkImageView                resolveImageView
             VK_IMAGE_LAYOUT_UNDEFINED,                   // VkImageLayout            resolveImageLayout
             (attachmentUseMask & (1 << 2)) != 0 ? VK_ATTACHMENT_LOAD_OP_LOAD :

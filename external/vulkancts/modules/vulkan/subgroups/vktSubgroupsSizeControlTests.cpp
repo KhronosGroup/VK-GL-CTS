@@ -54,7 +54,6 @@ struct CaseDefinition
     VkShaderStageFlags shaderStage;
     bool requiresBallot;
     uint32_t requiredSubgroupSizeMode;
-    de::SharedPtr<bool> geometryPointSizeSupported;
     SpirvVersion spirvVersion;
 
     bool hasFullSubgroupsFlag(void) const
@@ -91,14 +90,33 @@ inline bool makeDeBool(bool value)
 }
 
 UVec3 getLocalSizes(const uint32_t maxWorkGroupSize[3], uint32_t maxWorkGroupInvocations,
-                    uint32_t numWorkGroupInvocations)
+                    uint32_t numWorkGroupInvocations, uint32_t localSizeXAlignment = 1u)
 {
     DE_ASSERT(numWorkGroupInvocations <= maxWorkGroupInvocations);
     DE_UNREF(maxWorkGroupInvocations); // For release builds.
 
-    const uint32_t localSizeX = de::gcd(numWorkGroupInvocations, maxWorkGroupSize[0]);
-    const uint32_t localSizeY = de::gcd(std::max(numWorkGroupInvocations / localSizeX, 1u), maxWorkGroupSize[1]);
-    const uint32_t localSizeZ = std::max(numWorkGroupInvocations / (localSizeX * localSizeY), 1u);
+    if (numWorkGroupInvocations == 0u || localSizeXAlignment == 0u || maxWorkGroupSize[0] == 0u ||
+        maxWorkGroupSize[1] == 0u || maxWorkGroupSize[2] == 0u)
+        return UVec3(0u, 0u, 0u);
+
+    const uint32_t gcdX = de::gcd(numWorkGroupInvocations, maxWorkGroupSize[0]);
+    const uint32_t gcdY = de::gcd(std::max(numWorkGroupInvocations / gcdX, 1u), maxWorkGroupSize[1]);
+    const uint32_t gcdZ = std::max(numWorkGroupInvocations / (gcdX * gcdY), 1u);
+
+    if (gcdX <= maxWorkGroupSize[0] && gcdY <= maxWorkGroupSize[1] && gcdZ <= maxWorkGroupSize[2] &&
+        (gcdX % localSizeXAlignment) == 0u)
+    {
+        return UVec3(gcdX, gcdY, gcdZ);
+    }
+
+    const uint32_t maxX       = std::min(maxWorkGroupSize[0], numWorkGroupInvocations);
+    const uint32_t localSizeX = (maxX / localSizeXAlignment) * localSizeXAlignment;
+    if (localSizeX == 0u)
+        return UVec3(0u, 0u, 0u);
+
+    const uint32_t localSizeY = std::min(maxWorkGroupSize[1], std::max(numWorkGroupInvocations / localSizeX, 1u));
+    const uint32_t localSizeZ =
+        std::min(maxWorkGroupSize[2], std::max(numWorkGroupInvocations / (localSizeX * localSizeY), 1u));
 
     return UVec3(localSizeX, localSizeY, localSizeZ);
 }
@@ -328,23 +346,26 @@ void initFrameBufferPrograms(SourceCollections &programCollection, CaseDefinitio
     }
     else if (VK_SHADER_STAGE_GEOMETRY_BIT == caseDef.shaderStage)
     {
-        ostringstream geometry;
+        for (const bool pointSize : {false, true})
+        {
+            ostringstream geometry;
 
-        geometry << glu::getGLSLVersionDeclaration(glu::GLSL_VERSION_450) << "\n"
-                 << "#extension GL_KHR_shader_subgroup_basic: enable\n"
-                 << "layout(points) in;\n"
-                 << "layout(points, max_vertices = 1) out;\n"
-                 << "layout(location = 0) out float out_color;\n"
-                 << "void main (void)\n"
-                 << "{\n"
-                 << bdyStr << "  out_color = float(tempResult);\n"
-                 << "  gl_Position = gl_in[0].gl_Position;\n"
-                 << "  gl_PointSize = 1.0f;"
-                 << "  EmitVertex();\n"
-                 << "  EndPrimitive();\n"
-                 << "}\n";
+            geometry << glu::getGLSLVersionDeclaration(glu::GLSL_VERSION_450) << "\n"
+                     << "#extension GL_KHR_shader_subgroup_basic: enable\n"
+                     << "layout(points) in;\n"
+                     << "layout(points, max_vertices = 1) out;\n"
+                     << "layout(location = 0) out float out_color;\n"
+                     << "void main (void)\n"
+                     << "{\n"
+                     << bdyStr << "  out_color = float(tempResult);\n"
+                     << "  gl_Position = gl_in[0].gl_Position;\n"
+                     << (pointSize ? "  gl_PointSize = 1.0f;\n" : "") << "  EmitVertex();\n"
+                     << "  EndPrimitive();\n"
+                     << "}\n";
 
-        programCollection.glslSources.add("geometry") << glu::GeometrySource(geometry.str()) << buildOptions;
+            programCollection.glslSources.add(subgroups::getGeometryProgramName("geometry", pointSize))
+                << glu::GeometrySource(geometry.str()) << buildOptions;
+        }
     }
     else if (VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT == caseDef.shaderStage)
     {
@@ -465,8 +486,8 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
     const string testSrc                  = getTestSource(caseDef);
     const vector<string> headDeclarations = getPerStageHeadDeclarations(caseDef);
 
-    subgroups::initStdPrograms(programCollection, buildOptions, caseDef.shaderStage, VecType(TYPE_UINT, 1),
-                               *caseDef.geometryPointSizeSupported, extHeader, testSrc, "", headDeclarations);
+    subgroups::initStdPrograms(programCollection, buildOptions, caseDef.shaderStage, VecType(TYPE_UINT, 1), extHeader,
+                               testSrc, "", headDeclarations);
 }
 
 void initProgramsRequireFull(SourceCollections &programCollection, CaseDefinition caseDef)
@@ -554,8 +575,6 @@ void supportedCheckFeatures(Context &context, CaseDefinition caseDef)
         if (context.getSubgroupSizeControlFeatures().computeFullSubgroups == false)
             TCU_THROW(NotSupportedError, "Device does not support full subgroups in compute shaders");
     }
-
-    *caseDef.geometryPointSizeSupported = subgroups::isTessellationAndGeometryPointSizeSupported(context);
 
 #ifndef CTS_USES_VULKANSC
     if (isAllRayTracingStages(caseDef.shaderStage))
@@ -759,8 +778,9 @@ TestStatus testRequireFullSubgroups(Context &context, const CaseDefinition caseD
     // Calculate the local workgroup sizes to exercise the maximum supported by the driver
     const auto &maxWorkGroupSize = physicalDeviceProperties.limits.maxComputeWorkGroupSize;
     const auto &maxInvocations   = physicalDeviceProperties.limits.maxComputeWorkGroupInvocations;
-    const UVec3 localSize        = getLocalSizes(maxWorkGroupSize, maxInvocations, maxInvocations);
-    const uint32_t subgroupSize  = subgroups::getSubgroupSize(context);
+    const UVec3 localSize =
+        getLocalSizes(maxWorkGroupSize, maxInvocations, maxInvocations, subgroupSizeControlProperties.maxSubgroupSize);
+    const uint32_t subgroupSize = subgroups::getSubgroupSize(context);
     // For full subgroups and allow varying subgroup size, localsize X must be a multiple of maxSubgroupSize.
     // We set local size X for this test to the maximum, regardless if allow varying subgroup size is enabled or not.
     const uint32_t localSizesToTestCount                      = 7;
@@ -803,8 +823,9 @@ TestStatus testRequireSubgroupSize(Context &context, const CaseDefinition caseDe
             maxSubgroupLimitSize, physicalDeviceProperties.limits.maxComputeWorkGroupInvocations);
         const auto &maxWorkGroupSize          = physicalDeviceProperties.limits.maxComputeWorkGroupSize;
         const auto &maxInvocations            = physicalDeviceProperties.limits.maxComputeWorkGroupInvocations;
-        const UVec3 localSize                 = getLocalSizes(maxWorkGroupSize, maxInvocations, maxTotalLocalSize);
         const bool shaderUsesFullSubgroups    = caseDef.shaderUsesFullSubgroups();
+        const UVec3 localSize                 = getLocalSizes(maxWorkGroupSize, maxInvocations, maxTotalLocalSize,
+                                              shaderUsesFullSubgroups ? requiredSubgroupSize : 1u);
         const uint32_t localSizesToTest[5][3] = {
             {localSize.x(), localSize.y(), localSize.z()},
             {requiredSubgroupSize, 1, 1},
@@ -848,17 +869,21 @@ TestStatus testRequireSubgroupSize(Context &context, const CaseDefinition caseDe
         const auto &meshProperties                = context.getMeshShaderPropertiesEXT();
         const uint32_t requiredSubgroupSize =
             getRequiredSubgroupSizeFromMode(context, caseDef, subgroupSizeControlProperties);
+        const uint64_t maxSubgroupLimitSize =
+            static_cast<uint64_t>(requiredSubgroupSize) * subgroupSizeControlProperties.maxComputeWorkgroupSubgroups;
         const auto &maxWorkGroupSize =
             (isMesh ? meshProperties.maxMeshWorkGroupSize : meshProperties.maxTaskWorkGroupSize);
         const auto &maxInvocations =
             (isMesh ? meshProperties.maxMeshWorkGroupInvocations : meshProperties.maxTaskWorkGroupInvocations);
-        const UVec3 localSize                 = getLocalSizes(maxWorkGroupSize, maxInvocations, maxInvocations);
-        const bool shaderUsesFullSubgroups    = caseDef.shaderUsesFullSubgroups();
+        const uint32_t maxTotalLocalSize   = static_cast<uint32_t>(min<uint64_t>(maxSubgroupLimitSize, maxInvocations));
+        const bool shaderUsesFullSubgroups = caseDef.shaderUsesFullSubgroups();
+        const UVec3 localSize              = getLocalSizes(maxWorkGroupSize, maxInvocations, maxTotalLocalSize,
+                                              shaderUsesFullSubgroups ? requiredSubgroupSize : 1u);
         const uint32_t localSizesToTest[5][3] = {
+            {localSize.x(), localSize.y(), localSize.z()},
             {requiredSubgroupSize, 1, 1},
             {1, requiredSubgroupSize, 1},
             {1, 1, requiredSubgroupSize},
-            {localSize.x(), localSize.y(), localSize.z()},
             {1, 1, 1} // Isn't used, just here to make double buffering checks easier
         };
 
@@ -1046,11 +1071,8 @@ TestCaseGroup *createSubgroupsSizeControlTests(TestContext &testCtx)
     {
         // Allow varying subgroup cases.
         const uint32_t flagsVary         = VK_PIPELINE_SHADER_STAGE_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT_EXT;
-        const CaseDefinition caseDefVary = {params.flagsEnabled ? flagsVary : 0u,
-                                            VK_SHADER_STAGE_COMPUTE_BIT,
-                                            false,
+        const CaseDefinition caseDefVary = {params.flagsEnabled ? flagsVary : 0u, VK_SHADER_STAGE_COMPUTE_BIT, false,
                                             REQUIRED_SUBGROUP_SIZE_NONE,
-                                            de::SharedPtr<bool>(new bool),
                                             params.useSpirv16 ? SPIRV_VERSION_1_6 : SPIRV_VERSION_1_3};
 
         addFunctionCaseWithPrograms(computeGroup.get(), "allow_varying_subgroup_size" + params.postfix,
@@ -1060,11 +1082,8 @@ TestCaseGroup *createSubgroupsSizeControlTests(TestContext &testCtx)
 
         for (int stageIndex = 0; stageIndex < DE_LENGTH_OF_ARRAY(fbStages); ++stageIndex)
         {
-            const CaseDefinition caseDefStage = {params.flagsEnabled ? flagsVary : 0u,
-                                                 fbStages[stageIndex],
-                                                 false,
+            const CaseDefinition caseDefStage = {params.flagsEnabled ? flagsVary : 0u, fbStages[stageIndex], false,
                                                  REQUIRED_SUBGROUP_SIZE_NONE,
-                                                 de::SharedPtr<bool>(new bool),
                                                  params.useSpirv16 ? SPIRV_VERSION_1_6 : SPIRV_VERSION_1_3};
 
             string name =
@@ -1076,11 +1095,8 @@ TestCaseGroup *createSubgroupsSizeControlTests(TestContext &testCtx)
 #ifndef CTS_USES_VULKANSC
         for (const auto &stage : meshStages)
         {
-            const CaseDefinition caseDefMesh = {(params.flagsEnabled ? flagsVary : 0u),
-                                                stage,
-                                                false,
+            const CaseDefinition caseDefMesh = {(params.flagsEnabled ? flagsVary : 0u), stage, false,
                                                 REQUIRED_SUBGROUP_SIZE_NONE,
-                                                de::SharedPtr<bool>(new bool),
                                                 (params.useSpirv16 ? SPIRV_VERSION_1_6 : SPIRV_VERSION_1_4)};
             const std::string name = getShaderStageName(stage) + "_allow_varying_subgroup_size" + params.postfix;
             addFunctionCaseWithPrograms(meshGroup.get(), name, supportedCheckFeatures, initPrograms, test, caseDefMesh);
@@ -1090,11 +1106,8 @@ TestCaseGroup *createSubgroupsSizeControlTests(TestContext &testCtx)
         // Require full subgroups together with allow varying subgroup (only compute shaders).
         const uint32_t flagsFullVary = VK_PIPELINE_SHADER_STAGE_CREATE_REQUIRE_FULL_SUBGROUPS_BIT_EXT |
                                        VK_PIPELINE_SHADER_STAGE_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT_EXT;
-        const CaseDefinition caseDefFullVary = {params.flagsEnabled ? flagsFullVary : 0u,
-                                                VK_SHADER_STAGE_COMPUTE_BIT,
-                                                true,
-                                                REQUIRED_SUBGROUP_SIZE_NONE,
-                                                de::SharedPtr<bool>(new bool),
+        const CaseDefinition caseDefFullVary = {params.flagsEnabled ? flagsFullVary : 0u, VK_SHADER_STAGE_COMPUTE_BIT,
+                                                true, REQUIRED_SUBGROUP_SIZE_NONE,
                                                 params.useSpirv16 ? SPIRV_VERSION_1_6 : SPIRV_VERSION_1_3};
         addFunctionCaseWithPrograms(
             computeGroup.get(), "require_full_subgroups_allow_varying_subgroup_size" + params.postfix,
@@ -1102,32 +1115,23 @@ TestCaseGroup *createSubgroupsSizeControlTests(TestContext &testCtx)
 
         // Require full subgroups cases (only compute shaders).
         const uint32_t flagsFull         = VK_PIPELINE_SHADER_STAGE_CREATE_REQUIRE_FULL_SUBGROUPS_BIT_EXT;
-        const CaseDefinition caseDefFull = {params.flagsEnabled ? flagsFull : 0u,
-                                            VK_SHADER_STAGE_COMPUTE_BIT,
-                                            true,
+        const CaseDefinition caseDefFull = {params.flagsEnabled ? flagsFull : 0u, VK_SHADER_STAGE_COMPUTE_BIT, true,
                                             REQUIRED_SUBGROUP_SIZE_NONE,
-                                            de::SharedPtr<bool>(new bool),
                                             params.useSpirv16 ? SPIRV_VERSION_1_6 : SPIRV_VERSION_1_3};
         addFunctionCaseWithPrograms(computeGroup.get(), "require_full_subgroups" + params.postfix,
                                     supportedCheckFeatures, initProgramsRequireFull, testRequireFullSubgroups,
                                     caseDefFull);
 
         // Tests to check setting a required subgroup size value, together with require full subgroups (only compute shaders).
-        const CaseDefinition caseDefMaxFull = {params.flagsEnabled ? flagsFull : 0u,
-                                               VK_SHADER_STAGE_COMPUTE_BIT,
-                                               true,
+        const CaseDefinition caseDefMaxFull = {params.flagsEnabled ? flagsFull : 0u, VK_SHADER_STAGE_COMPUTE_BIT, true,
                                                REQUIRED_SUBGROUP_SIZE_MAX,
-                                               de::SharedPtr<bool>(new bool),
                                                params.useSpirv16 ? SPIRV_VERSION_1_6 : SPIRV_VERSION_1_3};
         addFunctionCaseWithPrograms(
             computeGroup.get(), "required_subgroup_size_max_require_full_subgroups" + params.postfix,
             supportedCheckFeatures, initProgramsRequireFull, testRequireSubgroupSize, caseDefMaxFull);
 
-        const CaseDefinition caseDefMinFull = {params.flagsEnabled ? flagsFull : 0u,
-                                               VK_SHADER_STAGE_COMPUTE_BIT,
-                                               true,
+        const CaseDefinition caseDefMinFull = {params.flagsEnabled ? flagsFull : 0u, VK_SHADER_STAGE_COMPUTE_BIT, true,
                                                REQUIRED_SUBGROUP_SIZE_MIN,
-                                               de::SharedPtr<bool>(new bool),
                                                params.useSpirv16 ? SPIRV_VERSION_1_6 : SPIRV_VERSION_1_3};
         addFunctionCaseWithPrograms(
             computeGroup.get(), "required_subgroup_size_min_require_full_subgroups" + params.postfix,
@@ -1137,10 +1141,7 @@ TestCaseGroup *createSubgroupsSizeControlTests(TestContext &testCtx)
 #ifndef CTS_USES_VULKANSC
         const uint32_t flagsRayTracing            = VK_PIPELINE_SHADER_STAGE_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT_EXT;
         const CaseDefinition caseDefAllRaytracing = {params.flagsEnabled ? flagsRayTracing : 0u,
-                                                     SHADER_STAGE_ALL_RAY_TRACING,
-                                                     false,
-                                                     REQUIRED_SUBGROUP_SIZE_NONE,
-                                                     de::SharedPtr<bool>(new bool),
+                                                     SHADER_STAGE_ALL_RAY_TRACING, false, REQUIRED_SUBGROUP_SIZE_NONE,
                                                      params.useSpirv16 ? SPIRV_VERSION_1_6 : SPIRV_VERSION_1_4};
         addFunctionCaseWithPrograms(raytracingGroup.get(), "allow_varying_subgroup_size" + params.postfix,
                                     supportedCheckFeaturesShader, initPrograms, test, caseDefAllRaytracing);
@@ -1149,75 +1150,43 @@ TestCaseGroup *createSubgroupsSizeControlTests(TestContext &testCtx)
 
     // Tests to check setting a required subgroup size value.
     {
-        const CaseDefinition caseDefAllGraphicsMax = {0u,
-                                                      VK_SHADER_STAGE_ALL_GRAPHICS,
-                                                      false,
-                                                      REQUIRED_SUBGROUP_SIZE_MAX,
-                                                      de::SharedPtr<bool>(new bool),
-                                                      SPIRV_VERSION_1_3};
+        const CaseDefinition caseDefAllGraphicsMax = {0u, VK_SHADER_STAGE_ALL_GRAPHICS, false,
+                                                      REQUIRED_SUBGROUP_SIZE_MAX, SPIRV_VERSION_1_3};
         addFunctionCaseWithPrograms(graphicsGroup.get(), "required_subgroup_size_max", supportedCheckFeaturesShader,
                                     initPrograms, testRequireSubgroupSize, caseDefAllGraphicsMax);
-        const CaseDefinition caseDefComputeMax = {0u,
-                                                  VK_SHADER_STAGE_COMPUTE_BIT,
-                                                  false,
-                                                  REQUIRED_SUBGROUP_SIZE_MAX,
-                                                  de::SharedPtr<bool>(new bool),
+        const CaseDefinition caseDefComputeMax = {0u, VK_SHADER_STAGE_COMPUTE_BIT, false, REQUIRED_SUBGROUP_SIZE_MAX,
                                                   SPIRV_VERSION_1_3};
         addFunctionCaseWithPrograms(computeGroup.get(), "required_subgroup_size_max", supportedCheckFeatures,
                                     initPrograms, testRequireSubgroupSize, caseDefComputeMax);
 #ifndef CTS_USES_VULKANSC
-        const CaseDefinition caseDefAllRaytracingMax = {0u,
-                                                        SHADER_STAGE_ALL_RAY_TRACING,
-                                                        false,
-                                                        REQUIRED_SUBGROUP_SIZE_MAX,
-                                                        de::SharedPtr<bool>(new bool),
-                                                        SPIRV_VERSION_1_4};
+        const CaseDefinition caseDefAllRaytracingMax = {0u, SHADER_STAGE_ALL_RAY_TRACING, false,
+                                                        REQUIRED_SUBGROUP_SIZE_MAX, SPIRV_VERSION_1_4};
         addFunctionCaseWithPrograms(raytracingGroup.get(), "required_subgroup_size_max", supportedCheckFeaturesShader,
                                     initPrograms, testRequireSubgroupSize, caseDefAllRaytracingMax);
 #endif // CTS_USES_VULKANSC
 
-        const CaseDefinition caseDefAllGraphicsMin = {0u,
-                                                      VK_SHADER_STAGE_ALL_GRAPHICS,
-                                                      false,
-                                                      REQUIRED_SUBGROUP_SIZE_MIN,
-                                                      de::SharedPtr<bool>(new bool),
-                                                      SPIRV_VERSION_1_3};
+        const CaseDefinition caseDefAllGraphicsMin = {0u, VK_SHADER_STAGE_ALL_GRAPHICS, false,
+                                                      REQUIRED_SUBGROUP_SIZE_MIN, SPIRV_VERSION_1_3};
         addFunctionCaseWithPrograms(graphicsGroup.get(), "required_subgroup_size_min", supportedCheckFeaturesShader,
                                     initPrograms, testRequireSubgroupSize, caseDefAllGraphicsMin);
-        const CaseDefinition caseDefComputeMin = {0u,
-                                                  VK_SHADER_STAGE_COMPUTE_BIT,
-                                                  false,
-                                                  REQUIRED_SUBGROUP_SIZE_MIN,
-                                                  de::SharedPtr<bool>(new bool),
+        const CaseDefinition caseDefComputeMin = {0u, VK_SHADER_STAGE_COMPUTE_BIT, false, REQUIRED_SUBGROUP_SIZE_MIN,
                                                   SPIRV_VERSION_1_3};
         addFunctionCaseWithPrograms(computeGroup.get(), "required_subgroup_size_min", supportedCheckFeatures,
                                     initPrograms, testRequireSubgroupSize, caseDefComputeMin);
 #ifndef CTS_USES_VULKANSC
-        const CaseDefinition caseDefAllRaytracingMin = {0u,
-                                                        SHADER_STAGE_ALL_RAY_TRACING,
-                                                        false,
-                                                        REQUIRED_SUBGROUP_SIZE_MIN,
-                                                        de::SharedPtr<bool>(new bool),
-                                                        SPIRV_VERSION_1_4};
+        const CaseDefinition caseDefAllRaytracingMin = {0u, SHADER_STAGE_ALL_RAY_TRACING, false,
+                                                        REQUIRED_SUBGROUP_SIZE_MIN, SPIRV_VERSION_1_4};
         addFunctionCaseWithPrograms(raytracingGroup.get(), "required_subgroup_size_min", supportedCheckFeaturesShader,
                                     initPrograms, testRequireSubgroupSize, caseDefAllRaytracingMin);
 #endif // CTS_USES_VULKANSC
         for (int stageIndex = 0; stageIndex < DE_LENGTH_OF_ARRAY(fbStages); ++stageIndex)
         {
-            const CaseDefinition caseDefStageMax = {0u,
-                                                    fbStages[stageIndex],
-                                                    false,
-                                                    REQUIRED_SUBGROUP_SIZE_MAX,
-                                                    de::SharedPtr<bool>(new bool),
+            const CaseDefinition caseDefStageMax = {0u, fbStages[stageIndex], false, REQUIRED_SUBGROUP_SIZE_MAX,
                                                     SPIRV_VERSION_1_3};
             addFunctionCaseWithPrograms(
                 framebufferGroup.get(), getShaderStageName(caseDefStageMax.shaderStage) + "_required_subgroup_size_max",
                 supportedCheckFeaturesShader, initFrameBufferPrograms, noSSBOtestRequireSubgroupSize, caseDefStageMax);
-            const CaseDefinition caseDefStageMin = {0u,
-                                                    fbStages[stageIndex],
-                                                    false,
-                                                    REQUIRED_SUBGROUP_SIZE_MIN,
-                                                    de::SharedPtr<bool>(new bool),
+            const CaseDefinition caseDefStageMin = {0u, fbStages[stageIndex], false, REQUIRED_SUBGROUP_SIZE_MIN,
                                                     SPIRV_VERSION_1_3};
             addFunctionCaseWithPrograms(
                 framebufferGroup.get(), getShaderStageName(caseDefStageMin.shaderStage) + "_required_subgroup_size_min",
@@ -1229,12 +1198,10 @@ TestCaseGroup *createSubgroupsSizeControlTests(TestContext &testCtx)
         {
             const auto stageName = getShaderStageName(stage);
 
-            const CaseDefinition caseDefMeshMax = {
-                0u, stage, false, REQUIRED_SUBGROUP_SIZE_MAX, de::SharedPtr<bool>(new bool), SPIRV_VERSION_1_4};
+            const CaseDefinition caseDefMeshMax = {0u, stage, false, REQUIRED_SUBGROUP_SIZE_MAX, SPIRV_VERSION_1_4};
             addFunctionCaseWithPrograms(meshGroup.get(), "required_subgroup_size_max_" + stageName,
                                         supportedCheckFeatures, initPrograms, testRequireSubgroupSize, caseDefMeshMax);
-            const CaseDefinition caseDefMeshMin = {
-                0u, stage, false, REQUIRED_SUBGROUP_SIZE_MIN, de::SharedPtr<bool>(new bool), SPIRV_VERSION_1_4};
+            const CaseDefinition caseDefMeshMin = {0u, stage, false, REQUIRED_SUBGROUP_SIZE_MIN, SPIRV_VERSION_1_4};
             addFunctionCaseWithPrograms(meshGroup.get(), "required_subgroup_size_min_" + stageName,
                                         supportedCheckFeatures, initPrograms, testRequireSubgroupSize, caseDefMeshMin);
         }

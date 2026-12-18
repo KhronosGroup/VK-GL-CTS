@@ -31,6 +31,7 @@
 #include "tcuSubprocessTestExecutor.hpp"
 #include "deUniquePtr.hpp"
 #include <map>
+#include <memory>
 
 namespace tcu
 {
@@ -73,11 +74,16 @@ private:
 
     TestContext &m_testCtx;
 
+    // Declared before m_iterator, so it is destroyed after it. When the session is aborted, the iterator destructor
+    // deinitializes the groups that are still open, and they may destroy objects (like devices from their cleanup
+    // functions or shared resources) that need the case executor (e.g. its Vulkan library and default instance). A test
+    // case still running at that point is deinitialized first, in the destructor.
+    std::unique_ptr<TestCaseExecutor> m_caseExecutor;
+
     DefaultHierarchyInflater m_inflater;
     de::MovePtr<CaseListFilter> m_caseListFilter;
     TestHierarchyIterator m_iterator;
 
-    de::MovePtr<TestCaseExecutor> m_caseExecutor;
     TestRunStatus m_status;
     State m_state;
     bool m_abortSession;

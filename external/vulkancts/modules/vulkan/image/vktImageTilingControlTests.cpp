@@ -458,16 +458,27 @@ tcu::TestStatus TilingControlInstance::iterateMemoryRequirements(const DeviceInt
         const VkImageCreateInfo createInfo =
             makeImageCreateInfo(m_params, mode, tilingControlInfo, drmChain, modifiers);
 
-        const VkMemoryRequirements created      = getCreatedImageMemoryRequirements(vk, device, createInfo);
-        const VkMemoryRequirements creationless = getCreationlessImageMemoryRequirements(vk, device, createInfo);
+        const VkMemoryRequirements created = getCreatedImageMemoryRequirements(vk, device, createInfo);
 
-        log << tcu::TestLog::Message << getTilingModeName(mode) << ": created {" << toString(created)
-            << "}, creationless {" << toString(creationless) << "}" << tcu::TestLog::EndMessage;
-
-        if (created.size != creationless.size || created.memoryTypeBits != creationless.memoryTypeBits)
+        // vkGetDeviceImageMemoryRequirements does not accept DRM format modifier tiling
+        // (VUID-VkDeviceImageMemoryRequirements-pCreateInfo-12489)
+        if (m_params.tilingScheme == TilingScheme::DRM_MODIFIER)
         {
-            return tcu::TestStatus::fail(std::string("Created vs creationless memory requirements differ for ") +
-                                         getTilingModeName(mode));
+            log << tcu::TestLog::Message << getTilingModeName(mode) << ": created {" << toString(created) << "}"
+                << tcu::TestLog::EndMessage;
+        }
+        else
+        {
+            const VkMemoryRequirements creationless = getCreationlessImageMemoryRequirements(vk, device, createInfo);
+
+            log << tcu::TestLog::Message << getTilingModeName(mode) << ": created {" << toString(created)
+                << "}, creationless {" << toString(creationless) << "}" << tcu::TestLog::EndMessage;
+
+            if (created.size != creationless.size || created.memoryTypeBits != creationless.memoryTypeBits)
+            {
+                return tcu::TestStatus::fail(std::string("Created vs creationless memory requirements differ for ") +
+                                             getTilingModeName(mode));
+            }
         }
 
         perMode[static_cast<int>(mode)] = created;

@@ -32,6 +32,8 @@ import ssl
 import stat
 import platform
 import logging
+import threading
+import concurrent.futures
 
 scriptPath = os.path.join(os.path.dirname(__file__), "..", "scripts")
 sys.path.insert(0, scriptPath)
@@ -41,6 +43,29 @@ from ctsbuild.common import *
 EXTERNAL_DIR = os.path.realpath(os.path.normpath(os.path.dirname(__file__)))
 
 SYSTEM_NAME = platform.system()
+
+# Packages are fetched in worker threads, which never receive KeyboardInterrupt.
+# On Ctrl-C the main thread sets STOP and terminates the running commands; the
+# workers then raise Interrupted instead of treating the failure as a reason to
+# retry. Interrupted is not an Exception, so "except Exception" lets it through.
+STOP = threading.Event()
+RUNNING_PROCESSES = set()
+RUNNING_PROCESSES_LOCK = threading.Lock()
+
+class Interrupted (BaseException):
+    pass
+
+def checkStop ():
+    if STOP.is_set():
+        raise Interrupted()
+
+def terminateRunningProcesses ():
+    with RUNNING_PROCESSES_LOCK:
+        for process in RUNNING_PROCESSES:
+            try:
+                process.terminate()
+            except OSError:
+                pass
 
 def computeChecksum (data):
     return hashlib.sha256(data).hexdigest()
@@ -97,29 +122,31 @@ class SourcePackage (Source):
         self.removeArchives()
 
     def update (self, cmdProtocol = None, force = False):
+        checkStop()
         if not self.isArchiveUpToDate():
             self.fetchAndVerifyArchive()
 
+        checkStop()
         if self.getExtractedChecksum() != self.checksum:
             Source.clean(self)
             self.extract()
             self.storeExtractedChecksum(self.checksum)
 
     def removeArchives (self):
-        archiveDir = os.path.join(EXTERNAL_DIR, pkg.baseDir, pkg.archiveDir)
+        archiveDir = os.path.join(EXTERNAL_DIR, self.baseDir, self.archiveDir)
         if os.path.exists(archiveDir):
             logging.debug("Deleting " + archiveDir)
             shutil.rmtree(archiveDir, ignore_errors=False)
 
     def isArchiveUpToDate (self):
-        archiveFile = os.path.join(EXTERNAL_DIR, pkg.baseDir, pkg.archiveDir, pkg.filename)
+        archiveFile = os.path.join(EXTERNAL_DIR, self.baseDir, self.archiveDir, self.filename)
         if os.path.exists(archiveFile):
             return computeChecksum(readBinaryFile(archiveFile)) == self.checksum
         else:
             return False
 
     def getExtractedChecksumFilePath (self):
-        return os.path.join(EXTERNAL_DIR, pkg.baseDir, pkg.archiveDir, "extracted")
+        return os.path.join(EXTERNAL_DIR, self.baseDir, self.archiveDir, "extracted")
 
     def getExtractedChecksum (self):
         extractedChecksumFile = self.getExtractedChecksumFilePath()
@@ -219,12 +246,13 @@ class SourceFile (Source):
         self.checksum = checksum
 
     def update (self, cmdProtocol = None, force = False):
+        checkStop()
         if not self.isFileUpToDate():
             Source.clean(self)
             self.fetchAndVerifyFile()
 
     def isFileUpToDate (self):
-        file = os.path.join(EXTERNAL_DIR, pkg.baseDir, pkg.extractDir, pkg.filename)
+        file = os.path.join(EXTERNAL_DIR, self.baseDir, self.extractDir, self.filename)
         if os.path.exists(file):
             data = readFile(file)
             return computeChecksum(data.encode('utf-8')) == self.checksum
@@ -274,29 +302,84 @@ class GitRepo (Source):
         self.patch = patch
         self.postCheckout = postCheckout
 
+    def fetchRevision(self, url, path):
+        # Fetch only the pinned commit. Any other pin is fetched as a tag, into
+        # a local tag so that checkout finds it; a pin that is neither (a short
+        # SHA or a branch name) fails here and fetchPinned falls back to the
+        # full history.
+        revision = self.revision.lower()
+        if len(revision) == 40 and all(c in "0123456789abcdef" for c in revision):
+            refspec = revision
+        else:
+            refspec = "+refs/tags/%s:refs/tags/%s" % (self.revision, self.revision)
+        run(["git", "fetch"] + gitQuiet() + ["--depth=1", "--no-tags", url, refspec], cwd=path)
+
+    def fetchAll(self, url, path, force_arg = []):
+        # Checking out a branch name needs the remote that its remote-tracking
+        # branch belongs to, which a repository made by "git init" lacks.
+        if subprocess.call(["git", "remote", "get-url", "origin"], cwd=path,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
+            run(["git", "remote", "add", "origin", url], cwd=path)
+        unshallow = ["--unshallow"] if self.isShallow(path) else []
+        run(["git", "fetch"] + gitQuiet() + force_arg + unshallow + ["--tags", url, "+refs/heads/*:refs/remotes/origin/*"], cwd=path)
+
+    def fetchPinned(self, path, urls, force_arg = []):
+        # Fetch only the pinned revision, trying each URL. If every URL fails,
+        # because the server refuses to fetch a bare SHA or the pin is not a
+        # full SHA or a tag, fetch the full history instead.
+        urls = [url for url in urls if url != None]
+        for url in urls:
+            try:
+                self.fetchRevision(url, path)
+                return
+            except Exception as e:
+                logging.debug("%s: fetching %s from %s failed: %s" % (self.baseDir, self.revision, url, e))
+        print("%s: cannot fetch only %s, fetching the full history" % (self.baseDir, self.revision))
+        for url in urls[:-1]:
+            try:
+                self.fetchAll(url, path, force_arg)
+                return
+            except Exception as e:
+                logging.debug("%s: fetching the full history from %s failed: %s" % (self.baseDir, url, e))
+        self.fetchAll(urls[-1], path, force_arg)
+
+    def isShallow(self, path):
+        return subprocess.check_output(["git", "rev-parse", "--is-shallow-repository"], cwd=path).strip() == b"true"
+
+    def hasHead(self, path):
+        # False for a repository whose first fetch never completed.
+        return subprocess.call(["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], cwd=path,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
+
     def checkout(self, url, fullDstPath, force):
-        print("Directory: " + fullDstPath)
         for tag in self.removeTags:
-            proc = subprocess.Popen(['git', 'tag', '-l', tag], stdout=subprocess.PIPE)
+            proc = subprocess.Popen(['git', 'tag', '-l', tag], stdout=subprocess.PIPE, cwd=fullDstPath)
             (stdout, stderr) = proc.communicate()
             if len(stdout) > 0:
-                run(["git", "tag", "-d",tag])
+                run(["git", "tag", "-d",tag], cwd=fullDstPath)
 
         force_arg = ['--force'] if force else []
         try:
-            run(["git", "checkout"] + force_arg + [self.revision])
-        except KeyboardInterrupt:
-            # Propagate the exception to stop the process if possible.
-            raise
-        except:
+            # Fails when the pinned revision is not fetched yet, handled below.
+            run(["git", "checkout"] + gitQuiet() + force_arg + [self.revision], cwd=fullDstPath,
+                stderr=None if args.verbose else subprocess.DEVNULL)
+        except Exception:
             logging.debug("couldn't find revision " + self.revision + " locally; fetching")
-            run(["git", "fetch"] + force_arg + ["--tags", url, "+refs/heads/*:refs/remotes/origin/*"])
-            run(["git", "checkout"] + force_arg + [self.revision])
+            # A full clone fetches the full history again. A shallow repository,
+            # or one whose first fetch never completed, fetches only the pin.
+            if self.isShallow(fullDstPath) or not self.hasHead(fullDstPath):
+                self.fetchPinned(fullDstPath, [url], force_arg)
+            else:
+                self.fetchAll(url, fullDstPath, force_arg)
+            run(["git", "checkout"] + gitQuiet() + force_arg + [self.revision], cwd=fullDstPath)
 
         if(self.patch != ""):
             patchFile = os.path.join(EXTERNAL_DIR, self.patch)
-            run(["git", "reset", "--hard", "HEAD"])
-            run(["git", "apply", patchFile])
+            run(["git", "reset"] + gitQuiet() + ["--hard", "HEAD"], cwd=fullDstPath)
+            run(["git", "apply", patchFile], cwd=fullDstPath)
+
+        head = subprocess.check_output(["git", "log", "-1", "--format=%h %s"], cwd=fullDstPath).decode("utf-8", "replace").strip()
+        print("%s: HEAD is now at %s" % (os.path.relpath(fullDstPath, os.path.dirname(EXTERNAL_DIR)), head))
 
     def update (self, cmdProtocol, force = False):
         fullDstPath = os.path.join(EXTERNAL_DIR, self.baseDir, self.extractDir)
@@ -308,21 +391,35 @@ class GitRepo (Source):
             url       = self.sshUrl
             backupUrl = self.httpsUrl
 
-        if not os.path.exists(os.path.join(fullDstPath, '.git')):
-            logging.debug("git repository does not exist; performing full clone")
+        # Fetch only the pinned revision, unless --full-clone names this package.
+        fullClone = self.baseDir in args.full_clone
+        if not os.path.exists(os.path.join(fullDstPath, '.git')) and not fullClone:
+            logging.debug("git repository does not exist; fetching only the pinned revision")
+            # Wipe leftovers, as for a full clone below.
+            forceRemoveTree(fullDstPath)
+            os.makedirs(fullDstPath)
+            run(["git", "init", "--quiet"], cwd=fullDstPath)
+            try:
+                self.fetchPinned(fullDstPath, [url, backupUrl])
+            except BaseException:
+                # Do not leave an empty repository behind, also when interrupted.
+                forceRemoveTree(fullDstPath)
+                raise
+
+        # A full clone also replaces an existing shallow repository.
+        if not os.path.exists(os.path.join(fullDstPath, '.git')) or (fullClone and self.isShallow(fullDstPath)):
+            logging.debug("git repository does not exist or is shallow; performing full clone")
             # A non-empty destination without .git (e.g. postCheckout build
             # artifacts or a previous partial clone) makes git clone fail.
             # Wipe it before cloning. CMake builds sometimes leave
             # unreadable/unsearchable directories, so restore permissions first.
             forceRemoveTree(fullDstPath)
             try:
-                run(["git", "clone", "--no-checkout", url, fullDstPath])
-            except:
+                run(["git", "clone"] + gitQuiet() + ["--no-checkout", url, fullDstPath])
+            except Exception:
                 if backupUrl != None:
                     forceRemoveTree(fullDstPath)
-                    execute(["git", "clone", "--no-checkout", backupUrl, fullDstPath])
-
-        pushWorkingDir(fullDstPath)
+                    run(["git", "clone"] + gitQuiet() + ["--no-checkout", backupUrl, fullDstPath])
 
         try:
             self.checkout(url, fullDstPath, force)
@@ -331,11 +428,8 @@ class GitRepo (Source):
                     print(f"Skipping post checkout command for {self.baseDir} on {SYSTEM_NAME} platform")
                 else:
                     print(f"Running post checkout command for {self.baseDir}: {self.postCheckout}")
-                    subprocess.check_call(self.postCheckout, shell=True, cwd=fullDstPath)
-        except KeyboardInterrupt:
-            # Propagate the exception to stop the process if possible.
-            raise
-        except:
+                    run(self.postCheckout, shell=True, cwd=fullDstPath)
+        except Exception:
             # Checkout may fail here if a clone of the repository already
             # exists but git cannot fetch from the current primary URL.
             # Try the backup URL, if available, before giving up.
@@ -343,8 +437,6 @@ class GitRepo (Source):
                 self.checkout(backupUrl, fullDstPath, force)
             else:
                 raise
-        finally:
-            popWorkingDir()
 
 def postExtractLibpng (path):
     shutil.copy(os.path.join(path, "scripts", "pnglibconf.h.prebuilt"),
@@ -436,6 +528,12 @@ def parseArgs ():
                         help="Pass --force to git fetch and checkout commands")
     parser.add_argument('--include-vvl', dest='include_vvl', action='store_true', default=False,
                         help='Download the Vulkan Validation Layers')
+    parser.add_argument('--full-clone', dest='full_clone', action='append', default=[], metavar='PACKAGE',
+                        choices=[pkg.baseDir for pkg in PACKAGES if isinstance(pkg, GitRepo)],
+                        help="Fetch the full history, branches and tags of this git package instead of the pinned"
+                        " revision only. Converts an existing shallow repository. Can be repeated.")
+    parser.add_argument('-j', '--jobs', dest='jobs', type=int, default=None,
+                        help="Number of packages fetched at the same time (default: all; 1 fetches them one after another)")
     parser.add_argument("-v", "--verbose",
                         dest="verbose",
                         action="store_true",
@@ -452,8 +550,17 @@ def parseArgs ():
 
     return args
 
+def gitQuiet():
+    # Git prints its progress only in verbose mode; GitRepo.checkout prints
+    # one status line per repository instead.
+    return [] if args.verbose else ["--quiet"]
+
 def run(*popenargs, **kwargs):
-    process = subprocess.Popen(*popenargs, **kwargs)
+    # Registered so that Ctrl-C can terminate it; no new command starts after Ctrl-C.
+    with RUNNING_PROCESSES_LOCK:
+        checkStop()
+        process = subprocess.Popen(*popenargs, **kwargs)
+        RUNNING_PROCESSES.add(process)
 
     try:
         stdout, stderr = process.communicate(None)
@@ -467,22 +574,56 @@ def run(*popenargs, **kwargs):
         process.kill()
         process.wait()
         raise
-    else:
-        # Everything good, fetch the retcode and raise exception if needed.
-        retcode = process.poll()
-        if retcode:
-            raise subprocess.CalledProcessError(retcode, process.args, output=stdout, stderr=stderr)
+    finally:
+        with RUNNING_PROCESSES_LOCK:
+            RUNNING_PROCESSES.discard(process)
+
+    # A command stopped by Ctrl-C must not look like a failure to retry. Ctrl-C
+    # can kill the command before the main thread sets STOP, so give it a moment.
+    retcode = process.poll()
+    if retcode in (-2, 130, 3221225786, -1073741510): # SIGINT, shell SIGINT, Windows STATUS_CONTROL_C_EXIT
+        STOP.wait(1.0)
+    checkStop()
+    if retcode:
+        raise subprocess.CalledProcessError(retcode, process.args, output=stdout, stderr=stderr)
+
+def updatePackages (packages):
+    # Each package works in its own directory, so they are fetched in parallel.
+    executor = concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs or len(packages))
+    futures = [(pkg, executor.submit(pkg.update, args.protocol, args.force)) for pkg in packages]
+    try:
+        # Wait with a timeout, so that Ctrl-C reaches the main thread on every platform.
+        pending = set(future for pkg, future in futures)
+        while pending:
+            done, pending = concurrent.futures.wait(pending, timeout=0.2)
+    except KeyboardInterrupt:
+        STOP.set()
+        for pkg, future in futures:
+            future.cancel()
+        terminateRunningProcesses()
+        executor.shutdown(wait=True)
+        raise
+    executor.shutdown(wait=True)
+
+    # Report every failed package, not only the first one.
+    failures = [(pkg, future.exception()) for pkg, future in futures if future.exception() != None]
+    for pkg, e in failures:
+        details = ""
+        if isinstance(e, subprocess.CalledProcessError) and e.stderr:
+            details = "\n" + e.stderr.decode("utf-8", "replace").strip()
+        logging.error("%s: %s%s" % (pkg.baseDir, e, details), exc_info=e if args.verbose else None)
+    if failures:
+        sys.exit("Failed to fetch: %s" % ", ".join(pkg.baseDir for pkg, e in failures))
 
 if __name__ == "__main__":
     args = parseArgs()
     initializeLogger(args.verbose)
 
     try:
-        for pkg in PACKAGES:
-            if args.clean:
+        if args.clean:
+            for pkg in PACKAGES:
                 pkg.clean()
-            else:
-                if pkg.baseDir != 'vulkan-validationlayers' or args.include_vvl:
-                    pkg.update(args.protocol, args.force)
+        else:
+            updatePackages([pkg for pkg in PACKAGES if pkg.baseDir != 'vulkan-validationlayers' or args.include_vvl])
     except KeyboardInterrupt:
         sys.exit("") # Returns 1.
