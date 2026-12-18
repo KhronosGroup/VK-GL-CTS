@@ -3233,14 +3233,29 @@ tcu::TestStatus FragmentDensityMapTestInstance::verifyImage()
 
             if (m_testParams.checkDensityFormula)
             {
-                const float ratio =
+                const auto &fdmProperties = m_context.getFragmentDensityMapPropertiesEXT();
+                const float ratioX =
                     static_cast<float>(m_renderSize.x()) / static_cast<float>(m_testParams.densityMapSize.x());
+                const float ratioY =
+                    static_cast<float>(m_renderSize.y()) / static_cast<float>(m_testParams.densityMapSize.y());
 
-                // Compute expectedMaxTexelSize = 2^ceil(log2(floor(ratio))) for 33.0f/16.0f ratio expect 2
+                // Compute expectedMaxTexelSize = 2^ceil(log2(floor(ratio))) for 33.0f/16.0f ratio expect 2 before clamping
                 // the old pre spec version 3 formula 2^ceil(log2(ratio)) would give us 4
-                int expectedMaxTexelSize = static_cast<int>(std::exp2(std::ceil(std::log2(std::floor(ratio)))));
+                // Clamped to [minFragmentDensityTexelSize, maxFragmentDensityTexelSize] per the Vulkan spec
+                uint32_t expectedMaxTexelSizeX =
+                    static_cast<uint32_t>(std::exp2(std::ceil(std::log2(std::floor(ratioX)))));
+                uint32_t expectedMaxTexelSizeY =
+                    static_cast<uint32_t>(std::exp2(std::ceil(std::log2(std::floor(ratioY)))));
 
-                const float minDensityClamped = 1.0f / static_cast<float>(expectedMaxTexelSize * expectedMaxTexelSize);
+                expectedMaxTexelSizeX =
+                    de::clamp(expectedMaxTexelSizeX, fdmProperties.minFragmentDensityTexelSize.width,
+                              fdmProperties.maxFragmentDensityTexelSize.width);
+                expectedMaxTexelSizeY =
+                    de::clamp(expectedMaxTexelSizeY, fdmProperties.minFragmentDensityTexelSize.height,
+                              fdmProperties.maxFragmentDensityTexelSize.height);
+
+                const float minDensityClamped =
+                    1.0f / static_cast<float>(expectedMaxTexelSizeX * expectedMaxTexelSizeY);
 
                 if (densityClamped + 0.01f < minDensityClamped)
                     return tcu::TestStatus::fail("FragSizeEXT exceeds max allowed by texel size formula");

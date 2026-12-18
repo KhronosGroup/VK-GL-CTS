@@ -5203,7 +5203,12 @@ auto CopyBlasInstance::getRefImage(BlasPtr blas) const -> de::MovePtr<BufferWith
         VK_ACCESS_2_HOST_READ_BIT_KHR, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
         **image, imageSubresourceRange, queueFamilyIndex, queueFamilyIndex);
     const VkDependencyInfoKHR postTraceRaysDependency = u::makeDependency(postTraceRaysImageBarrier);
-    const VkDependencyInfoKHR postCopyImageDependency = u::makeDependency(postCopyImageImageBarrier);
+    // The image barrier does not cover the buffer written by the copy, which the host reads afterwards.
+    const VkMemoryBarrier2KHR postCopyImageMemoryBarrier =
+        makeMemoryBarrier2(VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR, VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR,
+                           VK_PIPELINE_STAGE_2_HOST_BIT_KHR, VK_ACCESS_2_HOST_READ_BIT_KHR);
+    const VkDependencyInfoKHR postCopyImageDependency =
+        u::makeDependency(postCopyImageMemoryBarrier, postCopyImageImageBarrier);
 
     const Move<VkCommandPool> cmdPool =
         createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, queueFamilyIndex);
@@ -5346,13 +5351,19 @@ TestStatus CopyBlasInstance::iterate(void)
         VK_ACCESS_2_HOST_READ_BIT_KHR, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
         **image, imageSubresourceRange, queueFamilyIndex, queueFamilyIndex);
     const VkDependencyInfoKHR postTraceRaysDependency = u::makeDependency(postTraceRaysImageBarrier);
-    const VkDependencyInfoKHR postCopyImageDependency = u::makeDependency(postCopyImageImageBarrier);
+    // The image barrier does not cover the buffer written by the copy, which the host reads afterwards.
+    const VkMemoryBarrier2KHR postCopyImageMemoryBarrier =
+        makeMemoryBarrier2(VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR, VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR,
+                           VK_PIPELINE_STAGE_2_HOST_BIT_KHR, VK_ACCESS_2_HOST_READ_BIT_KHR);
+    const VkDependencyInfoKHR postCopyImageDependency =
+        u::makeDependency(postCopyImageMemoryBarrier, postCopyImageImageBarrier);
     const VkPipelineStageFlags2KHR srcStageMask     = m_params->type == CopyWithinPipelineParams::Type::StageASCopyBit ?
                                                           VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_COPY_BIT_KHR :
                                                           VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT_KHR;
     const VkMemoryBarrier2KHR copyBlasMemoryBarrier = makeMemoryBarrier2(
-        srcStageMask, VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR, VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
-        VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR);
+        srcStageMask, VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
+        VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+        VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR);
     const VkDependencyInfoKHR copyBlasDependency = u::makeDependency(copyBlasMemoryBarrier);
 
     const Move<VkCommandPool> cmdPool =
@@ -5582,7 +5593,12 @@ TestStatus CopySBTInstance::iterate(void)
         VK_ACCESS_2_HOST_READ_BIT_KHR, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
         **image, imageSubresourceRange, queueFamilyIndex, queueFamilyIndex);
     const VkDependencyInfoKHR postTraceRaysDependency = u::makeDependency(postTraceRaysImageBarrier);
-    const VkDependencyInfoKHR postCopyImageDependency = u::makeDependency(postCopyImageImageBarrier);
+    // The image barrier does not cover the buffer written by the copy, which the host reads afterwards.
+    const VkMemoryBarrier2KHR postCopyImageMemoryBarrier =
+        makeMemoryBarrier2(VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR, VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR,
+                           VK_PIPELINE_STAGE_2_HOST_BIT_KHR, VK_ACCESS_2_HOST_READ_BIT_KHR);
+    const VkDependencyInfoKHR postCopyImageDependency =
+        u::makeDependency(postCopyImageMemoryBarrier, postCopyImageImageBarrier);
 
     const Move<VkCommandPool> cmdPool =
         createCommandPool(vk, device, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, queueFamilyIndex);

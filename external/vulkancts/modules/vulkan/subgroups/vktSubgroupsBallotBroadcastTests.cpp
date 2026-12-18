@@ -51,7 +51,6 @@ struct CaseDefinition
     OpType opType;
     VkShaderStageFlags shaderStage;
     VecType vecType;
-    de::SharedPtr<bool> geometryPointSizeSupported;
     bool extShaderSubGroupBallotTests;
     bool subgroupSizeControl;
     uint32_t requiredSubgroupSize;
@@ -236,7 +235,7 @@ void initFrameBufferPrograms(SourceCollections &programCollection, CaseDefinitio
     const string helperStr = getHelperFunctionARB(caseDef);
 
     subgroups::initStdFrameBufferPrograms(programCollection, buildOptions, caseDef.shaderStage, caseDef.vecType,
-                                          *caseDef.geometryPointSizeSupported, extHeader, testSrc, helperStr);
+                                          extHeader, testSrc, helperStr);
 }
 
 void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
@@ -257,8 +256,8 @@ void initPrograms(SourceCollections &programCollection, CaseDefinition caseDef)
     const string testSrc   = getTestSrc(caseDef);
     const string helperStr = getHelperFunctionARB(caseDef);
 
-    subgroups::initStdPrograms(programCollection, buildOptions, caseDef.shaderStage, caseDef.vecType,
-                               *caseDef.geometryPointSizeSupported, extHeader, testSrc, helperStr);
+    subgroups::initStdPrograms(programCollection, buildOptions, caseDef.shaderStage, caseDef.vecType, extHeader,
+                               testSrc, helperStr);
 }
 
 void supportedCheck(Context &context, CaseDefinition caseDef)
@@ -321,8 +320,6 @@ void supportedCheck(Context &context, CaseDefinition caseDef)
         if ((subgroupSizeControlProperties.requiredSubgroupSizeStages & caseDef.shaderStage) != caseDef.shaderStage)
             TCU_THROW(NotSupportedError, "Required subgroup size is not supported for shader stage");
     }
-
-    *caseDef.geometryPointSizeSupported = subgroups::isTessellationAndGeometryPointSizeSupported(context);
 
 #ifndef CTS_USES_VULKANSC
     if (isAllRayTracingStages(caseDef.shaderStage))
@@ -518,15 +515,14 @@ TestCaseGroup *createSubgroupsBallotBroadcastTests(TestContext &testCtx)
                             extShaderSubGroupBallotTests ? computeGroupARB.get() : computeGroup.get();
                         {
                             const CaseDefinition caseDef = {
-                                opType,                        //  OpType opType;
-                                VK_SHADER_STAGE_COMPUTE_BIT,   //  VkShaderStageFlags shaderStage;
-                                format,                        //  VkFormat format;
-                                de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                                extShaderSubGroupBallotTests,  //  bool extShaderSubGroupBallotTests;
-                                false,                         //  bool subgroupSizeControl;
-                                0u,                            //  uint32_t requiredSubgroupSize;
-                                false,                         //  bool requires8BitUniformBuffer;
-                                false,                         //  bool requires16BitUniformBuffer;
+                                opType,                       //  OpType opType;
+                                VK_SHADER_STAGE_COMPUTE_BIT,  //  VkShaderStageFlags shaderStage;
+                                format,                       //  VkFormat format;
+                                extShaderSubGroupBallotTests, //  bool extShaderSubGroupBallotTests;
+                                false,                        //  bool subgroupSizeControl;
+                                0u,                           //  uint32_t requiredSubgroupSize;
+                                false,                        //  bool requires8BitUniformBuffer;
+                                false,                        //  bool requires16BitUniformBuffer;
                             };
 
                             addFunctionCaseWithPrograms(testGroup, name, supportedCheck, initPrograms, test, caseDef);
@@ -536,15 +532,14 @@ TestCaseGroup *createSubgroupsBallotBroadcastTests(TestContext &testCtx)
                              subgroupSize *= 2)
                         {
                             const CaseDefinition caseDef = {
-                                opType,                        //  OpType opType;
-                                VK_SHADER_STAGE_COMPUTE_BIT,   //  VkShaderStageFlags shaderStage;
-                                format,                        //  VkFormat format;
-                                de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                                extShaderSubGroupBallotTests,  //  bool extShaderSubGroupBallotTests;
-                                true,                          //  bool subgroupSizeControl;
-                                subgroupSize,                  //  uint32_t requiredSubgroupSize;
-                                false,                         //  bool requires8BitUniformBuffer;
-                                false                          //  bool requires16BitUniformBuffer;
+                                opType,                       //  OpType opType;
+                                VK_SHADER_STAGE_COMPUTE_BIT,  //  VkShaderStageFlags shaderStage;
+                                format,                       //  VkFormat format;
+                                extShaderSubGroupBallotTests, //  bool extShaderSubGroupBallotTests;
+                                true,                         //  bool subgroupSizeControl;
+                                subgroupSize,                 //  uint32_t requiredSubgroupSize;
+                                false,                        //  bool requires8BitUniformBuffer;
+                                false                         //  bool requires16BitUniformBuffer;
                             };
                             const string testName = name + "_requiredsubgroupsize" + de::toString(subgroupSize);
 
@@ -561,15 +556,14 @@ TestCaseGroup *createSubgroupsBallotBroadcastTests(TestContext &testCtx)
                         TestCaseGroup *testGroup = extShaderSubGroupBallotTests ? meshGroupARB.get() : meshGroup.get();
                         {
                             const CaseDefinition caseDef = {
-                                opType,                        //  OpType opType;
-                                stage,                         //  VkShaderStageFlags shaderStage;
-                                format,                        //  VkFormat format;
-                                de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                                extShaderSubGroupBallotTests,  //  bool extShaderSubGroupBallotTests;
-                                false,                         //  bool subgroupSizeControl;
-                                0u,                            //  uint32_t requiredSubgroupSize;
-                                false,                         //  bool requires8BitUniformBuffer;
-                                false,                         //  bool requires16BitUniformBuffer;
+                                opType,                       //  OpType opType;
+                                stage,                        //  VkShaderStageFlags shaderStage;
+                                format,                       //  VkFormat format;
+                                extShaderSubGroupBallotTests, //  bool extShaderSubGroupBallotTests;
+                                false,                        //  bool subgroupSizeControl;
+                                0u,                           //  uint32_t requiredSubgroupSize;
+                                false,                        //  bool requires8BitUniformBuffer;
+                                false,                        //  bool requires16BitUniformBuffer;
                             };
 
                             addFunctionCaseWithPrograms(testGroup, name + stageName, supportedCheck, initPrograms, test,
@@ -580,15 +574,14 @@ TestCaseGroup *createSubgroupsBallotBroadcastTests(TestContext &testCtx)
                              subgroupSize *= 2)
                         {
                             const CaseDefinition caseDef = {
-                                opType,                        //  OpType opType;
-                                stage,                         //  VkShaderStageFlags shaderStage;
-                                format,                        //  VkFormat format;
-                                de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                                extShaderSubGroupBallotTests,  //  bool extShaderSubGroupBallotTests;
-                                true,                          //  bool subgroupSizeControl;
-                                subgroupSize,                  //  uint32_t requiredSubgroupSize;
-                                false,                         //  bool requires8BitUniformBuffer;
-                                false,                         //  bool requires16BitUniformBuffer;
+                                opType,                       //  OpType opType;
+                                stage,                        //  VkShaderStageFlags shaderStage;
+                                format,                       //  VkFormat format;
+                                extShaderSubGroupBallotTests, //  bool extShaderSubGroupBallotTests;
+                                true,                         //  bool subgroupSizeControl;
+                                subgroupSize,                 //  uint32_t requiredSubgroupSize;
+                                false,                        //  bool requires8BitUniformBuffer;
+                                false,                        //  bool requires16BitUniformBuffer;
                             };
                             const string testName =
                                 name + "_requiredsubgroupsize" + de::toString(subgroupSize) + stageName;
@@ -603,15 +596,14 @@ TestCaseGroup *createSubgroupsBallotBroadcastTests(TestContext &testCtx)
                         TestCaseGroup *testGroup =
                             extShaderSubGroupBallotTests ? graphicGroupARB.get() : graphicGroup.get();
                         const CaseDefinition caseDef = {
-                            opType,                        //  OpType opType;
-                            VK_SHADER_STAGE_ALL_GRAPHICS,  //  VkShaderStageFlags shaderStage;
-                            format,                        //  VkFormat format;
-                            de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                            extShaderSubGroupBallotTests,  //  bool extShaderSubGroupBallotTests;
-                            false,                         //  bool subgroupSizeControl;
-                            0u,                            //  uint32_t requiredSubgroupSize;
-                            false,                         //  bool requires8BitUniformBuffer;
-                            false                          //  bool requires16BitUniformBuffer;
+                            opType,                       //  OpType opType;
+                            VK_SHADER_STAGE_ALL_GRAPHICS, //  VkShaderStageFlags shaderStage;
+                            format,                       //  VkFormat format;
+                            extShaderSubGroupBallotTests, //  bool extShaderSubGroupBallotTests;
+                            false,                        //  bool subgroupSizeControl;
+                            0u,                           //  uint32_t requiredSubgroupSize;
+                            false,                        //  bool requires8BitUniformBuffer;
+                            false                         //  bool requires16BitUniformBuffer;
                         };
 
                         addFunctionCaseWithPrograms(testGroup, name, supportedCheck, initPrograms, test, caseDef);
@@ -624,15 +616,14 @@ TestCaseGroup *createSubgroupsBallotBroadcastTests(TestContext &testCtx)
                         for (int stageIndex = 0; stageIndex < DE_LENGTH_OF_ARRAY(fbStages); ++stageIndex)
                         {
                             const CaseDefinition caseDef = {
-                                opType,                        //  OpType opType;
-                                fbStages[stageIndex],          //  VkShaderStageFlags shaderStage;
-                                format,                        //  VkFormat format;
-                                de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                                extShaderSubGroupBallotTests,  //  bool extShaderSubGroupBallotTests;
-                                false,                         //  bool subgroupSizeControl;
-                                0u,                            //  uint32_t requiredSubgroupSize;
-                                bool(needs8BitUBOStorage),     //  bool requires8BitUniformBuffer;
-                                bool(needs16BitUBOStorage)     //  bool requires16BitUniformBuffer;
+                                opType,                       //  OpType opType;
+                                fbStages[stageIndex],         //  VkShaderStageFlags shaderStage;
+                                format,                       //  VkFormat format;
+                                extShaderSubGroupBallotTests, //  bool extShaderSubGroupBallotTests;
+                                false,                        //  bool subgroupSizeControl;
+                                0u,                           //  uint32_t requiredSubgroupSize;
+                                bool(needs8BitUBOStorage),    //  bool requires8BitUniformBuffer;
+                                bool(needs16BitUBOStorage)    //  bool requires16BitUniformBuffer;
                             };
 
                             addFunctionCaseWithPrograms(testGroup, name + getShaderStageName(caseDef.shaderStage),
@@ -658,15 +649,14 @@ TestCaseGroup *createSubgroupsBallotBroadcastTests(TestContext &testCtx)
                 const OpType opType          = static_cast<OpType>(opTypeIndex);
                 const string name            = getOpTypeCaseName(opType) + "_" + formatName;
                 const CaseDefinition caseDef = {
-                    opType,                        //  OpType opType;
-                    SHADER_STAGE_ALL_RAY_TRACING,  //  VkShaderStageFlags shaderStage;
-                    format,                        //  VkFormat format;
-                    de::SharedPtr<bool>(new bool), //  de::SharedPtr<bool> geometryPointSizeSupported;
-                    false,                         //  bool extShaderSubGroupBallotTests;
-                    false,                         //  bool subgroupSizeControl;
-                    0,                             //  int requiredSubgroupSize;
-                    false,                         //  bool requires8BitUniformBuffer;
-                    false                          //  bool requires16BitUniformBuffer;
+                    opType,                       //  OpType opType;
+                    SHADER_STAGE_ALL_RAY_TRACING, //  VkShaderStageFlags shaderStage;
+                    format,                       //  VkFormat format;
+                    false,                        //  bool extShaderSubGroupBallotTests;
+                    false,                        //  bool subgroupSizeControl;
+                    0,                            //  int requiredSubgroupSize;
+                    false,                        //  bool requires8BitUniformBuffer;
+                    false                         //  bool requires16BitUniformBuffer;
                 };
 
                 addFunctionCaseWithPrograms(raytracingGroup.get(), name, supportedCheck, initPrograms, test, caseDef);
