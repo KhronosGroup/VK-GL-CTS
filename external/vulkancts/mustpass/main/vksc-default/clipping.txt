@@ -50,6 +50,12 @@ dEQP-VKSC.clipping.complementarity.6
 dEQP-VKSC.clipping.complementarity.7
 dEQP-VKSC.clipping.complementarity.8
 dEQP-VKSC.clipping.misc.negative_and_non_negative_cull_distance
+dEQP-VKSC.clipping.polygon_mode.line_clip_distance
+dEQP-VKSC.clipping.polygon_mode.line_far
+dEQP-VKSC.clipping.polygon_mode.line_near
+dEQP-VKSC.clipping.polygon_mode.point_clip_distance
+dEQP-VKSC.clipping.polygon_mode.point_far
+dEQP-VKSC.clipping.polygon_mode.point_near
 dEQP-VKSC.clipping.user_defined.clip_cull_distance.vert.1_7
 dEQP-VKSC.clipping.user_defined.clip_cull_distance.vert.1_7_fragmentshader_read
 dEQP-VKSC.clipping.user_defined.clip_cull_distance.vert.2_6

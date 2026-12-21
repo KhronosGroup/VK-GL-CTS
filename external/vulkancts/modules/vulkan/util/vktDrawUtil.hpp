@@ -65,6 +65,7 @@ struct PipelineState
     bool depthBoundsTestEnable     = false;
     bool blendEnable               = false;
     vk::VkCullModeFlags cullMode   = vk::VK_CULL_MODE_NONE;
+    vk::VkPolygonMode polygonMode  = vk::VK_POLYGON_MODE_FILL;
     float lineWidth                = 1.0;
     uint32_t numPatchControlPoints = 0;
     bool sampleShadingEnable       = false;

@@ -439,7 +439,7 @@ void VulkanDrawContext::registerDrawObject(const PipelineState &pipelineState, c
             (VkPipelineRasterizationStateCreateFlags)0, // VkPipelineRasterizationStateCreateFlags flags;
             pipelineState.depthClampEnable,             // VkBool32 depthClampEnable;
             VK_FALSE,                                   // VkBool32 rasterizerDiscardEnable;
-            VK_POLYGON_MODE_FILL,                       // VkPolygonMode polygonMode;
+            pipelineState.polygonMode,                  // VkPolygonMode polygonMode;
             pipelineState.cullMode,                     // VkCullModeFlags cullMode;
             VK_FRONT_FACE_COUNTER_CLOCKWISE,            // VkFrontFace frontFace;
             VK_FALSE,                                   // VkBool32 depthBiasEnable;
