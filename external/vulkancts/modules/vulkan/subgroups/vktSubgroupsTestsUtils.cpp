@@ -38,6 +38,8 @@
 
 #include <algorithm>
 
+#include <algorithm>
+
 using namespace tcu;
 using namespace std;
 using namespace vk;
@@ -4110,7 +4112,7 @@ tcu::TestStatus makeComputeOrMeshTestRequiredSubgroupSize(
 #ifndef CTS_USES_VULKANSC
             else if (testType == ComputeLike::MESH)
                 vk.cmdDrawMeshTasksEXT(*cmdBuffer, numWorkgroups[0], numWorkgroups[1], numWorkgroups[2]);
-                //vk.cmdDrawMeshTasksNV(*cmdBuffer, numWorkgroups[0], 0);
+            //vk.cmdDrawMeshTasksNV(*cmdBuffer, numWorkgroups[0], 0);
 #endif // CTS_USES_VULKANSC
             else
                 DE_ASSERT(false);
