@@ -1675,6 +1675,97 @@ tcu::TestStatus testComplementarity(Context &context, const int numClipDistances
 
 } // namespace ClipDistanceComplementarity
 
+namespace PolygonMode
+{
+
+struct CaseDefinition
+{
+    VkPolygonMode mode;
+    float apexDepth;
+    bool clipDistance;
+};
+
+void checkSupport(Context &context, const CaseDefinition params)
+{
+    context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_FILL_MODE_NON_SOLID);
+    if (params.clipDistance)
+        context.requireDeviceCoreFeature(DEVICE_CORE_FEATURE_SHADER_CLIP_DISTANCE);
+}
+
+void initPrograms(SourceCollections &programs, const CaseDefinition params)
+{
+    std::ostringstream vert;
+    vert << "#version 450\n"
+         << "layout(location = 0) in vec4 position;\n"
+         << "void main (void)\n"
+         << "{\n"
+         << "    gl_Position = vec4(position.xyz, 1.0);\n"
+         << "    gl_PointSize = 1.0;\n";
+    if (params.clipDistance)
+        vert << "    gl_ClipDistance[0] = position.w;\n";
+    vert << "}\n";
+    programs.glslSources.add("vert") << glu::VertexSource(vert.str());
+    programs.glslSources.add("frag") << glu::FragmentSource("#version 450\n"
+                                                            "layout(location = 0) out vec4 color;\n"
+                                                            "void main (void) { color = vec4(1.0); }\n");
+}
+
+tcu::TestStatus testPolygonMode(Context &context, const CaseDefinition params)
+{
+    // The Vulkan Polygon Mode section applies polygon mode after clipping.
+    // Cutting both sides halfway joins (20.5, 32.5) to (44.5, 32.5).
+    // Use exact pixel centers for both original and generated vertices.
+    const FrameBufferState framebuffer(64, 64);
+    PipelineState pipeline(context.getDeviceProperties().limits.subPixelPrecisionBits);
+    pipeline.polygonMode = params.mode;
+    VulkanProgram program(getShaderVector(context.getBinaryCollection()));
+    auto &log = context.getTestContext().getLog();
+
+    for (const bool clip : {false, true})
+    {
+        const std::vector<Vec4> vertices{
+            Vec4(8.5f / 32 - 1, 48.5f / 32 - 1, 0.5f, 1.0f),
+            Vec4(56.5f / 32 - 1, 48.5f / 32 - 1, 0.5f, 1.0f),
+            Vec4(32.5f / 32 - 1, 16.5f / 32 - 1, clip ? params.apexDepth : 0.5f, clip ? -1.0f : 1.0f),
+        };
+
+        VulkanDrawContext draw(context, framebuffer);
+        draw.registerDrawObject(pipeline, program, DrawCallData(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, vertices));
+        draw.draw();
+        const auto image = draw.getColorPixels();
+        log << tcu::TestLog::Image(clip ? "Clipped" : "Control", "Rendered polygon", image);
+
+        if (params.mode == VK_POLYGON_MODE_POINT)
+        {
+            const auto point = [&](int x, int y) { return image.getPixel(x, y).x() > 0.5f; };
+            if (!point(8, 48) || !point(56, 48) || point(32, 16) == clip)
+                return tcu::TestStatus::fail("Unexpected coverage at original polygon vertices");
+            if (clip && (!point(20, 32) || !point(44, 32)))
+                return tcu::TestStatus::fail("Missing vertices created by clipping");
+            if (countPixels(image, Vec4(1.0f), Vec4()) != (clip ? 4 : 3))
+                return tcu::TestStatus::fail("Unexpected extra points");
+        }
+        else
+        {
+            // Stay well away from the sloping sides and allow one row of
+            // deviation for non-strict line rasterization.
+            for (int x = 28; x <= 36; ++x)
+            {
+                const auto covered = [&](int y)
+                { return countPixels(image, IVec2(x, y - 1), IVec2(1, 3), Vec4(1.0f), Vec4()) != 0; };
+                if (!covered(48) || covered(40))
+                    return tcu::TestStatus::fail("Unexpected coverage on the base or inside the polygon");
+                if (covered(32) != clip)
+                    return tcu::TestStatus::fail(clip ? "Missing edge created by clipping" :
+                                                        "Unexpected interior edge");
+            }
+        }
+    }
+    return tcu::TestStatus::pass("OK");
+}
+
+} // namespace PolygonMode
+
 namespace CullDistance
 {
 void checkSupport(Context &context)
@@ -2465,6 +2556,22 @@ void addClippingTests(tcu::TestCaseGroup *clippingTestsGroup)
         }
 
         clippingTestsGroup->addChild(clipVolumeGroup.release());
+    }
+
+    {
+        using namespace PolygonMode;
+        MovePtr<tcu::TestCaseGroup> group(new tcu::TestCaseGroup(testCtx, "polygon_mode"));
+        for (const auto mode : {VK_POLYGON_MODE_LINE, VK_POLYGON_MODE_POINT})
+        {
+            const std::string prefix = mode == VK_POLYGON_MODE_LINE ? "line_" : "point_";
+            addFunctionCaseWithPrograms<CaseDefinition>(group.get(), prefix + "near", checkSupport, initPrograms,
+                                                        testPolygonMode, {mode, -0.5f, false});
+            addFunctionCaseWithPrograms<CaseDefinition>(group.get(), prefix + "far", checkSupport, initPrograms,
+                                                        testPolygonMode, {mode, 1.5f, false});
+            addFunctionCaseWithPrograms<CaseDefinition>(group.get(), prefix + "clip_distance", checkSupport,
+                                                        initPrograms, testPolygonMode, {mode, 0.5f, true});
+        }
+        clippingTestsGroup->addChild(group.release());
     }
 
     // User-defined clip planes

@@ -1042,6 +1042,12 @@ dEQP-VK.clipping.guard_band.wedge_triangle.normal.minor_overflow.pos_y.from_orig
 dEQP-VK.clipping.guard_band.wedge_triangle.normal.minor_overflow.pos_y.from_origin_32768_p0_25
 dEQP-VK.clipping.guard_band.wedge_triangle.normal.minor_overflow.pos_y.from_origin_32768_p0_5
 dEQP-VK.clipping.misc.negative_and_non_negative_cull_distance
+dEQP-VK.clipping.polygon_mode.line_clip_distance
+dEQP-VK.clipping.polygon_mode.line_far
+dEQP-VK.clipping.polygon_mode.line_near
+dEQP-VK.clipping.polygon_mode.point_clip_distance
+dEQP-VK.clipping.polygon_mode.point_far
+dEQP-VK.clipping.polygon_mode.point_near
 dEQP-VK.clipping.user_defined.clip_cull_distance.vert.1_7
 dEQP-VK.clipping.user_defined.clip_cull_distance.vert.1_7_fragmentshader_read
 dEQP-VK.clipping.user_defined.clip_cull_distance.vert.2_6
