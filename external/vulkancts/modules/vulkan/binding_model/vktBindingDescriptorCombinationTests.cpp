@@ -440,6 +440,12 @@ tcu::TestStatus DescriptorCustomBorderColorTestInstance::iterate()
     BufferWithMemory bufferWithMemory(vk, device, allocator, bufferCreateInfo,
                                       MemoryRequirement::HostVisible | MemoryRequirement::DeviceAddress);
 
+    // The offsets of the bindings in the descriptor buffer are implementation dependent (for example samplers may be
+    // placed before the other descriptors), so they have to be queried.
+    std::vector<VkDeviceSize> bindingOffsets(numSamplers + 1u);
+    for (uint32_t i = 0; i < bindingOffsets.size(); ++i)
+        vk.getDescriptorSetLayoutBindingOffsetEXT(device, *descriptorSetLayout, i, &bindingOffsets[i]);
+
     // get adress of descriptor buffer
     VkBufferDeviceAddressInfo bufferAddressInfo                  = initVulkanStructure();
     bufferAddressInfo.buffer                                     = *bufferWithMemory;
@@ -459,17 +465,16 @@ tcu::TestStatus DescriptorCustomBorderColorTestInstance::iterate()
     VkDescriptorGetInfoEXT descGetInfo = initVulkanStructure();
     descGetInfo.type                   = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
     descGetInfo.data.pSampledImage     = &imageInfo;
-    vk.getDescriptorEXT(device, &descGetInfo, sampledImageSize, descriptorBufferHostPtr);
+    vk.getDescriptorEXT(device, &descGetInfo, sampledImageSize, descriptorBufferHostPtr + bindingOffsets[0]);
 
     // place samplers into descriptor buffer in order A, B, C (order of creation)
-    descriptorBufferHostPtr += sampledImageSize;
     const auto samplerDescriptorSize = dbProperties.samplerDescriptorSize;
     for (uint32_t i = 0; i < numSamplers; ++i)
     {
         descGetInfo.type          = VK_DESCRIPTOR_TYPE_SAMPLER;
         descGetInfo.data.pSampler = &*samplers[i];
-        vk.getDescriptorEXT(device, &descGetInfo, samplerDescriptorSize, descriptorBufferHostPtr);
-        descriptorBufferHostPtr += samplerDescriptorSize;
+        vk.getDescriptorEXT(device, &descGetInfo, samplerDescriptorSize,
+                            descriptorBufferHostPtr + bindingOffsets[1u + i]);
     }
     flushAlloc(vk, device, bufferAllocation);
 
