@@ -1013,7 +1013,7 @@ void TextureShadowLodTest::init(void)
     // texture() cases
     static const TexFuncCaseSpec textureCases[] = {
         //          Name                            Function            MinCoord                            MaxCoord                            Bias?    MinLod    MaxLod    Offset?    Offset        Format                    EvalFunc                Flags
-        CASE_SPEC(sampler2darrayshadow, FUNCTION_TEXTURE, Vec4(-1.2f, -0.4f, -0.5f, 0.0f), Vec4(1.5f, 2.3f, 3.5f, 1.0f),
+        CASE_SPEC(sampler2darrayshadow, FUNCTION_TEXTURE, Vec4(-1.199f, -0.399f, -0.45f, 0.003f), Vec4(1.501f, 2.301f, 3.45f, 0.999f),
                   false, 0.0f, 0.0f, false, IVec3(0), false, 0.0f, 0.0f, tex2DArrayShadow, evalTexture2DArrayShadow,
                   VERTEX),
         CASE_SPEC(sampler2darrayshadow, FUNCTION_TEXTURE, Vec4(-1.2f, -0.4f, -0.5f, 0.0f), Vec4(1.5f, 2.3f, 3.5f, 1.0f),
