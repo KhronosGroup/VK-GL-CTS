@@ -297,7 +297,7 @@ ShaderMultisampleInterpolationBaseCase::IterateResult ShaderMultisampleInterpola
         return STOP;
     }
 
-    GLint maxSamples;
+    GLint maxSamples = 0;
     if (((m_texFormat.type == tcu::TextureFormat::FLOAT) && (m_texFormat.order == tcu::TextureFormat::RGBA)) ||
         ((m_texFormat.type == tcu::TextureFormat::FLOAT) && (m_texFormat.order == tcu::TextureFormat::RG)) ||
         ((m_texFormat.type == tcu::TextureFormat::FLOAT) && (m_texFormat.order == tcu::TextureFormat::R)) ||
