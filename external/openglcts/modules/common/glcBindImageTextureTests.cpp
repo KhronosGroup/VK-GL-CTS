@@ -133,6 +133,14 @@ tcu::TestNode::IterateResult BindImageTextureSingleLayerTestCase::iterate()
 {
     const glw::Functions &gl = m_context.getRenderContext().getFunctions();
 
+    /* OpenGL ES 3.1 allows implementations without images in fragment shaders */
+    GLint maxFragmentImages = 0;
+    gl.getIntegerv(GL_MAX_FRAGMENT_IMAGE_UNIFORMS, &maxFragmentImages);
+    GLU_EXPECT_NO_ERROR(gl.getError(), "getIntegerv");
+
+    if (maxFragmentImages < 1)
+        TCU_THROW(NotSupportedError, "Image uniforms are not supported in fragment shaders");
+
     std::vector<GLenum> textures = {GL_TEXTURE_2D};
     if (!m_isContextES)
         textures.push_back(GL_TEXTURE_1D);
