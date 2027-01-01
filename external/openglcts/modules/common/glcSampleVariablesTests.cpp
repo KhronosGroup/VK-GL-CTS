@@ -256,7 +256,7 @@ SampleShadingMaskCase::IterateResult SampleShadingMaskCase::iterate()
         return STOP;
     }
 
-    GLint maxSamples;
+    GLint maxSamples = 0;
     if (((m_texFormat.type == tcu::TextureFormat::FLOAT) && (m_texFormat.order == tcu::TextureFormat::RGBA)) ||
         ((m_texFormat.type == tcu::TextureFormat::FLOAT) && (m_texFormat.order == tcu::TextureFormat::RG)) ||
         ((m_texFormat.type == tcu::TextureFormat::FLOAT) && (m_texFormat.order == tcu::TextureFormat::R)) ||
@@ -601,7 +601,7 @@ SampleShadingPositionCase::IterateResult SampleShadingPositionCase::iterate()
         return STOP;
     }
 
-    GLint maxSamples;
+    GLint maxSamples = 0;
     gl.getIntegerv(GL_MAX_SAMPLES, &maxSamples);
     if (m_samples > maxSamples)
     {
